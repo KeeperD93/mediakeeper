@@ -31,6 +31,14 @@ ON_THE_PLAYS = {
     ("POST", "/api/stats/import/jellystats"),
     ("POST", "/api/stats/import/jellystats/purge"),
 }
+# The recalculation itself: they would wait for their own end.
+THEMSELVES = {("POST", f"{DEBUG}/full-recalc/{work}") for work in ("simulate", "apply", "undo")}
+# What changes whose they are.
+ON_THE_LINKS = {
+    ("POST", "/api/portal/admin/users/emby/import"),
+    ("POST", "/api/portal/admin/users/emby/links"),
+    ("POST", "/api/portal/admin/users/emby/sync-ids"),
+}
 
 
 async def alice_watched_a_film(db) -> int:
@@ -138,6 +146,23 @@ async def test_the_plays_are_not_erased_during_a_recalculation(authed_client, db
         assert await db_session.scalar(select(func.count()).select_from(PlaybackSession)) == 1
 
 
+async def test_nobody_is_linked_to_another_account_during_a_recalculation(authed_client, db_session, monkeypatch):
+    await alice_watched_a_film(db_session)
+
+    async def nobody_asks(*_):
+        pytest.fail("the media server was asked")
+
+    for module in ("admin_users_links", "admin_users_emby"):
+        monkeypatch.setattr(f"services.portal.{module}.list_emby_users", nobody_asks)
+    async with recalculation(db_session):
+        for refused in (
+            await authed_client.post("/api/portal/admin/users/emby/sync-ids", json={}),
+            await authed_client.post("/api/portal/admin/users/emby/import", json={"emby_user_ids": ["emby-bob"]}),
+            await authed_client.post("/api/portal/admin/users/emby/links", json={"links": [{"profile_id": 1, "emby_user_id": "emby-bob"}]}),
+        ):
+            assert (refused.status_code, refused.json()["detail"]) == (409, RECALCULATION_RUNNING)
+
+
 def test_every_route_that_rewrites_what_is_recalculated_waits_for_it():
     """A route added to the debug page is one of them."""
     waits, of_the_debug_page = set(), set()
@@ -148,4 +173,5 @@ def test_every_route_that_rewrites_what_is_recalculated_waits_for_it():
         if no_recalculation in {dependency.call for dependency in route.dependant.dependencies}:
             waits |= writes
     assert len(of_the_debug_page) >= 8
-    assert waits == of_the_debug_page | ON_THE_PLAYS
+    assert THEMSELVES < of_the_debug_page
+    assert waits == of_the_debug_page - THEMSELVES | ON_THE_PLAYS | ON_THE_LINKS

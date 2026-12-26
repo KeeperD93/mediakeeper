@@ -13,7 +13,8 @@ const grantXp = vi.fn()
 const unlockAchievement = vi.fn()
 const lockAchievement = vi.fn()
 const recheckAllAchievements = vi.fn()
-const simulateWatchXp = vi.fn()
+const getFullRecalc = vi.fn()
+const getFullRecalcReadiness = vi.fn()
 const showToast = vi.fn()
 vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
   usePortalAdminDebug: () => ({
@@ -25,7 +26,8 @@ vi.mock('@/composables/portal/usePortalAdminDebug', () => ({
     unlockAchievement,
     lockAchievement,
     recheckAllAchievements,
-    simulateWatchXp,
+    getFullRecalc,
+    getFullRecalcReadiness,
   }),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
@@ -52,7 +54,7 @@ async function mountPage() {
 const openTab = (wrapper, id) =>
   wrapper
     .findAll('[role="tab"]')
-    .find(tab => tab.text() === `portal.admin.debug.tabs.${id}`)
+    .find(tab => tab.text().startsWith(`portal.admin.debug.tabs.${id}`)) // a mark can follow
     .trigger('click')
 
 async function mountWithBob() {
@@ -78,6 +80,12 @@ describe('AdminDebug', () => {
     vi.clearAllMocks()
     getCatalogue.mockResolvedValue({ finished_means: {}, items: [] })
     getMember.mockResolvedValue({ xp: 0, level: 1, earns: true, items: [] })
+    getFullRecalc.mockResolvedValue({ awaited_since: null, undoable: null, job: null })
+    getFullRecalcReadiness.mockResolvedValue({
+      watched_left: 0,
+      languages_left: 0,
+      gone_series_left: 0,
+    })
   })
 
   it('labels each player with translated level and XP, and marks the admins', async () => {
@@ -173,10 +181,10 @@ describe('AdminDebug', () => {
     await openTab(wrapper, 'maintenance')
     const titles = wrapper.findAll('h3').map(h => h.text())
     expect(titles).toEqual([
+      'portal.admin.debug.recalc.title',
       'portal.admin.debug.recheckSection',
       'portal.admin.debug.resetForAllSection',
       'portal.admin.debug.zoneSection',
-      'portal.admin.debug.watchXpSection',
     ])
   })
 
@@ -198,6 +206,32 @@ describe('AdminDebug', () => {
     expect(listUsers).toHaveBeenCalledTimes(2) // read again, whatever tab is shown
     await openTab(wrapper, 'maintenance')
     expect(wrapper.text()).toContain('portal.admin.debug.recheckResult')
+  })
+
+  it('holds the check of everybody back while a full recalculation is awaited', async () => {
+    listUsers.mockResolvedValue(USERS)
+    const told = { awaited_since: null, imported_since: null, undoable: null, job: null }
+    getFullRecalc.mockResolvedValue(told)
+    const wrapper = await mountPage()
+    await openTab(wrapper, 'maintenance')
+    await flushPromises()
+    expect(buttonOf(wrapper, 'recheckApply').attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('recheckWaits')
+    wrapper.unmount()
+
+    for (const since of ['awaited_since', 'imported_since']) {
+      getFullRecalc.mockResolvedValue({ ...told, [since]: '2026-03-10T12:00:00+00:00' })
+      const awaited = await mountPage()
+      await openTab(awaited, 'maintenance')
+      await flushPromises()
+      const button = buttonOf(awaited, 'recheckApply')
+      expect(button.attributes('disabled'), since).toBeDefined()
+      expect(awaited.find(`[id="${button.attributes('aria-describedby')}"]`).text()).toBe(
+        'portal.admin.debug.recheckWaits',
+      )
+      expect(awaited.find('.mk-tab-badge').text()).toBe('!')
+      awaited.unmount()
+    }
   })
 
   it('says so when the player list fails to load', async () => {

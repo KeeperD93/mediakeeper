@@ -30,6 +30,7 @@ __all__ = [
     "FOLLOWED_SERIES_READING_SETTING",
     "HEALTH_BASELINE_SETTING",
     "LEADERBOARD_RECAP_MONTH_SETTING",
+    "LEADERBOARD_TOP3_UNTOLD_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
     "NOTIF_ACCESS_ENDING",
     "NOTIF_ACCOUNT_EXPIRED",
@@ -173,10 +174,15 @@ DUPLICATES_KNOWN_SETTING: Final[str] = "duplicates.known_groups"
 # "true" or not: only those can tell a new problem from one it had missed.
 HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
 
+# Whom a recalculation of everybody's XP brought into the top three of the month: nobody is told of it.
+# JSON, « {"month": "2026-06", "members": [12]} ».
+LEADERBOARD_TOP3_UNTOLD_SETTING: Final[str] = "portal.leaderboard.top3_untold"
+
 # Every setting above: how far the members were told, not how the instance is set
 # up. Restoring a backup leaves them alone, or it would all be told again.
 ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
     LEADERBOARD_RECAP_MONTH_SETTING,
+    LEADERBOARD_TOP3_UNTOLD_SETTING,
     YEAR_IN_REVIEW_TOLD_SETTING,
     LIBRARY_SEEN_INDEX_SETTING,
     FOLLOWED_SERIES_READING_SETTING,

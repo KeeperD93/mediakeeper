@@ -129,6 +129,7 @@
             :label="t(sub.labelKey)"
             :icon="sub.icon"
             :default-tab-id="firstTabId('/admin/portal')"
+            :mark="sub.hasRecalc && isAwaited ? t('sidebar.recalcAwaited') : ''"
             @navigate="closeMobile"
           />
         </div>
@@ -219,7 +220,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import SidebarLink from './SidebarLink.vue'
@@ -228,6 +229,7 @@ import SidebarSection from './SidebarSection.vue'
 import SidebarUpdateNotice from './SidebarUpdateNotice.vue'
 import { useSidebarCounters } from '@/composables/useSidebarCounters'
 import { useAppSidebar } from '@/composables/useAppSidebar'
+import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'
 import { useMobile } from '@/composables/useMobile'
 import { useSidebarExpand, hasSubTabs } from '@/composables/useSidebarExpand'
 import { ChevronLeft, MessageSquare, Package, Search } from 'lucide-vue-next'
@@ -256,6 +258,13 @@ function firstTabId(path) {
 
 // Sidebar sub-tab expansion — see useSidebarExpand for the rationale.
 const { toggleExpand, isExpanded } = useSidebarExpand(route)
+
+const { isAwaited, ask: askIfAwaited } = useRecalcAwaited()
+watch(
+  () => isExpanded('/admin/portal'),
+  isShown => isShown && askIfAwaited(),
+  { immediate: true },
+)
 
 async function enterRequestsModule() {
   await provisionPortalEntry()

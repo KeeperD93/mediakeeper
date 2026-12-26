@@ -3,13 +3,14 @@
     type="button"
     class="sb-sublink"
     :class="{ active: isActive }"
-    :title="label"
+    :title="mark ? `${label} : ${mark}` : label"
     @click="onClick"
   >
     <span class="sb-sublink-icon">
       <component :is="icon" :size="14" :stroke-width="1.8" />
     </span>
     <span class="sb-sublink-label">{{ label }}</span>
+    <span v-if="mark" class="sb-sublink-mark" role="img" :aria-label="mark" />
   </button>
 </template>
 
@@ -23,6 +24,8 @@ const props = defineProps({
   label: { type: String, required: true },
   icon: { type: [Object, Function], required: true },
   defaultTabId: { type: String, default: null },
+  /** What waits there, said by a dot; empty when nothing does. */
+  mark: { type: String, default: '' },
 })
 
 const emit = defineEmits(['navigate'])
@@ -129,6 +132,14 @@ function onClick() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sb-sublink-mark {
+  flex-shrink: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--color-warning);
+  border-radius: var(--radius-circle);
 }
 
 @media (max-width: 1023px) {

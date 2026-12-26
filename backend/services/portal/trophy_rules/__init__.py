@@ -20,12 +20,14 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 """
 from ._account import COMPETITOR_POSITIONS
 from ._counters import POLLS_ANSWERED
+from ._doubts import load_lost_gains
 from ._finished import Finished, Kept, Known, still_finished
-from ._inventory import goes_beyond, load_libraries
+from ._inventory import goes_beyond, load_libraries, scan_stands
 from ._load import load_player, load_titles
 from ._others import Others
 from ._play import (
     EPISODE,
+    MAY_BE_OPEN,
     MOVIE,
     Play,
     Title,
@@ -45,6 +47,7 @@ __all__ = [
     "COMPETITOR_POSITIONS",
     "EPISODE",
     "FINISHED",
+    "MAY_BE_OPEN",
     "MOVIE",
     "POLLS_ANSWERED",
     "RULES",
@@ -68,11 +71,13 @@ __all__ = [
     "goes_beyond",
     "length_unknown",
     "load_libraries",
+    "load_lost_gains",
     "load_others",
     "load_player",
     "load_titles",
     "on_clock",
     "rule_key",
+    "scan_stands",
     "still_finished",
     "title_among",
 ]

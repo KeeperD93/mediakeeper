@@ -97,6 +97,12 @@ async def outline_gone_series(db: AsyncSession, calls: float) -> int:
     return left
 
 
+async def count_gone_to_ask(db: AsyncSession) -> int | None:
+    """How many of them TMDB is still to be asked about. ``None`` as long as nobody can tell which are gone."""
+    libraries = await load_libraries(db)
+    return len(await _waiting(db, datetime.now(UTC))) if libraries and are_known(libraries) else None
+
+
 async def _waiting(db: AsyncSession, now: datetime) -> list[int]:
     """Those to ask about. In no order: one TMDB never answers about would otherwise stop each scan at the same place."""
     numbered, played = _NUMBERED, played_ids()

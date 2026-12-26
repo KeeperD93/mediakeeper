@@ -135,17 +135,19 @@ class _Standing:
         """Those the rules give one after the other, on top of the ``sure`` ones."""
         owned = dict(sure)
         while new := {
-            trophy.id: self._move(trophy, progress.reached(threshold)) for trophy in self._trophies if trophy.id not in owned
+            trophy.id: self._move(replace(trophy, threshold=threshold), progress) for trophy in self._trophies if trophy.id not in owned
             and (progress := self._answer(trophy, owned, required)).met(threshold := _threshold(trophy, required))
         }:
             owned |= new
         return owned
 
-    def _move(self, trophy: Trophy, at: datetime | None) -> _Owned:
+    def _move(self, trophy: Trophy, progress: Progress) -> _Owned:
+        """``trophy`` with what it asks this player for."""
         if trophy.id not in self._holder.held:
-            move = given(trophy, self._holder, at)
-            return _Owned(at, move.xp, move)
-        xp, moved = self._holder.paid.get(trophy.id, 0), redated(trophy, self._holder, self._past, at)
+            move = given(trophy, self._holder, progress)
+            return _Owned(move.at, move.xp, move)
+        xp = self._holder.paid.get(trophy.id, 0)
+        moved = redated(trophy, self._holder, self._past, progress.reached(trophy.threshold))
         return _Owned(moved.at, xp + moved.xp_moves, moved) if moved else _Owned(self._holder.held[trophy.id], xp)
 
     def _answer(self, trophy: Trophy, owned: Mapping[str, _Owned], required: frozenset[str]) -> Progress:

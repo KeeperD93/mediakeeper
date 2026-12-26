@@ -45,7 +45,9 @@ from services.portal.achievements_utils import (
     update_progress,
 )
 from services.portal.finished_series import keep_finished
+from services.portal.maintenance import is_maintenance_enabled
 from services.portal.progress_notifications import notify_unlocks
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     RULES,
@@ -146,16 +148,21 @@ async def check_all_achievements(
     When ``unlocks`` is given, each unlock lands in it as soon as it is granted,
     so the caller keeps them even if the check raises afterwards.
 
-    Skipped while everything is recalculated: the next check reads it all again.
+    Skipped while everything is recalculated, or about to be: the next check reads it all again.
     """
     if unlocks is None:
         unlocks = []
     async with outside_recalculation(db) as is_free:
-        if is_free:
+        if is_free and not await _is_about_to_be_recalculated(db):
             await _check(db, user_id, only, unlocks)
         else:
-            logger.info("achievements check skipped: a recalculation is running", extra={"user_id": user_id})
+            logger.info("achievements check skipped: everything is recalculated, or about to be", extra={"user_id": user_id})
     return unlocks
+
+
+async def _is_about_to_be_recalculated(db: AsyncSession) -> bool:
+    """The portal is closed and its past waits: a check would give all of it at once, on the day of today, and say so."""
+    return await is_recalculation_awaited(db) and await is_maintenance_enabled(db)
 
 
 async def _check(

@@ -168,6 +168,10 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
     return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
 
 
+def scan_stands(scan: dict, now: datetime) -> bool:
+    return abs(now.timestamp() - (scan.get("told_at") or 0)) <= _SCAN_STANDS_FOR.total_seconds()
+
+
 async def _awaited(shared: Shared, titles: Collection[Row], now: datetime) -> set[tuple[int, int]] | None:
     """From the daily scan of the series: the seasons with an episode the library lacks, to come or out for
     less than two weeks. The media server may have stopped listing one, its disk off, that is still asked for.
@@ -179,7 +183,7 @@ async def _awaited(shared: Shared, titles: Collection[Row], now: datetime) -> se
     if not titles:
         return set()
     numbers, scan = {title.tmdb_id for title in titles}, await shared.once(get_scan_results)
-    if abs(now.timestamp() - (scan.get("told_at") or 0)) > _SCAN_STANDS_FOR.total_seconds():
+    if not scan_stands(scan, now):
         return None
     day, untold = (now - SETTLING).date().isoformat(), numbers.difference(scan.get("told", ()))
     return {(title.tmdb_id, title.season_number) for title in titles if title.tmdb_id in untold} | {

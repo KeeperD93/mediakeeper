@@ -20,6 +20,7 @@ from services.portal.named_series import (
     name_gone_series,
     unlink_all,
 )
+from services.portal.recalc_lock import recalculation
 from services.settings import get_setting, set_setting
 from tests._named_series_helpers import (  # noqa: F401 -- fixtures among them
     NOW,
@@ -278,6 +279,18 @@ async def test_what_was_found_before_a_crash_stays(db_session, tmdb_of_series, t
     await db_session.rollback()
     assert await _linked(db_session) == {"Series A": _id(1), "Series B": None, "Series C": None}
     assert await count_series_to_find(db_session) == 2
+
+
+async def test_what_is_found_during_a_recalculation_waits_for_the_next_pass(db_session, tmdb_of_series, three_gone):
+    """It reads the plays, and may be about to write what they gave."""
+    async with recalculation(db_session):
+        await name_gone_series(db_session)
+        assert set((await _linked(db_session)).values()) == {None}
+        assert json.loads(await get_setting(db_session, NAMED_SERIES_ASKED_KEY)) == {}
+        assert {query for _, _, query in tmdb_of_series.asked if query} == {"Series A"}  # the others are not asked about for nothing
+
+    await name_gone_series(db_session)
+    assert await _linked(db_session) == {name: _id(number) for number, name in enumerate(three_gone, 1)}
 
 
 async def test_once_undone_it_starts_again_with_the_next_recalculation(db_session, three_gone):

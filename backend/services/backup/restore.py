@@ -12,8 +12,10 @@ from constants.achievements import LACKING_KEY
 from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import (
+    HISTORY_IMPORTED_KEY,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
+    RECALC_RUNNING_KEY,
     XP_HISTORY_START_KEY,
 )
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
@@ -44,8 +46,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # The pause days, the last sign of life and the series looked for by name go with the watch
 # history, which stays, and the starter articles given with the help articles, which stay
 # too. What the trophies lack and the languages of the libraries are read of those there
-# are now. What the full recalculation starts from goes with the XP and the trophies, which
-# stay as well. Every phone subscribed with the pair of keys there is: with another one,
+# are now. What the full recalculation starts from, and the one that runs, go with the XP and
+# the trophies, which stay as well. Every phone subscribed with the pair of keys there is: with another one,
 # none hears anything. The incomplete tries noted are those of the folder there is, and how
 # the last health scan ended goes with its results.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
@@ -60,11 +62,13 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "system.last_alive_at",
     HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
+    HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,
     LIBRARY_LANGUAGES_SETTING,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
+    RECALC_RUNNING_KEY,
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     XP_HISTORY_START_KEY,

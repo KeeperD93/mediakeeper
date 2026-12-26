@@ -16,6 +16,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — tout le monde se reconnecte une fois après cette mise à jour.
 - Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
 - Portail — pays à choisir dans ses paramètres, sauf si sa langue est le français (France d'office).
+- Trophées et XP — à lancer une fois, portail en maintenance : Configuration › Debug › Maintenance › Recalcul complet.
 - Confidentialité — votre texte ne parle pas des sondages : ajoutez-y les réponses des membres.
 
 ### Added
@@ -24,7 +25,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Actualités — sondages : réponses à choisir ou à écrire, anonymes ou non, public, durée, résultats, historique.
 - Planificateur — tâche « XP des sondages » : verse à la fin l'XP des sondages aux noms cachés.
 - Statistiques — l'historique d'un titre recréé après un renommage est rattaché, seul ou à la demande.
-- Outils de debug — recalcul de l'XP de visionnage, avec simulation et sauvegarde.
+- Outils de debug — recalcul complet des trophées et de l'XP : simulation, sauvegarde, annulation pendant 30 jours.
 - Outils de debug — catalogue des trophées : comment obtenir chacun, qui l'a, progression d'un membre.
 - Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
@@ -59,7 +60,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Aide — articles XP, classement et quotas, si personne ne les a modifiés : « visite » remplace « connexion ».
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Planificateur — « Scan de la watchlist » : sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.
-- Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; la mise à jour n'en reprend aucun.
+- Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; seul le recalcul complet en reprend.
 - Portail — trophées : sans aucune série, ou sans TMDB, le 100 % ne demande plus ceux qui en ont besoin.
 - Outils de debug — verrouiller ou réinitialiser un trophée de saison ou de série oublie aussi ce qui était retenu pour lui.
 - Outils de debug — trois onglets ; donner ou retirer un trophée ou de l'XP dit son effet avant de confirmer.

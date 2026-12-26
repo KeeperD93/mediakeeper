@@ -49,6 +49,7 @@ Excluded on purpose:
 Not in this archive yet (ask the operator of this instance if you need them):
   - support tickets and their replies, feedback reports, chat reports
   - XP history, seasonal progress, request quotas, notifications
+  - your trophies and XP before an administrator recalculated them, kept thirty days
   - which messages wait a few minutes to reach your phone together
   - the devices you turned notifications on for
   - playback history

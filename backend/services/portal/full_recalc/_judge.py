@@ -44,6 +44,8 @@ class Past:
 
     # When it began to follow these rules, while its past waits to be recalculated. Nothing goes otherwise.
     updated_at: datetime | None = None
+    # When an older history was imported, while it waits as well: it gives and dates, and proves nobody wrong.
+    imported_at: datetime | None = None
     # When it was first told its time zone: the hour was that of Greenwich before.
     zone_saved_at: datetime | None = None
     # Its zone today, and those it may have been in until each of these moments, oldest first.
@@ -55,6 +57,17 @@ class Past:
     first_reading: datetime | None = None
     # The last time plays of anybody were erased.
     erased_at: datetime | None = None
+    # The trophies of this player still to be judged so, all of them while ``None``: a recalculation did the others.
+    left: Collection[str] | None = None
+
+    def awaits(self, trophy: Trophy) -> bool:
+        """Whether this one waits to be recalculated: it is done once."""
+        return self.updated_at is not None and (self.left is None or trophy.id in self.left)
+
+    def was_given_late(self, trophy: Trophy, won_at: datetime, at: datetime) -> bool:
+        """Whether a check gave it for what had just been brought to it, some time after the day it was earned."""
+        brought_at = (self.updated_at if self.awaits(trophy) else None, self.imported_at)
+        return any(moment and at < moment <= won_at for moment in brought_at)
 
     def before_the_rules(self, trophy: Trophy, won_at: datetime) -> bool:
         """Whether it was won by other rules, or by these on another clock."""
@@ -120,6 +133,8 @@ def left_alone(trophy: Trophy, holder: Holder, past: Past) -> KeptBecause | None
     if never := NEVER_TAKEN.get(trophy.rule):
         return never
     if past.updated_at is None:
+        return KeptBecause.WON_WITH_THESE_RULES
+    if not past.awaits(trophy):
         return KeptBecause.ALREADY_RECALCULATED
     if won_at is None:
         return KeptBecause.UNDATED
@@ -130,20 +145,21 @@ def left_alone(trophy: Trophy, holder: Holder, past: Past) -> KeptBecause | None
     return None if trophy.id in holder.paid else KeptBecause.NO_XP_ROW
 
 
-def given(trophy: Trophy, holder: Holder, at: datetime | None) -> Given:
+def given(trophy: Trophy, holder: Holder, progress: Progress) -> Given:
     """The row a trophy taken by hand has left behind pays it already."""
-    return Given(trophy.id, at, 0 if trophy.id in holder.paid else trophy.xp)
+    return Given(trophy.id, progress.reached(trophy.threshold), 0 if trophy.id in holder.paid else trophy.xp, progress.toward(trophy.threshold))
 
 
 def redated(trophy: Trophy, holder: Holder, past: Past, at: datetime | None) -> Redated | None:
-    """The check that followed the update dated from that day what the past had earned, with the bonus of
-    the moment. A day nothing says is not replaced: it may be the true one."""
+    """The check that followed the update, or an import, dated from that day what the past had earned, with the bonus
+    of the moment. A day nothing says is not replaced: it may be the true one."""
     won_at = holder.held[trophy.id]
     # The polls came with the update, so the past earned nothing by them: what one pays only names its day,
     # and on that of the update it seems to come before.
-    if won_at is None or trophy.id in holder.gifts or past.updated_at is None or trophy.rule == POLLS_ANSWERED:
+    if won_at is None or trophy.id in holder.gifts or trophy.rule == POLLS_ANSWERED:
         return None
-    if not past.was_an_estimate(trophy, won_at) and (at is None or at >= past.updated_at or won_at < past.updated_at):
+    was_an_estimate = past.awaits(trophy) and past.was_an_estimate(trophy, won_at)
+    if not was_an_estimate and (at is None or not past.was_given_late(trophy, won_at, at)):
         return None
     return Redated(trophy.id, won_at, at, trophy.xp - holder.paid.get(trophy.id, trophy.xp))
 
@@ -167,8 +183,9 @@ def judge(trophy: Trophy, holder: Holder, past: Past) -> Outcome | InQuestion | 
     if progress is None:
         raise NotTold(trophy)
     if progress.met(trophy.threshold):
-        at = progress.reached(trophy.threshold)
-        return given(trophy, holder, at) if trophy.id not in holder.held else redated(trophy, holder, past, at)
+        if trophy.id not in holder.held:
+            return given(trophy, holder, progress)
+        return redated(trophy, holder, past, progress.reached(trophy.threshold))
     if trophy.id not in holder.held:
         return None
     won_at, reason = holder.held[trophy.id], left_alone(trophy, holder, past)

@@ -119,8 +119,8 @@ are cut the same way, so changing the zone can reorder a past month.
 A run of days in a row (the day streak, the gourmet) also skips the pause days, when the server
 was down: `Player.paused_days`.
 
-Saving a zone does not take back what the UTC clock gave. On an instance that ran without one,
-the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
+Saving a zone does not take back what the UTC clock gave. The full recalculation does. On an instance
+that ran without one after it, the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
 simulate, then apply. Only the trophies of the hour unlocked before the zone was first saved are
 judged, and a backup is made just before. The UTC clock is judged without pause days: there, they
 could only take a trophy back. What the rule of the time gave on the saved clock stays: before you
@@ -224,6 +224,29 @@ The rules on measured time go in `ENDURANCE` as well: won before the time was
 measured, their trophies go; won since, they stay for good. A Master, or the
 Ultimate Collector, only goes when it misses a trophy its member had the day it
 was won: adding one to a category takes none back.
+
+Applying a recalculation (`full_recalc/_apply.py`) asks for the portal in
+maintenance, a time zone, and a backup it makes itself. Everybody is written in
+one transaction, by the very connection that holds the lock of
+`recalc_lock.py`; nobody is told of anything, and what each member had is kept
+in `full_recalc_undo`. It is done once: the next one only takes back the
+trophies nothing could judge the first time, that the journal lists. For thirty
+days, `_undo.py` gives everybody back what they had, but for what somebody
+changed since. While a recalculation is awaited and the portal is closed, no
+check gives anything: it would all come at once, on the day of today. For the
+same reason, the recheck of everybody is refused as long as one is awaited.
+
+One is awaited since the update (migration 107), or since the history of
+another tool was imported (`recalc_awaited.py`). Those are two settings: what an
+import proves is given, or dated anew when a check gave it since, and nothing is
+taken back for it (`Past.imported_at`).
+
+The administrator launches it from the debug page of the portal, tab
+Maintenance. `_readiness.py` lists what one launched now would miss, `_job.py`
+runs it behind the page. Each reason to take a trophy back or to leave it has
+its sentence there, in both languages: `test_full_recalc_screen.py` turns red
+without it. `scripts/rehearse_full_recalc.py` rehearses the whole of it on a
+made-up installation: simulated, applied, undone.
 
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).

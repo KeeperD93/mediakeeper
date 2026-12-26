@@ -7,7 +7,7 @@ from datetime import date, datetime
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import RECALC_AWAITED_KEY
+from constants.full_recalc import HISTORY_IMPORTED_KEY, RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent
@@ -21,7 +21,7 @@ from services.portal.achievements_required import load_lacking, load_ranked_play
 from services.portal.erased_plays import load_erasures, load_measured_since
 from services.portal.exclusions import is_excluded
 from services.portal.streak_pauses import load_days_paused_once
-from services.portal.trophy_rules import RULES, Shared, rule_key
+from services.portal.trophy_rules import RULES, Shared, load_lost_gains, rule_key
 from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
 from services.portal.zone_correction import (
@@ -31,6 +31,7 @@ from services.portal.zone_correction import (
 )
 from services.settings import get_setting
 
+from ._journal import Review, load_review
 from ._judge import Past, Trophy
 from ._policy import STANDING
 
@@ -58,6 +59,13 @@ class Context:
     # When plays of each account were last erased, and under ``None`` those nobody here had.
     erased: Mapping[int | None, datetime]
     paused_once: frozenset[date]
+    # What the recalculations so far have left to do.
+    review: Review
+    # What the rows of watch XP name whose play is gone, whoever they paid.
+    lost: frozenset[str]
+
+    def past_of(self, user_id: int) -> Past:
+        return replace(self.past, left=self.review.left_of(user_id))
 
 
 @asynccontextmanager
@@ -72,7 +80,7 @@ async def one_state(db: AsyncSession) -> AsyncIterator[None]:
         await db.rollback()
 
 
-async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tuple[int, str]] = ()) -> Context:
+async def build_context(db: AsyncSession, as_of: datetime) -> Context:
     watched_by = await watch_xp_recalc.build_context(db, as_of)
     # Whoever watches for the first time gets an account at once: nothing of theirs is to be made again.
     aside = frozenset(await db.scalars(
@@ -82,12 +90,12 @@ async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tupl
     watch_xp = await watch_xp_recalc.plan_all(db, watched_by)
     _, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
     direct, standing = await _trophies(db)
-    erased = await load_erasures(db)
+    erased, review, shared = await load_erasures(db), await load_review(db), Shared(db)
     return Context(
-        as_of=as_of, shared=Shared(db), past=await _load_past(db, as_of, max(erased.values(), default=None)), direct=direct, standing=standing,
+        as_of=as_of, shared=shared, past=await _load_past(db, as_of, review, max(erased.values(), default=None)), direct=direct, standing=standing,
         watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp, as_of),
-        lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
-        paused_once=await load_days_paused_once(db),
+        lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db), erased=erased,
+        paused_once=await load_days_paused_once(db), review=review, lost=await load_lost_gains(shared),
     )
 
 
@@ -111,10 +119,13 @@ async def _left_out(db: AsyncSession, exclusions: Collection[dict]) -> frozenset
     return frozenset(title.item_id for title in titles if is_excluded(title.item_name, [*exclusions]))
 
 
-async def _load_past(db: AsyncSession, as_of: datetime, erased_at: datetime | None) -> Past:
+async def _load_past(db: AsyncSession, as_of: datetime, review: Review, erased_at: datetime | None) -> Past:
     awaited_since, zone = await get_setting(db, RECALC_AWAITED_KEY), await get_setting(db, INSTANCE_TIMEZONE_KEY)
+    imported_since = await get_setting(db, HISTORY_IMPORTED_KEY)
     return Past(
-        updated_at=datetime.fromisoformat(awaited_since) if awaited_since else None,
+        # Lifted by the first one, the mark is in the journal for what that one left.
+        updated_at=review.awaited_since or (datetime.fromisoformat(awaited_since) if awaited_since else None),
+        imported_at=datetime.fromisoformat(imported_since) if imported_since else None,
         zone_saved_at=await load_zone_saved_at(db),
         zone=zone,
         zones_left=await load_zones_left(db, zone, as_of),

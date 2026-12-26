@@ -96,6 +96,17 @@ async def locked_profile(db: AsyncSession, user_id: int) -> UserProfile | None:
     )).scalar_one_or_none()
 
 
+def floor_adjustment(user_id: int, *, xp_before: int, xp_after: int, ledger_delta: int, origin: str) -> XpLedger | None:
+    """The row that ``record_floor_adjustment`` writes, ``None`` when the floor stayed out of the way."""
+    adjustment = (xp_after - xp_before) - ledger_delta
+    if not adjustment:
+        return None
+    logger.info("[XP] floor adjustment of %s XP for user=%s, from %s", adjustment, user_id, origin)
+    return XpLedger(
+        user_id=user_id, action=FLOOR_ADJUSTMENT_ACTION, reference=f"{datetime.now(UTC).timestamp()}:{origin}", xp=adjustment,
+    )
+
+
 async def record_floor_adjustment(
     db: AsyncSession, user_id: int, *, xp_before: int, xp_after: int, ledger_delta: int,
     origin: str,
@@ -111,19 +122,11 @@ async def record_floor_adjustment(
     The caller holds the profile, writes it first and commits: this only adds the
     row, in the profile-then-ledger order every XP writer follows.
     """
-    adjustment = (xp_after - xp_before) - ledger_delta
-    if not adjustment:
+    row = floor_adjustment(user_id, xp_before=xp_before, xp_after=xp_after, ledger_delta=ledger_delta, origin=origin)
+    if row is None:
         return 0
-    db.add(XpLedger(
-        user_id=user_id,
-        action=FLOOR_ADJUSTMENT_ACTION,
-        reference=f"{datetime.now(UTC).timestamp()}:{origin}",
-        xp=adjustment,
-    ))
-    logger.info(
-        "[XP] floor adjustment of %s XP for user=%s, from %s", adjustment, user_id, origin,
-    )
-    return adjustment
+    db.add(row)
+    return row.xp
 
 
 async def _refused(db: AsyncSession) -> None:

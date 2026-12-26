@@ -5,8 +5,8 @@ have counted: the steps after it would look later, or earlier, than they were. T
 traces of a loss are read, whichever rule asks. Any of them is enough, and a rule then dates
 nothing from there on.
 
-Most of these traces are XP a watched title brought. A recalculation of the watch XP erases them, but for
-its journal: whatever recalculates more reads the doubts first.
+Most of these traces are XP a watched title brought. A recalculation erases them, but for its journal: whatever
+recalculates more reads the doubts first.
 """
 from collections import defaultdict
 from collections.abc import Collection, Iterable
@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from constants.full_recalc import LAST_TRACES
 from constants.playback import COMPLETION_WINDOW
 from core.datetimes import assume_utc, to_utc
 from models.playback_stats import PlaybackCompletion, PlaybackSession
@@ -41,6 +42,7 @@ from models.user import User
 from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal.achievements_utils import PlayerIdentity
 from services.portal.admin_users_constants import (
+    ACTION_DEBUG_FULL_RECALC_PLAYER,
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
     SOURCE_EMBY,
 )
@@ -178,16 +180,23 @@ def _moment(value: datetime) -> datetime:
 
 
 async def _made_again(db: AsyncSession) -> list[dict]:
-    """The watch XP that its recalculation took back, as its journal has it: the proof of what was lost before."""
+    """The watch XP that a recalculation took back, as its journal has it: the proof of what was lost before. That of
+    everything keeps the rows that are one alone."""
     entries = await db.execute(
         select(AdminAuditLog.target_user_id, AdminAuditLog.payload)
-        .where(AdminAuditLog.action == ACTION_DEBUG_WATCH_XP_RECALC_PLAYER).order_by(AdminAuditLog.id)
+        .where(AdminAuditLog.action.in_((ACTION_DEBUG_WATCH_XP_RECALC_PLAYER, ACTION_DEBUG_FULL_RECALC_PLAYER))).order_by(AdminAuditLog.id)
     )
     rows = (
         {"user_id": user_id, "action": row["action"], "reference": row["reference"], "created_at": datetime.fromisoformat(row["created_at"])}
-        for user_id, payload in entries for row in ((payload or {}).get("undo") or {}).get("deleted", ()) if row["created_at"]
+        for user_id, payload in entries if payload
+        for row in ((payload.get("undo") or {}).get("deleted", ()) or payload.get(LAST_TRACES, ())) if row["created_at"]
     )
     return [{"id": number, **row} for number, row in enumerate(rows, 1)]
+
+
+async def load_lost_gains(shared: Shared) -> frozenset[str]:
+    """What the rows of watch XP name whose play is no longer with whoever it paid."""
+    return frozenset(gain.reference for gain in await shared.once(_gains_alone))
 
 
 def _from_the_journal(rows: Iterable[dict]) -> _Gains:

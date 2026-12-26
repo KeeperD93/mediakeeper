@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
+from constants.full_recalc import RECALCULATION_AWAITED
 from core.any_alphabet import alphabetical
 from core.database import get_db
 from models.portal.profile import UserProfile
@@ -23,6 +24,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
     ROLE_VIEWER,
 )
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.xp import EARNING_ACCOUNT, MAX_LEVEL, MIN_LEVEL
 
 router = APIRouter(prefix="/admin/debug", tags=["portal-admin-debug"])
@@ -185,9 +187,13 @@ async def debug_recheck_all_achievements(
     only for users who played since the bug was fixed). The check is
     idempotent — already-unlocked achievements are skipped via the
     ``unlocked_ids`` guard, and grant_xp dedup blocks XP double-counting.
+
+    Refused while a full recalculation is awaited, that gives all of it its true date.
     """
     from services.portal.achievements import safe_check_all_achievements
 
+    if await is_recalculation_awaited(db):
+        raise HTTPException(status_code=409, detail=RECALCULATION_AWAITED)
     # Plain values, not ORM objects: a failed check rolls the session back,
     # which expires every instance it holds.
     admin_id = admin[0].id

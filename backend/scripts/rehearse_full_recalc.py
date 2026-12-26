@@ -1,20 +1,23 @@
-"""Rehearses the full recalculation of trophies and XP on a made-up installation: how long its plan takes, how
-much memory, and how long the server would have been kept waiting meanwhile.
+"""Rehearses the full recalculation of trophies and XP on a made-up installation, simulated, applied then undone: how
+long each takes, how much memory, how long the server would have been kept waiting meanwhile, how large the copy is
+that it is undone from, and whether everybody then has back what they had.
 
     MK_TEST_POSTGRES_URL=postgresql://user:password@localhost:5432/postgres python -m scripts.rehearse_full_recalc
 
 From ``backend/``. Name a server made for tests: the database named by ``--database`` is dropped, filled,
-then dropped again. ``--members`` and ``--plays`` say how large, ``--in-the-loop`` runs it as the server
+then dropped again. ``--members`` and ``--plays`` say how large. The backup made before applying needs ``pg_dump``, and
+goes to a folder that is deleted at the end: ``--no-backup`` does without. ``--in-the-loop`` only plans, as the server
 must not.
 """
 import argparse
 import asyncio
 import os
 import sys
+import tempfile
 import threading
 import time
-from collections import Counter
 from collections.abc import Awaitable
+from datetime import UTC, datetime
 from pathlib import Path
 
 # As everywhere, a few watch a lot: a quarter of all the plays.
@@ -75,8 +78,18 @@ FILL = (
     """INSERT INTO xp_ledger (user_id, action, reference, xp, created_at)
        SELECT held.user_id, 'achievement_unlocked', 'ach:' || held.achievement_id, trophy.xp_reward, held.unlocked_at
        FROM user_achievements held JOIN achievements trophy ON trophy.id = held.achievement_id""",
-    """INSERT INTO settings (key, value) VALUES ('portal.recalc_awaited_since', now()::text), ('portal.xp_history_start', (now() - interval '900 days')::text)""",
+    # Closed, and on its clock: nothing is applied otherwise.
+    """INSERT INTO settings (key, value) VALUES ('portal.recalc_awaited_since', now()::text), ('portal.xp_history_start', (now() - interval '900 days')::text),
+                                                ('maintenance.enabled', 'true'), ('system.timezone', 'Europe/Paris')""",
 )
+# All that a recalculation writes of the members, and that undoing it gives back.
+WHAT_THEY_HAVE = """
+    SELECT md5(string_agg(line, '|' ORDER BY line)) FROM (
+        SELECT ROW(user_id, achievement_id, progress, unlocked, unlocked_at, notified, window_due)::text AS line FROM user_achievements
+        UNION ALL SELECT ROW(user_id, action, reference, xp, created_at)::text FROM xp_ledger
+        UNION ALL SELECT ROW(user_id, xp, level, selected_title, avatar_effect, selected_badges::text)::text FROM user_profiles
+    ) everything
+"""
 
 
 def _server() -> str:
@@ -139,7 +152,62 @@ async def _timed[T](what: Awaitable[T]) -> tuple[T, float, float, float]:
     return answer, spent, max(lags, default=spent), sum(lag for lag in lags if lag > 0.05) / spent
 
 
-async def _rehearse(name: str, members: int, plays: int, in_the_loop: bool) -> None:
+async def _rehearsed[T](name: str, what: Awaitable[T]) -> T:
+    answer, spent, longest, held = await _timed(what)
+    print(f"{name}: {spent:.1f} s, server held {longest:.2f} s at the longest, {held:.0%} of the time")
+    return answer
+
+
+async def _ask(question: str):
+    from sqlalchemy import text
+
+    from core.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        return await db.scalar(text(question))
+
+
+async def _in_the_loop() -> None:
+    from core.database import AsyncSessionLocal
+    from services.portal.full_recalc import plan_all
+
+    async with AsyncSessionLocal() as db:
+        await _rehearsed("plan", plan_all(db))
+
+
+async def _there_and_back() -> None:
+    from core.database import AsyncSessionLocal
+    from services.portal.full_recalc import (
+        Asked,
+        apply_full_recalc,
+        simulate_full_recalc,
+        undo_full_recalc,
+    )
+
+    as_of, nobody, before = datetime.now(UTC), Asked(None), await _ask(WHAT_THEY_HAVE)
+    async with AsyncSessionLocal() as db:
+        found = await _rehearsed("simulate", simulate_full_recalc(db, as_of=as_of))
+        print(f"found: {({name: count for name, count in found.items() if isinstance(count, int)})}, {len(found['broken'])} broken")
+        applied = await _rehearsed("apply", apply_full_recalc(db, as_of=as_of, plan=found["plan"], asked=nobody))
+        print(f"applied: {applied}")
+        size = await _ask("SELECT pg_total_relation_size('full_recalc_undo')")
+        print(f"copy of what they had: {size / 1e6:.1f} MB")
+        undone = await _rehearsed("undo", undo_full_recalc(db, as_of=as_of, asked=nobody))
+        print(f"undone: {undone}")
+    print(f"everybody has back what they had: {await _ask(WHAT_THEY_HAVE) == before}")
+
+
+def _without_backup() -> None:
+    from services.backup.create import BackupResult
+    from services.portal.full_recalc import _apply
+
+    async def none(*_, **__) -> BackupResult:
+        return BackupResult(Path("none"))
+
+    _apply.create_backup = none
+
+
+async def _rehearse(name: str, members: int, plays: int, in_the_loop: bool, with_backup: bool) -> None:
     import asyncpg
 
     server = await asyncpg.connect(_server())
@@ -150,20 +218,13 @@ async def _rehearse(name: str, members: int, plays: int, in_the_loop: bool) -> N
         await _fill(members, plays)
         print(f"{members} members, {plays} plays, filled in {time.perf_counter() - begun:.0f} s")
 
-        from core.database import AsyncSessionLocal, engine
-        from services.portal.full_recalc import plan_all, plan_apart
+        from core.database import engine, engine_apart
 
-        async def in_loop():
-            async with AsyncSessionLocal() as db:
-                return await plan_all(db)
-
-        plan, spent, longest, held = await _timed(in_loop() if in_the_loop else plan_apart())
+        if not with_backup:
+            _without_backup()
+        await (_in_the_loop() if in_the_loop else _there_and_back())
         await engine.dispose()
-        found = Counter({
-            kind: sum(len(getattr(player, kind)) for player in plan.players) for kind in ("given", "redated", "taken", "kept", "not_reviewed")
-        })
-        print(f"plan: {spent:.0f} s, {spent / members:.2f} s a member, {len(plan.failed)} failed, {dict(found)}")
-        print(f"server held: {longest:.2f} s at the longest, {held:.0%} of the time")
+        await engine_apart.dispose()
     finally:
         await server.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         await server.close()
@@ -175,12 +236,15 @@ def main() -> None:
     parser.add_argument("--plays", type=int, default=200_000)
     parser.add_argument("--database", default="mk_rehearsal")
     parser.add_argument("--in-the-loop", action="store_true")
+    parser.add_argument("--no-backup", action="store_true")
     asked = parser.parse_args()
     # Before the application is read: it opens the database of its environment.
     os.environ["DATABASE_URL"] = f"{_server().rsplit('/', 1)[0]}/{asked.database}"
     os.environ.setdefault("JWT_SECRET_KEY", "a-rehearsal-signs-nothing-0123456789abcdef")
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    asyncio.run(_rehearse(asked.database, asked.members, asked.plays, asked.in_the_loop))
+    with tempfile.TemporaryDirectory(prefix="mk-rehearsal-", ignore_cleanup_errors=True) as folder:
+        os.environ["BACKUP_PATH"] = folder
+        asyncio.run(_rehearse(asked.database, asked.members, asked.plays, asked.in_the_loop, not asked.no_backup))
 
 
 if __name__ == "__main__":

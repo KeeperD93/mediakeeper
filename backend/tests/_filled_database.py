@@ -159,6 +159,13 @@ ROWS: dict[str, list[dict]] = {
     "finished_series": [
         {"user_id": 105, "series_key": "tmdb:14", "season_number": 0, "series_name": "テスト", "plays": ["session-103"], "kept_at": ago(2)},
     ],
+    "full_recalc_undo": [
+        {
+            "user_id": 105, "as_of": ago(2), "written_at": ago(2), "decorations": {"selected_title": ["portal.achievements.curator", None]},
+            "xp_removed": [[7, "watch_movie", "item-13:2026-03-10", 10, "2026-03-10T21:00:00+00:00"]], "xp_added": [],
+            "trophies": {"movie_buff_1": [None, {"unlocked": True, "unlocked_at": None, "progress": 10}]},
+        },
+    ],
     "series_outlines": [
         {"tmdb_id": 14, "seasons": {"1": [1, 2]}, "asked_at": ago(2)}, {"tmdb_id": 15, "seasons": None, "asked_at": ago(2)},
     ],
@@ -315,6 +322,7 @@ KEPT = {
     "user_profiles": ["user_id", "bio", "emby_user_id", "role", "deleted_at"],
     "user_achievements": ["user_id", "achievement_id", "progress", "unlocked"],
     "finished_series": ["user_id", "series_key", "season_number", "series_name", "plays"],
+    "full_recalc_undo": ["as_of", "xp_removed", "trophies"],
     "xp_ledger": ["user_id", "action", "reference", "xp"],
     "playback_sessions": ["user_id", "item_name", "started_at", "watched_seconds"],
     "playback_completions": ["user_id", "item_id", "completed_at", "watched_seconds"],

@@ -103,7 +103,8 @@ export const SIDEBAR_SUB_TABS = {
     { id: 'news', labelKey: 'portal.admin.tabs.news', icon: markRaw(Newspaper) },
     { id: 'featured', labelKey: 'portal.admin.tabs.featured', icon: markRaw(Star) },
     { id: 'xpEvents', labelKey: 'portal.admin.tabs.xpEvents', icon: markRaw(Sparkles) },
-    { id: 'debug', labelKey: 'portal.admin.tabs.debug', icon: markRaw(Bug) },
+    // Marked while a full recalculation is awaited: it is launched from there.
+    { id: 'debug', labelKey: 'portal.admin.tabs.debug', icon: markRaw(Bug), hasRecalc: true },
   ],
 }
 

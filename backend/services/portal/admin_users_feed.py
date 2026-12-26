@@ -39,7 +39,7 @@ async def list_user_trophies(db: AsyncSession, user_id: int) -> dict[str, Any]:
         select(UserAchievement, Achievement)
         .join(Achievement, Achievement.id == UserAchievement.achievement_id)
         .where(UserAchievement.user_id == user_id)
-        .order_by(desc(UserAchievement.unlocked), desc(UserAchievement.unlocked_at))
+        .order_by(desc(UserAchievement.unlocked), desc(UserAchievement.unlocked_at).nulls_last())
     )).all()
 
     thresholds = master_thresholds(await load_required_trophies(db, user_id))

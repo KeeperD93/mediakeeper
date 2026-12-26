@@ -39,6 +39,7 @@ from ._judge import (
     InQuestion,
     NotTold,
     Outcome,
+    Past,
     Trophy,
     below_what_stays,
     judge,
@@ -61,6 +62,8 @@ class Plan:
     # Those whose plan broke: nothing is to be written for them.
     failed: tuple[int, ...]
     fingerprint: str
+    # Of what was asked to be left, what would have gone: ``(user_id, trophy)``.
+    spared: tuple[tuple[int, str], ...] = ()
 
 
 async def plan_all(
@@ -68,21 +71,35 @@ async def plan_all(
     progress: Callable[[int, int], None] = lambda done, total: None,
 ) -> Plan:
     """The plan of every account linked to the media server, switched off included, deleted aside, on one state of the
-    database. ``keep``: the trophies an admin means to leave, ``(user_id, trophy)``. ``progress`` is told how
-    many players are done, out of how many. One whose plan breaks stops nobody; a database that is lost does."""
+    database. ``keep``: the trophies an admin means to leave, ``(user_id, trophy)``, that the fingerprint knows nothing
+    of. ``progress`` is told how many players are done, out of how many. One whose plan breaks stops nobody; a
+    database that is lost does."""
     async with one_state(db):
-        ctx = await build_context(db, as_of or datetime.now(UTC), keep)
-        players, failed = [], []
-        for done, user_id in enumerate(sorted(ctx.watched_by.scope), 1):
-            try:
-                async with db.begin_nested():
-                    players.append(await plan_player(db, ctx, user_id))
-            except Exception:
-                logger.exception("[FULL_RECALC] planning failed for player %s", user_id)
-                await db.execute(select(1))  # raises when the database is gone: nobody else can be read, and that is no plan
-                failed.append(user_id)
-            progress(done, len(ctx.watched_by.scope))
-        return Plan(ctx.as_of, tuple(players), tuple(failed), fingerprint(ctx, players))
+        ctx = await build_context(db, as_of or datetime.now(UTC))
+        plans, everybody = {}, sorted(ctx.watched_by.scope)
+        for done, user_id in enumerate(everybody, 1):
+            plans[user_id] = await _plan_or_none(db, ctx, user_id)
+            progress(done, len(everybody))
+        seen = fingerprint(ctx, [plan for plan in plans.values() if plan])
+        spared = {(plan.user_id, one.achievement_id) for plan in plans.values() if plan for one in plan.taken}.intersection(keep)
+        # What one keeps changes nothing for the others: they are not planned again.
+        with_gifts = replace(ctx, gifts=ctx.gifts | spared)
+        for user_id in {user_id for user_id, _ in spared}:
+            plans[user_id] = await _plan_or_none(db, with_gifts, user_id)
+        return Plan(
+            ctx.as_of, tuple(plan for plan in plans.values() if plan), tuple(user_id for user_id, plan in plans.items() if plan is None),
+            seen, tuple(sorted(spared)),
+        )
+
+
+async def _plan_or_none(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPlan | None:
+    try:
+        async with db.begin_nested():
+            return await plan_player(db, ctx, user_id)
+    except Exception:
+        logger.exception("[FULL_RECALC] planning failed for player %s", user_id)
+        await db.execute(select(1))  # raises when the database is gone: nobody else can be read, and that is no plan
+        return None
 
 
 async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPlan:
@@ -113,14 +130,16 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
     )
     shown = {row.achievement_id: row.progress for row in trophies if not row.unlocked}
     lately = holder if len(holder.player.plays) == len(stood.plays) else replace(holder, player=stood, _answers={})
-    judged = await _judge_the_direct(db, ctx, holder, lately, loaded, shown)
+    past = ctx.past_of(user_id)
+    judged = await _judge_the_direct(db, ctx, past, holder, lately, loaded, shown)
+    watch = next((player for player in ctx.watch_xp.players if player.user_id == user_id), None)
     plan = PlayerPlan(
         user_id=user_id, xp=profile.xp or 0, level=profile.level or MIN_LEVEL,
         not_reviewed=tuple(judged.not_reviewed), lower=judged.lower, series_to_find=_series_to_find(holder.player),
-        watch=next((player for player in ctx.watch_xp.players if player.user_id == user_id), None),
+        watch=watch, last_traces=tuple(row for row in watch.deleted if row.reference in ctx.lost) if watch else (),
     )
     plan = replace(plan, **_sorted_out(judged.outcomes))
-    last = standing(ctx.standing, holder, ctx.past, _before(ctx, holder, plan, ledger), ctx.as_of)
+    last = standing(ctx.standing, holder, past, _before(ctx, holder, plan, ledger), ctx.as_of)
     plan = replace(plan, **_sorted_out([*judged.outcomes, *last]))
     left = held.keys() - {one.achievement_id for one in plan.taken} | {one.achievement_id for one in plan.given}
     return replace(plan, decorations=stale_decoration_updates(profile, set(left)))
@@ -153,17 +172,17 @@ class _Judged:
 
 
 async def _judge_the_direct(
-    db: AsyncSession, ctx: Context, holder: Holder, lately: Holder, loaded: Player, shown: dict[str, int],
+    db: AsyncSession, ctx: Context, past: Past, holder: Holder, lately: Holder, loaded: Player, shown: dict[str, int],
 ) -> _Judged:
     """``lately``: the same player with what may still play, that the checks have counted already when it does not."""
     found = _Judged([], [], {})
     in_question: list[InQuestion] = []
     for trophy in ctx.direct:
         try:
-            outcome = judge(trophy, holder, ctx.past)
+            outcome = judge(trophy, holder, past)
         except NotTold:
             if trophy.id in holder.held:
-                reason = left_alone(trophy, holder, ctx.past)
+                reason = left_alone(trophy, holder, past)
                 found.outcomes.append(Kept(trophy.id, reason)) if reason else found.not_reviewed.append(trophy.id)
             continue
         if isinstance(outcome, InQuestion):

@@ -2,13 +2,13 @@
 import json
 import logging
 from collections import Counter, defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import NAMED_SERIES_ASKED_KEY, RECALC_AWAITED_KEY
+from constants.full_recalc import NAMED_SERIES_ASKED_KEY
 from constants.playback import TICKS_PER_SECOND
 from core.database import insert_into
 from core.i18n import normalize_locale
@@ -19,6 +19,8 @@ from models.portal.removed_title import RemovedTitle
 from models.settings import Setting
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 from services.portal.named_ids import is_named
+from services.portal.recalc_awaited import is_recalculation_awaited
+from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     EPISODE,
     are_known,
@@ -58,7 +60,8 @@ async def name_gone_series(db: AsyncSession) -> None:
     """Looks for all of them, whatever time it takes, once a full recalculation is awaited. Begun, it goes on to its end
     even if the recalculation comes first.
 
-    Each is written as it is found: a pass cut short only loses the one it was at."""
+    Each is written as it is found: a pass cut short only loses the one it was at. A recalculation that runs reads the
+    plays: what is found then waits for the next pass."""
     if not await _is_begun(db) or not await _get_tmdb_key(db) or not (names := await _names_to_find(db)):
         return
     every_known, languages = await _known_series(db), await _languages(db)
@@ -82,11 +85,24 @@ async def name_gone_series(db: AsyncSession) -> None:
             continue
         silences = 0
         _unanswered.discard(key)
-        for one in series:
-            await link_plays(db, _kept(group.name, one, known.values()), one.plays, lengths_of(group, one))
-        await _note(db, key, without_series - len(set[int]().union(*(one.plays for one in series))))
+        if not await _write(db, key, group, series, known.values(), without_series):
+            logger.info("[NAMED_SERIES] stopped: everything is being recalculated")
+            break
         looked_for, found = looked_for + 1, found + bool(series)
     logger.info("[NAMED_SERIES] series gone, looked for by name: %s found out of %s, %s left", found, looked_for, len(names) - looked_for)
+
+
+async def _write(
+    db: AsyncSession, key: str, group: Group, series: Iterable[Found], known: Collection[NamedSeries], without_series: int,
+) -> bool:
+    """``False`` when everything is being recalculated: nothing is written then."""
+    async with outside_recalculation(db) as is_free:
+        if not is_free:
+            return False
+        for one in series:
+            await link_plays(db, _kept(group.name, one, known), one.plays, lengths_of(group, one))
+        await _note(db, key, without_series - len(set[int]().union(*(one.plays for one in series))))
+    return True
 
 
 async def count_series_to_find(db: AsyncSession) -> int | None:
@@ -98,7 +114,7 @@ async def count_series_to_find(db: AsyncSession) -> int | None:
 async def _is_begun(db: AsyncSession) -> bool:
     if await get_setting(db, NAMED_SERIES_ASKED_KEY):
         return True
-    if not await get_setting(db, RECALC_AWAITED_KEY):
+    if not await is_recalculation_awaited(db):
         return False
     # Even before there is anything to look for: the libraries take two readings to be known, a week when one is new.
     await db.execute(insert_into(db, Setting).values(key=NAMED_SERIES_ASKED_KEY, value="{}").on_conflict_do_nothing())

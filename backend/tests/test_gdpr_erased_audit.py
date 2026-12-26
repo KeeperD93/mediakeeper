@@ -51,6 +51,9 @@ NOTHING_PERSONAL = {
     constants.ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
     constants.ACTION_DEBUG_ZONE_CORRECTION,
     constants.ACTION_DEBUG_WATCH_XP_RECALC,
+    constants.ACTION_DEBUG_FULL_RECALC,
+    constants.ACTION_DEBUG_FULL_RECALC_UNDONE,
+    constants.ACTION_DEBUG_FULL_RECALC_UNDONE_PLAYER,
     constants.ACTION_SYSTEM_TIMEZONE_CHANGED,
     constants.ACTION_SYSTEM_COUNTRY_CHANGED,
     constants.ACTION_SYSTEM_STREAK_PAUSE_ADDED,
@@ -97,6 +100,10 @@ def _rows_about(name: str, guid: str) -> list[tuple[str, dict | None]]:
             "xp": [100, 50], "level": [3, 2], "decorations": ["title_id"], "undo": UNDO,
         }),
         (ACTION_DEBUG_WATCH_XP_RECALC_PLAYER, {"xp": [50, 80], "level": [2, 2], "undo": WATCH_UNDO}),
+        (constants.ACTION_DEBUG_FULL_RECALC_PLAYER, {
+            "as_of": "2026-03-08T12:00:00+00:00", "xp": [50, 80], "not_reviewed": ["night_owl"],
+            "last_traces": [{"action": "watch_movie", "reference": "MOVIE-9:2026-03-07", "created_at": "2026-03-07T21:00:00+00:00"}],
+        }),
         (ACTION_DEBUG_ACHIEVEMENT_UNLOCKED, {"achievement_id": "night_owl"}),
     ]
 
@@ -138,6 +145,7 @@ async def test_the_trail_keeps_each_action_but_no_longer_who_they_were(db_sessio
             "xp": [100, 50], "level": [3, 2], "decorations": ["title_id"],
         }),
         (ACTION_DEBUG_WATCH_XP_RECALC_PLAYER, {"xp": [50, 80], "level": [2, 2]}),
+        (constants.ACTION_DEBUG_FULL_RECALC_PLAYER, {"as_of": "2026-03-08T12:00:00+00:00", "xp": [50, 80], "not_reviewed": ["night_owl"]}),
         (ACTION_DEBUG_ACHIEVEMENT_UNLOCKED, {"achievement_id": "night_owl"}),
     ]
 

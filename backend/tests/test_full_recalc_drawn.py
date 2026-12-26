@@ -16,8 +16,8 @@ from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs_constants import NEEDS_SOME_OF
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.full_recalc import plan_all
-from services.settings import set_setting
+from services.portal.full_recalc import Asked, _undo, plan_all
+from services.settings import get_setting, set_setting
 from tests._full_recalc_helpers import drawn_trophies, updated, write
 from tests.test_trophy_players_together import _a_world
 
@@ -37,9 +37,16 @@ async def _a_past(db, seed: int) -> list[int]:
     return players
 
 
+async def _named(db) -> dict[str, list]:
+    tables = {
+        "user_achievements": "*", "xp_ledger": "*", "admin_audit_log": "*", "settings": "key, value", "mk_notifications": "*", "finished_series": "*",
+        "user_profiles": "user_id, xp, level, CAST(selected_badges AS TEXT), selected_title, avatar_effect",
+    }
+    return {table: (await db.execute(text(f"SELECT {columns} FROM {table} ORDER BY 1"))).all() for table, columns in tables.items()}  # noqa: S608 -- the names above
+
+
 async def _everything(db) -> list:
-    tables = ("user_achievements", "xp_ledger", "user_profiles", "admin_audit_log", "settings", "mk_notifications", "finished_series")
-    return [(await db.execute(text(f"SELECT * FROM {table} ORDER BY 1"))).all() for table in tables]  # noqa: S608 -- the names above
+    return list((await _named(db)).values())
 
 
 async def _beside_the_ledger(db) -> dict[int, int]:
@@ -66,8 +73,10 @@ async def test_a_plan_writes_nothing_and_once_written_leaves_nothing_to_do(db_se
     await write(db_session, plan)
 
     assert await _beside_the_ledger(db_session) == beside
-    # Applying lifts the mark with it: what kept a trophy, the former ranking or a gain, went as well.
-    await set_setting(db_session, RECALC_AWAITED_KEY, "")
+    levels = {user_id: (xp, level) for user_id, xp, level in await db_session.execute(select(UserProfile.user_id, UserProfile.xp, UserProfile.level))}
+    assert {one.user_id: (one.xp_after, one.level_after) for one in plan.players}.items() <= levels.items()
+    # The mark went with it: what kept a trophy, the former ranking or a gain, went as well.
+    assert await get_setting(db_session, RECALC_AWAITED_KEY) == ""
     assert [one for one in (await plan_all(db_session)).players if not one.is_empty] == []
 
     # The check that follows has nothing to give, and nothing to tell.
@@ -77,3 +86,18 @@ async def test_a_plan_writes_nothing_and_once_written_leaves_nothing_to_do(db_se
         assert await check_all_achievements(db_session, user_id) == []
     assert await db_session.scalar(held) == count
     assert await db_session.scalar(select(func.count()).select_from(MKNotification)) == told
+
+
+@pytest.mark.parametrize("seed", range(1, 9))
+async def test_once_undone_everybody_has_back_what_they_had(db_session, seed):
+    await _a_past(db_session, seed)
+    before, as_of = [rows for name, rows in (await _named(db_session)).items() if name != "admin_audit_log"], datetime.now(UTC)
+    plan = await plan_all(db_session, as_of)
+    assert (await write(db_session, plan))["taken"]
+
+    undone = await _undo.undo_all(db_session, as_of, Asked(None), lambda step, done, total: None)
+    await db_session.commit()
+
+    assert (undone["left"], undone["xp_left"], undone["is_awaited"]) == (0, 0, True)
+    assert [rows for name, rows in (await _named(db_session)).items() if name != "admin_audit_log"] == before
+    assert await plan_all(db_session, as_of) == plan

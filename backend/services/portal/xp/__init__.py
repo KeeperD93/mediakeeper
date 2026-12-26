@@ -14,6 +14,7 @@ from ._grants import LINKED_ACCOUNT as LINKED_ACCOUNT
 from ._grants import XP_TABLE as XP_TABLE
 from ._grants import account_earns as account_earns
 from ._grants import achievement_xp_reference as achievement_xp_reference
+from ._grants import floor_adjustment as floor_adjustment
 from ._grants import grant_daily_login_xp as grant_daily_login_xp
 from ._grants import grant_poll_xp as grant_poll_xp
 from ._grants import grant_xp as grant_xp

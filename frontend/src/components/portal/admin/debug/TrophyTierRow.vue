@@ -62,7 +62,7 @@ import MkButton from '@/components/common/MkButton.vue'
 import TrophyHolders from '@/components/portal/admin/debug/TrophyHolders.vue'
 import TrophyRarity from '@/components/portal/admin/debug/TrophyRarity.vue'
 import TrophyStanding from '@/components/portal/admin/debug/TrophyStanding.vue'
-import { shownValues } from '@/composables/portal/useTrophyCatalogue'
+import { howToText } from '@/composables/portal/useTrophyCatalogue'
 import { TROPHY_CATEGORY } from '@/constants/achievements'
 import { localizedNumber, signedNumber } from '@/utils/localizedNumber'
 
@@ -80,16 +80,7 @@ const panelId = useId()
 const isOpen = ref(false)
 const isMastery = computed(() => props.trophy.category === TROPHY_CATEGORY.MASTERY)
 
-const howTo = computed(() => {
-  // What a Master asks for depends on who asks.
-  const threshold = props.standing?.threshold ?? props.trophy.threshold
-  const { rule, values } = props.trophy.how_to
-  return t(
-    `portal.admin.debug.howTo.${rule}`,
-    { ...shownValues(values), threshold: localizedNumber(threshold) },
-    threshold,
-  )
-})
+const howTo = computed(() => howToText(t, props.trophy, props.standing?.threshold))
 
 // The button leaves as it is pressed: the text it was hiding takes the focus.
 const textRef = ref(null)
