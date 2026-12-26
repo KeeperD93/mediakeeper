@@ -11,8 +11,9 @@ Why this matters:
   unique image instead of once per page load).
 - Keeps the portal responsive when TMDB rate-limits or has a slow
   CDN edge.
-- The user explicitly opted out of a size cap — purge is manual via
-  a scheduler task (and a clear button in the admin UI later).
+- The folder stops growing at ``MAX_CACHE_BYTES``: an image is then passed
+  on without being kept, until the cache is emptied, by hand or by a
+  scheduled task.
 
 Flag freshness:
 - ``_enabled`` is a module-level snapshot, refreshed at startup and
@@ -28,6 +29,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import secrets
 import threading
 import time
 import urllib.parse
@@ -38,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.portal_paths import IMAGE_PROXY_PATH
 from core.http_client import get_external_client
+from core.log_text import failure, one_line
 from core.url_safety import ALLOWED_IMAGE_HOST, UnsafeOutboundURL, is_allowed_image_url
 from services.settings import get_setting
 
@@ -66,6 +69,15 @@ _ENABLED_TTL_SECONDS = 30.0
 
 _enabled = False
 _enabled_last_refresh = 0.0
+
+# Past this, an image is passed on without being kept, until the cache is emptied: about
+# thirty thousand posters.
+MAX_CACHE_BYTES = 2 * 1024 ** 3
+_SIZE_TTL_SECONDS = 60.0
+# When the folder was last measured, and what it holds since: what is written adds to it.
+_measured: tuple[float, int] = (float("-inf"), 0)
+# One reading of the folder at a time: the posters of one page would each start theirs.
+_measuring = threading.Lock()
 
 _stats: dict[str, int] = {"hits": 0, "misses": 0}
 # clear_cache() and get_cache_stats() run on a worker thread
@@ -172,17 +184,12 @@ def _path_for(url: str) -> Path:
     return Path(candidate_norm)
 
 
-def _ensure_cache_dir() -> None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-
-
 async def fetch_or_serve(original_url: str) -> tuple[bytes, str]:
     """Return ``(bytes, content_type)`` for the requested URL.
 
     Hits the disk first; on miss, downloads from upstream and saves
-    a copy. Errors fall back to a one-shot fetch without persistence
-    so the user never sees a broken image just because the disk
-    write failed.
+    a copy while there is room. A folder that cannot be read or written
+    costs a download, never the image.
 
     Defence in depth: the public endpoint (:mod:`api.image_proxy`)
     already validates the URL via :func:`is_allowed_image_url`. Here
@@ -197,34 +204,29 @@ async def fetch_or_serve(original_url: str) -> tuple[bytes, str]:
     host = (parsed.hostname or "").lower().rstrip(".")
     if parsed.scheme != "https" or host != ALLOWED_IMAGE_HOST:
         raise UnsafeOutboundURL("image_url_rejected")
-    # Rebuild the upstream URL from the literal host. The path / query
-    # remain user-influenced but cannot redirect the request to any
-    # host other than TMDB.
+    # Rebuild the upstream URL from the literal host. The path remains
+    # user-influenced but cannot redirect the request to any host other
+    # than TMDB, which serves the same image whatever follows a "?".
     upstream = f"https://{ALLOWED_IMAGE_HOST}{parsed.path}"
-    if parsed.query:
-        upstream = f"{upstream}?{parsed.query}"
 
-    await asyncio.to_thread(_ensure_cache_dir)
     path = _path_for(upstream)
-    if path.exists():
-        with _stats_lock:
-            _stats["hits"] += 1
-        cached = await asyncio.to_thread(path.read_bytes)
+    is_kept = is_enabled()
+    cached = await asyncio.to_thread(_read_kept, path) if is_kept else None
+    with _stats_lock:
+        _stats["misses" if cached is None else "hits"] += 1
+    if cached is not None:
         return cached, _guess_content_type(path)
 
-    with _stats_lock:
-        _stats["misses"] += 1
     try:
         client = get_external_client()
         resp = await client.get(upstream, timeout=10.0)
         if resp.status_code != 200:
-            logger.warning(
-                "image_cache: upstream HTTP %s for %s", resp.status_code, upstream
-            )
+            logger.warning("image_cache: upstream HTTP %s for %s", resp.status_code, one_line(upstream))
             return resp.content, resp.headers.get("content-type", "image/jpeg")
         content = resp.content
         try:
-            await asyncio.to_thread(path.write_bytes, content)
+            if is_kept:
+                await asyncio.to_thread(_keep, path, content)
         except OSError as e:
             # Disk full / permissions / read-only mount — return the
             # bytes anyway so the user sees the image; the next request
@@ -232,8 +234,48 @@ async def fetch_or_serve(original_url: str) -> tuple[bytes, str]:
             logger.warning("image_cache: write failed for %s: %s", path, e)
         return content, resp.headers.get("content-type", "image/jpeg")
     except httpx.HTTPError as e:
-        logger.warning("image_cache: upstream fetch failed for %s: %s", upstream, e)
+        logger.warning("image_cache: upstream fetch failed for %s: %s", one_line(upstream), failure(e))
         raise
+
+
+def _read_kept(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        logger.warning("image_cache: read failed for %s: %s", path, e)
+        return None
+
+
+def _keep(path: Path, content: bytes) -> None:
+    global _measured
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    if _is_full():
+        return
+    # Put in place whole: read halfway through, it would stay cut in a browser for seven days.
+    part = path.with_name(f"{path.name}.{secrets.token_hex(4)}.part")
+    try:
+        part.write_bytes(content)
+        part.replace(path)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
+    with _stats_lock:
+        _measured = _measured[0], _measured[1] + len(content)
+
+
+def _is_full() -> bool:
+    global _measured
+    now = time.monotonic()
+    if now - _measured[0] > _SIZE_TTL_SECONDS and _measuring.acquire(blocking=False):
+        try:
+            held = get_cache_stats()["value_bytes"]
+            with _stats_lock:
+                _measured = now, held
+        finally:
+            _measuring.release()
+    return _measured[1] >= MAX_CACHE_BYTES
 
 
 def _guess_content_type(path: Path) -> str:
@@ -276,16 +318,20 @@ def clear_cache() -> int:
     are logged but never raised — partial purge is better than no
     purge when the disk is in trouble.
     """
+    global _measured
     removed = 0
-    if CACHE_DIR.exists():
-        for entry in CACHE_DIR.iterdir():
-            if entry.is_file():
-                try:
-                    entry.unlink()
-                    removed += 1
-                except OSError as e:
-                    logger.warning("image_cache: unlink failed for %s: %s", entry, e)
-    with _stats_lock:
-        _stats["hits"] = 0
-        _stats["misses"] = 0
+    # A reading started before the purge would say that the folder is still full.
+    with _measuring:
+        if CACHE_DIR.exists():
+            for entry in CACHE_DIR.iterdir():
+                if entry.is_file():
+                    try:
+                        entry.unlink()
+                        removed += 1
+                    except OSError as e:
+                        logger.warning("image_cache: unlink failed for %s: %s", entry, e)
+        with _stats_lock:
+            _stats["hits"] = 0
+            _stats["misses"] = 0
+            _measured = (float("-inf"), 0)
     return removed

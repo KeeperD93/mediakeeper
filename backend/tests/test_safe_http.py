@@ -1,6 +1,7 @@
 """Unit tests for core.safe_http — DNS-pinned outbound transport."""
 from __future__ import annotations
 
+import httpcore
 import pytest
 
 from core.safe_http import SafeOutboundBackend, _SNIPreservingStream
@@ -135,22 +136,30 @@ async def test_backend_rejects_hostname_resolving_to_private(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_backend_rejects_when_any_record_is_private(monkeypatch):
-    """A single private answer in the DNS reply poisons the whole set."""
+@pytest.mark.parametrize("answers", [
+    ["8.8.8.8", "169.254.1.1"], ["127.0.0.1", "8.8.8.8"], ["8.8.8.8", "1.1.1.1", "::ffff:127.0.0.1"],
+    ["2606:4700:4700::1111", "fd00::1"], ["8.8.8.8", "100.64.0.1"],
+])
+@pytest.mark.parametrize("public_ones_fail", [False, True])
+async def test_backend_rejects_when_any_record_is_private(monkeypatch, answers, public_ones_fail):
+    """A single private answer in the DNS reply poisons the whole set: nothing is tried,
+    neither the public ones nor, once they fail, that one."""
 
     async def _resolve(_host):
-        return ["8.8.8.8", "10.0.0.5"]
+        return answers
 
     monkeypatch.setattr("core.safe_http.resolve_host", _resolve)
-    base = _FakeBackend()
+    base = _FakeBackend(fail=public_ones_fail)
     backend = SafeOutboundBackend(base=base)
     with pytest.raises(UnsafeOutboundURL) as exc:
         await backend.connect_tcp("partially.evil.example", 443)
     assert exc.value.reason == "dns_resolves_private"
+    assert base.connect_tcp_calls == []
 
 
 @pytest.mark.asyncio
-async def test_backend_falls_back_to_next_ip_on_connect_failure(monkeypatch):
+@pytest.mark.parametrize("failure", [OSError, httpcore.ConnectError, httpcore.ConnectTimeout])
+async def test_backend_falls_back_to_next_ip_on_connect_failure(monkeypatch, failure):
     async def _resolve(_host):
         return ["8.8.8.8", "1.1.1.1"]
 
@@ -163,7 +172,7 @@ async def test_backend_falls_back_to_next_ip_on_connect_failure(monkeypatch):
         async def connect_tcp(self, host, port, **kwargs):
             attempts.append(host)
             if host == "8.8.8.8":
-                raise OSError("first_ip_down")
+                raise failure("first_ip_down")
             return backup_stream
 
         async def connect_unix_socket(self, *a, **k):

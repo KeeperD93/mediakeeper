@@ -67,6 +67,7 @@
     "networkError": "Network error",
     "unknownError": "Unknown error",
     "apiError": {
+      "http_413": "File too large.",
       "not_configured": "Service not configured",
       "invalid_webhook": "Invalid Discord webhook link",
       "send_failed": "Could not reach the Discord webhook.",
@@ -1662,7 +1663,7 @@
       "saved": "Settings saved",
       "imageCache": {
         "label": "Image cache",
-        "desc": "Downloads and stores TMDB posters on the local disk. Subsequent requests are served without contacting TMDB."
+        "desc": "Keeps TMDB posters on the local disk, 2 GB at most. A poster kept there is served without contacting TMDB."
       },
       "dnsCache": {
         "label": "DNS cache",
