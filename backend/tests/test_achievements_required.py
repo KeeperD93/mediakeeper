@@ -29,7 +29,7 @@ from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, porta
 NOW = datetime(2026, 6, 15, 12, tzinfo=UTC)
 EVERYTHING = {definition["id"] for definition in ACHIEVEMENT_DEFS}
 # Written out: a list read from the code would agree with whatever it says.
-NEVER = {"secret_total", "longtime_member_4"}
+NEVER = {"secret_total", "longtime_member_4", "voter_1", "voter_2", "voter_3"}
 WITH_OTHERS = {
     "competitor_1", "competitor_2", "competitor_3", "competitor_4", "competitor_5", "competitor_6",
     "organizer_1", "organizer_2", "organizer_3", "organizer_4",
@@ -108,6 +108,7 @@ async def test_who_plays_alone_needs_nobody_for_the_last_trophies(db_session, mi
 @pytest.mark.parametrize(("missing", "master", "given"), [
     ("longtime_member_4", "meta_master_dedication", True),
     ("secret_total", "meta_master_profile", True),
+    ("voter_1", "meta_master_community", True),
     ("secret_lonely", "meta_master_dedication", False),
     ("secret_king", "meta_master_ranking", False),
     ("organizer_4", "meta_master_community", False),

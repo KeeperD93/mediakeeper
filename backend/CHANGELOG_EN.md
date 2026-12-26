@@ -16,10 +16,13 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — everyone signs in once more after this update.
 - Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
 - Portal — country to pick in its settings, unless its language is French (France by default).
+- Privacy — your text says nothing of the polls: add the members' answers to it.
 
 ### Added
 - News — pin a news item, flagged in the list.
 - News — give a news item an image by pasting its address, with a preview.
+- News — polls: answers to choose or to write, anonymous or not, audience, duration, results, history.
+- Scheduler — "XP of the polls" task: pays at the end the XP of the polls that hide the names.
 - Statistics — the history of a title recreated after a rename is relinked, on its own or on demand.
 - Debug tools — watch XP recalculation, with a preview and a backup.
 - Debug tools — trophy catalogue: how to earn each, who has it, a member's progress.

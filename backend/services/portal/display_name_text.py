@@ -263,6 +263,11 @@ def _counts_its_marks(base: str) -> bool:
     )
 
 
+def shows_something(text: str) -> bool:
+    """At least one character to see, punctuation included."""
+    return any(_visible(ch) and not ch.isspace() for ch in text)
+
+
 def visible_length(name: str) -> int:
     """Characters a reader counts: letters, digits and symbols, plus one vowel sign
     per letter of a script that writes vowels as signs (Indic, Thai…). Spaces,

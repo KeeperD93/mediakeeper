@@ -9,7 +9,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from constants.full_recalc import KeptBecause, TakenBecause
-from services.portal.trophy_rules import RULES, Need, Player, Progress
+from services.portal.trophy_rules import (
+    POLLS_ANSWERED,
+    RULES,
+    Need,
+    Player,
+    Progress,
+)
 
 from ._careful import Careful
 from ._outcome import Given, Kept, Redated, Taken
@@ -133,7 +139,9 @@ def redated(trophy: Trophy, holder: Holder, past: Past, at: datetime | None) -> 
     """The check that followed the update dated from that day what the past had earned, with the bonus of
     the moment. A day nothing says is not replaced: it may be the true one."""
     won_at = holder.held[trophy.id]
-    if won_at is None or trophy.id in holder.gifts or past.updated_at is None:
+    # The polls came with the update, so the past earned nothing by them: what one pays only names its day,
+    # and on that of the update it seems to come before.
+    if won_at is None or trophy.id in holder.gifts or past.updated_at is None or trophy.rule == POLLS_ANSWERED:
         return None
     if not past.was_an_estimate(trophy, won_at) and (at is None or at >= past.updated_at or won_at < past.updated_at):
         return None

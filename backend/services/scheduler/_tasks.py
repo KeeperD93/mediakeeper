@@ -20,6 +20,7 @@ from ._handlers import (
     _handler_log_cleanup,
     _handler_notification_summary,
     _handler_notifications,
+    _handler_poll_xp,
     _handler_portal_announcements,
     _handler_progress_notifications,
     _handler_quota_recompute,
@@ -251,6 +252,17 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "acts_outside": True,
         "handler":     _handler_portal_announcements,
         "description": "scheduler.portal_announcements",
+    },
+    "poll_xp": {
+        "label":       "XP of the polls",
+        "label_key":   "scheduler.tasks.poll_xp",
+        "default_sec": 300,     # 5 min: the members were promised their XP at the end.
+        "default_on":  True,
+        # Apart from the announcements, which tell the members something: a test instance
+        # holds those, and whoever turns them off still owes what a poll promised.
+        "acts_outside": False,
+        "handler":     _handler_poll_xp,
+        "description": "scheduler.poll_xp",
     },
     "clear_image_cache": {
         "label":       "Clear image cache",

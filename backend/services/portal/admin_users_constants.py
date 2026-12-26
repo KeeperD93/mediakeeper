@@ -110,6 +110,11 @@ ACTION_USER_FORCE_LOGOUT = "user.force_logout"
 ACTION_USER_DELETION_REQUEST_CANCELLED = "user.deletion_request_cancelled"
 ACTION_ADULT_MARK_CONFIRMED = "adult_mark.confirmed"
 ACTION_ADULT_MARK_REJECTED = "adult_mark.rejected"
+ACTION_POLL_CREATED = "poll.created"
+ACTION_POLL_CORRECTED = "poll.corrected"
+ACTION_POLL_CLOSED = "poll.closed"
+ACTION_POLL_DELETED = "poll.deleted"
+ACTION_POLL_ANSWER_REMOVED = "poll.answer_removed"
 
 # Bulk action ids used by the list view.
 BULK_ACTIVATE = "activate"

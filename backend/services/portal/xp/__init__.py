@@ -15,6 +15,7 @@ from ._grants import XP_TABLE as XP_TABLE
 from ._grants import account_earns as account_earns
 from ._grants import achievement_xp_reference as achievement_xp_reference
 from ._grants import grant_daily_login_xp as grant_daily_login_xp
+from ._grants import grant_poll_xp as grant_poll_xp
 from ._grants import grant_xp as grant_xp
 from ._grants import locked_profile as locked_profile
 from ._grants import record_floor_adjustment as record_floor_adjustment

@@ -17,6 +17,7 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import daily_digest as dd_svc
+from services.portal import polls
 
 router = APIRouter(prefix="/daily-digest", tags=["portal-daily-digest"])
 
@@ -46,14 +47,16 @@ async def get_daily_digest(
     # Lazy: api.portal_changelog loads api.portal.deps, so this package is mid-import.
     from api.portal_changelog import latest_release
 
-    user, _ = up
+    user, profile = up
     dismissed = await dd_svc.is_dismissed_today(db, user.id)
     compact = await dd_svc.is_compact(db, user.id)
     release = await asyncio.to_thread(latest_release, name_lang)
     digest = await dd_svc.build_digest(
         db, user, use_cache=not force, lang=lang, name_lang=name_lang, release=release,
+        polls=await polls.list_polls(db, user.id, profile.role),
     )
     return {
+        "member": user.id,
         "dismissed": dismissed,
         "compact": compact,
         "digest": digest,

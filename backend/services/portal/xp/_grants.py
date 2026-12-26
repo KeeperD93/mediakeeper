@@ -4,6 +4,7 @@ Direct XP grants: who may earn, the ledger and the daily caps.
 Direct grants:
   - daily_login:          10 XP  (first visit of a day)
   - request_created:       5 XP  (max 5/day)
+  - poll_answered:       100 XP  (first answer to a poll that asks everyone; at its end when it hides the names)
   - achievement_unlocked: 20-100 (one-time per achievement, amount = ach.xp_reward)
 
 Watch XP (``watch_movie``, ``watch_episode``) follows the title's runtime and
@@ -22,13 +23,14 @@ A day is one of the instance, on its clock (``services.instance_time``).
 """
 import logging
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.leaderboard import LeaderboardPeriod
-from constants.xp_actions import DAILY_VISIT_XP_ACTION
+from constants.xp_actions import DAILY_VISIT_XP_ACTION, POLL_ANSWERED_XP_ACTION
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
@@ -50,6 +52,7 @@ DAILY_REQUEST_XP_CAP = 25
 XP_TABLE = {
     DAILY_VISIT_XP_ACTION: 10,
     "request_created": 5,
+    POLL_ANSWERED_XP_ACTION: 100,
 }
 
 # What carries the XP a clamped removal could not take (``record_floor_adjustment``).
@@ -171,7 +174,7 @@ async def grant_xp(
 
 async def _credit_locked(
     db: AsyncSession, profile: UserProfile, action: str, reference: str, xp: int,
-    *, at: datetime | None = None,
+    *, at: datetime | None = None, logged: bool = True,
 ) -> dict | None:
     """Write one ledger row, dated ``at`` (now by default), add it to the locked
     ``profile`` and commit. ``None``, committed too, when the same grant exists."""
@@ -202,7 +205,8 @@ async def _credit_locked(
 
         await notify_level_up(db, user_id, level)
     await db.commit()
-    logger.info("[XP] granted %s XP to user=%s for %s ref=%s", xp, user_id, action, reference)
+    if logged:
+        logger.info("[XP] granted %s XP to user=%s for %s ref=%s", xp, user_id, action, reference)
     return {"action": action, "xp": xp, "total_xp": total, "level": level, "leveled_up": leveled_up}
 
 
@@ -240,6 +244,24 @@ async def grant_daily_login_xp(
         return await _refused(db)
     reference = f"{here:%Y-%m-%d}@{here.tzinfo}"
     return await _credit_locked(db, profile, DAILY_VISIT_XP_ACTION, reference, xp, at=now)
+
+
+async def grant_poll_xp(db: AsyncSession, profile: UserProfile, at: datetime) -> int:
+    """The XP of an answer, for a ``profile`` the caller holds. Returns 0, without a commit, when the
+    account may not earn. ``at``: when it is due, which the bonus and the day are those of, however
+    late it is paid.
+
+    The poll may be anonymous: nothing here says that they answered this one. The row keeps the day
+    only, a reference that names no poll, and nothing is logged.
+    """
+    if not await account_earns(db, profile.user_id):
+        return 0
+    xp = boosted_xp(
+        XP_TABLE[POLL_ANSWERED_XP_ACTION], await get_active_multiplier(db, POLL_ANSWERED_XP_ACTION, at),
+    )
+    day = period_bounds(LeaderboardPeriod.TODAY, at.astimezone(await get_instance_zone(db))).start
+    await _credit_locked(db, profile, POLL_ANSWERED_XP_ACTION, uuid4().hex, xp, at=day, logged=False)
+    return xp
 
 
 async def _daily_xp_sum(

@@ -18,12 +18,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "69fb38103fc7cd0a",
             "3cbdd8b4bf4007c1",
             "e8a10cb1486d4fab",
+            "d1a340d22846cff0",
         ),
         "en": (
             "f94f7af1b5fb3d47",
             "121c1dcc4bfa0868",
             "4e125560398b88df",
             "c20a193b885b9a81",
+            "dc48c0bacf3350be",
         ),
     },
     "regarder-du-contenu-surprise": {
@@ -74,11 +76,13 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "055be4adaec32b51",
             "b7ae98d0bc188803",
             "3d79092ec96ba67c",
+            "0f23ab48c34d899e",
         ),
         "en": (
             "83ce7c4821ea8bfa",
             "5677dea847a2675b",
             "9f6a726101bfdfa6",
+            "dda1046bf5d6387d",
         ),
     },
     "les-paliers-et-grades": {
@@ -96,10 +100,12 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "b4ac8a44568ee093",
             "fd8e6aaacf642d44",
             "ae1602feea10616e",
+            "3728dd7b2bacd4df",
         ),
         "en": (
             "fdabe39a41a8487c",
             "4ea370013543cf41",
+            "12b8db238cb67bcd",
         ),
     },
     "comment-fonctionnent-les-recommandations": {
@@ -191,6 +197,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
         ),
         "en": (
             "8c3ae308726ee5eb",
+        ),
+    },
+    "repondre-a-un-sondage": {
+        "fr": (
+            "aca970b493be7ebe",
+        ),
+        "en": (
+            "0a70f9b08fba73c6",
         ),
     },
 }

@@ -28,7 +28,8 @@
       @open-release="$emit('open-release')"
     />
     <template v-else>
-      <DigestRelease
+      <component
+        :is="polls.length ? DigestReleaseLine : DigestRelease"
         v-if="digest.release"
         :release="digest.release"
         compact
@@ -36,6 +37,8 @@
       />
       <DigestBoosts v-if="digest.xp_boosts?.length" :boosts="digest.xp_boosts" compact />
     </template>
+
+    <DigestPolls v-if="polls.length" compact />
 
     <DigestStats v-if="statCards.length" :cards="statCards" compact />
 
@@ -75,12 +78,15 @@
 import { toRef } from 'vue'
 import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
 import { useDailyDigestPresenters } from '@/composables/portal/useDailyDigestPresenters'
+import { usePolls } from '@/composables/portal/usePolls'
 import DigestBoosts from './DigestBoosts.vue'
 import DigestCompactNews from './DigestCompactNews.vue'
 import DigestCompactProgress from './DigestCompactProgress.vue'
 import DigestExpiry from './DigestExpiry.vue'
+import DigestPolls from './DigestPolls.vue'
 import DigestPosters from './DigestPosters.vue'
 import DigestRelease from './DigestRelease.vue'
+import DigestReleaseLine from './DigestReleaseLine.vue'
 import DigestStats from './DigestStats.vue'
 import DigestUpNext from './DigestUpNext.vue'
 import '@/assets/styles/portal/daily-digest-compact.css'
@@ -92,4 +98,6 @@ defineEmits(['close', 'leave', 'read-news', 'seen-news', 'open-release'])
 
 const { formattedDate, greeting, statCards, level, achievement, expiry, forYou, events } =
   useDailyDigestPresenters(toRef(props, 'digest'))
+// Without news, the new version makes way for them on a line.
+const { polls } = usePolls()
 </script>

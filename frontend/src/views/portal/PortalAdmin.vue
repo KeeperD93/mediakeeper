@@ -3,7 +3,7 @@
     <div class="pt-admin-content">
       <AdminBlacklist v-if="activeTab === 'blacklist'" />
       <AdminAdultMarks v-else-if="activeTab === ADULT_MARKS_TAB" />
-      <AdminNews v-else-if="activeTab === 'news'" />
+      <AdminNewsTab v-else-if="activeTab === 'news'" />
       <AdminFeatured v-else-if="activeTab === 'featured'" />
       <AdminXpEvents v-else-if="activeTab === 'xpEvents'" />
       <AdminSettings v-else-if="activeTab === 'settings'" />
@@ -19,7 +19,7 @@ import { ADULT_MARKS_TAB } from '@/constants/adultMarks'
 import { SIDEBAR_SUB_TABS } from '@/constants/sidebarSubTabs'
 import AdminAdultMarks from '@/components/portal/admin/AdminAdultMarks.vue'
 import AdminBlacklist from '@/components/portal/admin/AdminBlacklist.vue'
-import AdminNews from '@/components/portal/admin/AdminNews.vue'
+import AdminNewsTab from '@/components/portal/admin/AdminNewsTab.vue'
 import AdminFeatured from '@/components/portal/admin/AdminFeatured.vue'
 import AdminXpEvents from '@/components/portal/admin/AdminXpEvents.vue'
 import AdminSettings from '@/components/portal/admin/AdminSettings.vue'
