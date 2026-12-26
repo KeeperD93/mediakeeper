@@ -78,6 +78,7 @@ This section intentionally has no date so it is not shown to users.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.
 - "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
+- Trophies and XP — a recalculation reads your whole history again: trophies, dates and level can change.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
 - Sign-out — closes the session of this device; your other devices stay signed in.
 - Sign-in — the page is in English for a browser neither in French nor in English.

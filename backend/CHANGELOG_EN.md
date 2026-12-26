@@ -16,12 +16,13 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — everyone signs in once more after this update.
 - Sign-in — `JWT_EXPIRE_MINUTES` now only sets the unticked box: put 60 back if you had raised it.
 - Portal — country to pick in its settings, unless its language is French (France by default).
+- Trophies and XP — to launch once, with the portal in maintenance: Configuration › Debug › Maintenance › Full recalculation.
 
 ### Added
 - News — pin a news item, flagged in the list.
 - News — give a news item an image by pasting its address, with a preview.
 - Statistics — the history of a title recreated after a rename is relinked, on its own or on demand.
-- Debug tools — watch XP recalculation, with a preview and a backup.
+- Debug tools — full recalculation of trophies and XP: preview, backup, undo for 30 days.
 - Debug tools — trophy catalogue: how to earn each, who has it, a member's progress.
 - XP events — a bonus can be limited to the titles of chosen libraries.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
@@ -56,7 +57,7 @@ This section intentionally has no date so it is not shown to users.
 - Help — XP, leaderboard and quota articles, if nobody edited them: "visit" replaces "sign-in".
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Scheduler — "Watchlist scan": without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.
-- Portal — trophies: rules and texts reviewed, each is earned when its text says so; updating takes none back.
+- Portal — trophies: rules and texts reviewed, each is earned when its text says so; only the full recalculation takes some back.
 - Portal — trophies: without any series, or without TMDB, 100 % no longer asks for those that need them.
 - Debug tools — locking or resetting a season or series trophy also forgets what was kept for it.
 - Debug tools — three tabs; giving or taking a trophy or XP says its effect before you confirm.

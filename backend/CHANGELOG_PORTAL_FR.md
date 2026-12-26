@@ -80,6 +80,7 @@ utilisateurs.
 - Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
 - Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
+- Trophées et XP — un recalcul relit tout ton historique : trophées, dates et niveau peuvent changer.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
 - Connexion — la page est en anglais pour un navigateur ni en français ni en anglais.
