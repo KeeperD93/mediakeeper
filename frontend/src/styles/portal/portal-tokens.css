@@ -17,7 +17,8 @@
      tokens/_typography.css — font sizes, weights, tracking, line-height
      tokens/_colors.css     — surfaces, borders, text, semantic
      tokens/_tiers.css      — rank tier palette (bronze → legendary)
-     tokens/_rarity.css     — trophy rarity palette (common → mythic) */
+     tokens/_rarity.css     — trophy rarity palette (common → mythic)
+     tokens/_year-scenes.css — the year in review, in scenes */
 
 @import url('./tokens/_motion.css');
 @import url('./tokens/_layout.css');
@@ -25,3 +26,4 @@
 @import url('./tokens/_colors.css');
 @import url('./tokens/_tiers.css');
 @import url('./tokens/_rarity.css');
+@import url('./tokens/_year-scenes.css');

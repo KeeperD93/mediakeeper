@@ -51,6 +51,7 @@ from api.portal.tickets import router as tickets_router
 from api.portal.top20 import router as top20_router
 from api.portal.trailers import router as trailers_router
 from api.portal.xp_events import router as xp_events_router
+from api.portal.year_in_review import router as year_in_review_router
 
 router = APIRouter(prefix="/api/portal")
 
@@ -58,6 +59,7 @@ router.include_router(auth_router)
 router.include_router(profiles_router)
 router.include_router(onboarding_router)
 router.include_router(profile_settings_router)
+router.include_router(year_in_review_router)
 router.include_router(portal_avatar_router)
 router.include_router(requests_router)
 router.include_router(tickets_router)

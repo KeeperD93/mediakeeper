@@ -8,7 +8,7 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import public_display_name
 from services.portal._rank_tiers import tier_for_level
-from services.portal.admin_users_constants import ROLE_ADMIN
+from services.portal.account_state import SEEN_BY_MEMBERS
 from services.portal.avatars import resolve_avatar_url
 
 
@@ -40,14 +40,7 @@ async def search_members(
             UserProfile.level,
         )
         .join(UserProfile, UserProfile.user_id == User.id)
-        .where(
-            User.id != viewer_id,
-            User.is_active.is_(True),
-            UserProfile.account_active.is_(True),
-            UserProfile.deleted_at.is_(None),
-            UserProfile.is_public.is_(True),
-            UserProfile.role != ROLE_ADMIN,
-        )
+        .where(User.id != viewer_id, SEEN_BY_MEMBERS)
     )).all()
     needle = _typed(query.strip())
     found = []
