@@ -20,6 +20,8 @@ const busy = ref(false)
 // notifications off, and an instance behind no configured address has nothing
 // to sign with. `null` until the portal has been asked.
 const instanceReady = ref(null)
+// What this browser would remember whoever is signed in by, once the portal has said it.
+let ownMark = null
 
 /** The application server key travels as base64url; subscribe() wants bytes. */
 function keyToBytes(raw) {
@@ -64,6 +66,7 @@ export function usePushDevice() {
     const res = await apiFetch('/api/portal/push/key', { redirectOn401: false })
     const answer = await res.json()
     instanceReady.value = Boolean(answer.ready)
+    ownMark = answer.mark
     return answer
   }
 
@@ -148,6 +151,8 @@ export function usePushDevice() {
       const subscription = await currentSubscription()
       if (subscription) await giveUp(subscription)
       registered.value = false
+      // Turned off by hand: a repair cut short earlier must not turn it on again.
+      dropPausedMark(ownMark)
     } finally {
       busy.value = false
     }
@@ -175,10 +180,19 @@ export function usePushDevice() {
    */
   async function resume() {
     if (!navigator.locks) return resumeAlone()
-    // Tabs opened together would each give up the box another just got. One is enough, and
-    // none waits: a tab put to sleep in the middle would hold up all the others.
-    const alone = { ifAvailable: true }
-    return navigator.locks.request('mk-push-resume', alone, lock => lock && resumeAlone())
+    // Tabs opened together would each give up the box another just got: one at a time. The
+    // others wait their turn: it may be closed in the middle, or somebody else sign in meanwhile.
+    const start = async lock => {
+      if (lock) await resumeAlone()
+      return Boolean(lock)
+    }
+    const isDone = await navigator.locks.request('mk-push-resume', { ifAvailable: true }, start)
+    if (isDone) return
+    await navigator.locks.request('mk-push-resume', async () => {
+      await resumeAlone()
+      // What this page read meanwhile was about the box the other tab gave up.
+      if ((await refresh()) || devices.value.length) await loadDevices()
+    })
   }
 
   async function resumeAlone() {
@@ -188,15 +202,20 @@ export function usePushDevice() {
     const isDeaf = subscription && !(key && isOpenedWith(subscription, key))
     // Held for nobody, somebody took this browser off their list: it stays off.
     if (!(isDeaf && (await refresh())) && !(await isPausedHere())) return
-    await registerCurrentDevice()
-    // A list on screen still shows the box given up, and could no longer take it off.
-    if (isDeaf) await loadDevices()
+    try {
+      await registerCurrentDevice()
+    } finally {
+      // A list on screen still shows the box given up, and could no longer take it off.
+      if (isDeaf) await loadDevices()
+    }
   }
 
-  // Asking for the key makes the portal a pair when it has none: only those who need it ask.
+  // Makes no pair: a new one matches none of these marks, and the good one may be back later.
   async function isPausedHere() {
     const marks = pausedMarks()
-    return marks.length > 0 && marks.includes((await readKey()).mark)
+    if (!marks.length) return false
+    const res = await apiFetch('/api/portal/push/key?make=false', { redirectOn401: false })
+    return marks.includes((await res.json()).mark)
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.

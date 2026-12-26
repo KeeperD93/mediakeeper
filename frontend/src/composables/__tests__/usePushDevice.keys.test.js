@@ -12,6 +12,20 @@ const bytesOf = key =>
   Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), one => one.charCodeAt(0)).buffer
 const OTHER_KEY = KEY.replace('BKw0', 'BKw1')
 const openedWith = key => ({ ...box(), options: { applicationServerKey: key && bytesOf(key) } })
+/** The lock of the browser: the next one in when the one before is out. */
+const oneAtATime = () => {
+  let last = Promise.resolve()
+  let waiting = 0
+  navigator.locks = {
+    request: (_name, options, work = options) => {
+      if (options.ifAvailable && waiting) return Promise.resolve(work(null))
+      waiting += 1
+      const mine = last.then(() => work({})).finally(() => (waiting -= 1))
+      last = mine.catch(() => {})
+      return mine
+    },
+  }
+}
 const told = () => api.apiPost.mock.calls.map(([url, body]) => [url.split('/').at(-1), body])
 
 beforeEach(resetBench)
@@ -52,8 +66,10 @@ describe('a browser subscribed with a key the portal no longer has', () => {
     portal({ held: true })
     const push = await load()
 
+    push.devices.value = [{ id: 1 }]
     await expect(push.resume()).rejects.toThrow('push service error')
     expect(push.registered.value).toBe(false)
+    expect(push.devices.value).toEqual([])
     expect(pausedMarks()).toEqual([MARK])
 
     // The portal forgot the box, and the browser let go of it.
@@ -63,6 +79,24 @@ describe('a browser subscribed with a key the portal no longer has', () => {
 
     expect(told().at(-1)).toEqual(['subscribe', expect.objectContaining(made.toJSON().keys)])
     expect(push.registered.value).toBe(true)
+    expect(pausedMarks()).toEqual([])
+  })
+
+  it('stays off when it is turned off after an answer that was lost', async () => {
+    const { pushManager } = browser({ subscription: openedWith(OTHER_KEY) })
+    portal({ held: true })
+    const push = await load()
+    const answer = api.apiPost.getMockImplementation()
+    api.apiPost.mockImplementation(async url => {
+      if (url.endsWith('/subscribe')) throw new Error('http_502')
+      return answer(url)
+    })
+    await expect(push.resume()).rejects.toThrow('http_502')
+    expect(pausedMarks()).toEqual([MARK])
+
+    pushManager.getSubscription.mockResolvedValue(openedWith(KEY))
+    await push.disable()
+
     expect(pausedMarks()).toEqual([])
   })
 
@@ -95,28 +129,41 @@ describe('a browser subscribed with a key the portal no longer has', () => {
 
   it('does it in one tab when several open together', async () => {
     const { pushManager } = browser({ subscription: openedWith(OTHER_KEY) })
-    let isHeld = false
-    navigator.locks = {
-      request: async (_name, { ifAvailable }, work) => {
-        expect(ifAvailable).toBe(true)
-        if (isHeld) return work(null)
-        isHeld = true
-        try {
-          return await work({})
-        } finally {
-          isHeld = false
-        }
-      },
-    }
+    oneAtATime()
+    pushManager.subscribe.mockImplementation(async () => {
+      pushManager.getSubscription.mockResolvedValue(openedWith(KEY))
+      return box()
+    })
     portal({ held: true })
     const push = await load()
 
+    api.apiGet.mockResolvedValue({ devices: [{ id: 2 }] })
     await Promise.all([push.resume(), push.resume()])
 
     expect(pushManager.subscribe).toHaveBeenCalledTimes(1)
-    // The next opening finds the lock given back.
-    await push.resume()
+    // The one that waited shows what there is by then.
+    expect(api.apiGet).toHaveBeenCalledTimes(2)
+  })
+
+  it('is done by the other tab when the one at work does not get to the end', async () => {
+    const { pushManager } = browser({ subscription: openedWith(OTHER_KEY) })
+    oneAtATime()
+    pushManager.subscribe
+      .mockImplementationOnce(async () => {
+        pushManager.getSubscription.mockResolvedValue(null)
+        throw new Error('closed in the middle')
+      })
+      .mockImplementationOnce(async () => {
+        pushManager.getSubscription.mockResolvedValue(openedWith(KEY))
+        return box()
+      })
+    portal({ held: true })
+    const push = await load()
+
+    await Promise.allSettled([push.resume(), push.resume()])
+
     expect(pushManager.subscribe).toHaveBeenCalledTimes(2)
+    expect(push.registered.value).toBe(true)
   })
 
   it('subscribes again when the portal has no key at all any more', async () => {

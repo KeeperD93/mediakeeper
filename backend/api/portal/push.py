@@ -62,6 +62,7 @@ class DeviceAddress(BaseModel):
 
 @router.get("/key")
 async def read_public_key(
+    make: bool = True,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
@@ -72,9 +73,14 @@ async def read_public_key(
     operator at: the member is told rather than left waiting for a message that
     cannot leave. ``mark`` is what a browser they signed out of recognises them by
     (``push.release_device``).
+
+    ``make=false`` only asks for that mark: a pair made now matches none a browser kept, and
+    would replace the one every phone knows when it only cannot be read for a while.
     """
     user, _ = up
-    keys = await push.ensure_keys(db)
+    keys = await (push.ensure_keys(db) if make else push.read_keys(db))
+    if keys is None:
+        return {"key": None, "ready": False, "mark": None}
     return {
         "key": keys.public_raw,
         "ready": (await push.ready_keys(db)) is not None,

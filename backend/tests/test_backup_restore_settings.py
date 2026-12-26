@@ -1,4 +1,5 @@
 """A ZIP puts the settings back as they were; what belongs to the installation stays."""
+import asyncio
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -7,14 +8,17 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import notifications as notification_constants
+from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from constants.push import (
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     VAPID_SUBJECT_SETTING,
 )
+from core.database import lock_until_commit
 from core.encryption import ENCRYPTED_PREFIX
 from models.settings import Setting
 from models.user import User
@@ -37,6 +41,7 @@ from services.settings import (
     set_setting,
 )
 from services.watchlist_scanner import _state as watchlist_state
+from tests._postgres_database import needs_postgres, somebody_waits
 
 ARCHIVE_SETTINGS = {"restore.key": "after"}
 GDPR_ON = {"gdpr.enabled": "true", "gdpr.account_purge_delay_days": "30"}
@@ -126,6 +131,22 @@ async def test_a_server_with_no_pair_it_can_read_takes_the_one_of_the_archive(db
 
     after = await push.read_keys(db_session)
     assert (after.private_pem, after.public_raw) == (before.private_pem, before.public_raw)
+
+
+@needs_postgres
+@pytest.mark.asyncio
+async def test_a_pair_a_phone_is_making_is_waited_for(db_session, workspace_tmp_path):
+    archive = _archive(workspace_tmp_path, await get_all_settings(db_session) | ARCHIVE_SETTINGS | {
+        VAPID_PUBLIC_SETTING: "other", VAPID_PRIVATE_SETTING: "other",
+    })
+    async with asyncio.timeout(20), AsyncSession(db_session.bind, expire_on_commit=False) as phone:
+        await lock_until_commit(phone, LOCK_PUSH_KEYS)
+        restored = asyncio.create_task(_restore(db_session, archive))
+        await somebody_waits(db_session.bind)
+        made = await push.ensure_keys(phone)
+        assert (await restored)["settings"] == "ok"
+
+    assert (await push.read_keys(db_session)).public_raw == made.public_raw
 
 
 @pytest.mark.asyncio

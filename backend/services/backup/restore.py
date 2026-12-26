@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import LACKING_KEY
+from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
@@ -18,6 +19,7 @@ from constants.push import (
     VAPID_PUBLIC_SETTING,
     VAPID_SUBJECT_SETTING,
 )
+from core.database import lock_until_commit
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
@@ -101,8 +103,11 @@ async def _restore_settings(db: AsyncSession, data: dict) -> str:
     readable = {k: v for k, v in data.items() if not is_unreadable_secret(v)}
     kept = SETTINGS_KEPT_ON_RESTORE
     # A server with no pair it can read takes the one of the archive, whole or not at all.
-    if all(readable.get(k) for k in _PUSH_KEYS) and await push.read_keys(db) is None:
-        kept -= _PUSH_KEYS
+    if all(readable.get(k) for k in _PUSH_KEYS):
+        # A phone asking for the key meanwhile would make another one, over it.
+        await lock_until_commit(db, LOCK_PUSH_KEYS)
+        if await push.read_keys(db) is None:
+            kept -= _PUSH_KEYS
     restored = {k: v for k, v in readable.items() if k not in kept and (v or k not in _NEVER_REMOVED)}
     await set_settings_map(db, restored, commit=False)
     # As on the GDPR screen: a deletion frozen while GDPR was off gets a fresh delay.

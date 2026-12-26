@@ -76,14 +76,18 @@ async def test_phones_asking_together_are_all_given_the_pair_that_stays(db_sessi
         private.value = f"{ENCRYPTED_PREFIX}written-with-another-key"
         await db_session.commit()
 
+    # Nobody has a pair to read before all of them ask: ten, for the fifteen connections there are.
+    together = asyncio.Barrier(10)
+
     async def phone() -> str:
         async with AsyncSession(db_session.bind, expire_on_commit=False) as session:
             # A row the session holds on to must not hide the pair another call just wrote.
             session.info["held"] = (await session.scalars(select(Setting))).all()
+            await together.wait()
             return (await ensure_keys(session)).public_raw
 
     async with asyncio.timeout(30):
-        given = await asyncio.gather(*(phone() for _ in range(20)))
+        given = await asyncio.gather(*(phone() for _ in range(10)))
 
     assert set(given) == {(await read_keys(db_session)).public_raw}
 

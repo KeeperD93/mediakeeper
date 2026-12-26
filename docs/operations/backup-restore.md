@@ -31,7 +31,7 @@ archive holds:
 - those tied to the installation: the date of the last media
   announcement, the last subtitle check, the setup wizard state, the
   backup folder, the languages of the libraries and the keys the phones
-  are notified with;
+  are notified with, unless the server has none it can read;
 - how long backups, chat messages and rejected reports are kept, because
   a shorter delay would delete what the current one protects;
 - the pause days of the day streaks and the last sign of life of the
@@ -39,9 +39,7 @@ archive holds:
 
 The contact given to the notification services is replaced by the one of
 the archive, and stays when the archive holds none: without it, nothing
-is sent, unless `FRONTEND_ORIGIN` is set and stands in for it. The keys
-the phones are notified with come back from the archive in one case only:
-when the server has none it can read.
+is sent, unless `FRONTEND_ORIGIN` is set and stands in for it.
 
 Fingerprints of people erased at their request are never removed, so a
 restore cannot give them an account back.

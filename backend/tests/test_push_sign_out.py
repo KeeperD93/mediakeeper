@@ -148,8 +148,10 @@ async def test_opening_the_portal_makes_no_pair(client, db_session, household):
     await db_session.commit()
 
     r = await client.post(RELEASE, json=BROWSER)
+    asked = await client.get("/api/portal/push/key", params={"make": False})
 
     assert r.json() == {"mark": None, "key": known}
+    assert asked.json() == {"key": None, "ready": False, "mark": None}
     await db_session.refresh(private)
     assert private.value == unreadable
 
