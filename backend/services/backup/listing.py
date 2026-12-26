@@ -7,6 +7,7 @@ import re
 import threading
 import time
 import zipfile
+from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -180,17 +181,21 @@ def apply_retention(retention_days: int, backup_dir: Path, just_made: Path | Non
 
 
 def apply_retention_by_count(max_count: int, backup_dir: Path, just_made: Path | None = None) -> int:
-    """Keep the N most recent complete backups, and delete what is older than them, but
-    never the last one that holds the database. Returns the number removed."""
+    """Keep the N most recent complete backups that hold the database and the N most recent
+    that do not, and delete what is older than them, but never the last one that holds the
+    database. Returns the number removed."""
     if max_count <= 0:
         return 0
-    complete = 0
+    complete: Counter[bool] = Counter()  # by whether they hold the database
 
     def older_than_the_kept(_: Path, __: float, archive: _Archive) -> bool:
-        nonlocal complete
-        if complete >= max_count:
+        holds_it = archive.has_database
+        # Incomplete and without the database, it goes with either kind: it would stay for
+        # good on an installation that only makes the other one.
+        kinds = [holds_it] if holds_it or archive.complete else [True, False]
+        if any(complete[kind] >= max_count for kind in kinds):
             return True
-        complete += archive.complete
+        complete[holds_it] += archive.complete
         return False
 
     return _delete_backups(backup_dir, older_than_the_kept, just_made=just_made)
@@ -206,8 +211,8 @@ def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
 
 def apply_retention_for_setting(retention: int, backup_dir: Path, just_made: Path | None = None) -> int:
     """Apply the ``backup.retention_days`` policy. A negative value means "keep
-    the N most recent complete ones" (count-based); a positive value means
-    "delete older than N days"."""
+    the N most recent complete ones of each kind" (count-based); a positive value
+    means "delete older than N days"."""
     if retention < 0:
         return apply_retention_by_count(abs(retention), backup_dir, just_made)
     return apply_retention(retention, backup_dir, just_made)

@@ -1,6 +1,6 @@
 """Retention policy shared by every backup path.
 
-A negative ``backup.retention_days`` means "keep the N most recent complete ones" (count); a
+A negative ``backup.retention_days`` means "keep the N most recent complete ones of each kind" (count); a
 positive value means "delete older than N days". The manual backup, the "apply
 now" button and the scheduled auto-backup all go through
 ``apply_configured_retention`` so they can't diverge. The API only stores the
