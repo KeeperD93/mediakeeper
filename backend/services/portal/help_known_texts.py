@@ -197,10 +197,10 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     },
     "repondre-a-un-sondage": {
         "fr": (
-            "1f6ee0db0d922ae4",
+            "aca970b493be7ebe",
         ),
         "en": (
-            "8a0a7ff6ea82b1da",
+            "0a70f9b08fba73c6",
         ),
     },
 }

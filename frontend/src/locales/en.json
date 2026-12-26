@@ -4459,11 +4459,12 @@
       "noAnswer": "No answer yet.",
       "nobody": "Nobody answered.",
       "gone": "This poll is no longer shown.",
+      "guessable": "Somebody watching the poll as you answer can guess your answer.",
       "answersFailed": "The answers could not be read.",
       "privacy": {
         "choice": {
-          "anonymous": "Anonymous vote: people see how many votes each answer has, never who voted for what. With few voters, it can sometimes be guessed.",
-          "anonymousHidden": "Anonymous vote: only the administrators see the votes, never who voted for what. With few voters, they can sometimes guess.",
+          "anonymous": "Anonymous vote: people see how many votes each answer has, never who voted for what.",
+          "anonymousHidden": "Anonymous vote: only the administrators see the votes, never who voted for what.",
           "named": "Not anonymous: those who can answer and the administrators see your name and your answer.",
           "namesToAdmins": "Not anonymous: the administrators see your name and your answer; the others see the votes, without your name.",
           "hidden": "Not anonymous: only the administrators see the votes, with your name."

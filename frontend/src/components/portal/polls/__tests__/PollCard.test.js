@@ -76,12 +76,32 @@ describe('before anybody answers', () => {
       'les autres voient les votes, sans votre nom',
       '100 XP à la fin du sondage.',
     ],
-    [NAMELESS, 'jamais qui a voté quoi', '100 XP à la fin du sondage.'],
+    [
+      NAMELESS,
+      "jamais qui a voté quoi. Quelqu'un qui surveille le sondage quand vous répondez peut deviner votre réponse.",
+      '100 XP à la fin du sondage.',
+    ],
   ])('says who will see what, and when the XP comes: %o', async (settings, seen, xp) => {
     await shown(open(settings))
     expect(text()).toContain(seen)
     expect(text()).toContain(xp)
     expect(button('Voter').element.disabled).toBe(true)
+  })
+
+  it('warns, when it is anonymous, that words may betray and that it changes only from here', async () => {
+    const [betray, onlyHere] = ['peut vous trahir', 'même appareil, même navigateur']
+    const written = { ...NAMELESS, options: [], free_text: true, votes: [0], leading: [] }
+    await shown(open(written))
+    expect(text()).toContain(betray)
+    expect(text()).not.toContain(onlyHere)
+    wrapper.unmount()
+
+    localStorage.setItem(`mk_poll_key_${member + 1}`, 'a'.repeat(32))
+    apiPost.mockResolvedValue({ here: true, answer: { picks: [1] } })
+    await shown(open({ ...NAMELESS, answered: true }))
+    await press('Revenir aux choix')
+    expect(text()).toContain(onlyHere)
+    expect(text()).not.toContain(betray)
   })
 
   it('promises nothing to an account that earns none', async () => {

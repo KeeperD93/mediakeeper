@@ -76,7 +76,7 @@
             <h3 :id="`${uid}-preview`" class="apf-preview-title">
               {{ $t('portal.admin.polls.toldBefore') }}
             </h3>
-            <p>{{ $t(privacyKey(previewed)) }}</p>
+            <p>{{ privacyText(previewed, t) }}</p>
             <p v-if="rewardKey">{{ $t(rewardKey, { xp: PORTAL_XP_RATES.POLL_ANSWER }) }}</p>
           </section>
           <p v-if="!rewardKey" class="apf-hint">{{ $t('portal.admin.polls.noXp') }}</p>
@@ -122,7 +122,7 @@ import {
 } from '@/constants/polls'
 import { PORTAL_XP_RATES } from '@/constants/portal'
 import { contentOf, formOf } from '@/utils/portal/pollForm'
-import { privacyKey } from '@/utils/portal/polls'
+import { privacyText } from '@/utils/portal/polls'
 import '@/assets/styles/portal/admin-popup.css'
 
 const props = defineProps({

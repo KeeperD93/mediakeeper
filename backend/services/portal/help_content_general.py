@@ -50,10 +50,10 @@ HELP_GENERAL: list[dict] = [
 <p>L'administrateur peut te poser une question. Elle s'affiche dans <strong>« Quoi de neuf aujourd'hui ? »</strong> tant que le sondage est ouvert. Cette fenêtre s'ouvre toute seule une fois par jour, et se rouvre depuis le menu de ton avatar.</p>
 <p><strong>Répondre :</strong> choisis une réponse, ou plusieurs si c'est permis, ou écris la tienne en 500 caractères au plus. Tu peux changer d'avis jusqu'à la fin.</p>
 <p><strong>« Voir les votes »</strong> montre où en est chaque réponse, avant même que tu votes. Touche une barre pour lire le nom de ceux qui l'ont choisie, si le sondage les montre. L'administrateur peut aussi cacher les réponses : lui seul les lit alors.</p>
-<p><strong>Qui verra ta réponse ?</strong> C'est écrit sous chaque sondage, avant que tu répondes. Quand il est <strong>anonyme</strong> :</p>
+<p><strong>Qui verra ta réponse ?</strong> C'est écrit sous chaque sondage, avant que tu répondes. Si les votes se voient sans les noms, quelqu'un qui surveille le sondage quand tu réponds peut deviner ta réponse. Et quand il est <strong>anonyme</strong> :</p>
 <ul>
-  <li>Personne ne voit qui a répondu quoi, pas même l'administrateur, et ce n'est écrit nulle part. Quelqu'un qui regarde les nombres juste avant et juste après une réponse peut quand même deviner, surtout quand peu de gens répondent.</li>
-  <li>Celui qui tient le serveur pourrait aussi y arriver en le modifiant, ou en copiant ses fichiers pendant le sondage : aucun vote en ligne ne peut l'empêcher.</li>
+  <li>Personne ne voit qui a répondu quoi, pas même l'administrateur, et ce n'est écrit nulle part.</li>
+  <li>Celui qui tient le serveur pourrait le savoir en le modifiant, ou en copiant ses fichiers pendant le sondage : aucun vote en ligne ne peut l'empêcher.</li>
   <li>Ce que tu écris est lu tel quel : évite un détail que toi seul connais.</li>
   <li>Ta réponse se change seulement là où tu l'as donnée : même appareil, même navigateur. Si ce navigateur est vidé entre-temps, elle compte toujours, mais ne se change plus.</li>
   <li>Le portail ne sait pas laquelle est la tienne : elle ne figure pas dans l'export de tes données, et ne peut pas être effacée à ta demande.</li>

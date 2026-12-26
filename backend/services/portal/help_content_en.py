@@ -38,10 +38,10 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p>The administrator can ask you a question. It shows in <strong>“Today's digest”</strong> for as long as the poll is open. That window opens by itself once a day, and opens again from the menu of your avatar.</p>
 <p><strong>Answering:</strong> choose an answer, or several when that is allowed, or write your own in 500 characters at most. You can change your mind until the end.</p>
 <p><strong>“See the votes”</strong> shows where each answer stands, even before you vote. Tap a bar to read the names of those who chose it, if the poll shows them. The administrator can also hide the answers: nobody else reads them then.</p>
-<p><strong>Who will see your answer?</strong> It is written under each poll, before you answer. When it is <strong>anonymous</strong>:</p>
+<p><strong>Who will see your answer?</strong> It is written under each poll, before you answer. If the votes show without the names, somebody watching the poll as you answer can guess your answer. And when it is <strong>anonymous</strong>:</p>
 <ul>
-  <li>Nobody sees who answered what, not even the administrator, and it is written nowhere. Somebody who looks at the numbers just before and just after an answer can still guess, mostly when few people answer.</li>
-  <li>Whoever runs the server could also manage it by modifying it, or by copying its files during the poll: no online vote can prevent that.</li>
+  <li>Nobody sees who answered what, not even the administrator, and it is written nowhere.</li>
+  <li>Whoever runs the server could find out by modifying it, or by copying its files during the poll: no online vote can prevent that.</li>
   <li>What you write is read as is: avoid a detail only you would know.</li>
   <li>Your answer can only be changed where you gave it: same device, same browser. If that browser is cleared in the meantime, it still counts, but it can no longer be changed.</li>
   <li>The portal does not know which one is yours: it is not in the export of your data, and cannot be erased when you ask.</li>

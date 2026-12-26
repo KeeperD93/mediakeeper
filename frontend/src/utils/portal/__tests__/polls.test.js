@@ -2,22 +2,24 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { aPoll } from '@/__tests__/pollFixtures'
-import { countKey, pollEnd, pollRows, privacyKey, shareOf } from '../polls'
+import { countKey, pollEnd, pollRows, privacyText, shareOf } from '../polls'
 
 const HIDDEN = { results_visible: false, names_visible: false }
 
 describe('who will see what', () => {
+  const key = name => `portal.polls.${name}`
+
   it.each([
-    [{ anonymous: true, names_visible: false }, 'anonymous'],
-    [{ anonymous: true, ...HIDDEN }, 'anonymousHidden'],
-    [{}, 'named'],
-    [{ names_visible: false }, 'namesToAdmins'],
-    [HIDDEN, 'hidden'],
-  ])('says it for %o, to choose or to write', (settings, seen) => {
-    expect(privacyKey(aPoll(settings))).toBe(`portal.polls.privacy.choice.${seen}`)
-    expect(privacyKey(aPoll({ ...settings, options: [] }))).toBe(
-      `portal.polls.privacy.written.${seen}`,
-    )
+    [{ anonymous: true, names_visible: false }, 'anonymous', true],
+    [{ anonymous: true, ...HIDDEN }, 'anonymousHidden', true],
+    [{}, 'named', false],
+    [{ names_visible: false }, 'namesToAdmins', true],
+    [HIDDEN, 'hidden', false],
+  ])('says it for %o, and when it can be guessed all the same', (settings, seen, guessable) => {
+    for (const [kind, options] of Object.entries({ choice: ['Comedy', 'Drama'], written: [] })) {
+      const said = [key(`privacy.${kind}.${seen}`), ...(guessable ? [key('guessable')] : [])]
+      expect(privacyText(aPoll({ ...settings, options }), name => name)).toBe(said.join(' '))
+    }
   })
 })
 

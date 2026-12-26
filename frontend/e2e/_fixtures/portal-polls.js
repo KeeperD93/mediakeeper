@@ -57,8 +57,8 @@ export const NAMELESS = Object.freeze({
 export const settled = page => page.waitForTimeout(700)
 
 /**
- * Opens the daily digest in French with this poll in it, its choices ready to be tapped. Returns what the page sent:
- * `calls`, each address asked since, and `answers`, each one posted. `failing.status`: what
+ * Opens the daily digest in French with this poll in it, its choices ready to be tapped.
+ * Returns what the page sent: `calls`, each address asked since, and `answers`, each one posted. `failing.status`: what
  * every call about the polls gets back while it is set.
  */
 export async function openDigestWithPoll(
