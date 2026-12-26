@@ -30,6 +30,7 @@ from services.portal.trophy_rules._play import (
     plain_name,
 )
 from services.portal.trophy_rules._titles import genres_of
+from services.portal.trophy_rules._works import Series, Work
 from services.portal.zone_correction._judge import run_days
 
 _DAY = timedelta(days=1)
@@ -199,10 +200,22 @@ def _untold(then: Player, *, a_season: bool) -> set[tuple[str, int]]:
     for play in then.finished:
         if play.item_type == EPISODE and play.season_number != 0 and (name := plain_name(play.series_name)):
             watched[name, (play.season_number or 0) if a_season else 0].append(play)
+    asked = _least_held(then, a_season=a_season)
     return {
         series for series, plays in watched.items() if any(play.session_key not in on_shelf for play in plays)
-        and any(len({then.apart(play) for play in some}) >= _SOME_EPISODES for some in (_days_of(plays) if a_season else [plays]))
+        and any(len({then.apart(play) for play in some}) >= asked.get(series, _SOME_EPISODES) for some in (_days_of(plays) if a_season else [plays]))
     }
+
+
+def _least_held(then: Player, *, a_season: bool) -> dict[tuple[str, int], int]:
+    """How many episodes at least each of them had that day, by those the libraries hold still: with fewer watched,
+    one was not. Two series can bear one name: the shorter tells."""
+    works = then.proofs.works
+    held: dict[tuple[str, int], dict[Series, set[Work]]] = defaultdict(lambda: defaultdict(set))
+    for title in then.inventory.titles:
+        if work := works.of(title):
+            held[title.series_key or "", (title.season_number or 0) if a_season else 0][works.series_of(title)].add(work)
+    return {series: max(_SOME_EPISODES, min(len(episodes) for episodes in some.values())) for series, some in held.items()}
 
 
 def _days_of(plays: list[FinishedPlay]) -> Iterator[list[FinishedPlay]]:

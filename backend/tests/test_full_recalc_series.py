@@ -136,6 +136,27 @@ def test_an_episode_watched_and_erased_since_takes_nothing_back(trophy_id, left)
     assert not isinstance(why(trophy_id, left, in_a_row(EIGHT)), TakenBecause)
 
 
+@BOTH
+@pytest.mark.parametrize(("watched", "gone", "reason"), [
+    (3, 1, TakenBecause.WHOLE_ON_THE_DAY), (6, 1, TakenBecause.WHOLE_ON_THE_DAY),
+    # As many as are left: the one that went may be the one nobody proves. And with none left, nothing was begun for certain.
+    (7, 1, KeptBecause.MAY_HAVE_COUNTED), (3, 3, KeptBecause.MAY_HAVE_COUNTED),
+])
+def test_a_series_that_held_more_than_was_watched_was_not_whole(trophy_id, watched, gone, reason):
+    """What an admin makes room with is what was watched: that says nothing of the rest."""
+    assert why(trophy_id, EIGHT[gone:], in_a_row(EIGHT[:watched])) is reason
+
+
+@BOTH
+def test_two_series_of_one_name_are_not_counted_together(trophy_id):
+    """The other one is long, and was not watched. TMDB tells them apart."""
+    short = shelves("Series 1", tmdb_id=1)
+    long = shelves("Series 1", *range(1, 21), tmdb_id=2, series_id="another", released_at=NOW - 900 * DAY)
+    for title in long:
+        title.item_id, title.name, title.runtime_ticks = f"another-{title.episode_number}", f"Tale {title.episode_number}", 9 * title.runtime_ticks
+    assert why(trophy_id, [*short[1:], *long], in_a_row(short)) is KeptBecause.MAY_HAVE_COUNTED
+
+
 def test_a_series_that_lost_an_episode_counts_once():
     """Whole by what is left, and in doubt by what is not."""
     one = replace(player_of(in_a_row(EIGHT), now=NOW), inventory=replace(
