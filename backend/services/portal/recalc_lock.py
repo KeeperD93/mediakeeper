@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from constants.db_locks import LOCK_RECALCULATION
@@ -51,7 +51,7 @@ async def _give_back(connection: AsyncConnection) -> None:
     """At once: the end of a connection reaches the database a little later than this program."""
     try:
         await connection.execute(_LET_GO)
-    except (DBAPIError, OSError):
+    except (SQLAlchemyError, OSError):
         logger.warning("[RECALC_LOCK] the connection holding the lock was lost", exc_info=True)
     finally:
         await connection.close()
@@ -69,18 +69,30 @@ class _Shared:
 
     async def obtain(self) -> bool:
         async with self._turn:
-            if self._connection is None:
-                self._connection = await engine_apart.connect()
-            if self._is_held:
-                # The share is there already, but those who keep coming must not hold a recalculation back.
-                return not await self._connection.scalar(_SOMEBODY_WAITS, _KIND)
-            self._is_held = await self._connection.scalar(_TRY_SHARED, _KIND)
-            return self._is_held
+            if self._connection is not None:
+                try:
+                    return await self._ask(self._connection)
+                except (SQLAlchemyError, OSError):
+                    # Lost, and the share of everybody here with it: another takes it again, for them as well.
+                    await self._drop()
+            self._connection = await engine_apart.connect()
+            return await self._ask(self._connection)
+
+    async def _ask(self, connection: AsyncConnection) -> bool:
+        if self._is_held:
+            # The share is there already, but those who keep coming must not hold a recalculation back.
+            return not await connection.scalar(_SOMEBODY_WAITS, _KIND)
+        self._is_held = await connection.scalar(_TRY_SHARED, _KIND)
+        return self._is_held
+
+    async def _drop(self) -> None:
+        connection, self._connection, self._is_held = self._connection, None, False
+        if connection is not None:
+            await _give_back(connection)
 
     async def give_back(self) -> None:
         async with self._turn:
-            if self._connection is not None:
-                await _give_back(self._connection)
+            await self._drop()
 
 
 class _OnePlace:

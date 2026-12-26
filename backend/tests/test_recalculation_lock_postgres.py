@@ -134,8 +134,37 @@ async def test_somebody_cut_while_asking_leaves_the_others_their_share(db_sessio
     assert await _held(db_session) == 0
 
 
+async def _cut(db) -> None:
+    """The connection that holds the lock is lost."""
+    await db.execute(text("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'"))
+    await db.commit()
+
+
+async def test_a_lost_connection_is_replaced_at_once_for_everybody_here(db_session):
+    """Somebody imports for minutes: every check of that time would fail, and nothing would keep a recalculation out."""
+    async with asyncio.timeout(IN_TIME):
+        async with outside_recalculation(db_session):
+            await _cut(db_session)
+            async with AsyncSession(db_session.bind) as other:
+                assert await _is_free(other) and await _is_free(other)
+            with pytest.raises(RecalculationRefused):
+                async with recalculation(db_session, patience=0.2):
+                    pytest.fail("it has begun")
+        assert await _held(db_session) == 0
+
+
+async def test_a_lost_connection_does_not_let_anybody_in_beside_a_recalculation(db_session):
+    """It took its turn as soon as the share was gone."""
+    async with asyncio.timeout(IN_TIME), outside_recalculation(db_session):
+        await _cut(db_session)
+        async with AsyncSession(db_session.bind) as other, recalculation(other):
+            assert not await _is_free(db_session) and not await _is_free(db_session)
+        assert await _is_free(db_session)
+
+
 async def test_a_lost_connection_is_replaced_once_nobody_needs_it(db_session):
     async with asyncio.timeout(IN_TIME):
         async with outside_recalculation(db_session):
-            await db_session.execute(text("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'"))
+            await _cut(db_session)
         assert await _is_free(db_session)
+        assert await _held(db_session) == 0
