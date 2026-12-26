@@ -55,6 +55,11 @@ if [ ! -L /data/cache ]; then
     mkdir -p /data/cache/images || true
     chown -h mkuser:users /data/cache /data/cache/images 2>/dev/null || true
 fi
+# The notes of the copies under way, without which one cut short would stay beside the media.
+if [ ! -L /data/media-copies ]; then
+    mkdir -p /data/media-copies || true
+    chown -h mkuser:users /data/media-copies 2>/dev/null || true
+fi
 
 # 0c. PostgreSQL refuses a data dir it does not own: check the storage before any secret
 # is written (NFS, SMB and Docker Desktop host folders ignore or refuse ownership changes).
