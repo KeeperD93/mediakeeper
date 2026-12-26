@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, text
@@ -10,10 +11,17 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
+from services.monitoring import (
+    AlertType,
+    alert_outage,
+    alert_outages,
+    outage_over,
+    send_alert,
+)
 from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
-from services.stats import collect_active_sessions, refresh_library_cache
+from services.stats import collect_active_sessions
 from services.stats_aggregator import (
     give_lengths_of_gone_films,
     repair_episode_genres,
@@ -21,6 +29,7 @@ from services.stats_aggregator import (
     repair_play_titles,
     settle_certain_languages,
 )
+from services.stats_aggregator.libraries import read_libraries
 from services.stats_aggregator.recreated import repair_recreated_items
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
@@ -38,6 +47,12 @@ HEALTH_MONITOR_DB_TIMEOUT_SEC = 3.0
 HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
 # Past it, a beat the database never answers would silence the next ones for good.
 HEARTBEAT_TIMEOUT_SEC = 60
+# A loop that ran this long was working: crashing now is another outage.
+LOOP_WORKED_SEC = 1800
+# What a step of the library pass answers when there is no media server to ask: not a failure.
+NOTHING_TO_ASK = frozenset({"no_active_media_source", "missing_url_or_api_key"})
+# The steps that write, for good, what TMDB says of the films that left the libraries.
+OF_GONE_FILMS = frozenset({"give_lengths_of_gone_films", "repair_film_genres"})
 
 
 async def purge_chat_messages(db: AsyncSession) -> int | None:
@@ -68,6 +83,7 @@ class BackgroundTaskManager:
 
     async def _supervised(self, name: str, coro_fn, restart_delay: float = 5.0):
         while True:
+            started = time.monotonic()
             try:
                 await coro_fn()
             except asyncio.CancelledError:
@@ -78,15 +94,12 @@ class BackgroundTaskManager:
                     "Task %s crashed: %s — restarting in %ss",
                     name, e, restart_delay,
                 )
-                try:
-                    from services.monitoring import AlertType, send_alert
-
-                    await send_alert(
-                        AlertType.BACKGROUND_LOOP_CRASHED,
-                        {"loop": name, "error": str(e)[:200]},
-                    )
-                except Exception:
-                    logger.exception("Failed to push monitoring alert for loop %s", name)
+                if time.monotonic() - started >= LOOP_WORKED_SEC:
+                    outage_over(AlertType.BACKGROUND_LOOP_CRASHED, name)
+                # The class only: a message can hold a path or a query, and stays in the log.
+                await alert_outage(
+                    AlertType.BACKGROUND_LOOP_CRASHED, name, {"loop": name, "error": type(e).__name__},
+                )
                 await asyncio.sleep(restart_delay)
 
     async def _run_scheduler(self):
@@ -131,30 +144,64 @@ class BackgroundTaskManager:
         nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next ones can read those titles from it."""
-        async with AsyncSession(self._engine, expire_on_commit=False) as session:
-            await refresh_library_cache(session)
-            await note_what_is_lacking(session)
-            await repair_recreated_items(session, apply=True)
-            await repair_play_titles(session)
-            await give_lengths_of_gone_films(session)
-            await repair_episode_genres(session)
-            await repair_film_genres(session)
-            await settle_certain_languages(session)
+        knows, the next ones can read those titles from it. When it fails, or for a
+        title the server did not answer about, those of the films that left wait for
+        the next pass: a recreated film would pass for one of them, and what they
+        write stays."""
+        failed: dict[str, str] = {}
+        relinked, unsure = False, ()
+
+        async def relink(session: AsyncSession) -> dict:
+            nonlocal relinked, unsure
+            said = await repair_recreated_items(session, apply=True)
+            if isinstance(said, dict):
+                unsure = said.get("unanswered", ())
+            relinked = not (isinstance(said, dict) and said.get("error"))
+            return said
+
+        for name, step in (
+            ("read_libraries", read_libraries),
+            ("note_what_is_lacking", note_what_is_lacking),
+            ("repair_recreated_items", relink),
+            ("repair_play_titles", repair_play_titles),
+            ("give_lengths_of_gone_films", lambda session: give_lengths_of_gone_films(session, unsure=unsure)),
+            ("repair_episode_genres", repair_episode_genres),
+            ("repair_film_genres", lambda session: repair_film_genres(session, unsure=unsure)),
+            ("settle_certain_languages", settle_certain_languages),
+        ):
+            if name in OF_GONE_FILMS and not relinked:
+                continue
+            if error := await self._library_step(name, step):
+                failed[name] = error
+            else:
+                outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
+        # A database or a media server that is away takes most steps with it: one alert.
+        await alert_outages(
+            AlertType.BACKGROUND_LOOP_CRASHED, [f"library_cache/{name}" for name in failed],
+            {"loop": "library_cache", "step": ", ".join(failed), "error": ", ".join(dict.fromkeys(failed.values()))},
+        )
+
+    async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> str | None:
+        """One step in a session of its own: failing, it holds none of the next ones back
+        and leaves them nothing half done. Returns what an alert can say of its failure: the
+        type of the error, or the code it gave up with."""
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                said = await step(session)
+        except Exception as e:
+            logger.exception("Library pass: %s failed, the next steps go on", name)
+            return type(e).__name__
+        code = said.get("error") if isinstance(said, dict) else None
+        if not code or code in NOTHING_TO_ASK:
+            return None
+        logger.error("Library pass: %s gave up, the next steps go on: %s", name, code)
+        return code
 
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)
-        try:
-            await self._library_cache_pass()
-        except Exception as e:
-            logger.error("Error on the initial library-cache pass: %s", e)
-
         while True:
+            await self._library_cache_pass()
             await asyncio.sleep(3600)
-            try:
-                await self._library_cache_pass()
-            except Exception as e:
-                logger.error("Error on the library-cache pass: %s", e)
 
     async def _periodic_watched_titles(self):
         """Apart from the scheduler, whose heavy tasks would wait for it to end."""
@@ -188,8 +235,6 @@ class BackgroundTaskManager:
         startup hiccups, and never relies on the DB to remember its
         debounce state (which lives in :mod:`services.monitoring`).
         """
-        from services.monitoring import AlertType, send_alert
-
         await asyncio.sleep(60)
         consecutive_failures = 0
         last_state_was_down = False
@@ -239,12 +284,12 @@ class BackgroundTaskManager:
                         pool_saturation_streak += 1
                     else:
                         pool_saturation_streak = 0
+                        outage_over(AlertType.POOL_SATURATED, "pool")
                     if pool_saturation_streak >= HEALTH_MONITOR_FAILURES_BEFORE_ALERT:
-                        await send_alert(
-                            AlertType.POOL_SATURATED,
+                        await alert_outage(
+                            AlertType.POOL_SATURATED, "pool",
                             {"checked_out": checked_out, "capacity": capacity},
                         )
-                        pool_saturation_streak = 0
                 except Exception as exc:
                     logger.debug("[health_monitor] pool inspection failed: %s", exc)
 

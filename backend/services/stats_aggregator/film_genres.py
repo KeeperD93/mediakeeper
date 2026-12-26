@@ -10,6 +10,7 @@ Runs with the periodic library-cache pass. An import says nothing of a film but 
 (``play_titles``), the title index has to know that film, and no other under the same name.
 """
 import logging
+from collections.abc import Collection
 
 from sqlalchemy import Row, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,7 +89,7 @@ async def _words(db: AsyncSession) -> dict[int | str, str]:
     return {genre: word for genre, (word, _) in plays_by_genre(said).items()}
 
 
-async def _from_tmdb(db: AsyncSession) -> int:
+async def _from_tmdb(db: AsyncSession, unsure: Collection[str]) -> int:
     """The films that left it. Returns how many got a genre more, and never takes one back: the words the media
     server gave while it held the film stay."""
     told = RemovedTitle.genre_ids.is_not(None)
@@ -108,16 +109,17 @@ async def _from_tmdb(db: AsyncSession) -> int:
     films = await films_by_name_alone(db, gone=True) if found else {}
     written = set()
     for play in found:
-        if same_name(play.item_name, films.get(play.item_id)):
+        if play.item_id not in unsure and same_name(play.item_name, films.get(play.item_id)):
             await _write(db, play, ",".join(known[play.item_id].values()))
             written.add(play.item_id)
     await db.commit()
     return len(written)
 
 
-async def repair_film_genres(db: AsyncSession) -> dict[str, int]:
-    """Give their genres to the imported films that miss them. Counts the films, ``here`` or ``gone``."""
-    result = {"here": await _from_the_media_server(db), "gone": await _from_tmdb(db)}
+async def repair_film_genres(db: AsyncSession, unsure: Collection[str] = ()) -> dict[str, int]:
+    """Give their genres to the imported films that miss them. ``unsure``: as for their length (``play_titles``).
+    Counts the films, ``here`` or ``gone``."""
+    result = {"here": await _from_the_media_server(db), "gone": await _from_tmdb(db, unsure)}
     if any(result.values()):
         logger.info("[FILM_GENRES] %s imported films of the library got their genres, and %s that left it", result["here"], result["gone"])
     return result
