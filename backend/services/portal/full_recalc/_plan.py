@@ -2,7 +2,7 @@
 anything. Simulating shows it, applying writes it.
 
 In this order: what was lost since, read before any XP moves; the watch XP due; the finished months, ranked
-before and after it; each trophy on its own rule; then those earned by holding others, on what is left; and
+with it; each trophy on its own rule; then those earned by holding others, on what is left; and
 what the player wears, once, on the whole of it.
 """
 import hashlib
@@ -107,8 +107,7 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
         paid={names[row.reference]: row.xp for row in ledger if row.action == ACHIEVEMENT_XP_ACTION and row.reference in names},
         gifts=frozenset(trophy_id for trophy_id in held if (user_id, trophy_id) in ctx.gifts),
         won_with={row.achievement_id: row.progress for row in trophies if row.unlocked},
-        erased_at=ctx.erased.get(user_id), is_unranked=user_id in ctx.unranked,
-        former_podiums=podiums_of(user_id, ctx.former_months),
+        erased_at=ctx.erased.get(user_id),
     )
     shown = {row.achievement_id: row.progress for row in trophies if not row.unlocked}
     judged = await _judge_the_direct(db, ctx, holder, loaded, shown)

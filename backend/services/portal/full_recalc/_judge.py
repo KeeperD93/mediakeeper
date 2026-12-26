@@ -4,8 +4,8 @@ One that is no longer proved goes when everything says so: it can be taken back 
 was paid, it was won before these rules, nothing that counted then is lost, and no reading of what is
 left in doubt gives it. In any doubt, it stays.
 """
-from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from constants.full_recalc import KeptBecause, TakenBecause
@@ -85,10 +85,6 @@ class Holder:
     won_with: Mapping[str, int] = field(default_factory=dict)
     # The last time plays of theirs were erased.
     erased_at: datetime | None = None
-    # Private, switched off: the ranking shows them nowhere.
-    is_unranked: bool = False
-    # The months ranked on the XP of today, not on the one made again.
-    former_podiums: Sequence[tuple[tuple[int, int], int | None]] = ()
     _answers: dict[str, Progress | None] = field(default_factory=dict, compare=False, repr=False)
 
     def answer(self, rule: str) -> Progress | None:
@@ -179,15 +175,9 @@ def _shaken(trophy: Trophy, holder: Holder, past: Past, won_at: datetime) -> Kep
     rule = RULES[trophy.rule]
     if past.was_on_another_clock(trophy, won_at):
         return KeptBecause.WON_ON_ANOTHER_CLOCK
-    if Need.PODIUMS in rule.needs:
-        gone_since = holder.player.doubts.get(Need.PODIUMS)
-        if holder.is_unranked or gone_since and gone_since <= won_at:
-            return KeptBecause.RANKING_CHANGED_SINCE
-        former = rule.judge(replace(holder.player, podiums=holder.former_podiums))
-        return KeptBecause.FORMER_RANKING if former and former.met(trophy.threshold) else None
     if trophy.rule == _PAUSES and (past.first_pause is None or won_at < past.first_pause):
         return KeptBecause.BEFORE_PAUSES_WERE_KEPT
-    if any(moment <= won_at for need, moment in holder.player.doubts.items() if need in rule.needs & _ON_PLAYS):
+    if any(moment <= won_at for need, moment in holder.player.doubts.items() if need in rule.needs):
         return KeptBecause.PLAYS_LOST
     if Need.PLAYS in rule.needs and len(holder.player.dated) < len(holder.player.plays):
         return KeptBecause.PLAYS_LOST

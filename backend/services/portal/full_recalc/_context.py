@@ -13,7 +13,6 @@ from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackPauseEvent
 from models.portal.achievement import Achievement
 from services.portal import watch_xp_recalc
-from services.portal._leaderboard_helpers import excluded_from_leaderboard
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
 from services.portal.erased_plays import load_erasures, load_measured_since
@@ -42,10 +41,8 @@ class Context:
     # The watch XP made again, for everybody, and the accounts it is about: those of the whole recalculation.
     watch_xp: watch_xp_recalc.Plan
     watched_by: watch_xp_recalc.Context
-    # The finished months, ranked on the XP of today, then on the one made again.
-    former_months: Rankings
+    # The finished months, ranked on the XP made again.
     months: Rankings
-    unranked: frozenset[int]
     # Whom the ranking shows once the XP is made again, and what the installation has nothing of.
     ranked: frozenset[int]
     lacking: frozenset[str]
@@ -69,13 +66,12 @@ async def one_state(db: AsyncSession) -> AsyncIterator[None]:
 async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tuple[int, str]] = ()) -> Context:
     watched_by = await watch_xp_recalc.build_context(db, as_of)
     watch_xp = await watch_xp_recalc.plan_all(db, watched_by)
-    former_months, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
+    _, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
     direct, standing = await _trophies(db)
     erased = await load_erasures(db)
     return Context(
         as_of=as_of, shared=Shared(db), past=await _load_past(db, max(erased.values(), default=None)), direct=direct, standing=standing,
-        watch_xp=watch_xp, watched_by=watched_by, former_months=former_months, months=months,
-        unranked=frozenset(await excluded_from_leaderboard(db)), ranked=await _ranked_after(db, watch_xp),
+        watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp),
         lacking=await load_lacking(db), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
     )
 

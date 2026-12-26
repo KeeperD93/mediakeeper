@@ -264,14 +264,14 @@ async def test_nobody_is_ranked_on_a_title_paid_by_mistake(db_session, players):
 
 
 async def test_the_months_are_ranked_on_the_xp_made_again(db_session, players):
-    """Bob was first for a film he only began. Alice is given the month, and he keeps what the ranking said then."""
+    """Bob was first for a film he only began. Alice is given the month, and he keeps his."""
     march = datetime(2026, 3, 10, 13, tzinfo=UTC)
     for name, xp in (("alice", 40), ("bob", 10)):
         await earn(db_session, players[name], "daily_login", name, xp, march)
     await earn(db_session, players["bob"], "watch_movie", "film-x:2026-03-10", 100, march)
     await hold(db_session, players["bob"], "competitor_4", WON)
     assert _of(await plan_of(db_session, players["alice"]), "competitor_4") == Given("competitor_4", datetime(2026, 4, 1, tzinfo=UTC), 220)
-    assert _of(await plan_of(db_session, players["bob"]), "competitor_4").reason is KeptBecause.FORMER_RANKING
+    assert _of(await plan_of(db_session, players["bob"]), "competitor_4").reason is KeptBecause.RANKING_CHANGED_SINCE
 
 
 async def test_a_level_is_dated_by_the_gains_that_are_left(db_session, players):

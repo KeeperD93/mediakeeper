@@ -1,6 +1,6 @@
 """What happened between the day a trophy was won and the recalculation takes nothing back by itself."""
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -11,9 +11,11 @@ from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_debug import admin_unlock_achievement
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
 from services.portal.admin_users_links import link_emby_accounts
+from services.portal.trophy_rules import COMPETITOR_POSITIONS
 from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
 from services.settings import set_setting
 from services.stats import delete_user_stats
@@ -28,6 +30,7 @@ from tests._full_recalc_helpers import (
     user_of,
 )
 from tests._full_recalc_helpers import said_of as _of
+from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import NOON, watch
 from tests._zone_correction_helpers import save_zone
 
@@ -158,3 +161,27 @@ async def test_no_tier_goes_from_under_one_that_stays(db_session, players, why):
     # What stands above goes on its own, and takes nothing along.
     await hold(db_session, alice, "movie_buff_4", WON - 40 * DAY)
     assert [one.achievement_id for one in (await plan_of(db_session, alice)).taken] == ["movie_buff_4"]
+
+
+async def test_a_rival_back_in_the_ranking_takes_no_podium_along(db_session, players):
+    """Private when Alice came first every month, public since: nothing keeps when."""
+    alice, bob = players["alice"], players["bob"]
+    carol = (await make_portal_user(db_session, username="carol"))[0].id
+    for month in range(1, 13):
+        at = datetime(2025, month, 15, tzinfo=UTC)
+        for user_id, xp in ((alice, 40), (bob, 100), (carol, 10)):
+            await earn(db_session, user_id, "daily_login", f"{user_id}-{month}", xp, at)
+    held = [d["id"] for d in ACHIEVEMENT_DEFS if d["condition_type"] in COMPETITOR_POSITIONS]
+    for trophy_id in (*held, "secret_king"):
+        await hold(db_session, alice, trophy_id, WON)
+    first_of_all = UserProfile.user_id == bob
+    await db_session.execute(update(UserProfile).where(first_of_all).values(is_public=False))
+    await db_session.commit()
+    before = await plan_of(db_session, alice)
+    assert before.taken == () and {one.achievement_id for one in before.kept}.isdisjoint((*held, "secret_king"))
+
+    await db_session.execute(update(UserProfile).where(first_of_all).values(is_public=True))
+    await db_session.commit()
+
+    plan = await plan_of(db_session, alice)
+    assert plan.taken == () and _of(plan, "competitor_4").reason is KeptBecause.RANKING_CHANGED_SINCE

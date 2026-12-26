@@ -27,7 +27,6 @@ class TakenBecause(StrEnum):
     LONG_DAYS = "long_days"
     HOURS = "hours"
     WHOLE_ON_THE_DAY = "whole_on_the_day"
-    MONTHS = "months"
     EVENINGS = "evenings"
     LEVEL = "level"
     TROPHIES_LEFT = "trophies_left"
@@ -47,6 +46,7 @@ class KeptBecause(StrEnum):
     PROOF_NOT_KEPT = "proof_not_kept"
     PROOF_GONE = "proof_gone"
     WON_OTHERWISE = "won_otherwise"
+    RANKING_CHANGED_SINCE = "ranking_changed_since"
     NEVER_WRONG = "never_wrong"
     # For this player.
     GIFT = "gift"
@@ -61,5 +61,3 @@ class KeptBecause(StrEnum):
     PLAYS_ERASED = "plays_erased"
     BEFORE_PAUSES_WERE_KEPT = "before_pauses_were_kept"
     WON_ON_ANOTHER_CLOCK = "won_on_another_clock"
-    RANKING_CHANGED_SINCE = "ranking_changed_since"
-    FORMER_RANKING = "former_ranking"

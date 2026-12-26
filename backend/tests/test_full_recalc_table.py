@@ -50,7 +50,7 @@ NOTHING = {
 
 def holder(plays=(), *trophies: str, won_at: datetime | None = WON, paid: bool = True, **fields) -> Holder:
     """Alice, who holds these trophies, won long ago and paid; ``fields`` of the player, or of the holder."""
-    about = {name: fields.pop(name) for name in ("gifts", "won_with", "erased_at", "is_unranked", "former_podiums") if name in fields}
+    about = {name: fields.pop(name) for name in ("gifts", "won_with", "erased_at") if name in fields}
     player = player_of([*plays], **{"now": NOW, "has_picture": False, **NOTHING, **fields})
     return Holder(1, player, dict.fromkeys(trophies, won_at), {one: TROPHIES[one].xp for one in trophies if paid}, **about)
 
@@ -88,7 +88,7 @@ def test_a_trophy_nothing_proves_goes_with_its_reason_or_never_does(trophy_id):
         fields = {"podiums": [((2026, 4), 11), ((2026, 5), 11)], "others": Others([OtherPlay("z", PAST_START, PAST_START + HOUR)])}
     # A film of long ago, certain in every way, that gives none of them.
     held = holder([a_play(PAST_START.replace(hour=15), genres="Drama", length_ticks=60 * SECOND, ended_at=PAST_START.replace(hour=15, minute=1))],
-                  trophy_id, titles={"item-1": NOTHING["titles"]["item-1"]._replace(date_created=PAST_START - 90 * DAY)}, joined_at=NOW - 10 * DAY, libraries={"other": "other"}, former_podiums=[((2026, 5), 11)], **fields)
+                  trophy_id, titles={"item-1": NOTHING["titles"]["item-1"]._replace(date_created=PAST_START - 90 * DAY)}, joined_at=NOW - 10 * DAY, libraries={"other": "other"}, **fields)
     if trophy_id in ("secret_first_play",):
         assert outcome_of(trophy_id, held) is None  # nobody who watched anything is without it
         return
@@ -264,22 +264,13 @@ def test_a_run_counted_on_the_days_a_play_started_stays():
     assert reason_of("regular_2", films(7)) is KeptBecause.MAY_HAVE_COUNTED
 
 
-@pytest.mark.parametrize(("fields", "reason"), [
-    ({"podiums": [((2026, 5), 1)]}, None),
-    ({"podiums": [((2026, 5), 2)], "former_podiums": [((2026, 5), 1)]}, KeptBecause.FORMER_RANKING),
-    ({"podiums": [((2026, 5), 2)], "former_podiums": [((2026, 5), 2)]}, TakenBecause.MONTHS),
-    ({"doubts": {Need.PODIUMS: WON - DAY}}, KeptBecause.RANKING_CHANGED_SINCE),
-    ({"doubts": {Need.PODIUMS: WON + DAY}}, TakenBecause.MONTHS),
-    ({"is_unranked": True}, KeptBecause.RANKING_CHANGED_SINCE),
-])
-def test_competitor_goes_when_neither_ranking_gives_it_and_no_rival_has_left(fields, reason):
-    assert reason_of("competitor_4", **fields) is reason
-
-
-def test_the_king_is_never_taken_back():
-    """It went to the most hours, that nothing adds up any more."""
+def test_what_a_ranking_gave_is_never_taken_back():
+    """The King went to the most hours, that nothing adds up any more; a rival private for a while moves Competitor."""
     second = [((2025, month), 2) for month in range(1, 13)]
-    assert reason_of("secret_king", podiums=second, former_podiums=second) is KeptBecause.WON_OTHERWISE
+    assert reason_of("secret_king", podiums=second) is KeptBecause.WON_OTHERWISE
+    for trophy_id in ("competitor_4", "competitor_5", "competitor_6"):
+        assert reason_of(trophy_id, podiums=second) is KeptBecause.RANKING_CHANGED_SINCE
+        assert reason_of(trophy_id, podiums=[(month, 1) for month, _ in second]) is None
 
 
 @pytest.mark.parametrize(("evenings", "reason"), [(1, KeptBecause.MAY_HAVE_COUNTED), (0, TakenBecause.EVENINGS)])

@@ -4,6 +4,7 @@ Every rule has one line, in one table or the other: why a trophy it no longer gi
 """
 from constants.full_recalc import KeptBecause, TakenBecause
 from services.portal.achievements_required import COLLECTOR, ULTIMATE
+from services.portal.trophy_rules import COMPETITOR_POSITIONS
 from services.portal.trophy_rules._held import MASTERIES, VETERAN
 
 # Judged on measured plays alone. Won before the measure, on estimates, they go with neither doubt nor missing
@@ -32,10 +33,6 @@ TAKEN_BECAUSE: dict[str, TakenBecause] = {
     "total_watch_hours": TakenBecause.HOURS,
     "season_binge": TakenBecause.WHOLE_ON_THE_DAY,
     "series_completed": TakenBecause.WHOLE_ON_THE_DAY,
-    "leaderboard_top10": TakenBecause.MONTHS,
-    "leaderboard_top5": TakenBecause.MONTHS,
-    "leaderboard_top3": TakenBecause.MONTHS,
-    "leaderboard_first": TakenBecause.MONTHS,
     "events_created": TakenBecause.EVENINGS,
     "secret_christmas": TakenBecause.NOT_ON_CHRISTMAS_DAY,
     **dict.fromkeys(ENDURANCE, TakenBecause.BEFORE_THE_MEASURE),
@@ -71,6 +68,8 @@ NEVER_TAKEN: dict[str, KeptBecause] = {
     "secret_total": KeptBecause.PROOF_GONE,
     # Earlier, it went to the most hours, that nothing adds up any more.
     "secret_king": KeptBecause.WON_OTHERWISE,
+    # A rival gone private, or back from it, ranks the months gone by again, and leaves no trace of when.
+    **dict.fromkeys(COMPETITOR_POSITIONS, KeptBecause.RANKING_CHANGED_SINCE),
     # Nobody has them by mistake.
     "secret_first_play": KeptBecause.NEVER_WRONG,
     "member_years": KeptBecause.NEVER_WRONG,
