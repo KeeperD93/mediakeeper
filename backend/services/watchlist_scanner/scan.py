@@ -16,6 +16,7 @@ from services.settings import set_watchlist_data
 from . import _state
 from ._analyze import _analyze_one, _analyze_series_batch
 from ._emby import EmbyUnavailable, _get_all_emby_series, _get_emby_episodes
+from ._stamp import stamp_episodes
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -121,44 +122,6 @@ def _by_tmdb_id(emby_series: list[dict]) -> dict[int, dict]:
     return indexed
 
 
-def _restamp_cached_seasons(
-    cached: dict, emby_episodes: dict[tuple[int, int], list[str]], today: str,
-) -> tuple[int, int]:
-    """Re-stamp a cached series' episodes against what Emby holds right now.
-
-    Mutates ``cached`` in place (episode status, audio languages, per-season
-    totals) and returns its ``(missing, upcoming)`` counts.
-    """
-    m_count, u_count = 0, 0
-    for season in cached.get("seasons", []):
-        all_present = True
-        for ep in season.get("episodes", []):
-            sn, en = season["season"], ep["episode"]
-            present = (sn, en) in emby_episodes
-            air = ep.get("air_date", "")
-
-            if present:
-                ep["status"] = "present"
-                langs = emby_episodes.get((sn, en)) or []
-                if langs:
-                    ep["audio_languages"] = langs
-                else:
-                    ep.pop("audio_languages", None)
-            else:
-                ep.pop("audio_languages", None)
-                all_present = False
-                if air and air > today:
-                    ep["status"] = "upcoming"
-                    u_count += 1
-                else:
-                    ep["status"] = "missing"
-                    m_count += 1
-
-        season["all_present"] = all_present
-        season["episode_count_emby"] = sum(1 for e in season["episodes"] if e["status"] == "present")
-    return m_count, u_count
-
-
 async def _analyze_newcomers(
     db: AsyncSession, emby_by_tmdb: dict[int, dict], new_ids: set[int],
 ) -> list[dict]:
@@ -185,7 +148,7 @@ async def _restamped(db: AsyncSession, cached: dict, emby_item: dict) -> bool:
     """Bring a series of a former scan up to what Emby holds of it now. Whether it still lacks an episode."""
     series_id = emby_item.get("Id", "")
     emby_episodes = await _get_emby_episodes(db, series_id, present_only=True, strict=True)
-    missing, upcoming = _restamp_cached_seasons(cached, emby_episodes, date.today().isoformat())
+    missing, upcoming = stamp_episodes(cached, emby_episodes, date.today().isoformat())
     cached.update(
         missing_count=missing, upcoming_count=upcoming, series_id=series_id,
         emby_poster=f"/api/emby/image/{series_id}", library_id=emby_item.get("ParentId", cached.get("library_id", "")),

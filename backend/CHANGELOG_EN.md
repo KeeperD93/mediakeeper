@@ -138,6 +138,7 @@ This section intentionally has no date so it is not shown to users.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
+- Watchlist — an episode announced without a date is upcoming, no longer missing.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
