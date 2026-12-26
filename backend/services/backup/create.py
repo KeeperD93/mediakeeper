@@ -20,15 +20,17 @@ from models.user_preferences import UserPreference
 from services.logs import LOG_DIR
 from services.settings import get_all_settings
 
-from ._state import DEFAULT_COMPONENTS, resolve_backup_dir
+from ._state import (
+    DATABASE_ENTRY,
+    DEFAULT_COMPONENTS,
+    is_complete_without,
+    resolve_backup_dir,
+)
 from .pg_dump import dump_database
 
 logger = logging.getLogger("mediakeeper.backup")
 
 ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
-# Optional and never restored: a backup missing only its log files still counts
-# as complete, so it cannot hold retention up.
-OPTIONAL_PARTS = frozenset({"logs"})
 # A temporary archive older than any write can take was left by a write cut
 # short (crash, restart); a younger one may belong to a backup still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
@@ -58,7 +60,7 @@ class BackupResult:
     @property
     def complete(self) -> bool:
         """Only optional parts (the log files) may be missing: retention can run."""
-        return not set(self.failed) - OPTIONAL_PARTS
+        return is_complete_without(self.failed)
 
 
 def _to_json(data) -> str:
@@ -167,7 +169,7 @@ async def create_backup(
             sql = await dump_database()
             if not sql:  # dump_database logged why
                 raise RuntimeError("no SQL produced")
-            entries.append(("pg_dump.sql", sql))
+            entries.append((DATABASE_ENTRY, sql))
         except Exception as e:
             logger.error("[backup] pg_dump: %r", e)  # %r: a timeout carries no message
             failed.append("pg_dump")

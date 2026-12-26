@@ -78,6 +78,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — the language noted is the one heard, and the subtitles those on screen.
 - Statistics — an overlong device, title or genre name is shortened.
 - Backups — the guide restores an older backup on an installation already updated.
+- Backups — "By count" only counts complete ones; the last one with the database always stays.
 - Discord — announcements follow the default language of the instance until one is picked.
 - Setup wizard — the language picked is also the one of the portal and of the announcements.
 - Language — a browser neither in French nor in English opens MediaKeeper in English.

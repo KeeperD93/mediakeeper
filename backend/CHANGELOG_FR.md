@@ -78,6 +78,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — la langue notée est celle qu'on écoute, et les sous-titres ceux qu'on affiche.
 - Statistiques — un nom d'appareil, de titre ou de genre trop long est raccourci.
 - Sauvegardes — le guide restaure une sauvegarde plus ancienne sur une installation déjà mise à jour.
+- Sauvegardes — « Par nombre » ne compte que les complètes ; la dernière avec la base reste toujours.
 - Discord — les annonces suivent la langue par défaut de l'instance tant qu'aucune n'est choisie.
 - Assistant d'installation — la langue choisie devient aussi celle du portail et des annonces.
 - Langue — un navigateur ni en français ni en anglais ouvre MediaKeeper en anglais.

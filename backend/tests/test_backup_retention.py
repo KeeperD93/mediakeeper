@@ -1,14 +1,12 @@
 """Retention policy shared by every backup path.
 
-A negative ``backup.retention_days`` means "keep the N most recent" (count); a
+A negative ``backup.retention_days`` means "keep the N most recent complete ones" (count); a
 positive value means "delete older than N days". The manual backup, the "apply
 now" button and the scheduled auto-backup all go through
 ``apply_configured_retention`` so they can't diverge. The API only stores the
 values the settings screen offers.
 """
 import logging
-import os
-import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -20,17 +18,9 @@ from api.backup._schemas import BackupRequest
 from services.backup import BackupResult, apply_retention_for_setting, get_retention_days
 from services.scheduler._handlers import _handler_backup
 from services.settings import set_setting
+from tests._backup_archives import write_archive
 
 ADMIN = SimpleNamespace(username="tester")
-
-
-def _make_backup(dir_: Path, name: str, age_days: float = 0) -> Path:
-    f = dir_ / f"mediakeeper_backup_{name}.zip"
-    f.write_bytes(b"x")
-    if age_days:
-        past = time.time() - age_days * 86400
-        os.utime(f, (past, past))
-    return f
 
 
 def _remaining(dir_: Path) -> set[str]:
@@ -39,7 +29,7 @@ def _remaining(dir_: Path) -> set[str]:
 
 def test_negative_retention_keeps_n_most_recent(tmp_path):
     for i in range(5):
-        _make_backup(tmp_path, f"f{i}", age_days=5 - i)  # f4 newest, f0 oldest
+        write_archive(tmp_path, f"f{i}", age_days=5 - i)  # f4 newest, f0 oldest
 
     removed = apply_retention_for_setting(-2, tmp_path)
 
@@ -48,8 +38,8 @@ def test_negative_retention_keeps_n_most_recent(tmp_path):
 
 
 def test_positive_retention_deletes_older_than_days(tmp_path):
-    _make_backup(tmp_path, "old", age_days=40)
-    _make_backup(tmp_path, "fresh", age_days=1)
+    write_archive(tmp_path, "old", age_days=40)
+    write_archive(tmp_path, "fresh", age_days=1)
 
     removed = apply_retention_for_setting(30, tmp_path)
 
@@ -59,7 +49,7 @@ def test_positive_retention_deletes_older_than_days(tmp_path):
 
 
 def test_zero_retention_is_noop(tmp_path):
-    _make_backup(tmp_path, "keep", age_days=100)
+    write_archive(tmp_path, "keep", age_days=100)
 
     assert apply_retention_for_setting(0, tmp_path) == 0
     assert (tmp_path / "mediakeeper_backup_keep.zip").exists()
@@ -67,7 +57,7 @@ def test_zero_retention_is_noop(tmp_path):
 
 def test_absurd_day_count_keeps_everything(tmp_path):
     """A value stored before the API had bounds must not crash the cleanup."""
-    _make_backup(tmp_path, "old", age_days=40)
+    write_archive(tmp_path, "old", age_days=40)
 
     assert apply_retention_for_setting(10**9, tmp_path) == 0
     assert _remaining(tmp_path) == {"mediakeeper_backup_old.zip"}
@@ -115,13 +105,10 @@ async def test_manual_create_applies_retention(db_session, workspace_tmp_path, m
     await set_setting(db_session, "backup.retention_days", "-2")  # keep the 2 most recent
 
     for name, age in (("old1", 3), ("old2", 2), ("old3", 1)):
-        _make_backup(backup_dir, name, age_days=age)
-
-    new = backup_dir / "mediakeeper_backup_new.zip"
+        write_archive(backup_dir, name, age_days=age)
 
     async def _fake_create(db, components=None, label=""):
-        new.write_bytes(b"x")  # newest backup (mtime now)
-        return BackupResult(new)
+        return BackupResult(write_archive(backup_dir, "new"))
 
     monkeypatch.setattr(_crud, "create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -160,12 +147,10 @@ async def test_incomplete_manual_backup_is_reported_and_keeps_older_ones(
     """A backup missing a part must not push complete ones out of a keep-N window."""
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "complete", age_days=1)
-    new = backup_dir / "mediakeeper_backup_new.zip"
+    write_archive(backup_dir, "complete", age_days=1)
 
     async def _fake_create(db, components=None, label=""):
-        new.write_bytes(b"x")
-        return BackupResult(new, ("pg_dump",))
+        return BackupResult(write_archive(backup_dir, "new", failed=("pg_dump",)), ("pg_dump",))
 
     monkeypatch.setattr(_crud, "create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -181,8 +166,8 @@ async def test_incomplete_manual_backup_is_reported_and_keeps_older_ones(
 async def test_apply_now_reports_the_backups_removed(db_session, workspace_tmp_path, monkeypatch):
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "older", age_days=2)
-    _make_backup(backup_dir, "newer", age_days=1)
+    write_archive(backup_dir, "older", age_days=2)
+    write_archive(backup_dir, "newer", age_days=1)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
 
     resp = await _retention.apply_retention_now(db=db_session, _=ADMIN)
@@ -195,12 +180,10 @@ async def test_apply_now_reports_the_backups_removed(db_session, workspace_tmp_p
 async def test_scheduled_backup_applies_retention(db_session, workspace_tmp_path, monkeypatch):
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "previous", age_days=1)
-    new = backup_dir / "mediakeeper_backup_auto.zip"
+    write_archive(backup_dir, "previous", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):
-        new.write_bytes(b"x")
-        return BackupResult(new)
+        return BackupResult(write_archive(backup_dir, "auto"))
 
     monkeypatch.setattr("services.backup.create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -216,12 +199,10 @@ async def test_incomplete_scheduled_backup_fails_the_task_and_keeps_older_ones(
 ):
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "complete", age_days=1)
-    new = backup_dir / "mediakeeper_backup_auto.zip"
+    write_archive(backup_dir, "complete", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):
-        new.write_bytes(b"x")
-        return BackupResult(new, ("pg_dump",))
+        return BackupResult(write_archive(backup_dir, "auto", failed=("pg_dump",)), ("pg_dump",))
 
     monkeypatch.setattr("services.backup.create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -253,7 +234,7 @@ async def test_scheduled_backup_falls_back_on_unreadable_components(
 @pytest.mark.asyncio
 async def test_info_lists_backups_with_the_configured_retention(db_session, workspace_tmp_path, monkeypatch):
     backup_dir = Path(workspace_tmp_path)
-    _make_backup(backup_dir, "one")
+    write_archive(backup_dir, "one")
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
 
     resp = await _crud.backup_info(db=db_session, _=ADMIN)
@@ -270,12 +251,10 @@ async def test_a_manual_backup_missing_only_its_log_files_keeps_retention(
     but must not hold retention up for good."""
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "older", age_days=1)
-    new = backup_dir / "mediakeeper_backup_new.zip"
+    write_archive(backup_dir, "older", age_days=1)
 
     async def _fake_create(db, components=None, label=""):
-        new.write_bytes(b"x")
-        return BackupResult(new, ("logs",))
+        return BackupResult(write_archive(backup_dir, "new", failed=("logs",)), ("logs",))
 
     monkeypatch.setattr(_crud, "create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -292,12 +271,10 @@ async def test_a_scheduled_backup_missing_only_its_log_files_still_succeeds(
 ):
     backup_dir = Path(workspace_tmp_path)
     await set_setting(db_session, "backup.retention_days", "-1")
-    _make_backup(backup_dir, "older", age_days=1)
-    new = backup_dir / "mediakeeper_backup_auto.zip"
+    write_archive(backup_dir, "older", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):
-        new.write_bytes(b"x")
-        return BackupResult(new, ("logs",))
+        return BackupResult(write_archive(backup_dir, "auto", failed=("logs",)), ("logs",))
 
     monkeypatch.setattr("services.backup.create_backup", _fake_create)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))

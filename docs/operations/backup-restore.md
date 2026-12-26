@@ -102,6 +102,30 @@ Look for:
   that `unzip -l` lists `pg_dump.sql`.
 - `encryption_key.status` → `"included"` or `"absent"`.
 
+### Which backups are kept
+
+The retention policy (*Settings → Backups*) runs after every complete
+backup, manual or automatic:
+
+- **By duration** deletes the backups older than the number of days set.
+- **By count** keeps the last N *complete* backups and deletes what is
+  older than them. An incomplete backup does not count.
+
+Whatever the setting, two kinds of backups are never deleted
+automatically: the last one that holds `pg_dump.sql`, even once the
+database part is no longer ticked, and any archive that cannot be read.
+Delete those yourself from the list once you have checked them.
+
+An automatic backup that ends incomplete is tried again after 5, 15,
+then every 30 minutes. Each new archive replaces the incomplete one of
+the try before, unless that one is the last to hold the database. A
+manual backup, or an archive you put back in the folder, is never taken
+for such a try.
+
+The age of a backup is the date of its file, not the one in its name:
+keep that date when you copy archives back into the folder, or they pass
+for the most recent ones.
+
 ---
 
 ## 3. Pre-requisites
