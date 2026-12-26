@@ -1,15 +1,17 @@
 """Asked again about the moment of the simulation, the plan is the same: what goes on on the media server
 meanwhile must not have the administrator begin again."""
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
+from constants.full_recalc import KeptBecause, TakenBecause
 from models.playback_stats import (
     PlaybackCompletion,
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from services.portal.full_recalc import Given, plan_all
 from services.portal.xp import level_floor_xp
@@ -19,12 +21,14 @@ from tests._full_recalc_helpers import (
     MINUTE,
     NOW,
     earn,
+    hold,
     plan_of,
     said_of,
     two_players,
     user_of,
 )
 from tests._trophy_loss_helpers import NOON, watch
+from tests._watch_measurement_helpers import emby_session, poll
 
 LONG = 72_000_000_000
 
@@ -123,6 +127,80 @@ async def test_a_film_finished_an_hour_ago_counts(db_session, players):
     db_session.add(_play("alice", NOW - 2 * HOUR, NOW - HOUR, seconds=3600, over=True, completed_at=NOW - HOUR))
     await db_session.commit()
     assert said_of(await plan_of(db_session, players["alice"]), "secret_first_play").at == NOW - 2 * HOUR
+
+
+TENTH = {"item": "TENTH", "runtime_s": 6000}
+
+
+async def _nine_films_and_a_tenth(db, alice: int, until: datetime, minutes: int = 95) -> None:
+    """The real collector follows the tenth, of a hundred minutes: it counts as watched before the end, and goes on."""
+    await db.execute(update(UserProfile).where(UserProfile.user_id == alice).values(emby_user_id="EMBY-1"))
+    await db.commit()
+    await watch(db, await user_of(db, "alice"), *range(9), emby_id="EMBY-1")
+    for minute in range(minutes + 1):
+        at = until - (minutes - minute) * MINUTE
+        await poll(db, at, emby_session(at=at, position_s=60 * minute, **TENTH))
+
+
+@pytest.mark.parametrize("paused", [timedelta(seconds=1), 5 * MINUTE, 30 * MINUTE], ids=["stopped a moment later", "paused when asked", "about to be given up"])
+async def test_a_play_closed_since_bears_an_end_of_before(db_session, players, paused):
+    """Its end is the last moment it really played, whatever was asked in between."""
+    last = NOW - paused
+    await _nine_films_and_a_tenth(db_session, players["alice"], last)
+    if paused > MINUTE:
+        for at in (last + MINUTE, NOW - MINUTE / 60):
+            await poll(db_session, at, emby_session(at=at, position_s=5700, paused=True, **TENTH))
+    known = await plan_all(db_session, NOW)
+
+    await poll(db_session, NOW + 3 * MINUTE)
+
+    play = await db_session.scalar(select(PlaybackSession).where(PlaybackSession.item_id == "TENTH").execution_options(populate_existing=True))
+    assert play.ended_at.replace(tzinfo=UTC) == last
+    assert (await plan_all(db_session, NOW)).fingerprint == known.fingerprint
+    assert isinstance(said_of(await plan_of(db_session, players["alice"], as_of=NOW + HOUR), "movie_buff_1"), Given)
+
+
+async def test_a_play_given_up_since_was_a_doubt_when_asked(db_session, players):
+    """A film paused half way may go on to its end: it still counts as one that may, once it is closed."""
+    alice, last = players["alice"], NOW - 5 * MINUTE
+    await _nine_films_and_a_tenth(db_session, alice, last, minutes=50)
+    await poll(db_session, NOW - MINUTE, emby_session(at=NOW - MINUTE, position_s=3000, paused=True, **TENTH))
+    await hold(db_session, alice, "movie_buff_1")
+    known = await plan_all(db_session, NOW)
+    await poll(db_session, NOW + 3 * MINUTE)
+    assert await plan_all(db_session, NOW) == known
+    assert said_of(await plan_of(db_session, alice), "movie_buff_1").reason is KeptBecause.MAY_HAVE_COUNTED
+    assert said_of(await plan_of(db_session, alice, as_of=NOW + HOUR), "movie_buff_1").reason is TakenBecause.FILMS
+
+
+async def test_what_has_just_been_watched_is_not_told_as_lost(db_session, players):
+    """The check that followed the tenth film, ten minutes ago, gave the trophy and counted ten towards the next one."""
+    alice = players["alice"]
+    await _nine_films_and_a_tenth(db_session, alice, NOW - 11 * MINUTE)
+    await poll(db_session, NOW - 10 * MINUTE)
+    await hold(db_session, alice, "movie_buff_1", NOW - 10 * MINUTE)
+    for trophy_id, shown in (("movie_buff_2", 10), ("movie_buff_3", 11)):
+        db_session.add(UserAchievement(user_id=alice, achievement_id=trophy_id, progress=shown, unlocked=False))
+    await db_session.commit()
+    plan = await plan_of(db_session, alice)
+    assert (said_of(plan, "movie_buff_1"), plan.lower) == (None, {"movie_buff_3": (11, 10)})
+
+
+async def test_what_somebody_else_still_watches_is_told_once_it_is_over(db_session, players):
+    """Bob never pauses, and closes the film an hour after the moment asked about: he had not been seen to watch it then."""
+    db_session.add_all([
+        _play("alice", NOW - HOUR, NOW - 35 * MINUTE, seconds=25 * 60, over=True), _play("bob", NOW - HOUR, NOW, seconds=3600, over=False),
+    ])
+    await db_session.commit()
+    known = await plan_all(db_session, NOW)
+
+    since = {"ended_at": NOW + HOUR, "last_seen_at": NOW + HOUR, "watched_seconds": 7200}
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.user_name == "bob").values(**since))
+    await db_session.commit()
+
+    assert await plan_all(db_session, NOW) == known
+    assert said_of(await plan_of(db_session, players["alice"]), "secret_sync") is None
+    assert isinstance(said_of(await plan_of(db_session, players["alice"], as_of=NOW + DAY), "secret_sync"), Given)
 
 
 @pytest.mark.parametrize("what", ["a film", "a visit"])

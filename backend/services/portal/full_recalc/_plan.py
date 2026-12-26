@@ -25,7 +25,7 @@ from services.portal.monthly_ranking import podiums_of
 from services.portal.profile_decorations import stale_decoration_updates
 from services.portal.trophy_rules import EPISODE, RULES, Play, Player, load_player
 from services.portal.trophy_rules._counters import EVENINGS, load_evenings_in_doubt
-from services.portal.trophy_rules._play import is_playing, plain_name
+from services.portal.trophy_rules._play import is_playing, may_be_open, plain_name
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     MIN_LEVEL,
@@ -39,6 +39,7 @@ from ._judge import (
     InQuestion,
     NotTold,
     Outcome,
+    Trophy,
     below_what_stays,
     judge,
     left_alone,
@@ -100,9 +101,10 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
     )).all()
     held = {row.achievement_id: to_utc(row.unlocked_at) for row in trophies if row.unlocked}
     names = {achievement_xp_reference(trophy.id): trophy.id for trophy in (*ctx.direct, *ctx.standing)}
+    stood = replace(_as_it_stood(loaded, ctx.as_of), podiums=podiums_of(user_id, ctx.months))
     holder = Holder(
         user_id=user_id,
-        player=replace(_without_what_plays(_as_it_stood(loaded, ctx.as_of)), podiums=podiums_of(user_id, ctx.months)),
+        player=_without_what_plays(stood),
         held=held,
         paid={names[row.reference]: row.xp for row in ledger if row.action == ACHIEVEMENT_XP_ACTION and row.reference in names},
         gifts=frozenset(trophy_id for trophy_id in held if (user_id, trophy_id) in ctx.gifts),
@@ -110,7 +112,8 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
         erased_at=ctx.erased.get(user_id),
     )
     shown = {row.achievement_id: row.progress for row in trophies if not row.unlocked}
-    judged = await _judge_the_direct(db, ctx, holder, loaded, shown)
+    lately = holder if len(holder.player.plays) == len(stood.plays) else replace(holder, player=stood, _answers={})
+    judged = await _judge_the_direct(db, ctx, holder, lately, loaded, shown)
     plan = PlayerPlan(
         user_id=user_id, xp=profile.xp or 0, level=profile.level or MIN_LEVEL,
         not_reviewed=tuple(judged.not_reviewed), lower=judged.lower, series_to_find=_series_to_find(holder.player),
@@ -124,10 +127,10 @@ async def plan_player(db: AsyncSession, ctx: Context, user_id: int) -> PlayerPla
 
 
 def _as_it_stood(player: Player, as_of: datetime) -> Player:
-    """What began since is not there yet, and what ended since is running: asked again about one moment,
+    """What began since is not there yet, and what may have been open is running: asked again about one moment,
     the plan is the same. The others are read so (``trophy_rules._rows.load_everybody``)."""
     def then(play: Play) -> Play:
-        if play.ended_at is None or play.ended_at <= as_of:
+        if play.ended_at is None or not may_be_open(play.ended_at, as_of):
             return play
         return play._replace(ended_at=None, completed_at=play.completed_at if play.completed_at and play.completed_at <= as_of else None)
 
@@ -150,8 +153,9 @@ class _Judged:
 
 
 async def _judge_the_direct(
-    db: AsyncSession, ctx: Context, holder: Holder, loaded: Player, shown: dict[str, int],
+    db: AsyncSession, ctx: Context, holder: Holder, lately: Holder, loaded: Player, shown: dict[str, int],
 ) -> _Judged:
+    """``lately``: the same player with what may still play, that the checks have counted already when it does not."""
     found = _Judged([], [], {})
     in_question: list[InQuestion] = []
     for trophy in ctx.direct:
@@ -165,11 +169,10 @@ async def _judge_the_direct(
         if isinstance(outcome, InQuestion):
             in_question.append(outcome)
         elif outcome:
-            found.outcomes.append(outcome)
-        elif trophy.id in shown and trophy.rule not in _FALLS_BACK:
-            progress = holder.answer(trophy.rule)
-            if progress and progress.toward(trophy.threshold) < shown[trophy.id]:
-                found.lower[trophy.id] = shown[trophy.id], progress.toward(trophy.threshold)
+            if not (isinstance(outcome, Kept) and _reached(lately, trophy) >= trophy.threshold):
+                found.outcomes.append(outcome)
+        elif trophy.id in shown and trophy.rule not in _FALLS_BACK and (reached := _reached(lately, trophy)) < shown[trophy.id]:
+            found.lower[trophy.id] = shown[trophy.id], reached
     if in_question:
         found.outcomes += await _settle(db, ctx, holder, loaded, in_question)
     staying = holder.held.keys() - {one.achievement_id for one in found.outcomes if isinstance(one, Taken)}
@@ -179,6 +182,11 @@ async def _judge_the_direct(
         for one in found.outcomes
     ]
     return found
+
+
+def _reached(holder: Holder, trophy: Trophy) -> int:
+    progress = holder.answer(trophy.rule)
+    return progress.toward(trophy.threshold) if progress else 0
 
 
 async def _settle(
