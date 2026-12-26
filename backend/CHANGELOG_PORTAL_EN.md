@@ -15,16 +15,16 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophies, levels, XP boosts, the month's ranking, a run of days at stake, your year in review on January 1.
+- Notifications — trophies, levels, XP boosts, the month's ranking, your year in review on January 1; a run of days at stake, to turn on.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
-- Notifications — library arrivals: a requested season, your lists, your genres, followed series, awaited movies.
+- Notifications — library arrivals: a requested season, your lists, followed series, awaited movies; your genres, to turn on.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
 - Notifications — the server: maintenance, a news item coming out, a new portal version, polls.
-- Polls — answer in "Today's digest", see the votes as they come, earn 100 XP.
+- Polls — answer in "Today's digest", see the votes as they come, earn 100 XP when open to everyone.
 - Polls — before you answer, you know what the others will see; anonymous, nobody sees your name.
 - Trophies — "Model Citizen": answer the polls open to everyone.
-- Notifications — someone writes your name in the chat; one of your reports was handled.
+- Notifications — someone writes your username in the chat; one of your reports was handled.
 - Help — starter articles also in English.
 - Help — three new articles: create and share a list; follow a series, wait for a movie; answer a poll.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
@@ -53,14 +53,15 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Help and leaderboard — they speak of your visits, no longer of your sign-ins.
-- Watch XP — 20 XP per hour of a title watched to the end.
+- Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
 - XP of the day — 10 XP instead of 2, at your first visit of the day, without signing in again.
 - Days in a row and Regular — from 5 min watched; music and audiobooks left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
 - Today's digest — redesigned: news first, sorted by type, compact view, expiry notice, "For you", new version.
-- Usernames — reserved words, look-alikes, mixed alphabets and provisional-pseudo shapes refused, 3 characters (2 in Chinese or Korean).
+- Usernames — reserved words, look-alikes, mixed alphabets and shapes of a provisional username refused, 3 characters (2 in Chinese or Korean).
+- Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
 - Usernames — a warning if the username typed is your sign-in name: every member will see it.
 - Organizer trophy — only counts evenings that happened with someone attending.
 - Trophies — watching means watching to the end: starting a title is no longer enough.
@@ -75,7 +76,7 @@ This section intentionally has no date so it is not shown to users.
 - "Chatty" trophy — a deleted message no longer counts.
 - "Completionist" trophy — every season of a series, watched to the end, two weeks after its last episode.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
-- "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
+- "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; updating takes no tier back.
 - "Completionist" and "Season Binge" trophies — what you finished counts for good, even removed or followed by one more season.
 - "Completionist" and "Season Binge" trophies — they find a series removed before the update again when its episodes confirm it.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
@@ -84,8 +85,10 @@ This section intentionally has no date so it is not shown to users.
 - "Genre Master" trophy — a hundred different titles of one genre: watching the same one again no longer counts.
 - Trophies and XP — a recalculation reads your whole history again: trophies, dates and level can change.
 - Requesting a title — adult content, when allowed: only if you do not hide it.
+- Sign-in — you sign in once more after this update.
+- Requesting a title — an automatic quota counts the days you visit, even without signing in again.
+- Movie nights — an event can be planned up to two years ahead.
 - Sign-out — closes the session of this device; your other devices stay signed in.
-- Sign-in — the page is in English for a browser neither in French nor in English.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
 - Maintenance — the waiting page opens by itself, then the portal comes back on its own.
 
@@ -100,7 +103,6 @@ This section intentionally has no date so it is not shown to users.
 - Title page and calendar — the release date is no longer shown a day early in America.
 - Hide adult content — also hides films TMDB does not flag.
 - Requesting a title — an unflagged pornographic film is refused too.
-- Requesting a title — an automatic quota counts the days you visit, even without signing in again.
 - Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.
 - Help — seven guides rewritten: requests, quotas, username, XP, ranks, leaderboard, events.
@@ -111,13 +113,12 @@ This section intentionally has no date so it is not shown to users.
 - Settings — checkboxes keep their full size on a phone.
 - Bell — a message from the administration shows in full, no longer its title alone.
 - Notifications — an issue answered and settled within a minute lets you know only once.
-- Notifications — a requested title, also in a list or a favorite genre, is told only once.
 - Events — one that was deleted or closed no longer stays stuck on "Loading".
 - Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
-- Issues — ticket dates: colons placed right in English and French.
+- Issues — dates: colons placed right in English and French.
 - Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
 - Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
@@ -131,6 +132,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
+- My profile — watch time: playback cut off early in a title no longer counts to the end.
 - My profile — "Longest marathon": movies and episodes only, and two screens at once count once.
 - Genres — series count towards the profile's genres and the genre trophies.
 - My profile — your genres are right whatever the language your library's titles are described in.
@@ -144,6 +146,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
 - Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
+- Sign-in — the page is in English for a browser neither in French nor in English.
 - Slow Emby or TMDB — the home, the profile and the posters no longer hold up the other pages.
 - Days in a row — a device switched off at the start of an unwatched title no longer counts.
 - Days in a row — a movie finished after midnight counts for the new day too.
@@ -160,17 +163,17 @@ This section intentionally has no date so it is not shown to users.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
 - Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.
-- Usernames — trying a username no longer reveals an administrator's sign-in name.
+- Usernames — "taken" is only said of a username on display.
 - Settings — Identity: a refused photo says why (too large, format, empty file).
 - Settings — Identity: the message by the username always matches the last text typed.
 - Usernames — an emptied username is refused with a message, no longer ignored.
 - Usernames — a reserved username says why it is refused.
-- Usernames — "MediaKeeper", "Modérateur", "Modératrice", "Moderator", "Support" and "Staff" can no longer be picked.
-- Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
+- Administrators — username kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - My profile — "Continue watching": row lined up with the others, left arrow only when useful.
 - My profile — "Continue watching": Emby's thumbnail instead of a stretched poster.
 - My profile — "Continue watching": titles that are in Emby no longer go missing.
 - My profile and "Recent watches" — two titles of one name each have their card, one barely opened has none.
+- "Recent watches" — the same "watched" marks as My profile, without the titles left out of the statistics.
 - My profile — series: the right poster, the right page, and "Most rewatched" counts series too.
 - Portal home — the page no longer drops all at once when the banner appears.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
@@ -182,7 +185,7 @@ This section intentionally has no date so it is not shown to users.
 - Secret trophies — a problem that affected earning them has been fixed: "Trick or Treat", "Christmas Spirit", "Valentine", "Easter", "Friday the 13th", "Happy New Year", "Summer Vibes", "Early Bird", "Night Owl", "Insomniac", "The Gourmet", "Sunday Funday", "Faithful", "The Nostalgic", "The Latecomer", "The Classic", "The Purist", "The Bilingual", "4K Addict", "Pilot", "The Butterfly", "The Zapper", "The Indecisive", "Double Feature", "Triple Feature", "The Ghost", "The Loner", "In Sync", "The King", "No Life", "Background Noise", "Ultimate All-Nighter", "Ultimate Marathoner", "The Ultimate Collector" and "The Whole Thing".
 - Secret trophies — earned whatever the language your library's titles are described in.
 - "Master of Specials" and "Master of Profile" trophies — out of reach until now, they can be earned at last.
-- Trophies — 100 % is reachable again: neither "The Whole Thing" nor the 10 years of "Senior" are asked for.
+- Trophies — 100 % is reachable again: neither "The Whole Thing", "Model Citizen" nor the 10 years of "Senior" are asked for.
 - Trophies — alone in the ranking, those that take another player no longer count towards 100 %.
 - Trophies — 100 % no longer asks for what the library has none of, such as series; those you have still count.
 - Trophies — a movie identified again in Emby counts with its real year and language.
@@ -191,14 +194,13 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — when two members share one Emby account, each earns on their own plays alone.
 - Watch XP — on a shared Emby account, credited to the member named on the play, and to nobody otherwise.
 - Privacy — an account erased on request is no longer re-created.
-- Help Center — rewriting an article shipped with the app now drops its original English text.
 - Movie nights — a full evening refuses the extra seat instead of promising it.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
 - Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
 - Movie nights — cancelled while you are seated: the room says so and closes.
 - Movie nights — the bar of a participant starts with the room, or where they resume the movie.
 - Movie nights — a full room tells you so, then seats you once a place frees up.
-- Movie nights — room chat: your message carries your username at once.
+- Movie nights — room chat: your message carries your username at once, no longer "me".
 - Movie nights — room chat: messages keep showing past the 200th.
 - Movie nights — the strip announces each event in turn, and stops behind an open window.
 - Movie nights — removed from a private event, you no longer see it in the calendar; the bell tells you.
@@ -207,11 +209,11 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a marathon stays open six hours per film, in the calendar as in the room.
 - Movie nights — portal in another language than Emby: every trailer plays in turn, not just one.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
-- Movie nights — an event can be planned up to two years ahead.
 - Movie nights — a public event under way stays in the calendar: you can still join it.
-- Movie nights — guests are searched by username; the sign-in name no longer finds anyone.
-- Chat — a moderator no longer sees the sign-in name of whoever reports a message.
+- Movie nights — guests are searched by username.
+- Chat — a report gives the moderator the username of its author.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.
+- Chat — reporting a message does not tell its author, even a moderator.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Trophies and calendar — their window works from the keyboard, and Escape closes it.
@@ -242,7 +244,6 @@ This section intentionally has no date so it is not shown to users.
 - Title page — original language written properly: "Cantonese" instead of "Cn".
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
-- Chat — an administrator deletes the message you reported: the bell always tells you.
 - Private profile — your username no longer shows on the titles you request, except to an administrator.
 - Requested titles — anonymous requests: "Requested on…", no more gap where the name was.
 - Holiday trophies — the years you earned them show in the trophy window.

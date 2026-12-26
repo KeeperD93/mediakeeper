@@ -17,13 +17,13 @@ utilisateurs.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophées, niveaux, bonus d'XP, classement du mois, série de jours en danger et rétrospective du 1er janvier.
+- Notifications — trophées, niveaux, bonus d'XP, classement du mois, rétrospective du 1er janvier ; série de jours en danger, à activer.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
-- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
+- Notifications — arrivées en bibliothèque : saison demandée, tes listes, séries suivies, films attendus ; tes genres, à activer.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail, sondages.
-- Sondages — réponds dans « Quoi de neuf aujourd'hui ? », vois les votes en direct, gagne 100 XP.
+- Sondages — réponds dans « Quoi de neuf aujourd'hui ? », vois les votes en direct, gagne 100 XP s'il est ouvert à tous.
 - Sondages — avant de répondre, tu sais ce que les autres verront ; anonyme, personne ne voit ton nom.
 - Trophées — « Citoyen modèle » : réponds aux sondages ouverts à tout le monde.
 - Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
@@ -55,7 +55,7 @@ utilisateurs.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - Aide et classement — ils parlent de tes visites, plus de tes connexions.
-- XP de visionnage — 20 XP par heure de titre vu en entier.
+- XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
 - XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
 - Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
@@ -63,6 +63,7 @@ utilisateurs.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
 - Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
+- Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Pseudos — prévenu si le pseudo tapé est ton nom de connexion : tous les membres le verront.
 - Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
 - Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
@@ -77,7 +78,7 @@ utilisateurs.
 - Trophée « Bavard » — un message supprimé ne compte plus.
 - Trophée « Complétiste » — toutes les saisons d'une série, vues en entier, deux semaines après son dernier épisode.
 - Trophée « Une Saison d'un Trait » — tous les épisodes d'une saison (3 au moins) en 24 h, même délai.
-- Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; tes paliers restent.
+- Trophées « Complétiste » et « Une Saison d'un Trait » — en pause deux semaines après la mise à jour, puis une semaine à chaque nouvelle bibliothèque de séries ; la mise à jour ne reprend aucun palier.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — ce que tu as fini compte pour de bon, même retiré ou suivi d'une saison de plus.
 - Trophées « Complétiste » et « Une Saison d'un Trait » — ils retrouvent une série supprimée avant la mise à jour quand ses épisodes le confirment.
 - Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
@@ -86,8 +87,10 @@ utilisateurs.
 - Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
 - Trophées et XP — un recalcul relit tout ton historique : trophées, dates et niveau peuvent changer.
 - Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
+- Connexion — tu te reconnectes une fois après cette mise à jour.
+- Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
+- Soirées ciné — une soirée se prévoit au plus deux ans à l'avance.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
-- Connexion — la page est en anglais pour un navigateur ni en français ni en anglais.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
 - Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
 
@@ -102,7 +105,6 @@ utilisateurs.
 - Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
-- Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
 - Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
 - Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
@@ -113,13 +115,12 @@ utilisateurs.
 - Paramètres — cases à cocher à leur vraie taille sur téléphone.
 - Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
 - Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
-- Notifications — un titre demandé, aussi dans une liste ou un genre préféré, n'est annoncé qu'une fois.
 - Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
 - Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
-- Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
+- Problèmes — dates : deux-points à la bonne place en français et en anglais.
 - Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
 - Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
@@ -133,6 +134,7 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
+- Mon profil — temps regardé : une lecture coupée en début de titre ne compte plus jusqu'au bout.
 - Mon profil — « Plus long marathon » : films et épisodes seulement, et deux écrans à la fois comptent une fois.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
@@ -146,6 +148,7 @@ utilisateurs.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
+- Connexion — la page est en anglais pour un navigateur ni en français ni en anglais.
 - Emby ou TMDB lents — l'accueil, le profil et les affiches ne font plus attendre les autres pages.
 - Jours d'affilée — un appareil éteint au début d'un titre non vu ne compte plus.
 - Jours d'affilée — un film fini après minuit compte aussi pour le nouveau jour.
@@ -162,17 +165,17 @@ utilisateurs.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
 - Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
-- Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
+- Pseudos — « déjà pris » ne se dit que d'un pseudo affiché.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
 - Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
 - Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
 - Pseudos — un pseudo réservé dit pourquoi il est refusé.
-- Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
 - Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
 - Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
 - Mon profil et « Dernières lectures » — deux titres du même nom ont chacun leur carte, un titre à peine ouvert n'en a plus.
+- « Dernières lectures » — mêmes marques « vu » que Mon profil, sans les titres exclus des statistiques.
 - Mon profil — séries : la bonne affiche, la bonne page, et « Le plus revu » compte aussi les séries.
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
@@ -184,7 +187,7 @@ utilisateurs.
 - Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime », « Le Collectionneur Ultime » et « La Totale ».
 - Trophées secrets — ils se gagnent quelle que soit la langue des fiches de la bibliothèque.
 - Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
-- Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
+- Trophées — le 100 % redevient atteignable : ni « La Totale », ni « Citoyen modèle », ni les 10 ans d'« Ancien » ne sont demandés.
 - Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
 - Trophées — le 100 % ne demande plus ce que la bibliothèque n'a pas du tout, comme des séries ; ceux que tu as comptent toujours.
 - Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
@@ -193,7 +196,6 @@ utilisateurs.
 - Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
 - Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
 - Confidentialité — un compte effacé sur demande n'est plus réenregistré.
-- Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
 - Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
 - Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
 - Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
@@ -209,11 +211,11 @@ utilisateurs.
 - Soirées ciné — un marathon reste ouvert six heures par film, au calendrier comme dans la salle.
 - Soirées ciné — portail dans une autre langue qu'Emby : toutes les bandes-annonces défilent, plus une seule.
 - Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
-- Soirées ciné — une soirée se prévoit au plus deux ans à l'avance.
 - Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
-- Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
-- Chat — un modérateur ne voit plus le nom de connexion de qui signale un message.
+- Soirées ciné — les invités se cherchent par pseudo.
+- Chat — un signalement donne au modérateur le pseudo de son auteur.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
+- Chat — le signalement d'un message ne prévient pas son auteur, même modérateur.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.
@@ -238,13 +240,12 @@ utilisateurs.
 - Accueil — sans grand bandeau, la première rangée n'est plus cachée sous la barre du haut.
 - Catalogue pas encore prêt — une phrase le dit, à la place d'un accueil et de recherches vides.
 - Catalogue — un titre accentué venu d'un Mac est reconnu, et n'y manque plus.
-- Fiche d'un titre — âge conseillé et « où regarder » du pays de ton serveur, jamais d'un autre.
+- Fiche d'un titre — âge conseillé et « Où le voir en streaming » du pays de ton serveur, jamais d'un autre.
 - Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
 - Fiche d'un titre — langue d'origine bien écrite : « Cantonais » au lieu de « Cn ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
-- Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.
 - Profil privé — ton pseudo ne s'affiche plus sur les titres que tu demandes, sauf pour un administrateur.
 - Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
 - Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.

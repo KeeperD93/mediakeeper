@@ -26,22 +26,25 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — "XP of the polls" task: pays at the end the XP of the polls that hide the names.
 - Statistics — the history of a title recreated after a rename is relinked, on its own or on demand.
 - Debug tools — full recalculation of trophies and XP: preview, backup, undo for 30 days.
+- Statistics — after importing a history, the full recalculation gives the trophies it proves.
 - Debug tools — trophy catalogue: how to earn each, who has it, a member's progress.
-- XP events — a bonus can be limited to the titles of chosen libraries.
+- XP events — a bonus can be limited to the titles of chosen libraries, even renamed since.
 - Maintenance — pause days: declare an outage, which no longer breaks the streaks.
 - Pushed notifications — new tab: instance switch, contact address, state of the chain.
 - Statistics — Tools: repair the genres of the episodes already recorded.
-- Portal settings — switch: hide titles with no genre at all.
+- Portal settings — switch, on by default: hide titles with no genre at all.
 - Country of the installation — picked in the setup wizard, which guesses yours, or in the portal settings.
+- Portal — missing TMDB key or country to choose: shown in the bell and on its home.
 - Security — a notice warns when the instance answers without encryption.
-- Security — "Purge" button: clear the past sign-in attempts.
+- Security — "Purge" button: clear the sign-in attempts older than 90 days.
 - Scheduler — "Portal announcements" task: a news item out, a new version, an access ending soon.
 - Scheduler — "Daily notification summary" task, sent at the hour each member picked.
 - Scheduler — "Check Emby accounts" task: signs a member blocked or removed on Emby out of the portal.
+- Scheduler — "Progression notifications", "Library arrival notifications" and "Movie night reminders" tasks.
 - Maintenance — turning it on tells the members; editing its text tells nobody.
 - Moderation — handling a member's report (feedback, chat message, adult title) tells them.
 - Portal bell — administrators are told: a request to settle; a duplicate or a Health problem a scan found, an expired account.
-- Issues — a member's reply on their ticket lets the administrators know, bell and phone.
+- Issues — a member's reply on their issue lets the administrators know, bell and phone.
 - Phone — the team is told: a request to settle, a new issue, a reported chat message, the Health page.
 - Adult content — new tab: confirm or reject the reported titles, announced in the bell.
 - Test instance — declared as such (`MK_INSTANCE_ROLE`), it no longer acts on its own on Emby or members, and keeps its own sign-in.
@@ -54,15 +57,17 @@ This section intentionally has no date so it is not shown to users.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
 - Statistics — day streak from 5 min watched; music and audiobooks left out.
-- Portal — Globe-Trotter: an earlier play counts when its title is a single file in a single language.
 - Live TV — does not count toward watch time, XP or day streaks.
+- Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
 - XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).
 - Help — XP, leaderboard and quota articles, if nobody edited them: "visit" replaces "sign-in".
+- Issues — the word "ticket" gives way to "issue", dashboard included.
+- Automatic request quota — counts the days visited, even without signing in again.
 - Portal — secret trophies: name and icon shown, description and progress hidden until unlocked.
 - Scheduler — "Watchlist scan": without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.
 - Portal — trophies: rules and texts reviewed, each is earned when its text says so; only the full recalculation takes some back.
 - Portal — trophies: without any series, or without TMDB, 100 % no longer asks for those that need them.
-- Debug tools — locking or resetting a season or series trophy also forgets what was kept for it.
+- Debug tools — taking back or resetting a season or series trophy also forgets the series already finished.
 - Debug tools — three tabs; giving or taking a trophy or XP says its effect before you confirm.
 - Portal — "Today's digest" redesigned: news first, compact view, expiry notice, "For you".
 - Portal settings — adult content, when allowed: requestable only by members who do not hide it.
@@ -77,6 +82,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
 - Statistics — the import also takes backups in the .jsonl format.
+- Statistics — import: plays filed at the time they began, music no longer taken for a film.
 - Statistics — the import no longer makes up a library ("Films", "Séries", "Musique").
 - Statistics — imported films have their genres, taken from the server or from TMDB.
 - Statistics — a genre named in two languages no longer counts as two.
@@ -100,14 +106,15 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — a tab can be named in any alphabet.
 - Media Manager — titles and season folders in the language of the interface, until one is chosen.
-- Administration in English — sizes, free space and play counts are no longer left in French.
+- Administration in English — sizes, free space, play counts and "7j" are no longer left in French.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
-- Appearance — saving it no longer clears your portal choices (compact view, digest already seen) or your language.
+- Appearance — saving it no longer clears your portal choices (digest already seen) or your language.
 - Scheduler — a task cut short by a stop no longer stays "running": it can be launched again.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
+- Duplicates — the last version of a title always stays; a refusal says why, and what to set.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
 - Duplicates and track removal — a file being moved or renamed is no longer touched.
 - Subtitles — replacing or deleting a subtitle file asks first.
@@ -119,21 +126,17 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — automatic download: everything that arrives is looked at for a week, the latest first.
 - Subtitles — no download lost when the folder cannot be written in; each failure says why.
 - Subtitles — the history filters by every language it holds.
-- Subtitles — the grid of a series also shows the episodes beyond 500, and counts once an episode in two files.
-- Subtitles — the library no longer takes subtitles made of pictures for text, as the grid and the search.
+- Subtitles — the library no longer takes subtitles made of pictures for text, as the search does.
 - Subtitles — filtered library and track search: the number of results and pages is the true one.
 - Subtitles — the library also shows on a very large screen, a 4K one for example.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
 - Health — the results of an older version all open, and the list goes to its end.
 - Scheduler — a failed task retries after a few minutes, even when the database was away; its row says so.
 - Alerts — a lasting outage sends only one per task, and no longer hides another.
-- Statistics — genres, lengths and languages are completed even when one of these repairs fails, and an alert names it.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.
 - Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.
-- XP bonus — a bonus limited to a library holds after that library is renamed.
 - XP bonus — only the actions that pay are offered.
-- XP bonus — a bonus that pays nothing is no longer announced to members.
 - XP bonus, Featured, Configuration — a failed save is announced, the screen goes back as it was.
 - News and XP bonuses — the windows work entirely from the keyboard, and scroll on a phone.
 - Player sheet — the XP history can no longer show a negative total.
@@ -173,10 +176,9 @@ This section intentionally has no date so it is not shown to users.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
-- Automatic request quota — counts the days visited, even without signing in again.
 - Time zone — XP of the day, monthly quota and Top 20 follow it too.
-- Security — a visitor can no longer repeat the same request to the server endlessly.
-- Security — chat: the limit of 30 messages a minute can no longer be bypassed.
+- Security — the limit on requests per visitor applies to the whole server.
+- Security — chat: the limit of 30 messages a minute is counted per member, all rooms together.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
@@ -189,18 +191,17 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — a renamed library keeps its plays, even those of titles gone since.
 - Statistics — a library named in Japanese, Russian or Greek keeps its own plays.
 - Notification bell — reported chat messages translated, tag included.
+- Bell — deleting a reported message from the portal chat settles its report too.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
-- Portal — Credits: the full stop follows the link directly.
 - Portal — age rating, "where to watch" and platforms of the country picked, no longer those of France or another.
-- Portal — missing TMDB key or country to choose: shown in the bell and on its home.
 - Portal and Discord — titles translated by the actual language of each Emby library.
 - Setup wizard — TMDB: without this key the portal stays empty, and it says so.
 - Report form — description counter shows its real limit (1,500), sending stops before any cut.
 - Users — XP history: in date order, removals shown as "-20 XP", the XP actually taken, no line when XP stays the same.
 - Bonus events — XP rounded to the nearest, halves up.
 - Debug tools — "Reset for everyone" takes back only the XP the trophy gave.
-- Debug tools — a trophy earned again after being locked is properly recorded.
+- Debug tools — a trophy earned again after being taken back is properly recorded.
 - Debug tools — a secret trophy can be found by its name; menus fixed on phones.
 - Debug tools — trophies counted in UTC: failed backup and uncertain result reported, trophy earned again announced.
 - Portal — secret trophies: earned whatever the language of the Emby metadata (needs a TMDB key).
@@ -211,22 +212,23 @@ This section intentionally has no date so it is not shown to users.
 - Users — renaming a member to a display name already in use is refused.
 - Users — an administrator turned member no longer shows their sign-in name.
 - Users — resetting a display name no longer erases text being typed in the panel.
-- Users — deleting an account no longer fails when a trophy is announced at the same moment.
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Users — an access extended as it closes stays open.
 - Users — an ended access closes even when Emby does not give the list of devices.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
-- Administrators — pseudo kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
-- Administrators — a username reset before this update has to be picked again.
+- Administrators — display name kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
+- Administrators — a display name reset before this update has to be picked again.
 - Administrators — a name with an accented capital, such as "Élodie", is accepted.
 - Administrators — the first entry on the portal no longer shows an error.
 - Statistics — episodes now carry their series' genre (genres, trophies, recommendations).
 - Users — import or play: a name already taken is skipped, no more duplicate account.
 - Users — import: an Emby account still linked to a local account is offered again.
+- Users — creating an administrator also points out an Emby user with the same accented name.
 - Users — import: much faster, and nobody waits to sign in meanwhile.
 - Users — a member created by hand becomes an Emby account when they sign in: XP and trophies count.
 - Users — "Sync Emby IDs" corrects the pictures, shows the links to change or shared and waits for your go-ahead.
 - Users — windows on a phone: larger close button, a tapped row no longer stays lit.
+- Privacy — an account erased on request is no longer re-created.
 - Stacked windows — Escape only closes the top one, confirmations included.
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Expired session — something that was not sent is no longer announced as done.
@@ -236,6 +238,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
 - Updates — a long update of the database no longer makes Docker call the container unhealthy.
+- Container — if a program stops on an error, the database is closed cleanly.
 - Password — a refused change says which rule is not met.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.

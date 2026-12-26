@@ -26,22 +26,25 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — tâche « XP des sondages » : verse à la fin l'XP des sondages aux noms cachés.
 - Statistiques — l'historique d'un titre recréé après un renommage est rattaché, seul ou à la demande.
 - Outils de debug — recalcul complet des trophées et de l'XP : simulation, sauvegarde, annulation pendant 30 jours.
+- Statistiques — après un import d'historique, le recalcul complet donne les trophées qu'il prouve.
 - Outils de debug — catalogue des trophées : comment obtenir chacun, qui l'a, progression d'un membre.
-- Events XP — un bonus peut se limiter aux titres de bibliothèques choisies.
+- Events XP — un bonus peut se limiter aux titres de bibliothèques choisies, même renommées ensuite.
 - Maintenance — jours de pause : déclarer une coupure, qui ne casse plus les séries.
 - Notifications poussées — nouvel onglet : interrupteur d'instance, adresse de contact, état de la chaîne.
 - Statistiques — Outils : réparer les genres des épisodes déjà enregistrés.
-- Paramètres du portail — interrupteur : cacher les titres sans aucun genre.
+- Paramètres du portail — interrupteur, allumé d'avance : cacher les titres sans aucun genre.
 - Pays de l'installation — choisi dans l'assistant, qui devine le vôtre, ou dans les paramètres du portail.
+- Portail — clé TMDB manquante ou pays à choisir : signalés dans la cloche et sur son accueil.
 - Sécurité — un bandeau prévient quand l'instance répond sans chiffrement.
-- Sécurité — bouton « Purger » : vider les tentatives de connexion passées.
+- Sécurité — bouton « Purger » : vider les tentatives de connexion de plus de 90 jours.
 - Planificateur — tâche « Annonces du portail » : actualité parue, nouvelle version, accès bientôt terminé.
 - Planificateur — tâche « Résumé du jour des notifications », envoyé à l'heure choisie par chaque membre.
 - Planificateur — tâche « Vérifier les comptes Emby » : déconnecte du portail un membre bloqué ou supprimé dans Emby.
+- Planificateur — tâches « Notifications de progression », « Notifications d'arrivée en bibliothèque » et « Rappels des soirées ciné ».
 - Maintenance — l'activer prévient les membres ; modifier son texte ne prévient personne.
 - Modération — traiter un signalement d'un membre (remontée, message du chat, titre adulte) le prévient.
 - Cloche du portail — administrateurs prévenus : demande à valider ; doublon et problème de Santé trouvés par l'analyse, compte expiré.
-- Problèmes — la réponse d'un membre sur son ticket prévient les administrateurs, cloche et téléphone.
+- Problèmes — la réponse d'un membre sur son problème prévient les administrateurs, cloche et téléphone.
 - Téléphone — équipe prévenue : demande à valider, nouveau problème, message de chat signalé, page Santé.
 - Contenus adultes — nouvel onglet : valider ou refuser les titres signalés, annoncés dans la cloche.
 - Instance de test — déclarée comme telle (`MK_INSTANCE_ROLE`), elle n'agit plus d'elle-même sur Emby ni les membres, et garde sa propre connexion.
@@ -54,15 +57,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
 - Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
-- Portail — Globe-Trotter : une lecture d'avant compte si son titre est un seul fichier en une seule langue.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
+- XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
 - XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).
 - Aide — articles XP, classement et quotas, si personne ne les a modifiés : « visite » remplace « connexion ».
+- Problèmes — le mot « ticket » laisse la place à « problème », tableau de bord compris.
+- Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
 - Portail — trophées secrets : nom et icône visibles, description et progression cachées jusqu'au déblocage.
 - Planificateur — « Scan de la watchlist » : sans lui, ou sans clé TMDB, les trophées de saison ou de série entière ne se gagnent plus.
 - Portail — trophées : règles et textes revus, chacun se gagne quand son texte le dit ; seul le recalcul complet en reprend.
 - Portail — trophées : sans aucune série, ou sans TMDB, le 100 % ne demande plus ceux qui en ont besoin.
-- Outils de debug — verrouiller ou réinitialiser un trophée de saison ou de série oublie aussi ce qui était retenu pour lui.
+- Outils de debug — retirer ou réinitialiser un trophée de saison ou de série oublie aussi les séries déjà finies.
 - Outils de debug — trois onglets ; donner ou retirer un trophée ou de l'XP dit son effet avant de confirmer.
 - Portail — « Quoi de neuf aujourd'hui ? » refondu : actualités en tête, vue compacte, alerte d'expiration, « Pour vous ».
 - Paramètres du portail — contenu adulte autorisé : demandable seulement par les membres qui ne le masquent pas.
@@ -77,6 +82,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
 - Statistiques — l'import accepte aussi les sauvegardes au format .jsonl.
+- Statistiques — import : lectures rangées à l'heure où elles ont commencé, musique plus prise pour un film.
 - Statistiques — l'import n'invente plus de bibliothèque « Films », « Séries » ou « Musique ».
 - Statistiques — les films importés ont leurs genres, repris du serveur ou de TMDB.
 - Statistiques — un genre nommé en deux langues ne compte plus pour deux.
@@ -100,14 +106,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
 - Gestionnaire — titres et dossiers de saison dans la langue de l'interface, tant qu'aucune n'est choisie.
-- Administration en anglais — tailles, espace libre et nombre de lectures ne restent plus en français.
+- Administration en anglais — tailles, espace libre, nombre de lectures et « 7j » ne restent plus en français.
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
-- Apparence — l'enregistrer n'efface plus vos choix du portail (vue compacte, résumé déjà vu) ni votre langue.
+- Apparence — l'enregistrer n'efface plus vos choix du portail (résumé déjà vu) ni votre langue.
 - Planificateur — une tâche coupée par un arrêt ne reste plus « en cours » : elle peut être relancée.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
 - Doublons — épisodes, parties ou durées différents : signalés, les règles n'y touchent pas.
+- Doublons — la dernière version d'un titre reste toujours ; un refus dit pourquoi, et quoi régler.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
 - Doublons et retrait de pistes — un fichier en cours de déplacement ou de renommage n'est plus touché.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
@@ -119,21 +126,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — téléchargement automatique : tout ce qui arrive est regardé une semaine, les plus récents d'abord.
 - Sous-titres — aucun téléchargement perdu quand le dossier refuse l'écriture ; chaque échec dit sa raison.
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
-- Sous-titres — la grille d'une série montre aussi les épisodes au-delà de 500, et compte une fois un épisode en deux fichiers.
-- Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la grille et la recherche.
+- Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la recherche.
 - Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
 - Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
 - Planificateur — une tâche en échec réessaie après quelques minutes, base injoignable comprise ; sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
-- Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.
-- Bonus d'XP — un bonus limité à une bibliothèque tient après le renommage de celle-ci.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
-- Bonus d'XP — un bonus qui ne rapporte rien n'est plus annoncé aux membres.
 - Bonus d'XP, Mise en avant, Configuration — un enregistrement raté est annoncé, l'écran revient comme avant.
 - Actualités et bonus d'XP — les fenêtres s'utilisent entièrement au clavier, et défilent sur téléphone.
 - Fiche joueur — l'historique des points ne peut plus afficher un total négatif.
@@ -173,10 +176,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
-- Quota de demandes automatique — compte les jours de visite, même sans se reconnecter.
 - Fuseau horaire — XP du jour, quota du mois et Top 20 le suivent aussi.
-- Sécurité — un visiteur ne peut plus répéter sans fin la même demande au serveur.
-- Sécurité — chat : la limite de 30 messages par minute ne se contourne plus.
+- Sécurité — la limite de demandes par visiteur s'applique à tout le serveur.
+- Sécurité — chat : la limite de 30 messages par minute se compte par membre, tous salons confondus.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
@@ -189,18 +191,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — une médiathèque renommée garde ses lectures, même celles de titres disparus.
 - Statistiques — une médiathèque nommée en japonais, en russe ou en grec garde ses propres lectures.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
+- Cloche — supprimer un message signalé depuis le chat du portail règle aussi son signalement.
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
-- Portail — Crédits : le point suit directement le lien.
-- Portail — âge conseillé, « où regarder » et plateformes du pays choisi, plus ceux de la France ou d'un autre.
-- Portail — clé TMDB manquante ou pays à choisir : signalés dans la cloche et sur son accueil.
+- Portail — âge conseillé, « Où le voir en streaming » et plateformes du pays choisi, plus ceux de la France ou d'un autre.
 - Portail et Discord — titres traduits d'après la langue réelle de chaque bibliothèque d'Emby.
 - Assistant d'installation — TMDB : sans cette clé, le portail reste vide, et c'est dit.
 - Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
 - Utilisateurs — historique XP : rangé par date, retraits en « -20 XP », l'XP vraiment retirée, aucune ligne si l'XP ne bouge pas.
 - Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
 - Outils de debug — « Réinitialiser pour tous » ne reprend que l'XP donnée par le trophée.
-- Outils de debug — un trophée regagné après avoir été verrouillé est bien enregistré.
+- Outils de debug — un trophée regagné après avoir été retiré est bien enregistré.
 - Outils de debug — un trophée secret se trouve par son nom ; menus corrigés sur téléphone.
 - Outils de debug — trophées comptés en UTC : sauvegarde impossible et résultat incertain signalés, trophée regagné annoncé.
 - Portail — trophées secrets : ils se gagnent quelle que soit la langue des fiches Emby (clé TMDB nécessaire).
@@ -211,7 +212,6 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — renommer un membre avec un pseudo déjà porté est refusé.
 - Utilisateurs — un administrateur repassé membre ne montre plus son nom de connexion.
 - Utilisateurs — réinitialiser un pseudo n'efface plus le texte en cours de saisie dans la fiche.
-- Utilisateurs — supprimer un compte n'échoue plus quand un trophée s'annonce au même instant.
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Utilisateurs — un accès prolongé au moment où il se ferme reste ouvert.
 - Utilisateurs — un accès terminé se ferme même si Emby ne donne pas la liste des appareils.
@@ -223,10 +223,12 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — les épisodes retiennent le genre de leur série (genres, trophées, recommandations).
 - Utilisateurs — import ou lecture : un nom déjà pris est ignoré, plus de compte en double.
 - Utilisateurs — import : un compte Emby resté relié à un compte local est de nouveau proposé.
+- Utilisateurs — créer un administrateur signale aussi un utilisateur Emby au même nom accentué.
 - Utilisateurs — import : bien plus rapide, et plus personne n'attend pour se connecter pendant ce temps.
 - Utilisateurs — un membre créé à la main devient un compte Emby à sa connexion : XP et trophées comptent.
 - Utilisateurs — « Synchroniser les ID Emby » corrige les photos, montre les liens à changer ou partagés et attend votre accord.
 - Utilisateurs — fenêtres sur téléphone : croix plus grande, ligne touchée qui ne reste plus éclairée.
+- Confidentialité — un compte effacé sur demande n'est plus réenregistré.
 - Fenêtres superposées — Échap ne ferme que celle du dessus, confirmations comprises.
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
@@ -236,6 +238,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
 - Mises à jour — une longue mise à jour de la base ne fait plus dire à Docker que le conteneur est malade.
+- Conteneur — si un programme s'arrête sur une erreur, la base de données est fermée proprement.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
