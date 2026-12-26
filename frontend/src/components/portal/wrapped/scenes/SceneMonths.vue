@@ -21,7 +21,7 @@
         class="sm-card"
         :style="layOf(i - at + offset)"
       >
-        <YearPoster :line="month.title" :caption="monthTitle(month.month)" :index="i" />
+        <YearPoster :line="month.title" :caption="monthTitle(month.month)" :index="i" large />
       </span>
     </div>
     <p class="sm-month yst-rise" :style="{ '--i': 3 }">{{ heading }}</p>

@@ -23,7 +23,13 @@ const TITLES = [
 async function openYear(page, { language = 'fr', still = true, ...options } = {}) {
   if (still) await page.emulateMedia({ reducedMotion: 'reduce' })
   const tracker = await mockAuthenticatedPortal(page, {
-    profile: { ...DEFAULT_VIEWER_PROFILE, display_name: 'Alice', tier: 'gold', language },
+    profile: {
+      ...DEFAULT_VIEWER_PROFILE,
+      display_name: 'Alice',
+      avatar_url: '/api/emby/user-image/1',
+      tier: 'gold',
+      language,
+    },
     pageHandlers: yearHandlers(options),
   })
   await page.goto('/portal/wrapped')
@@ -36,7 +42,7 @@ async function expectScene(page, number, total = TITLES.length) {
   await expect(page.locator('.yst-scene')).toHaveCount(1)
 }
 
-/** What a scene draws too small to be seen, out of its shape, out of the page or under a bar. */
+/** What a scene draws too small to be seen, blurred, out of its shape, out of the page or under a bar. */
 async function faults(page) {
   return page.locator('.yst-scene').evaluate(scene => {
     const found = []
@@ -51,6 +57,10 @@ async function faults(page) {
       '.yp, .yp img, .srt-bar, .sh-cell, .sg-bubble, .mk-avatar, .sv-unknown, .sv-share, canvas',
     )) {
       if (Math.min(boxOf(el).width, boxOf(el).height) < 8) tell(el, 'too small')
+    }
+    // One stretched by a tenth still looks sharp.
+    for (const el of scene.querySelectorAll('img')) {
+      if (boxOf(el).height > el.naturalHeight * 1.1) tell(el, 'larger than its picture')
     }
     for (const el of scene.querySelectorAll('.yp')) {
       if (Math.abs(el.offsetWidth / el.offsetHeight - 2 / 3) > 0.02) tell(el, 'out of shape')

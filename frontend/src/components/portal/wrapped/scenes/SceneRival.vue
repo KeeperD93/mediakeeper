@@ -32,7 +32,7 @@
     >
       <div class="sv-one sv-one--me">
         <AvatarFrame
-          :src="profile?.avatar_url"
+          :src="largePicture(profile?.avatar_url)"
           :name="profile?.display_name || ''"
           :tier="profile?.tier"
           :effect="profile?.avatar_effect"
@@ -42,7 +42,7 @@
       <div class="sv-one sv-one--them">
         <AvatarFrame
           v-if="rival"
-          :src="rival.avatar_url"
+          :src="largePicture(rival.avatar_url)"
           :name="rival.display_name"
           :tier="rival.tier"
           :effect="rival.avatar_effect"
@@ -88,6 +88,7 @@ import SceneFrame from '@/components/portal/wrapped/scenes/SceneFrame.vue'
 import { YEAR_STAGE } from '@/components/portal/wrapped/scenes/yearStageKey'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { localizedNumber } from '@/utils/localizedNumber'
+import { largePicture } from '@/utils/portal/largePicture'
 import '@/assets/styles/portal/year-rival.css'
 
 // As in the flight below: when the two meet, and when it is over.

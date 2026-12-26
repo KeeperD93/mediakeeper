@@ -1,9 +1,10 @@
 // A fictional member's years, and the profile page that leads to them.
 
 import { jsonResponse } from './api-mocks.js'
+import { picture } from './pictures.js'
 import { portalSettingsHandlers } from './portal-auth-mocks.js'
 
-// A title with an id has a poster, drawn by `poster` below; one gone from the library has neither.
+// A title with an id has a poster, drawn by `fromMediaServer` below; one gone from the library has neither.
 const line = (media_type, name, tmdb_id = null) => ({
   title: name,
   media_type,
@@ -17,13 +18,15 @@ const title = (media_type, name, minutes, seen, tmdb_id = null) => ({
   seen,
 })
 
-/** A poster of its own colour, in the proportions of a real one. */
-function poster(route) {
-  const hue = (Number(new URL(route.request().url()).pathname.replace(/\D/g, '')) * 47) % 360
-  return route.fulfill({
-    contentType: 'image/svg+xml',
-    body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="hsl(${hue} 55% 38%)"/><circle cx="70" cy="90" r="60" fill="hsl(${hue + 40} 70% 60%)"/></svg>`,
-  })
+/** A poster or a photo of its own colour, at the two heights the server has them drawn at. */
+function fromMediaServer(route) {
+  const { pathname, searchParams } = new URL(route.request().url())
+  const large = searchParams.has('large')
+  const [width, height] = pathname.includes('/user-image/')
+    ? [large ? 400 : 80, large ? 400 : 80]
+    : [large ? 600 : 200, large ? 900 : 300]
+  const seed = Number(pathname.replace(/\D/g, ''))
+  return route.fulfill({ contentType: 'image/png', body: picture(width, height, seed) })
 }
 
 // Somebody of the evenings and of the weekends, less in summer, never on a few days.
@@ -173,7 +176,7 @@ export const SHORT_YEAR = Object.freeze({
 export const RIVAL = Object.freeze({
   user_id: 7,
   display_name: 'Bob',
-  avatar_url: null,
+  avatar_url: '/api/emby/user-image/7',
   avatar_effect: 'ranking',
   tier: 'gold',
   months_apart: 9,
@@ -199,9 +202,9 @@ export function yearHandlers({ review = YEAR, minutes = YEAR.minutes, rival = RI
       rival ? jsonResponse(rival) : jsonResponse({ detail: 'rival_not_found' }, 404),
     ),
     {
-      name: 'emby-posters',
-      match: url => url.pathname.startsWith('/api/emby/image/'),
-      handler: poster,
+      name: 'emby-pictures',
+      match: url => /^\/api\/emby\/(user-)?image\//.test(url.pathname),
+      handler: fromMediaServer,
     },
     at(
       'portal-profile-full',

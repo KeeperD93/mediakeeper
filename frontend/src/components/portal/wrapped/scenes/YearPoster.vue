@@ -2,7 +2,7 @@
   <span class="yp" :class="`yp--${(index % TILES) + 1}`">
     <img
       v-if="line?.poster_url && !broken"
-      :src="line.poster_url"
+      :src="large ? largePicture(line.poster_url) : line.poster_url"
       alt=""
       draggable="false"
       @error="broken = true"
@@ -21,6 +21,7 @@
 import { ref, watch } from 'vue'
 import { Film, Tv } from 'lucide-vue-next'
 import { isTv } from '@/constants/media'
+import { largePicture } from '@/utils/portal/largePicture'
 
 const TILES = 6
 
@@ -32,6 +33,8 @@ const props = defineProps({
   index: { type: Number, default: 0 },
   // Whether a made-up one says its title.
   named: { type: Boolean, default: true },
+  // Drawn taller than a card.
+  large: { type: Boolean, default: false },
 })
 
 // The media server has it no more.

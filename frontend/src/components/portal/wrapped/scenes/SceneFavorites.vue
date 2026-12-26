@@ -38,6 +38,7 @@
             :caption="line.title"
             :index="i + (kind === 'top_series' ? 3 : 0)"
             :named="false"
+            large
             aria-hidden="true"
           />
           <span class="sf-back">
