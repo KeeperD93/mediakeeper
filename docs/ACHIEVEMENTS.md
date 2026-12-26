@@ -201,6 +201,14 @@ Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
 `test_every_condition_type_has_a_check_implementation` turns red.
 
+Say also what a full recalculation may do of its trophies, in one line of
+`full_recalc/_policy.py`: `TAKEN_BECAUSE` when the history can prove that one
+was won by mistake, with the reason the screen gives, or `NEVER_TAKEN` when
+the proof fades, like messages that get old, or when the rule used to count
+something else. Without that line,
+`test_every_rule_has_one_line_and_every_trophy_a_rule` turns red. A rule that
+asks for more than it did takes trophies back there, and nowhere else.
+
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
 `achievements_required.py` leaves it out for a player the ranking shows nobody
