@@ -34,6 +34,7 @@ MAX_NAME_LEN = 200
 MAX_DESCRIPTION_LEN = 1000
 MAX_ITEMS_PER_LIST = 5000
 MAX_GENRES = 20
+MAX_GENRE_CHARS = 60
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 500
 COLLAB_EDIT_WINDOW_SECONDS = 60
@@ -57,8 +58,8 @@ def _normalize_content_type(raw: str | None) -> str:
 def _normalize_genres(raw: Any) -> list[str] | None:
     if not raw or not isinstance(raw, list):
         return None
-    cleaned = [str(g).strip().lower() for g in raw if str(g).strip()]
-    return cleaned[:MAX_GENRES] if cleaned else None
+    cleaned = [str(g).strip().lower()[:MAX_GENRE_CHARS] for g in raw[:MAX_GENRES] if str(g).strip()]
+    return cleaned or None
 
 
 # ── Access control ──

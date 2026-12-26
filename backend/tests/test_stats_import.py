@@ -84,7 +84,7 @@ def test_a_backup_nobody_can_read(content):
 @pytest.mark.asyncio
 async def test_jellystats_import_stops_when_file_is_too_large(client, admin_user, monkeypatch):
     client.cookies.set("mk_token", session_token(admin_user.username, "admin"))
-    monkeypatch.setattr("api.stats._import._MAX_IMPORT_SIZE", 8)
+    monkeypatch.setattr("api.stats._import.MAX_STATS_IMPORT_BYTES", 8)
 
     resp = await client.post(
         "/api/stats/import/jellystats",

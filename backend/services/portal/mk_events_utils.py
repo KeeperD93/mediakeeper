@@ -141,6 +141,10 @@ async def _user_labels(db: AsyncSession, user_ids: Collection[int], lang: str) -
     }
 
 
+def room_opens_at(event: MKEvent) -> datetime:
+    return assume_utc(event.scheduled_at) - timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
+
+
 async def is_invitable(db: AsyncSession, user_id: int) -> bool:
     """True iff ``user_id`` may be added as an event guest: an active,
     public, non-admin portal profile.

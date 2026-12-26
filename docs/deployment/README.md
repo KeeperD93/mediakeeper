@@ -73,6 +73,15 @@ Emby names each file by that path, and MediaKeeper looks for it there.
   under another path; delete the duplicates in Emby or in the Media
   Manager.
 
+## What the server receives
+
+MediaKeeper refuses a request larger than 5 MB, or 64 KB from somebody who is
+not signed in. Only the files it asks for may be larger: a profile photo
+(5 MB), a history to import (200 MB), a backup to restore (512 MB, or
+`BACKUP_UPLOAD_MAX_BYTES`), the last two from a signed-in administrator. A
+reverse proxy with a lower limit of its own answers first: raise it for the
+time of a restore, or restore from the local address.
+
 ## A second instance to try things on
 
 A dev or preprod instance usually starts from a copy of the main one's

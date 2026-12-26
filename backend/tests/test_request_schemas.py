@@ -1,14 +1,16 @@
 """Every body the server accepts refuses the fields it does not know.
 
 Ignored in silence, a misspelt or forbidden field looks accepted to whoever sent it. A route
-added without ``model_config = ConfigDict(extra="forbid")`` fails here."""
+added without ``model_config = ConfigDict(extra="forbid")`` fails here. So does a list of the
+portal that is looked at entry by entry before it is counted."""
 import typing
 from collections.abc import Iterable, Iterator
 
+import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import iter_route_contexts
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 import main
 
@@ -108,3 +110,57 @@ def test_an_open_schema_is_found_wherever_it_is():
 def test_a_closed_schema_passes_and_so_does_what_extends_it():
     assert _open(_schemas(_app_reading(_Closed))) == set()
     assert _open(_schemas(_app_reading(_Inherits))) == set()
+
+
+# Longer than any list may be.
+_MANY = 60_000
+
+
+def _wrong_throughout(schema: dict, named: dict) -> Iterator[object]:
+    """For each list this schema holds, at any depth: a body where it is far too long, every entry wrong."""
+    schema = named.get(schema.get("$ref", "").rpartition("/")[2], schema)
+    for choice in schema.get("anyOf", ()):
+        yield from _wrong_throughout(choice, named)
+    for name, field in schema.get("properties", {}).items():
+        yield from ({name: value} for value in _wrong_throughout(field, named))
+    if "items" in schema:
+        yield [None] * _MANY
+        yield from ([value] for value in _wrong_throughout(schema["items"], named))
+    if schema.get("additionalProperties"):
+        yield {f"k{n}": None for n in range(_MANY)}
+
+
+def _most_reasons(schema: type[BaseModel]) -> int:
+    """How many reasons such a body is refused for, at worst."""
+    described, most = schema.model_json_schema(), 0
+    for body in _wrong_throughout(described, described.get("$defs", {})):
+        with pytest.raises(ValidationError) as refusal:
+            schema.model_validate(body)
+        most = max(most, refusal.value.error_count())
+    return most
+
+
+def test_a_list_of_the_portal_is_counted_before_what_it_holds_is_looked_at():
+    reasons = {
+        f"{schema.__module__}.{schema.__name__}": _most_reasons(schema)
+        for schema in _schemas(main.app) if schema.__module__.startswith("api.portal.")
+    }
+    assert sum(most > 0 for most in reasons.values()) > 15  # as above
+    # As many as the longest list holds, never one for each entry sent.
+    assert {name: most for name, most in reasons.items() if most > 1_100} == {}
+
+
+def test_a_list_looked_at_first_is_found_wherever_it_is():
+    class Counted(BaseModel):
+        names: list[str] = Field([], max_length=10)
+
+    class ByName(BaseModel):
+        # Pydantic counts the entries of a dictionary once it has looked at them all.
+        names: dict[str, bool] = Field({}, max_length=10)
+
+    class Deep(BaseModel):
+        items: list[ByName] | None = Field(None, max_length=10)
+
+    assert _most_reasons(Counted) <= 11
+    assert _most_reasons(ByName) >= _MANY
+    assert _most_reasons(Deep) >= _MANY

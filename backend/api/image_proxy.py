@@ -15,6 +15,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from constants.portal_paths import IMAGE_PROXY_PATH
+from core.log_text import failure, one_line
 from core.rate_limit import ip_key, limiter
 from core.url_safety import is_allowed_image_url
 from services.portal import image_cache
@@ -45,7 +46,7 @@ async def proxy_image(
     try:
         content, content_type = await image_cache.fetch_or_serve(u)
     except Exception as e:  # noqa: BLE001 -- upstream + defence-in-depth failures
-        logger.warning("image_proxy: fetch failed for %s: %s", u, e)
+        logger.warning("image_proxy: fetch failed for %s: %s", one_line(u), failure(e))
         raise HTTPException(status_code=502, detail="upstream_unavailable") from e
     # 7-day immutable cache hint — image bytes are content-addressed
     # by the upstream URL, so the same query always yields the same

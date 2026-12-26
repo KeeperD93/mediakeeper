@@ -9,13 +9,14 @@ import { ref } from 'vue'
 const mocks = vi.hoisted(() => ({ resume: vi.fn(), logout: vi.fn() }))
 const isAuthenticated = ref(false)
 const isPortalAuth = ref(false)
+const sessionRenewals = ref(0)
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ fullPath: '/', meta: {}, name: 'login', query: {} }),
   useRouter: () => ({ currentRoute: ref({ name: 'login' }) }),
 }))
 vi.mock('@/composables/useAuth', () => ({
-  useAuth: () => ({ isAuthenticated, logout: mocks.logout }),
+  useAuth: () => ({ isAuthenticated, sessionRenewals, logout: mocks.logout }),
 }))
 vi.mock('@/composables/portal/usePortalAuth', () => ({ usePortalAuth: () => ({ isPortalAuth }) }))
 vi.mock('@/composables/portal/usePushDevice', () => ({
@@ -50,6 +51,17 @@ describe('App, somebody signs in', () => {
     await flushPromises()
 
     expect(mocks.resume).toHaveBeenCalledTimes(1)
+  })
+
+  it('resumes them again for whoever changes their password here', async () => {
+    isAuthenticated.value = true
+    await flushPromises()
+
+    // Every session of the account is closed by it, and its devices are silent, this one included.
+    sessionRenewals.value++
+    await flushPromises()
+
+    expect(mocks.resume).toHaveBeenCalledTimes(2)
   })
 
   it('goes on when that fails', async () => {

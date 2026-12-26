@@ -90,8 +90,8 @@ async def test_an_account_deleted_as_a_batch_leaves_costs_the_others_nothing(
     alice, bob, carol = members
     read = _dispatch.audience_of
 
-    async def audience_of(db, user_ids):
-        audience = await read(db, user_ids)
+    async def audience_of(db, user_ids, **asked):
+        audience = await read(db, user_ids, **asked)
         await db.execute(delete(User).where(User.id == carol))
         return audience
 
