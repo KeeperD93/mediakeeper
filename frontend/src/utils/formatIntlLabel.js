@@ -29,10 +29,14 @@ export function capitalize(value) {
   return value.charAt(0).toLocaleUpperCase() + value.slice(1)
 }
 
+// The code TMDB alone gives Cantonese.
+const TMDB_LANGUAGES = { cn: 'yue' }
+
 export function formatLanguage(code, locale) {
   if (!code) return ''
   try {
-    return capitalize(getLanguageNames(locale).of(String(code).toLowerCase()) || '')
+    const known = String(code).toLowerCase()
+    return capitalize(getLanguageNames(locale).of(TMDB_LANGUAGES[known] ?? known) || '')
   } catch {
     return String(code).toUpperCase()
   }

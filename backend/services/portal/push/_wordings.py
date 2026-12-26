@@ -48,6 +48,7 @@ from constants.notifications import (
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
     NOTIF_XP_BOOST_STARTED,
+    NOTIF_YEAR_IN_REVIEW,
 )
 
 TEST: Final[str] = "test"
@@ -198,6 +199,10 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_LEADERBOARD_MONTH: {
         "fr": ("Classement du mois terminé", "Vous finissez à la place {rank}."),
         "en": ("The month's ranking is in", "You finished at rank {rank}."),
+    },
+    NOTIF_YEAR_IN_REVIEW: {
+        "fr": ("Votre rétrospective est prête", "Retrouvez votre année {year} en chiffres."),
+        "en": ("Your year in review is ready", "Look back on your {year} in figures."),
     },
     NOTIF_STREAK_AT_RISK: {
         "fr": ("Votre série s'arrête ce soir", "{days} jours d'affilée : regardez quelque chose pour la garder."),

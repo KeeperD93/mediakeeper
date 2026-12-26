@@ -1965,7 +1965,7 @@
     "cleanup_available_requests": "Archive les demandes disponibles après le délai configuré ; elles restent comptées dans les statistiques.",
     "feedback_purge": "Supprime définitivement les remontées refusées depuis plus de 30 jours.",
     "gdpr_purge": "Supprime définitivement les comptes utilisateurs marqués pour purge RGPD.",
-    "progress_notifications": "Vérifie chaque heure ce que la progression doit annoncer : un bonus d'XP dont la période vient de s'ouvrir.",
+    "progress_notifications": "Vérifie chaque heure ce que la progression doit annoncer : bonus d'XP qui commence, classement du mois, série de jours en danger, rétrospective de l'année.",
     "library_notifications": "Prévient les membres quand un titre de leurs listes ou de leurs genres préférés arrive dans la bibliothèque, ou un épisode d'une série qu'ils suivent.",
     "event_room_opening": "Prévient les inscrits d'une soirée ciné quand la salle ouvre, 15 minutes avant la séance.",
     "notification_summary": "Envoie leur résumé du jour aux membres qui l'ont choisi, à l'heure de chacun, et les notifications regroupées qu'un redémarrage a laissées en attente.",
@@ -3006,7 +3006,7 @@
       "search": "Recherche",
       "calendar": "Calendrier",
       "parties": "Soirées ciné",
-      "wrapped": "Wrapped"
+      "wrapped": "Rétrospective"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 message non lu | Chat, {n} messages non lus",
@@ -3938,6 +3938,7 @@
         "xp_boost_started": "Un bonus d’XP commence",
         "leaderboard_top3": "Vous entrez dans le top 3 du mois",
         "leaderboard_month": "Votre place finale au classement du mois",
+        "year_in_review": "Votre rétrospective de l’année est prête",
         "streak_at_risk": "Votre série de jours s’arrête ce soir",
         "new_device_sign_in": "Connexion depuis un nouvel appareil",
         "sign_in_refused": "Des tentatives de connexion refusées",
@@ -4004,6 +4005,7 @@
         "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})",
         "leaderboardTop3": "Vous êtes dans le top 3 du classement du mois, à la place {rank}.",
         "leaderboardMonth": "Classement du mois terminé : vous finissez à la place {rank} avec {xp} XP.",
+        "yearInReview": "Votre rétrospective {year} est prête : retrouvez votre année en chiffres.",
         "streakAtRisk": "Votre série de {days} jours s'arrête ce soir si vous ne regardez rien.",
         "requestSeasonAvailable": "La saison {season} de \"{title}\" est disponible",
         "listItemAvailable": "\"{title}\", de vos listes, est arrivé dans la bibliothèque",
@@ -5716,17 +5718,184 @@
       "totalUsers": "utilisateurs"
     },
     "wrapped": {
-      "yourYear": "Votre année cinéma",
-      "tapToContinue": "Tapez pour continuer",
-      "moviesWatched": "Films regardés",
-      "favoriteGenre": "Genre préféré",
-      "totalTime": "Temps total",
-      "hours": "heures",
-      "topMovie": "Film le plus vu",
-      "level": "Votre niveau",
-      "badgesUnlocked": "badges débloqués",
-      "thanks": "Merci pour cette année !",
-      "backToProfile": "Retour au profil"
+      "title": "Rétrospective",
+      "subtitle": "Votre année {year} en chiffres",
+      "years": "Choisir une année",
+      "inProgress": "En cours",
+      "inProgressHint": "L’année n’est pas finie : ces chiffres vont encore bouger.",
+      "movies": "film vu | films vus",
+      "episodes": "épisode vu | épisodes vus",
+      "trophies": "trophée gagné | trophées gagnés",
+      "levels": "niveau gagné | niveaux gagnés",
+      "levelReached": "Niveau {level} atteint",
+      "topMovies": "Vos films préférés",
+      "topSeries": "Vos séries préférées",
+      "topGenres": "Vos genres préférés",
+      "topTrophies": "Vos plus beaux trophées",
+      "nothingYet": "Rien à raconter pour l’instant : regardez un film ou un épisode, et votre année commencera ici.",
+      "nothingThatYear": "Rien à raconter pour cette année-là.",
+      "otherYears": "Voir mes autres années",
+      "loadFailed": "Votre rétrospective n’a pas pu être chargée.",
+      "backToProfile": "Retour à mon profil",
+      "fromProfile": "Votre année en chiffres",
+      "scenes": {
+        "bar": "Les scènes de votre année",
+        "position": "Scène {n} sur {total} : {title}",
+        "next": "Scène suivante",
+        "play": "Lecture automatique",
+        "pause": "Mettre en pause",
+        "calm": "Sans animation",
+        "summary": "Voir le résumé",
+        "replay": "Revoir depuis le début",
+        "open": "Revoir en scènes",
+        "title": {
+          "days": "Chaque trait, un jour",
+          "hours": "Votre moment à vous",
+          "hoursOf": {
+            "night_owl": "Un vrai\noiseau de nuit",
+            "early_bird": "Debout avant\ntout le monde"
+          },
+          "months": "Vos mois, vos titres",
+          "twelveMonths": "Douze mois, douze titres",
+          "favorites": "Vos incontournables",
+          "records": "Vos records",
+          "rival": "Votre plus grand rival",
+          "genres": "Vos genres, à attraper",
+          "decades": "{n} décennie | {n} décennies",
+          "languages": "{n} langue | {n} langues",
+          "trophies": "{n} trophée | {n} trophées"
+        },
+        "count": {
+          "plays": "{n} lecture | {n} lectures",
+          "months": "{n} mois | {n} mois",
+          "movies": "{n} film | {n} films",
+          "episodes": "{n} épisode | {n} épisodes",
+          "titles": "{n} titre | {n} titres",
+          "times": "{n} fois | {n} fois",
+          "days": "{n} jour | {n} jours",
+          "evenings": "{n} soirée | {n} soirées",
+          "levels": "{n} niveau gagné | {n} niveaux gagnés"
+        },
+        "percent": "{n} %",
+        "time": {
+          "minutes": "{m} min",
+          "hours": "{h} h",
+          "hoursMinutes": "{h} h {m}",
+          "hoursWord": "heure | heures",
+          "minutesWord": "minute | minutes"
+        },
+        "opening": {
+          "hello": "{name}, voici votre année",
+          "helloSoFar": "{name}, voici votre année, jusqu’ici",
+          "story": "{plays}, {months}, une histoire."
+        },
+        "days": {
+          "pick": "Jour de l’année",
+          "hint": "Glissez sur le cercle",
+          "day": "{day} : {time}",
+          "nothing": "{day} : rien"
+        },
+        "hours": {
+          "pick": "Heure de la semaine",
+          "best": "Votre moment à vous : le {day}, {hour}.",
+          "hour": "{day}, de {from} à {to} : {time}"
+        },
+        "months": {
+          "pick": "Mois de l’année",
+          "month": "{month} : {time}",
+          "nothing": "Rien ce mois-là.",
+          "favorite": "Votre titre du mois : {title}"
+        },
+        "favorites": {
+          "top_movies": "Films",
+          "top_series": "Séries"
+        },
+        "records": {
+          "longest": "votre plus longue séance",
+          "streak": "d’affilée, du {from} au {to}",
+          "seriesFinished": "série finie cette année | séries finies cette année",
+          "more": "de temps regardé de plus qu’en {year}",
+          "less": "de temps regardé par rapport à {year}",
+          "same": "autant de temps regardé qu’en {year}",
+          "rewatched": "{title}, le film le plus revu",
+          "firstTitle": "{title} a ouvert l’année",
+          "requests": "demande exaucée | demandes exaucées",
+          "eveningsHeld": "ciné organisée avec les autres | ciné organisées avec les autres"
+        },
+        "rival": {
+          "hint": "Une personne vous a tenu tête, mois après mois.",
+          "reveal": "Révéler",
+          "retry": "Réessayer",
+          "failed": "Votre rival n’a pas pu être appelé.",
+          "gone": "Votre rival s’est éclipsé : il n’a plus de profil public.",
+          "months": "{name}, {n} mois sur {all} à une place l’un de l’autre. | {name}, {n} mois sur {all} à une place l’un de l’autre.",
+          "duel": {
+            "months_ahead": "Mois devant l’autre",
+            "trophies": "Trophées gagnés dans l’année",
+            "level": "Niveau aujourd’hui"
+          }
+        },
+        "genres": {
+          "hint": "Lancez une bulle.",
+          "genre": "{genre} : {share} % de vos genres, {titles}"
+        },
+        "roots": {
+          "pick": "Décennies de vos titres",
+          "decade": "Années {decade} : {titles}",
+          "oldest": "Le plus ancien : {title}, {year}."
+        },
+        "trophies": {
+          "word": "trophée | trophées",
+          "bestRank": "Meilleur classement : place {rank}, en {month}."
+        },
+        "card": {
+          "label": "Rétrospective {year}",
+          "time": "Temps regardé",
+          "month": "Mois fort",
+          "movies": "Films",
+          "episodes": "Épisodes",
+          "genre": "Genre",
+          "trophies": "Trophées"
+        }
+      },
+      "viewer": {
+        "night_owl": {
+          "name": "Oiseau de nuit",
+          "why": "Au moins un tiers de votre temps entre 23 h et 6 h."
+        },
+        "early_bird": {
+          "name": "Matinal",
+          "why": "Au moins un tiers de votre temps entre 6 h et midi."
+        },
+        "marathoner": {
+          "name": "Marathonien",
+          "why": "Au moins cinq journées de huit heures ou plus."
+        },
+        "nostalgic": {
+          "name": "Nostalgique",
+          "why": "Au moins un tiers de vos titres datent d’avant l’an 2000."
+        },
+        "globetrotter": {
+          "name": "Globe-trotter",
+          "why": "Des titres venus de six langues ou plus."
+        },
+        "movie_lover": {
+          "name": "Cinéphile",
+          "why": "Au moins deux tiers de votre temps devant des films."
+        },
+        "series_fan": {
+          "name": "Fan de séries",
+          "why": "Au moins quatre cinquièmes de votre temps devant des séries."
+        },
+        "explorer": {
+          "name": "Explorateur",
+          "why": "Aucun genre n’a pris plus d’un cinquième de vos genres."
+        },
+        "own_pace": {
+          "name": "À votre rythme",
+          "why": "Un peu de tout, quand l’envie est là."
+        }
+      }
     },
     "type": {
       "tv": "Série",
