@@ -36,6 +36,8 @@ def test_resolve_locale_defaults_when_nothing():
 @pytest.mark.parametrize("locale,expected", [
     ("fr", "fr-FR"), ("en", "en-US"), ("ja", "ja-JP"),
     ("de", "de-DE"), ("ru", "ru-RU"), ("pt", "pt-BR"), ("EN", "en-US"),
+    # A region it names is kept; what is no region is not.
+    ("zh-TW", "zh-TW"), ("pt_pt", "pt-PT"), ("es-419", "es-ES"), ("zh-Hant", "zh-CN"),
 ])
 def test_tmdb_language_known(locale, expected):
     assert tmdb_language(locale) == expected

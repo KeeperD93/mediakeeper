@@ -51,7 +51,9 @@ async def ask_library_languages(
 
 
 def _language_in(options: dict | None) -> str:
-    return normalize_locale((options or {}).get("PreferredMetadataLanguage")) or ""
+    """As the media server says it, region included: a library in "zh-TW" is not named as one in "zh-CN"."""
+    said = (options or {}).get("PreferredMetadataLanguage") or ""
+    return said.strip() if normalize_locale(said) else ""
 
 
 async def keep_library_languages(db: AsyncSession, languages: Mapping[str, str]) -> None:
@@ -77,7 +79,7 @@ async def named_in(db: AsyncSession | None, locale: str, item_ids: Iterable[str 
         assumed = tmdb_language(locale) == LANGUAGE
         return NamedIn(assumed, assumed)
     languages = json.loads(kept)
-    libraries = [library_id for library_id, language in languages.items() if language == normalize_locale(locale)]
+    libraries = [library_id for library_id, language in languages.items() if language and normalize_locale(language) == normalize_locale(locale)]
     if not libraries or len(libraries) == len(languages):
         return NamedIn(bool(libraries), bool(libraries))
     asked = {item_id for item_id in item_ids if item_id}
