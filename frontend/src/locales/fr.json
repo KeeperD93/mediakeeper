@@ -5768,6 +5768,7 @@
           "evenings": "{n} soirée | {n} soirées",
           "levels": "{n} niveau gagné | {n} niveaux gagnés"
         },
+        "percent": "{n} %",
         "time": {
           "minutes": "{m} min",
           "hours": "{h} h",
@@ -5805,7 +5806,6 @@
           "longest": "votre plus longue séance",
           "streak": "d’affilée, du {from} au {to}",
           "seriesFinished": "série finie cette année | séries finies cette année",
-          "percent": "{n} %",
           "more": "de temps regardé de plus qu’en {year}",
           "less": "de temps regardé par rapport à {year}",
           "same": "autant de temps regardé qu’en {year}",
@@ -5838,7 +5838,7 @@
         },
         "trophies": {
           "word": "trophée | trophées",
-          "bestRank": "Meilleur classement : #{rank}, en {month}."
+          "bestRank": "Meilleur classement : place {rank}, en {month}."
         },
         "card": {
           "label": "Rétrospective {year}",

@@ -146,6 +146,7 @@ describe('PortalWrapped', () => {
       'Vos genres préférés',
       'Vos plus beaux trophées',
     ])
+    expect(wrapper.findAll('.yg-share').map(one => one.text())).toEqual(['40 %', '20 %'])
     expect(wrapper.find('.yr-pill').exists()).toBe(false)
   })
 

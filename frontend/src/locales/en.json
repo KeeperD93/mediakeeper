@@ -5768,6 +5768,7 @@
           "evenings": "{n} evening | {n} evenings",
           "levels": "{n} level gained | {n} levels gained"
         },
+        "percent": "{n}%",
         "time": {
           "minutes": "{m}m",
           "hours": "{h}h",
@@ -5805,7 +5806,6 @@
           "longest": "your longest sitting",
           "streak": "in a row, from {from} to {to}",
           "seriesFinished": "series finished this year | series finished this year",
-          "percent": "{n}%",
           "more": "more time watched than in {year}",
           "less": "time watched, next to {year}",
           "same": "as much time watched as in {year}",

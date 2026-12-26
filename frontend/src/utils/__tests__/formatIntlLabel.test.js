@@ -18,6 +18,12 @@ describe('formatLanguage', () => {
     expect(formatLanguage('EN', 'en')).toBe('English')
   })
 
+  it('names Cantonese, which TMDB has a code of its own for', () => {
+    expect(formatLanguage('cn', 'fr')).toBe('Cantonais')
+    expect(formatLanguage('CN', 'en')).toBe('Cantonese')
+    expect(formatLanguage('zh', 'fr')).toBe('Chinois')
+  })
+
   it('returns an empty string for falsy input', () => {
     expect(formatLanguage('', 'fr')).toBe('')
     expect(formatLanguage(null, 'fr')).toBe('')

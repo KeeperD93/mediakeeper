@@ -9,7 +9,7 @@
           @click="picked = genre"
         >
           <span>{{ genreName(genre.id) }}</span>
-          <span>{{ genre.percentage }}%</span>
+          <span>{{ $t('portal.wrapped.scenes.percent', { n: genre.percentage }) }}</span>
         </button>
       </li>
     </ul>

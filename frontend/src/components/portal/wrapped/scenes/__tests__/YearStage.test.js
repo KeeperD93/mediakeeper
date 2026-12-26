@@ -47,6 +47,7 @@ async function goTo(title) {
   await flushPromises()
 }
 const play = () => wrapper.get('.yb-tool--play')
+const languages = () => wrapper.findAll('.srt-languages li').map(one => one.text())
 
 beforeEach(async () => {
   await applyLocaleEphemeral('fr')
@@ -142,10 +143,16 @@ describe('YearStage, the scenes', () => {
 
     await goTo('2 décennies, 2 langues')
     expect(text()).toContain('Années 2020 : 9 titresLe plus ancien : Test Classic, 1942.')
-    expect(text()).toContain('Anglais 80% Français 20%')
+    expect(languages()).toEqual(['Anglais 80 %', 'Français 20 %'])
+
+    await goTo('Vos genres, à attraper')
+    expect(wrapper.findAll('.sg-bubble').map(one => one.text())).toEqual([
+      'Science-fiction60 %',
+      'Comédie40 %',
+    ])
 
     await goTo('23 trophées')
-    expect(text()).toContain('6 niveaux gagnés. Meilleur classement : #2, en août.')
+    expect(text()).toContain('6 niveaux gagnés. Meilleur classement : place 2, en août.')
 
     await goTo('Oiseau de nuit')
     expect(text()).toContain('Au moins un tiers de votre temps entre 23 h et 6 h.')
@@ -374,5 +381,8 @@ describe('YearStage, its buttons', () => {
     expect(titles()[0]).toBe('Scene 1 of 11: 2025')
     expect(play().attributes('title')).toBe('Play by itself')
     expect(text()).toContain('Alice, here is your year')
+
+    await goTo('2 decades, 2 languages')
+    expect(languages()).toEqual(['English 80%', 'French 20%'])
   })
 })

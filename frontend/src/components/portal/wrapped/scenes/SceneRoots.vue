@@ -31,7 +31,8 @@
     </p>
     <ul v-if="roots.languages.length > 1" class="srt-languages yst-rise" :style="{ '--i': 5 }">
       <li v-for="one in languages" :key="one.language" class="yst-glass">
-        {{ formatLanguage(one.language, locale) }} {{ one.share }}%
+        {{ formatLanguage(one.language, locale) }}
+        {{ $t('portal.wrapped.scenes.percent', { n: one.share }) }}
       </li>
     </ul>
   </SceneFrame>

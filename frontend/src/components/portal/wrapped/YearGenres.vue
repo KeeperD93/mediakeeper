@@ -3,7 +3,9 @@
     <ul class="yg-list">
       <li v-for="genre in shown" :key="genre.id" :style="{ '--yg-color': GENRE_COLOR[genre.id] }">
         <span class="yg-name">{{ genreName(genre.id) }}</span>
-        <span class="yg-share">{{ genre.percentage }}%</span>
+        <span class="yg-share">
+          {{ $t('portal.wrapped.scenes.percent', { n: genre.percentage }) }}
+        </span>
         <span class="yg-track" aria-hidden="true">
           <span class="yg-fill" :style="{ width: `${genre.percentage}%` }" />
         </span>

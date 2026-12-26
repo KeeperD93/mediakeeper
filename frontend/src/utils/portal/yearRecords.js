@@ -1,6 +1,7 @@
 import { localizedNumber, signedNumber } from '@/utils/localizedNumber'
 
-const scope = 'portal.wrapped.scenes.records'
+const scenes = 'portal.wrapped.scenes'
+const scope = `${scenes}.records`
 
 /**
  * The records of a year as `{ key, value, label }`: the figure in large, then what it is.
@@ -47,7 +48,7 @@ function change({ year, minutes }, t, total) {
   const way = share > 0 ? 'more' : share < 0 ? 'less' : 'same'
   return {
     key: 'change',
-    value: t(`${scope}.percent`, { n: signedNumber(share) }),
+    value: t(`${scenes}.percent`, { n: signedNumber(share) }),
     label: t(`${scope}.${way}`, { year }),
   }
 }

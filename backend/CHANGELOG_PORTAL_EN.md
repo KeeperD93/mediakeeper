@@ -229,6 +229,7 @@ This section intentionally has no date so it is not shown to users.
 - Title page — age rating and "where to watch" of the country of your server, never of another.
 - Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
+- Title page — original language written properly: "Cantonese" instead of "Cn".
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
 - Chat — an administrator deletes the message you reported: the bell always tells you.
