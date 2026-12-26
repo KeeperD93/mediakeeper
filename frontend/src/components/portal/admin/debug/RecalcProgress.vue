@@ -7,13 +7,18 @@
     <p class="pt-debug-sub">{{ $t(`portal.admin.debug.recalc.step.${job.step}`) }}</p>
     <!-- Told by the bar: read aloud at each member, it would never stop. -->
     <p v-if="job.total" class="pt-debug-sub rpr-count" aria-hidden="true">{{ count }}</p>
-    <progress
+    <div
+      v-if="job.total"
       class="rpr-bar"
-      :value="job.total ? job.done : undefined"
-      :max="job.total || undefined"
+      role="progressbar"
       :aria-label="$t(`portal.admin.debug.recalc.running.${job.work}`)"
-      :aria-valuetext="job.total ? count : undefined"
-    />
+      aria-valuemin="0"
+      :aria-valuemax="job.total"
+      :aria-valuenow="job.done"
+      :aria-valuetext="count"
+    >
+      <span class="rpr-fill" :style="{ width: `${(100 * job.done) / job.total}%` }" />
+    </div>
     <p v-if="isLost" class="pt-debug-warn">{{ $t('portal.admin.debug.recalc.lost') }}</p>
     <p v-else class="pt-debug-sub">{{ $t('portal.admin.debug.recalc.goesOn') }}</p>
   </div>
@@ -63,8 +68,14 @@ const count = computed(() =>
   font-variant-numeric: tabular-nums;
 }
 .rpr-bar {
-  width: 100%;
-  height: var(--space-2);
-  accent-color: var(--accent-500);
+  height: var(--space-1);
+  overflow: hidden;
+  background: var(--border-intense);
+  border-radius: var(--radius-pill);
+}
+.rpr-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-400);
 }
 </style>

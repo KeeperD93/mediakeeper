@@ -1,10 +1,15 @@
-"""What the full recalculation of trophies and XP is known by: its settings, the first two set once by migration 107, and its refusals."""
+"""What the full recalculation of trophies and XP is known by: its settings, and its refusals.
+
+Migration 107 sets once when the update was, and the first moment of the ledger."""
 from datetime import timedelta
 from enum import StrEnum
 from typing import Final
 
 # When an installation that has a past was updated: its trophies still wait to be recalculated.
 RECALC_AWAITED_KEY: Final[str] = "portal.recalc_awaited_since"
+# When the history of another tool was first imported since the last recalculation. What it proves waits to be given, or
+# dated anew: apart from the update, as nothing is taken back for it.
+HISTORY_IMPORTED_KEY: Final[str] = "portal.history_imported_since"
 # The first moment the XP ledger kept: what was watched before it had been paid already.
 XP_HISTORY_START_KEY: Final[str] = "portal.xp_history_start"
 # When each series that left before its number was kept was last looked for, by name, and how many plays that left without
@@ -21,6 +26,8 @@ LAST_TRACES: Final[str] = "last_traces"
 # What is refused while everything is recalculated, and a recalculation while something of that is not over.
 RECALCULATION_RUNNING: Final[str] = "recalculation_running"
 RECALCULATION_WAITED: Final[str] = "recalculation_waited"
+# The check of everybody at once, that would date from today all that a recalculation is awaited for, and tell of it.
+RECALCULATION_AWAITED: Final[str] = "recalculation_awaited"
 
 # Why one is not applied. Nothing is written, but for an uncertain one: its commit failed to answer and may have
 # written everything.

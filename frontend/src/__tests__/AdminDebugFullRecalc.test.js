@@ -145,6 +145,20 @@ describe('AdminDebugFullRecalc', () => {
   })
   afterEach(() => wrapper.unmount())
 
+  it.each([
+    [{}, 'To do once after the update'],
+    [{ awaited_since: null, imported_since: AS_OF }, 'A history was imported'],
+    [{ undoable: { as_of: AS_OF, until: AS_OF } }, 'could not read every member'],
+    [
+      { awaited_since: null, undoable: { as_of: AS_OF, until: AS_OF } },
+      'Last recalculation: March 10, 2026',
+    ],
+    [{ awaited_since: null }, 'Nothing is waiting'],
+  ])('says what is awaited: %o', async (status, text) => {
+    await card({ status })
+    expect(wrapper.text()).toContain(text)
+  })
+
   it('waits for a simulation, a time zone and a closed portal to apply', async () => {
     await card()
     expect(button('Simulate').attributes('disabled')).toBeUndefined()
@@ -333,6 +347,22 @@ describe('AdminDebugFullRecalc', () => {
     await card({ status: { job: job(work, state, more) } })
     for (const text of texts) expect(said()).toContain(text)
     expect(said()).not.toMatch(/[{}]|recalc\./)
+  })
+
+  it('says how far it is, and holds every button back meanwhile', async () => {
+    const running = job('apply', 'running', { step: 'writing', done: 30, total: 1200 })
+    await card({ status: { job: running } })
+    const bar = wrapper.find('[role="progressbar"]')
+    expect(bar.attributes('aria-valuetext')).toBe('Member 30 of 1,200')
+    expect(wrapper.find('.rpr-fill').attributes('style')).toContain('2.5%')
+    expect(wrapper.text()).toContain('Writing the changes.')
+    expect(wrapper.findAll('.rac button').every(one => one.element.disabled)).toBe(true)
+    expect(wrapper.text()).not.toContain('Simulate first.')
+    wrapper.unmount()
+
+    await card({ status: { job: { ...running, step: 'waiting', done: 0, total: 0 } } })
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Waiting for what had begun before to end.')
   })
 
   it('says at once why nothing began', async () => {

@@ -56,6 +56,7 @@ import AdminDebugMaintenance from '@/components/portal/admin/AdminDebugMaintenan
 import AdminDebugMembers from '@/components/portal/admin/AdminDebugMembers.vue'
 import DebugLoadFailed from '@/components/portal/admin/debug/DebugLoadFailed.vue'
 import { useDebugPage } from '@/composables/portal/useDebugPage'
+import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'
 import { DEBUG_TAB } from '@/constants/adminDebug'
 
 import '@/assets/styles/portal/admin-debug.css'
@@ -67,12 +68,15 @@ const ICONS = {
   [DEBUG_TAB.CATALOGUE]: Trophy,
   [DEBUG_TAB.MAINTENANCE]: Wrench,
 }
+const { isAwaited } = useRecalcAwaited()
 const tab = ref(DEBUG_TAB.MEMBERS)
 const tabs = computed(() =>
   Object.values(DEBUG_TAB).map(id => ({
     id,
     label: t(`portal.admin.debug.tabs.${id}`),
     icon: ICONS[id],
+    badge: id === DEBUG_TAB.MAINTENANCE && isAwaited.value ? '!' : null,
+    badgeVariant: 'warn',
   })),
 )
 

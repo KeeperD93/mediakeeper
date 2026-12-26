@@ -7,7 +7,8 @@
       <button
         type="button"
         class="pt-debug-btn pt-debug-btn--primary"
-        :disabled="recheckLoading"
+        :disabled="recheckLoading || isAwaited"
+        :aria-describedby="isAwaited ? waitsId : undefined"
         @click="recheckAllAchievements"
       >
         {{
@@ -17,6 +18,9 @@
         }}
       </button>
     </div>
+    <p v-if="isAwaited" :id="waitsId" class="pt-debug-warn">
+      {{ $t('portal.admin.debug.recheckWaits') }}
+    </p>
     <p v-if="recheckResult" class="pt-debug-recheck-summary">
       {{
         $t('portal.admin.debug.recheckResult', {
@@ -70,12 +74,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
+import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'
+import { resolveApiError } from '@/composables/useApi'
 import { TOAST_TYPE } from '@/constants/toast'
 
 defineProps({
@@ -88,6 +94,9 @@ const { showToast } = useToast()
 const { t } = useI18n()
 const mkConfirm = useConfirm()
 const debugApi = usePortalAdminDebug()
+// It would date from today all that the recalculation gives its true day, and tell of it.
+const { isAwaited } = useRecalcAwaited()
+const waitsId = useId()
 
 const recheckLoading = ref(false)
 const recheckResult = ref(null)
@@ -134,8 +143,9 @@ async function recheckAllAchievements() {
       TOAST_TYPE.OK,
     )
     emit('changed')
-  } catch {
-    showToast(t('portal.admin.debug.errorGeneric'), TOAST_TYPE.ERR)
+  } catch (err) {
+    console.error('[AdminDebugBulkTools.recheck]', err)
+    showToast(resolveApiError(err.message, 'portal.admin.debug.errorGeneric'), TOAST_TYPE.ERR)
   } finally {
     recheckLoading.value = false
   }

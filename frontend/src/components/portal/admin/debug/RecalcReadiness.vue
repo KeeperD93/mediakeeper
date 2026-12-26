@@ -190,6 +190,7 @@ const waits = computed(() => lines.value.some(line => !line.isReady && !line.isN
   min-height: var(--touch-target);
   font-size: var(--text-xs);
   color: var(--accent-200);
+  text-decoration: underline;
 }
 @media (min-width: 768px) {
   .rrd-title,

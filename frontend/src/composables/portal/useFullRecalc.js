@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
+import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'
 import {
   RECALC_FOLLOW_MS,
   RECALC_LOOK_AGAIN_MS,
@@ -17,6 +18,7 @@ const keptKey = (userId, trophyId) => `${userId}:${trophyId}`
  */
 export function useFullRecalc(onChanged) {
   const api = usePortalAdminDebug()
+  const { hear: hearAwaited } = useRecalcAwaited()
 
   const status = ref(null)
   // What it lacks to see everything: null until the server told.
@@ -77,6 +79,7 @@ export function useFullRecalc(onChanged) {
   async function take(told) {
     const wasRunning = isRunning.value && job.value.work
     status.value = told
+    hearAwaited(told)
     if (!told.has_simulation) forgetSimulation()
     else if (!isRunning.value && isAnother(told.job)) await loadSimulation()
     if (wasRunning && wasRunning !== RECALC_WORK.SIMULATE && !isRunning.value) onChanged()

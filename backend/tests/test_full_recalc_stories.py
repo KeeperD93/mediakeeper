@@ -79,11 +79,11 @@ async def test_a_film_begun_was_enough_and_is_no_more(db_session, players):
 
 
 async def test_nothing_goes_without_the_mark_of_an_update(db_session, players):
-    """A new installation, or one recalculated already: its trophies were won by these rules."""
+    """A new installation: its trophies were won by these rules."""
     await set_setting(db_session, "portal.recalc_awaited_since", "")
     await hold(db_session, players["alice"], "movie_buff_1", WON)
     plan = await plan_of(db_session, players["alice"])
-    assert plan.taken == () and _of(plan, "movie_buff_1") == Kept("movie_buff_1", KeptBecause.ALREADY_RECALCULATED)
+    assert plan.taken == () and _of(plan, "movie_buff_1") == Kept("movie_buff_1", KeptBecause.WON_WITH_THESE_RULES)
 
 
 async def test_the_check_that_followed_the_update_is_put_right(db_session, players):

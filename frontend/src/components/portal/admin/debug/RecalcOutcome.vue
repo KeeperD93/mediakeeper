@@ -119,6 +119,7 @@ const said = computed(() => {
   align-items: center;
   min-height: var(--touch-target);
   color: var(--accent-200);
+  text-decoration: underline;
 }
 .rou-link:focus-visible {
   outline: var(--focus-ring);

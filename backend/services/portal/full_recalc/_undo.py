@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import (
+    HISTORY_IMPORTED_KEY,
     NOTHING_TO_UNDO,
     RECALC_AWAITED_KEY,
     UNDO_FAILED,
@@ -80,8 +81,11 @@ async def undo_all(db: AsyncSession, as_of: datetime, asked: Asked, told: Told) 
     is_awaited = any(run.is_lifted for run in undone)
     if is_awaited and (since := undone[0].review.awaited_since):
         await set_setting(db, RECALC_AWAITED_KEY, since.isoformat(), commit=False)
+    if imported_since := next((run.imported_since for run in undone if run.imported_since), None):
+        # Over that of an import made since, that came later.
+        await set_setting(db, HISTORY_IMPORTED_KEY, imported_since, commit=False)
     await db.execute(delete(FullRecalcUndo).execution_options(synchronize_session=False))
-    summary = {"players": players, "gone": len(members) - players, "left": left, "xp_left": xp_left, "is_awaited": is_awaited}
+    summary = {"players": players, "gone": len(members) - players, "left": left, "xp_left": xp_left, "is_awaited": is_awaited or bool(imported_since)}
     await note_undone(db, as_of, asked, **summary)
     await db.flush()
     return {"as_of": as_of.isoformat(), **summary}

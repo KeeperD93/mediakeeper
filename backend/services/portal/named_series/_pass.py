@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import NAMED_SERIES_ASKED_KEY, RECALC_AWAITED_KEY
+from constants.full_recalc import NAMED_SERIES_ASKED_KEY
 from constants.playback import TICKS_PER_SECOND
 from core.database import insert_into
 from models.library_title import LibraryTitle
@@ -18,6 +18,7 @@ from models.portal.removed_title import RemovedTitle
 from models.settings import Setting
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 from services.portal.named_ids import is_named
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     EPISODE,
@@ -112,7 +113,7 @@ async def count_series_to_find(db: AsyncSession) -> int | None:
 async def _is_begun(db: AsyncSession) -> bool:
     if await get_setting(db, NAMED_SERIES_ASKED_KEY):
         return True
-    if not await get_setting(db, RECALC_AWAITED_KEY):
+    if not await is_recalculation_awaited(db):
         return False
     # Even before there is anything to look for: the libraries take two readings to be known, a week when one is new.
     await db.execute(insert_into(db, Setting).values(key=NAMED_SERIES_ASKED_KEY, value="{}").on_conflict_do_nothing())

@@ -166,7 +166,7 @@ async def test_the_journal_says_who_asked_and_what_changed(db_session, players, 
     (overall,) = await journal(db_session, ACTION_DEBUG_FULL_RECALC)
     assert (overall.admin_user_id, overall.ip, overall.user_agent, overall.target_user_id) == (*ADMIN, None)
     assert overall.payload == {
-        "as_of": as_of.isoformat(), "awaited_since": UPDATED.isoformat(), "broken": [], "plan": plan.fingerprint, "backup": ARCHIVE,
+        "as_of": as_of.isoformat(), "awaited_since": UPDATED.isoformat(), "imported_since": None, "broken": [], "plan": plan.fingerprint, "backup": ARCHIVE,
         "is_lifted": True, "players": 1, "gone": 0, "given": applied["given"], "redated": 1, "taken": 1, "spared": 0,
     }
     alice, bob = await journal(db_session, ACTION_DEBUG_FULL_RECALC_PLAYER)

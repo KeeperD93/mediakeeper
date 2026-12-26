@@ -13,7 +13,7 @@
       </button>
       <p :id="`${hintId}-${action.id}`" class="pt-debug-sub rac-hint">
         {{ action.hint }}
-        <strong v-if="action.missing" class="rac-missing">{{ action.missing }}</strong>
+        <strong v-if="action.missing && !busy" class="rac-missing">{{ action.missing }}</strong>
       </p>
     </li>
   </ul>

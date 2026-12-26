@@ -12,6 +12,7 @@ from constants.achievements import LACKING_KEY
 from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import (
+    HISTORY_IMPORTED_KEY,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
     RECALC_RUNNING_KEY,
@@ -61,6 +62,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "system.last_alive_at",
     HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
+    HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,
     LIBRARY_LANGUAGES_SETTING,

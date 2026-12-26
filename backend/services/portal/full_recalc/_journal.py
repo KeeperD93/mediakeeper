@@ -58,6 +58,8 @@ class Run(NamedTuple):
     # Whether the mark that one is awaited went with it.
     is_lifted: bool
     review: Review
+    # What the mark of an import said, if there was one.
+    imported_since: str | None = None
 
 
 async def load_runs(db: AsyncSession) -> list[Run]:
@@ -80,7 +82,7 @@ async def load_runs(db: AsyncSession) -> list[Run]:
             before = runs[-1].review if runs else Review()
             broken = {user_id: before.left_of(user_id) for user_id in said["broken"]}
             since = said["awaited_since"] and datetime.fromisoformat(said["awaited_since"])
-            runs.append(Run(datetime.fromisoformat(as_of), said["is_lifted"], Review(since, not_told[as_of] | broken)))
+            runs.append(Run(datetime.fromisoformat(as_of), said["is_lifted"], Review(since, not_told[as_of] | broken), said.get("imported_since")))
     return runs
 
 

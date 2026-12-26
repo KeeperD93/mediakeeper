@@ -8,7 +8,7 @@ of it is there; a commit that fails to answer may have written everything, and s
 Nobody hears of it: no bell, no phone, no window.
 """
 import logging
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete
@@ -18,6 +18,7 @@ from constants.full_recalc import (
     APPLY_FAILED,
     APPLY_UNCERTAIN,
     BACKUP_INCOMPLETE,
+    HISTORY_IMPORTED_KEY,
     MONTH_TURNED,
     PLAN_CHANGED,
     PORTAL_OPEN,
@@ -113,9 +114,17 @@ async def _back_up(db: AsyncSession) -> str:
     return backup.path.name
 
 
+async def _no_longer_awaited(db: AsyncSession, marks: Mapping[str, str | None]) -> None:
+    """Emptied, not taken away: the migration that sets the first would do so again."""
+    for key, since in marks.items():
+        if since:
+            await set_setting(db, key, "", commit=False)
+
+
 async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Asked, told: Told) -> dict:
     """Everything, and sends it: a row the database refuses fails here, and the commit only risks its answer."""
-    awaited, review = await get_setting(db, RECALC_AWAITED_KEY), await load_review(db)
+    awaited, imported = await get_setting(db, RECALC_AWAITED_KEY), await get_setting(db, HISTORY_IMPORTED_KEY)
+    review = await load_review(db)
     # In the order of whatever writes several members (``gdpr.purge_pending_deletions``).
     changed = sorted((player for player in plan.players if not player.is_empty), key=lambda player: player.user_id)
     if changed:
@@ -141,9 +150,8 @@ async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Ask
             await note_player(db, player, plan.as_of, asked)
     # Those whose plan broke would never be recalculated: it goes on waiting for them.
     is_lifted = bool(awaited) and not plan.failed
-    if is_lifted:
-        # Emptied, not taken away: the migration that sets it would do so again.
-        await set_setting(db, RECALC_AWAITED_KEY, "", commit=False)
+    if not plan.failed:
+        await _no_longer_awaited(db, {RECALC_AWAITED_KEY: awaited, HISTORY_IMPORTED_KEY: imported})
     applied = {
         "plan": plan.fingerprint, "backup": backup, "is_lifted": is_lifted, "players": len(written), "gone": len(changed) - len(written),
         **{kind: sum(len(getattr(player, kind)) for player in written) for kind in ("given", "redated", "taken")},
@@ -151,7 +159,7 @@ async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Ask
     }
     await note_run(
         db, plan.as_of, asked, awaited_since=review.awaited_since or (datetime.fromisoformat(awaited) if awaited else None),
-        broken=plan.failed, **applied,
+        imported_since=imported or None, broken=plan.failed, **applied,
     )
     await db.flush()
     return {"as_of": plan.as_of.isoformat(), "broken": len(plan.failed), **applied}

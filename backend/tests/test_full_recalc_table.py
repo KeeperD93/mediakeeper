@@ -149,7 +149,8 @@ def test_the_last_tier_of_marathoner_goes_when_it_asks_for_more_than_it_did(days
     ({"paid": False}, KeptBecause.NO_XP_ROW),
     ({"won_at": None}, KeptBecause.UNDATED),
     ({"won_at": UPDATED}, KeptBecause.WON_WITH_THESE_RULES),
-    ({"past": Past()}, KeptBecause.ALREADY_RECALCULATED),
+    ({"past": Past()}, KeptBecause.WON_WITH_THESE_RULES),
+    ({"past": replace(PAST, left=frozenset())}, KeptBecause.ALREADY_RECALCULATED),
     ({"doubts": {Need.PLAYS: WON}}, KeptBecause.PLAYS_LOST),
     ({"doubts": {Need.PLAYS: WON + DAY}}, TakenBecause.FILMS),
     ({"doubts": {Need.OTHERS: WON}}, TakenBecause.FILMS),
@@ -346,6 +347,8 @@ class TestEndurance:
         night = self._alone_at_night()
         held = holder(night["plays"], "secret_ghost", won_at=self.MEASURED - 30 * DAY, others=night["others"])
         assert outcome_of("secret_ghost", held) == Redated("secret_ghost", self.MEASURED - 30 * DAY, self.MEASURED + HOUR, 0)
+        # Once, whatever is imported since.
+        assert outcome_of("secret_ghost", held, replace(PAST, left=frozenset(), imported_at=NOW)) is None
 
     def test_it_is_given_without_a_date_when_the_day_is_not_certain(self):
         night = self._alone_at_night()
@@ -376,6 +379,15 @@ class TestDates:
 
     def test_a_day_that_nothing_says_is_not_erased(self):
         assert outcome_of("photogenic_1", holder([], "photogenic_1", won_at=UPDATED + HOUR, has_picture=True)) is None
+
+    def test_after_an_import_only_what_was_given_since_goes_back_to_its_day(self):
+        """Recalculated already, or never updated at all."""
+        for past in (replace(PAST, left=frozenset()), Past()):
+            imported = replace(past, imported_at=UPDATED + HOUR)
+            late, before = (holder(self.ENOUGH, "movie_buff_1", won_at=won_at) for won_at in (UPDATED + 2 * HOUR, UPDATED + MINUTE))
+            assert outcome_of("movie_buff_1", late, imported) == Redated("movie_buff_1", UPDATED + 2 * HOUR, self.ENOUGH[-1].completed_at, 0)
+            assert outcome_of("movie_buff_1", before, imported) is None
+            assert outcome_of("movie_buff_1", late, past) is None
 
     def test_a_gift_keeps_its_day(self):
         assert outcome_of("movie_buff_1", holder(self.ENOUGH, "movie_buff_1", won_at=UPDATED + HOUR, gifts={"movie_buff_1"})) is None

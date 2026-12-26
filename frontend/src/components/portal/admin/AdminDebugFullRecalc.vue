@@ -6,7 +6,7 @@
     <DebugLoadFailed v-if="!status && isLost" @retry="load" />
     <p v-else-if="!status" class="pt-debug-sub">{{ $t('common.loading') }}</p>
     <template v-else>
-      <p :class="status.awaited_since ? 'pt-debug-warn' : 'pt-debug-sub'">{{ standing }}</p>
+      <p :class="isAwaited ? 'pt-debug-warn' : 'pt-debug-sub'">{{ standing }}</p>
 
       <RecalcReadiness v-if="readiness && !isRunning" :readiness="readiness" @changed="load" />
 
@@ -52,6 +52,7 @@ import RecalcProgress from '@/components/portal/admin/debug/RecalcProgress.vue'
 import RecalcReadiness from '@/components/portal/admin/debug/RecalcReadiness.vue'
 import RecalcSummary from '@/components/portal/admin/debug/RecalcSummary.vue'
 import { useFullRecalc } from '@/composables/portal/useFullRecalc'
+import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'
 import { useConfirm } from '@/composables/useConfirm'
 import { localizedDateTime } from '@/utils/datetime'
 import { isFocusLost } from '@/utils/lostFocus'
@@ -68,6 +69,7 @@ const emit = defineEmits(['changed', 'reveal'])
 
 const { t } = useI18n()
 const mkConfirm = useConfirm()
+const { isAwaited } = useRecalcAwaited()
 const text = (key, ...named) => t(`portal.admin.debug.recalc.${key}`, ...named)
 
 const {
@@ -89,8 +91,9 @@ const {
 } = useFullRecalc(() => emit('changed'))
 
 const standing = computed(() => {
-  const { awaited_since: awaited, undoable } = status.value
+  const { awaited_since: awaited, imported_since: imported, undoable } = status.value
   if (awaited) return text(undoable ? 'awaitedAgain' : 'awaited')
+  if (imported) return text('awaitedImport')
   if (!undoable) return text('notAwaited')
   return text('applied', {
     date: localizedDateTime(undoable.as_of, { dateStyle: 'long', timeStyle: 'short' }),

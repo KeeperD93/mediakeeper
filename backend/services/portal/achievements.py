@@ -24,7 +24,6 @@ from math import inf
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
@@ -48,6 +47,7 @@ from services.portal.achievements_utils import (
 from services.portal.finished_series import keep_finished
 from services.portal.maintenance import is_maintenance_enabled
 from services.portal.progress_notifications import notify_unlocks
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     RULES,
@@ -58,7 +58,6 @@ from services.portal.trophy_rules import (
     rule_key,
 )
 from services.portal.xp import account_earns
-from services.settings import get_setting
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
 
@@ -162,7 +161,7 @@ async def check_all_achievements(
 
 async def _is_about_to_be_recalculated(db: AsyncSession) -> bool:
     """The portal is closed and its past waits: a check would give all of it at once, on the day of today, and say so."""
-    return bool(await get_setting(db, RECALC_AWAITED_KEY)) and await is_maintenance_enabled(db)
+    return await is_recalculation_awaited(db) and await is_maintenance_enabled(db)
 
 
 async def _check(db: AsyncSession, user_id: int, unlocks: list[dict]) -> None:

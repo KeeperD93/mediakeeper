@@ -7,11 +7,11 @@ from math import inf
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
 from services.portal.named_series import name_gone_series
-from services.settings import get_active_media_source, get_setting
+from services.portal.recalc_awaited import is_recalculation_awaited
+from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
 
 from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
@@ -121,7 +121,7 @@ async def ask_about_all_watched(db: AsyncSession) -> None:
 
     It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
     runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
-    awaited, tmdb_key = await get_setting(db, RECALC_AWAITED_KEY), await _get_tmdb_key(db)
+    awaited, tmdb_key = await is_recalculation_awaited(db), await _get_tmdb_key(db)
     if awaited and tmdb_key:
         await enrich_index(db, tmdb_key, all_watched=True)
     await name_gone_series(db)

@@ -7,7 +7,7 @@ from datetime import date, datetime
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.full_recalc import RECALC_AWAITED_KEY
+from constants.full_recalc import HISTORY_IMPORTED_KEY, RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent
@@ -121,9 +121,11 @@ async def _left_out(db: AsyncSession, exclusions: Collection[dict]) -> frozenset
 
 async def _load_past(db: AsyncSession, as_of: datetime, review: Review, erased_at: datetime | None) -> Past:
     awaited_since, zone = await get_setting(db, RECALC_AWAITED_KEY), await get_setting(db, INSTANCE_TIMEZONE_KEY)
+    imported_since = await get_setting(db, HISTORY_IMPORTED_KEY)
     return Past(
         # Lifted by the first one, the mark is in the journal for what that one left.
         updated_at=review.awaited_since or (datetime.fromisoformat(awaited_since) if awaited_since else None),
+        imported_at=datetime.fromisoformat(imported_since) if imported_since else None,
         zone_saved_at=await load_zone_saved_at(db),
         zone=zone,
         zones_left=await load_zones_left(db, zone, as_of),

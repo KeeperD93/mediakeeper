@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import (
     ALREADY_RUNNING,
     APPLY_UNCERTAIN,
+    HISTORY_IMPORTED_KEY,
     RECALC_AWAITED_KEY,
     RECALC_RUNNING_KEY,
     RECALCULATION_BROKE,
@@ -183,9 +184,11 @@ async def _check_whoever_watched(job: _Job) -> None:
 
 async def load_status(db: AsyncSession) -> dict:
     """What runs, or how the last one ended, and what can be asked for."""
-    undoable, noted = await load_undoable(db), await get_settings_map(db, [RECALC_AWAITED_KEY, RECALC_RUNNING_KEY])
+    undoable = await load_undoable(db)
+    noted = await get_settings_map(db, [RECALC_AWAITED_KEY, HISTORY_IMPORTED_KEY, RECALC_RUNNING_KEY])
     return {
         "awaited_since": noted[RECALC_AWAITED_KEY] or None,
+        "imported_since": noted[HISTORY_IMPORTED_KEY] or None,
         "undoable": {"as_of": undoable.as_of.isoformat(), "until": undoable.until.isoformat()} if undoable else None,
         "has_simulation": _simulation is not None,
         "job": await _told(db, _job) if _job else await _interrupted(db, noted[RECALC_RUNNING_KEY]),
