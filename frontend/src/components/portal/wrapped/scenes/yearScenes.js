@@ -15,6 +15,12 @@ import SceneTrophies from './SceneTrophies.vue'
 
 const words = 'portal.wrapped.scenes.title'
 const watched = months => months.filter(month => month.title).length
+const differentTitles = months =>
+  new Set(
+    months.flatMap(({ title }) =>
+      title ? `${title.media_type} ${title.tmdb_id ?? title.title}` : [],
+    ),
+  ).size
 // Kinds of viewer whose name says when they watch.
 const HOURS_KINDS = ['night_owl', 'early_bird']
 
@@ -42,7 +48,8 @@ const SCENES = [
     name: YEAR_SCENE.MONTHS,
     component: SceneMonths,
     tells: ({ months }) => watched(months) > 1,
-    title: (t, { months }) => t(`${words}.${watched(months) === 12 ? 'twelveMonths' : 'months'}`),
+    title: (t, { months }) =>
+      t(`${words}.${differentTitles(months) === 12 ? 'twelveMonths' : 'months'}`),
   },
   {
     name: YEAR_SCENE.FAVORITES,

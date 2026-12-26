@@ -5820,7 +5820,7 @@
           "rewatched": "{title}, le film le plus revu",
           "firstTitle": "{title} a ouvert l’année",
           "requests": "demande exaucée | demandes exaucées",
-          "eveningsHeld": "ciné organisées avec les autres"
+          "eveningsHeld": "ciné organisée avec les autres | ciné organisées avec les autres"
         },
         "rival": {
           "hint": "Une personne vous a tenu tête, mois après mois.",

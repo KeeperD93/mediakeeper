@@ -36,7 +36,6 @@ import { LayoutList, RotateCcw } from 'lucide-vue-next'
 import SceneFrame from '@/components/portal/wrapped/scenes/SceneFrame.vue'
 import { YEAR_STAGE } from '@/components/portal/wrapped/scenes/yearStageKey'
 import { useGenreData } from '@/composables/portal/useGenreData'
-import { formatTime } from '@/composables/portal/useProfileXp'
 import { useYearWords } from '@/composables/portal/useYearWords'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { fullestMonth } from '@/utils/portal/yearInReview'
@@ -48,7 +47,7 @@ const props = defineProps({
 defineEmits(['replay', 'summary'])
 
 const { t } = useI18n()
-const { monthTitle } = useYearWords()
+const { yearTime, monthTitle } = useYearWords()
 const { genreName } = useGenreData(ref([]), ref([]))
 const { calm } = inject(YEAR_STAGE)
 
@@ -59,7 +58,7 @@ const figures = computed(() => {
   const fullest = fullestMonth(months)
   const line = (key, value) => value && { label: t(`portal.wrapped.scenes.card.${key}`), value }
   return [
-    line('time', formatTime(minutes, t)),
+    line('time', yearTime(minutes)),
     line('month', fullest.minutes && monthTitle(fullest.month)),
     line('movies', movies && localizedNumber(movies)),
     line('episodes', episodes && localizedNumber(episodes)),

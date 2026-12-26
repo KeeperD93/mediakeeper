@@ -127,6 +127,20 @@ describe('PortalWrapped', () => {
     expect(h.apiGet).toHaveBeenCalledTimes(1)
   })
 
+  it('plays no scene of a year while another one loads', async () => {
+    await visit({ year: '2025', ...SUMMARY })
+    let answer
+    h.apiGet.mockReturnValue(new Promise(done => (answer = done)))
+    // The bell leads to the scenes of the year it announces.
+    h.route.query = { year: '2026' }
+    await flushPromises()
+    expect(wrapper.find('.stage').exists()).toBe(false)
+
+    answer({ ...YEAR, year: 2026 })
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'YearStage' }).props('review').year).toBe(2026)
+  })
+
   it('shows the figures of the year, in words that agree with them', async () => {
     await visit()
 
@@ -148,6 +162,18 @@ describe('PortalWrapped', () => {
     ])
     expect(wrapper.findAll('.yg-share').map(one => one.text())).toEqual(['40 %', '20 %'])
     expect(wrapper.find('.yr-pill').exists()).toBe(false)
+  })
+
+  it('cuts no time to the hour: a month would show more than its year', async () => {
+    const months = YEAR.months.map(({ month }) => ({ month, minutes: month === 12 ? 342 : 0 }))
+    h.apiGet.mockResolvedValue({ ...YEAR, minutes: 342, months })
+    await visit()
+
+    expect(figures()).toMatchObject({
+      'temps de visionnage': '5 h 42',
+      'Mois fort 5 h 42': 'Décembre',
+    })
+    expect(wrapper.get('.yv-time').text()).toBe('1 h 30')
   })
 
   it('reads the same in English', async () => {

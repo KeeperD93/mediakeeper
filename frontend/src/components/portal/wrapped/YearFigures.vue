@@ -3,7 +3,7 @@
     <div class="yf-tile yf-tile--time">
       <dt>{{ $t('portal.profile.totalTime') }}</dt>
       <dd>
-        <CountUp :value="review.minutes" :formatter="n => formatTime(Math.round(n), t)" />
+        <CountUp :value="review.minutes" :formatter="n => yearTime(Math.round(n))" />
       </dd>
     </div>
     <div v-for="tile in tiles" :key="tile.key" class="yf-tile">
@@ -27,7 +27,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Film, TrendingUp, Trophy, Tv } from 'lucide-vue-next'
 import CountUp from '@/components/portal/CountUp.vue'
-import { formatTime } from '@/composables/portal/useProfileXp'
 import { useYearWords } from '@/composables/portal/useYearWords'
 import { fullestMonth } from '@/utils/portal/yearInReview'
 
@@ -37,7 +36,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const { time, monthTitle } = useYearWords()
+const { time, yearTime, monthTitle } = useYearWords()
 const scope = 'portal.wrapped'
 
 function counted(key, icon, count, note) {

@@ -37,7 +37,7 @@ export function recordsOf({ records, minutes }, t, { time, day, counted }) {
     records.evenings_held && {
       key: 'evenings',
       value: counted('evenings', records.evenings_held),
-      label: t(`${scope}.eveningsHeld`),
+      label: t(`${scope}.eveningsHeld`, records.evenings_held),
     },
   ].filter(Boolean)
 }

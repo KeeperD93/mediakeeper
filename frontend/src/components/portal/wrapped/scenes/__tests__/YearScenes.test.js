@@ -14,8 +14,11 @@ import SceneCard from '@/components/portal/wrapped/scenes/SceneCard.vue'
 import SceneFavorites from '@/components/portal/wrapped/scenes/SceneFavorites.vue'
 import SceneMonths from '@/components/portal/wrapped/scenes/SceneMonths.vue'
 import SceneOpening from '@/components/portal/wrapped/scenes/SceneOpening.vue'
+import SceneRecords from '@/components/portal/wrapped/scenes/SceneRecords.vue'
 import SceneRival from '@/components/portal/wrapped/scenes/SceneRival.vue'
+import { scenesOf } from '@/components/portal/wrapped/scenes/yearScenes'
 import { YEAR_STAGE } from '@/components/portal/wrapped/scenes/yearStageKey'
+import { YEAR_SCENE } from '@/constants/yearInReview'
 import { BOB, FULL, lent } from './_year'
 
 let wrapper
@@ -92,6 +95,36 @@ describe('the fullest month', () => {
 
     expect(text('.sm-month')).toBe('Octobre : 0 min')
     expect(text('.sm-line')).toBe('Rien ce mois-là.')
+  })
+})
+
+describe('the words of a scene', () => {
+  it('say twelve titles when there are twelve, not when one comes back', () => {
+    const { MONTHS } = YEAR_SCENE
+    const said = review =>
+      scenesOf(review)
+        .find(scene => scene.name === MONTHS)
+        .title(i18n.global.t, review)
+
+    expect(said(FULL)).toBe('Douze mois, douze titres')
+    const [{ title }] = FULL.months
+    expect(said(withMonths({ 2: { title } }))).toBe('Vos mois, vos titres')
+  })
+
+  it.each([
+    ['fr', 1, '1 soirée ciné organisée avec les autres'],
+    ['fr', 2, '2 soirées ciné organisées avec les autres'],
+    ['en', 1, '1 evening you held with the others'],
+  ])('agree with the number of evenings (%s, %i)', async (locale, count, said) => {
+    await applyLocaleEphemeral(locale)
+    await show(SceneRecords, {
+      ...FULL,
+      records: { ...FULL.records, evenings_held: count },
+    })
+
+    const record = wrapper.findAll('.sr-record').at(-1)
+    const [value, label] = [record.get('dd'), record.get('dt')].map(one => one.text())
+    expect(`${value} ${label}`).toBe(said)
   })
 })
 

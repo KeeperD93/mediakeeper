@@ -1,4 +1,5 @@
 import { useI18n } from 'vue-i18n'
+import { formatTime } from '@/composables/portal/useProfileXp'
 import { localizedDate, localizedTime } from '@/utils/datetime'
 import { capitalize } from '@/utils/formatIntlLabel'
 import { localizedNumber } from '@/utils/localizedNumber'
@@ -6,6 +7,7 @@ import { localizedNumber } from '@/utils/localizedNumber'
 const scope = 'portal.wrapped.scenes'
 // Any Monday: the days of the week are told from it.
 const MONDAY = 1
+const DAY_MINUTES = 24 * 60
 
 /** The times, days and months of the year in review, in the language of the reader. */
 export function useYearWords() {
@@ -21,6 +23,9 @@ export function useYearWords() {
     if (!left || hours >= 24) return t(`${scope}.time.hours`, { h })
     return t(`${scope}.time.hoursMinutes`, { h, m: String(left).padStart(2, '0') })
   }
+  /** Of a whole year, or of one of its titles: in days past the first one, as on the profile page. Before
+   *  that to the minute: cut to the hour, a year showed less than its fullest month. */
+  const yearTime = minutes => (minutes < DAY_MINUTES ? time(minutes) : formatTime(minutes, t))
   /** « 2 septembre », of a date or of the ISO day the server gave. */
   const day = date =>
     // French alone gives the first of a month its ordinal, and `Intl` does not know.
@@ -38,6 +43,7 @@ export function useYearWords() {
 
   return {
     time,
+    yearTime,
     dayOfYear,
     day,
     month,

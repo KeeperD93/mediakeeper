@@ -1,7 +1,8 @@
 <template>
-  <!-- One stage per year: another one starts again from its first scene. -->
+  <!-- One stage per year: another one starts again from its first scene, and none plays while the year
+       asked for loads: the one before would tell its own. -->
   <YearStage
-    v-if="review && !isSummary"
+    v-if="review && !loading && !isSummary"
     :key="review.year"
     :review="review"
     @summary="$router.push(summaryOf(review.year))"

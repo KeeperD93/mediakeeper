@@ -5820,7 +5820,7 @@
           "rewatched": "{title}, the movie you came back to the most",
           "firstTitle": "{title} opened the year",
           "requests": "request granted | requests granted",
-          "eveningsHeld": "you held with the others"
+          "eveningsHeld": "you held with the others | you held with the others"
         },
         "rival": {
           "hint": "One person kept up with you, month after month.",

@@ -20,7 +20,7 @@
           </span>
           <span class="yv-text">
             <span class="yv-name">{{ title.title }}</span>
-            <span class="yv-time">{{ formatTime(title.minutes, t) }}</span>
+            <span class="yv-time">{{ yearTime(title.minutes) }}</span>
           </span>
         </component>
       </li>
@@ -30,10 +30,9 @@
 
 <script setup>
 import { reactive } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { Film, Tv } from 'lucide-vue-next'
 import YearSection from '@/components/portal/wrapped/YearSection.vue'
-import { formatTime } from '@/composables/portal/useProfileXp'
+import { useYearWords } from '@/composables/portal/useYearWords'
 import { isTv } from '@/constants/media'
 import { PORTAL_TAB } from '@/constants/portal'
 
@@ -43,7 +42,7 @@ defineProps({
   titles: { type: Array, required: true },
 })
 
-const { t } = useI18n()
+const { yearTime } = useYearWords()
 // Posters the media server no longer has.
 const broken = reactive(new Set())
 
