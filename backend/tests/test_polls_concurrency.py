@@ -20,6 +20,7 @@ from services.portal.gdpr_erased import prepare_erasure
 from services.portal.polls import (
     PollRefused,
     _announce,
+    _store,
     announce_polls,
     answer_poll,
     close_poll,
@@ -200,6 +201,30 @@ async def test_an_account_deleted_while_it_is_paid_blocks_nobody(db_session, at_
     await settle_polls(db_session)
     assert await db_session.scalar(select(func.count(PollAnswer.id))) == 0
     assert [await _paid(db_session, member) for member in members[8:]] == [(100, 1)] * 12
+
+
+async def test_a_poll_deleted_while_its_author_leaves_blocks_neither(db_session, members, monkeypatch):
+    """Written twice by one transaction, a poll holds its author too, whose deletion waits for the poll."""
+    poll_id, engine = await add_poll(db_session, author_id=members[0]), db_session.bind
+    take_back, leaving = _store.take_back, []
+
+    async def leave():
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            await _erase(db, members[0])
+
+    async def while_the_author_leaves(db, lines):
+        await take_back(db, lines)
+        if not leaving:
+            leaving.append(asyncio.create_task(leave()))
+            await somebody_waits(engine)
+
+    monkeypatch.setattr(_store, "take_back", while_the_author_leaves)
+    async with asyncio.timeout(30), AsyncSession(engine, expire_on_commit=False) as admin:
+        await delete_poll(admin, poll_id)
+        await admin.commit()
+        await leaving[0]
+    assert await db_session.scalar(select(func.count(Poll.id))) == 0
+    assert await db_session.scalar(select(User.id).where(User.id == members[0])) is None
 
 
 @pytest.mark.parametrize(("change", "refused"), [

@@ -104,24 +104,27 @@ async def correct_poll(db: AsyncSession, poll_id: int, revision: int, asked: dic
     return poll, True
 
 
-async def close_poll(db: AsyncSession, poll_id: int) -> tuple[Poll, bool]:
-    """For good. One already over keeps its end, which the result is shown from."""
-    poll = await locked_poll(db, poll_id)
-    now = datetime.now(UTC)
-    if not is_open(poll, now):
-        return poll, False
-    poll.ends_at = now
-    await take_back(db, await lines_of(db, poll_id))
-    return poll, True
+async def close_poll(db: AsyncSession, poll_id: int, *, quietly: bool = False) -> tuple[Poll, bool]:
+    """For good. One already over keeps its end, which the result is shown from. ``quietly``: nobody
+    hears of that result, and whoever did has its line taken back."""
+    poll, now = await locked_poll(db, poll_id), datetime.now(UTC)
+    was_open = is_open(poll, now)
+    if was_open:
+        poll.ends_at = now
+    if quietly:
+        # Along with its end: written twice by one transaction, a poll holds its author too, whose
+        # account being deleted would be waiting for the poll.
+        poll.end_announced_at = poll.end_announced_at or now
+    if was_open or quietly:
+        await take_back(db, await lines_of(db, poll_id))
+    return poll, was_open
 
 
 async def delete_poll(db: AsyncSession, poll_id: int) -> str:
     """With its answers, once their XP is paid. Closed first, and that is committed: nobody answers any
     more nor hears of its result, and one cut short stays closed, to be deleted again. Returns the
     question, for the trace."""
-    poll, _ = await close_poll(db, poll_id)
-    poll.end_announced_at = poll.end_announced_at or datetime.now(UTC)
-    await take_back(db, await lines_of(db, poll_id))
+    await close_poll(db, poll_id, quietly=True)
     await db.commit()
     await settle_polls(db, poll_id)
     poll = await locked_poll(db, poll_id)
