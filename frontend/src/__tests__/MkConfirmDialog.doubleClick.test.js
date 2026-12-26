@@ -1,0 +1,59 @@
+/** A question asked by the answer to the one before is not answered by its double click. */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+import i18n from '@/i18n'
+import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
+import { QUEUED_PROMPT_GUARD_MS, useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
+let dialog
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  dialog = mount(MkConfirmDialog, { global: { plugins: [i18n] }, attachTo: document.body })
+})
+afterEach(async () => {
+  document.querySelector('.mk-confirm-btn-cancel')?.click()
+  await flushPromises()
+  dialog.unmount()
+  vi.useRealTimers()
+})
+
+const yes = {
+  click: () => document.querySelector('.mk-confirm-btn-confirm').click(),
+  Enter: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })),
+}
+
+it.each(['click', 'Enter'])('%s twice accepts the first question only', async how => {
+  const answers = []
+  const asking = (async () => {
+    answers.push(await confirm({ title: 'Take Bob off?', variant: 'danger' }))
+    answers.push(await confirm({ title: 'Delete his 500 titles?' }))
+  })()
+  await flushPromises()
+
+  yes[how]()
+  await flushPromises()
+  expect(document.querySelector('.mk-confirm-title').textContent).toContain('500 titles')
+  yes[how]()
+  await flushPromises()
+  expect(answers).toEqual([true])
+
+  vi.advanceTimersByTime(QUEUED_PROMPT_GUARD_MS)
+  yes[how]()
+  await asking
+  expect(answers).toEqual([true, true])
+})
+
+it('the box under the question is read with the answer', async () => {
+  const option = { label: 'Their titles too', checked: false }
+  const asked = confirm({ title: 'Take Bob off?', option })
+  await flushPromises()
+
+  document.querySelector('.mk-confirm-option input').click()
+  await flushPromises()
+  yes.click()
+
+  expect([await asked, option.checked]).toEqual([true, true])
+})

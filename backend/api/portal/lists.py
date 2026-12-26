@@ -77,7 +77,7 @@ class ContributorPayload(BaseModel):
 
 
 _ERROR_STATUS = {
-    "not_found": 404, "user_not_found": 404,
+    "not_found": 404, "user_not_found": 404, "contributor_gone": 404,
     "forbidden": 403, "owner_muted": 403,
     "contributor_muted": 403,
     "not_collaborative": 400, "owner_implicit": 400,

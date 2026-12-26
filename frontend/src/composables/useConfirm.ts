@@ -20,7 +20,7 @@
  * answered "no" at once, so its action runs once. A waiting prompt shows in
  * place of the one just answered: for a moment it cannot be accepted, so the
  * second click of a double click (or a repeated Enter) lands on nothing. So
- * does one asked by the answer to the one before.
+ * does one asked by the answer to the one before (see <MkConfirmDialog />).
  */
 import { nextTick, ref, readonly, type DeepReadonly, type Ref } from 'vue'
 
@@ -82,10 +82,9 @@ let current: PendingConfirm | null = null
 const waiting: PendingConfirm[] = []
 
 // Windows' default double-click time: an acceptance sooner than this after a
-// prompt takes the place of another was meant for the one just answered.
+// waiting prompt appears was meant for the previous one.
 export const QUEUED_PROMPT_GUARD_MS = 500
 let acceptableFrom = 0
-let answeredAt = -Infinity
 
 const VARIANTS: readonly ConfirmVariant[] = ['danger', 'warn', 'info']
 const OPTION_KEYS = ['title', 'message', 'variant', 'confirmLabel', 'cancelLabel'] as const
@@ -125,7 +124,7 @@ function open(opts: ConfirmOptions = {}): Promise<boolean> {
       waiting.push(prompt)
     } else {
       current = prompt
-      acceptableFrom = answeredAt + QUEUED_PROMPT_GUARD_MS
+      acceptableFrom = 0 // the dialog itself guards one asked by the answer before
       render(opts)
     }
   })
@@ -139,7 +138,6 @@ function close(result: boolean): void {
   current = next
   if (answered?.opts.option) answered.opts.option.checked = state.value.optionChecked
   state.value = { ...state.value, open: false }
-  answeredAt = Date.now()
   answered?.resolve(Boolean(result))
   if (next) {
     nextTick(() => {

@@ -86,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePortalLists } from '@/composables/portal/usePortalLists'
 import { resolveScopedError } from '@/composables/useApi'
@@ -254,12 +254,18 @@ async function onRemoveItem(lst, itemId) {
   if (res?.success) await showChanged()
 }
 
-// The open list stays open: only what it shows is read again.
+// The open list stays open, unless it is no longer among those of the tab.
+async function reread() {
+  await attempt('reread', LOAD_FAILED, async () => {
+    await fetchTab()
+    await nextTick()
+    await expansion.value?.[0]?.refresh()
+  })
+}
+
 async function showChanged() {
   showToast(t('common.success'), TOAST_TYPE.OK)
-  await attempt('refresh', LOAD_FAILED, () =>
-    Promise.all([fetchTab(), expansion.value?.[0]?.refresh()]),
-  )
+  await reread()
 }
 
 async function onRemoveContributor(lst, contributor) {
@@ -276,7 +282,7 @@ async function onRemoveContributor(lst, contributor) {
   const res = await attempt('onRemoveContributor', 'common.apiError.deleteFailed', () =>
     svc.removeContributor(lst.id, contributor.id, { withTitles: titles.checked }),
   )
-  if (res?.success) await showChanged()
+  await (res?.success ? showChanged() : reread()) // refused: they may have left meanwhile
 }
 
 async function onLeave(lst) {
@@ -295,7 +301,7 @@ async function onRestoreContributor(lst, contributor) {
   const res = await attempt('onRestoreContributor', 'common.apiError.saveFailed', () =>
     svc.restoreContributor(lst.id, contributor.id),
   )
-  if (res?.success) await showChanged()
+  await (res?.success ? showChanged() : reread())
 }
 
 onMounted(loadTab)

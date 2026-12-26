@@ -77,7 +77,7 @@ async def shut_contributor_out(
         return {"error": "forbidden"}
     row = await db.get(UserListContributor, contributor_id)
     if not row or row.list_id != list_id:
-        return {"error": "not_found"}
+        return {"error": "contributor_gone"}
     if row.muted != out:
         row.muted = out
         await _log(db, list_id, owner_id, "contributor_removed" if out else "contributor_added",

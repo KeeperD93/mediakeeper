@@ -59,14 +59,33 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { _useConfirmState } from '@/composables/useConfirm'
+import { QUEUED_PROMPT_GUARD_MS, _useConfirmState } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import MkSpinner from './MkSpinner.vue'
 
 const { t } = useI18n()
-const { state, accept, cancel, tick } = _useConfirmState()
+const { state, accept: say, cancel, tick } = _useConfirmState()
+
+// A question asked by the answer to the one before takes its place under the mouse: the
+// second click of a double click was not meant for it. One asked by another click was.
+let closedAt = -Infinity
+let acceptableFrom = 0
+const forgetAnswer = () => (closedAt = -Infinity)
+onMounted(() => window.addEventListener('click', forgetAnswer, true))
+onUnmounted(() => window.removeEventListener('click', forgetAnswer, true))
+watch(
+  () => state.value.open,
+  open => {
+    if (open) acceptableFrom = closedAt + QUEUED_PROMPT_GUARD_MS
+    else closedAt = Date.now()
+  },
+  { flush: 'sync' },
+)
+function accept() {
+  if (Date.now() >= acceptableFrom) say()
+}
 
 const panelRef = ref(null)
 const cancelBtn = ref(null)

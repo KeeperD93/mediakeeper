@@ -9,12 +9,15 @@ const h = vi.hoisted(() => ({
   apiPost: vi.fn(),
   apiDelete: vi.fn(),
   apiFetch: vi.fn(),
+  showToast: vi.fn(),
 }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 vi.mock('@/composables/useApi', async original => ({ ...(await original()), useApi: () => h }))
 vi.mock('@/composables/portal/usePortalAuth', () => ({
   usePortalAuth: () => ({ profile: ref({ role: 'viewer' }) }),
 }))
+
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: h.showToast }) }))
 
 import i18n from '@/i18n'
 import PortalLists from '@/views/portal/PortalLists.vue'
@@ -52,8 +55,11 @@ async function open(list = LIST) {
 const named = (page, key, name) =>
   page.find(`[aria-label="${t(`portal.lists.contributor.${key}`, { name })}"]`)
 
+const told = () => h.showToast.mock.calls.map(([, type]) => type)
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   h.apiPost.mockResolvedValue({ success: true })
   h.apiDelete.mockResolvedValue({ success: true })
   h.apiFetch.mockResolvedValue({ json: async () => ({ success: true }) })
@@ -175,6 +181,35 @@ it('taking a title out of a long list leaves it as long as it was', async () => 
   await flushPromises()
 
   expect(page.findAll('.ale-item')).toHaveLength(100)
+})
+
+it('leaving a list that closes behind them says one thing only', async () => {
+  h.confirm.mockResolvedValue(true)
+  detail = { ...detail, takes_part: true }
+  const page = await open({ ...LIST, is_owner: false })
+  h.apiGet.mockImplementation(async url => {
+    if (url.includes('/lists/5')) throw new Error('not_found')
+    return { items: [] }
+  })
+
+  await page.find('.ale-leave').trigger('click')
+  await flushPromises()
+
+  expect(page.findComponent({ name: 'ListExpansion' }).exists()).toBe(false)
+  expect(told()).toEqual(['ok'])
+})
+
+it('somebody who left meanwhile goes from the screen, and it is said', async () => {
+  h.confirm.mockResolvedValue(true)
+  h.apiDelete.mockRejectedValue(new Error('contributor_gone'))
+  const page = await open()
+  detail = { ...detail, contributors: [SOMEBODY] }
+
+  await named(page, 'remove', 'Bob').trigger('click')
+  await flushPromises()
+
+  expect(told()).toEqual(['err'])
+  expect(named(page, 'remove', 'Bob').exists()).toBe(false)
 })
 
 it('the others take nobody off, and only take out what the server says is theirs', async () => {

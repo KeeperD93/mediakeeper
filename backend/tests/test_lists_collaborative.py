@@ -252,7 +252,8 @@ async def test_whoever_is_not_on_the_list_is_not_taken_off_it(people, shared):
     [bob] = (await people.ask("alice", "GET", f"/{other}")).json()["contributors"]
 
     for number in (bob["id"], 999):
-        assert (await people.ask("alice", "DELETE", f"/{shared}/contributors/{number}")).status_code == 404
+        gone = await people.ask("alice", "DELETE", f"/{shared}/contributors/{number}")
+        assert (gone.status_code, gone.json()["detail"]) == (404, "contributor_gone")
     assert "contributor_removed" not in [one["action"] for one in await people.history("alice", shared)]
 
 
