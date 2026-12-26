@@ -85,7 +85,7 @@ async def test_healthcheck_and_watchlist_refuse_duplicate_manual_runs(raw_client
     assert health_resp.status_code == 409
     assert health_resp.json()["detail"] == "scan_already_running"
 
-    with patch("api.watchlist.incremental_scan", new=AsyncMock(return_value={"error": "scan_already_running"})):
+    with patch("api.watchlist.is_scanning", return_value=True):
         watchlist_resp = await client.post("/api/watchlist/scan/refresh", headers=_csrf_headers(client))
 
     assert watchlist_resp.status_code == 409

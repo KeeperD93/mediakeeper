@@ -134,6 +134,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
+- Suivi — une longue analyse ne finit plus en erreur : la page la suit, puis se met à jour seule.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
