@@ -96,6 +96,19 @@ async def test_a_failure_after_a_success_is_another_outage(channel, tasks):
     assert channel.about("task") == ["watchlist_scan"] * 2
 
 
+async def test_a_task_switched_off_during_its_outage_is_told_again_once_it_is_back(channel, tasks, monkeypatch):
+    scheduler, config = Scheduler(engine=None), {"watchlist_scan": {"enabled": True, "interval_sec": DAY}}
+    monkeypatch.setattr(_scheduler, "_load_tasks", AsyncMock(return_value=config))
+    for is_on in (True, False, True):
+        config["watchlist_scan"]["enabled"] = is_on
+        await scheduler._reload_config()
+        channel.now += DAY
+        if is_on:
+            await tasks("watchlist_scan", fails=True, on=scheduler)
+
+    assert channel.about("task") == ["watchlist_scan"] * 2
+
+
 async def test_an_alert_that_did_not_leave_is_sent_by_a_later_try(channel, tasks):
     """The network is often what is down: the first failure cannot tell anybody."""
     channel.reachable = False

@@ -11,7 +11,13 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
-from services.monitoring import AlertType, alert_outage, outage_over, send_alert
+from services.monitoring import (
+    AlertType,
+    alert_outage,
+    alert_outages,
+    outage_over,
+    send_alert,
+)
 from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
@@ -43,6 +49,10 @@ HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
 HEARTBEAT_TIMEOUT_SEC = 60
 # A loop that ran this long was working: crashing now is another outage.
 LOOP_WORKED_SEC = 1800
+# What a step of the library pass answers when there is no media server to ask: not a failure.
+NOTHING_TO_ASK = frozenset({"no_active_media_source", "missing_url_or_api_key"})
+# The steps that write, for good, what TMDB says of the films that left the libraries.
+OF_GONE_FILMS = frozenset({"give_lengths_of_gone_films", "repair_film_genres"})
 
 
 async def purge_chat_messages(db: AsyncSession) -> int | None:
@@ -134,9 +144,10 @@ class BackgroundTaskManager:
         nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next ones can read those titles from it. They run all the same
-        when it fails, as when it leaves a title aside: until the next pass, that
-        title passes for one that left the library."""
+        knows, the next ones can read those titles from it. When it fails, those
+        of the films that left wait for the next pass: a recreated film would pass
+        for one of them, and what they write stays."""
+        failed: dict[str, str] = {}
         for name, step in (
             ("read_libraries", read_libraries),
             ("note_what_is_lacking", note_what_is_lacking),
@@ -147,22 +158,33 @@ class BackgroundTaskManager:
             ("repair_film_genres", repair_film_genres),
             ("settle_certain_languages", settle_certain_languages),
         ):
-            await self._library_step(name, step)
+            if name in OF_GONE_FILMS and "repair_recreated_items" in failed:
+                continue
+            if error := await self._library_step(name, step):
+                failed[name] = error
+            else:
+                outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
+        # A database or a media server that is away takes most steps with it: one alert.
+        await alert_outages(
+            AlertType.BACKGROUND_LOOP_CRASHED, [f"library_cache/{name}" for name in failed],
+            {"loop": "library_cache", "step": ", ".join(failed), "error": ", ".join(dict.fromkeys(failed.values()))},
+        )
 
-    async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> None:
+    async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> str | None:
         """One step in a session of its own: failing, it holds none of the next ones back
-        and leaves them nothing half done."""
+        and leaves them nothing half done. Returns what an alert can say of its failure: the
+        type of the error, or the code it gave up with."""
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as session:
-                await step(session)
+                said = await step(session)
         except Exception as e:
             logger.exception("Library pass: %s failed, the next steps go on", name)
-            await alert_outage(
-                AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}",
-                {"loop": "library_cache", "step": name, "error": type(e).__name__},
-            )
-        else:
-            outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
+            return type(e).__name__
+        code = said.get("error") if isinstance(said, dict) else None
+        if not code or code in NOTHING_TO_ASK:
+            return None
+        logger.error("Library pass: %s gave up, the next steps go on: %s", name, code)
+        return code
 
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)

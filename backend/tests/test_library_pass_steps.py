@@ -1,4 +1,5 @@
-"""The hourly pass over the libraries: eight steps, and none holds the next ones back when it fails.
+"""The hourly pass over the libraries: eight steps, and none holds the next ones back when it fails,
+but for two: what TMDB says of the films that left waits until the recreated ones are known.
 
 They were in one session and one ``try``: the third one failing every hour, the last five never
 ran, and the log did not say which.
@@ -23,6 +24,7 @@ STEPS = (
     "read_libraries", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
     "give_lengths_of_gone_films", "repair_episode_genres", "repair_film_genres", "settle_certain_languages",
 )
+RELINK = "repair_recreated_items"
 HOUR = 3600
 LENGTH = 2 * HOUR * 10_000_000
 
@@ -79,17 +81,44 @@ async def test_a_step_that_fails_holds_none_back_and_is_named_once(db_session, t
 
     await _hours(db_session, 6)
 
-    assert {name: step.await_count for name, step in steps.items()} == dict.fromkeys(STEPS, 6)
+    waiting = background_tasks.OF_GONE_FILMS if failing == RELINK else ()
+    assert {name: step.await_count for name, step in steps.items()} == dict.fromkeys(STEPS, 6) | dict.fromkeys(waiting, 0)
     assert told == [{"loop": "library_cache", "step": failing, "error": "ValueError"}]
     assert caplog.text.count(f"Library pass: {failing} failed") == 6
     assert "Traceback" in caplog.text
 
 
-async def test_two_steps_failing_together_are_both_announced(db_session, told, steps):
-    for name in (STEPS[2], STEPS[5]):
-        steps[name].side_effect = ValueError
-    await _hours(db_session, 2)
-    assert [alert["step"] for alert in told] == [STEPS[2], STEPS[5]]
+async def test_what_fails_together_is_announced_together(db_session, told, steps):
+    """A database that is away takes every step with it."""
+    for step in steps.values():
+        step.side_effect = ConnectionRefusedError
+    await _hours(db_session, 3)
+    ran = ", ".join(name for name in STEPS if name not in background_tasks.OF_GONE_FILMS)
+    assert told == [{"loop": "library_cache", "step": ran, "error": "ConnectionRefusedError"}]
+
+
+async def test_a_step_that_starts_to_fail_later_is_announced_too(db_session, told, steps):
+    steps[STEPS[3]].side_effect = ValueError
+    steps[STEPS[5]].side_effect = [None, KeyError, KeyError, None, KeyError]
+    await _hours(db_session, 5)
+    both = f"{STEPS[3]}, {STEPS[5]}"
+    assert [(alert["step"], alert["error"]) for alert in told] == [
+        (STEPS[3], "ValueError"), (both, "ValueError, KeyError"), (both, "ValueError, KeyError"),
+    ]
+
+
+async def test_a_step_that_gives_up_without_raising_has_failed(db_session, told, steps):
+    steps[RELINK].return_value = {"error": "lookup_failed"}
+    steps["repair_play_titles"].return_value = {"error": "no_active_media_source"}  # nobody to ask
+    await _hours(db_session, 6)
+    assert told == [{"loop": "library_cache", "step": RELINK, "error": "lookup_failed"}]
+
+
+@pytest.mark.parametrize("status", [401, 502])
+async def test_a_media_server_that_refuses_is_announced(db_session, services, told, status):  # noqa: F811
+    services.gives["/Library/VirtualFolders"] = status
+    await _hours(db_session, 3)
+    assert [alert["step"] for alert in told] == ["read_libraries"]
 
 
 async def test_a_step_that_works_again_then_fails_is_announced_again(db_session, told, steps):

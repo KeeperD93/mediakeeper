@@ -23,6 +23,7 @@ import asyncio
 import logging
 import os
 import time
+from collections.abc import Iterable
 from typing import Any
 
 from services.discord import send_discord_webhook
@@ -54,12 +55,21 @@ def reset_debounce_state() -> None:
 async def alert_outage(alert_type: AlertType, subject: str, context: dict[str, Any] | None = None) -> None:
     """To be called at each failure of ``subject``: one alert per outage, however many tries
     fail. The network can be what is down: each try sends it again until one gets through."""
-    key = (alert_type, subject)
+    await alert_outages(alert_type, [subject], context)
+
+
+async def alert_outages(
+    alert_type: AlertType, subjects: Iterable[str], context: dict[str, Any] | None = None,
+) -> None:
+    """``alert_outage`` for what failed together, often for one reason: a single alert, unless
+    each of them was announced already."""
+    new = [subject for subject in subjects if (alert_type, subject) not in _announced]
+    named = ", ".join(new)
     try:
-        if key not in _announced and await send_alert(alert_type, context, subject=subject):
-            _announced.add(key)
+        if new and await send_alert(alert_type, context, subject=named):
+            _announced.update((alert_type, subject) for subject in new)
     except Exception:  # an alert is never worth what it is about
-        logger.exception("[monitoring] %s not announced for %s", alert_type.value, subject)
+        logger.exception("[monitoring] %s not announced for %s", alert_type.value, named)
 
 
 def outage_over(alert_type: AlertType, subject: str) -> None:

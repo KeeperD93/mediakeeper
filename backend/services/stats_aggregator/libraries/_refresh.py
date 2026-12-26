@@ -54,8 +54,7 @@ async def read_libraries(db: AsyncSession) -> None:
     await release_connection(db)
     res = await server.client.get(f"{url}/Library/VirtualFolders", headers=server.headers, timeout=15.0)
     if res.status_code != 200:
-        logger.warning("read_libraries: unable to list libraries")
-        return
+        raise ConnectionError(f"the media server answered {res.status_code} to the list of its libraries")
 
     libraries = {library["ItemId"]: library for library in res.json() if library.get("ItemId")}
     languages = await ask_library_languages(server.client, url, server.headers, libraries)

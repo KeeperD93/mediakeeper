@@ -147,6 +147,9 @@ class Scheduler:
             async with AsyncSession(self._engine, expire_on_commit=False) as db:
                 tasks = await _load_tasks(db)
             self._config = {key: cfg for key, cfg in tasks.items() if not held_back(key)}
+            for key, cfg in tasks.items():
+                if not cfg["enabled"]:  # its outage ends there: switched on again, it is told again
+                    outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         except Exception as e:
             logger.error("[scheduler] Error reloading config: %s", e)
 

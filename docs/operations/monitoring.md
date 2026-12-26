@@ -20,7 +20,7 @@ fails meanwhile (section 4).
 | `db_unavailable` | The internal liveness probe failed twice in a row (~10 minutes) | Critical |
 | `db_recovered` | The probe succeeded after a previous outage | Recovery |
 | `scheduler_task_crashed` | A scheduler handler raised an unhandled exception (including an automatic backup missing a part other than its log files) | Critical |
-| `background_loop_crashed` | A supervised background loop (`scheduler`, `library_cache`, `health_monitor`, …) crashed and is being restarted, or one step of the hourly pass over the libraries failed: `step` names it, the other steps still run | Critical |
+| `background_loop_crashed` | A supervised background loop (`scheduler`, `library_cache`, `health_monitor`, …) crashed and is being restarted, or steps of the hourly pass over the libraries failed: `step` names them, the others still run | Critical |
 | `backup_failed` | `pg_dump` returned a non-zero exit code while building a backup, manual or automatic | Warning |
 | `pool_saturated` | The async DB connection pool stayed at full capacity for two consecutive checks (~10 minutes) | Warning |
 
@@ -87,8 +87,9 @@ minutes. Only the first failure is announced: the next ones stay silent
 until the task works again, and a failure after that is a new outage.
 Each task counts on its own, and so do the background loops, the steps
 of the hourly pass over the libraries, `pg_dump` and the connection pool.
-A loop that crashes at each restart is announced once, until it has run
-for half an hour.
+Steps that fail in the same pass share one alert. A loop that crashes at
+each restart is announced once, until it has run for half an hour. The
+outage of a task you switch off ends there.
 
 On top of that, two alerts about the same thing are always at least 30
 minutes apart (the debounce). A task that recovers and fails again
