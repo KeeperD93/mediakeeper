@@ -34,7 +34,7 @@ from tests._full_recalc_helpers import (
 )
 from tests._full_recalc_helpers import said_of as _of
 from tests._portal_profile_helpers import make_portal_user
-from tests._trophy_loss_helpers import NOON, watch
+from tests._trophy_loss_helpers import watch
 
 
 @pytest.fixture
