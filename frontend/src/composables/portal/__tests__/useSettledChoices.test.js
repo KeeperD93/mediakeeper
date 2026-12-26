@@ -90,6 +90,13 @@ it('takes no answer while the window opens, then takes the first tap', () => {
   expect(sent).toHaveBeenCalledOnce()
 })
 
+it('keeps the browser from sending the form, which needs no listener for that', () => {
+  const early = new Event('click', { bubbles: true, cancelable: true })
+  Object.defineProperty(early, 'timeStamp', { value: OPENED + 180 })
+  wrapper.get('[type="submit"]').element.dispatchEvent(early)
+  expect(early.defaultPrevented).toBe(true)
+})
+
 it('lets everything else be pressed meanwhile', () => {
   tap(OPENED + 100, OPENED + 180, '.row')
   expect(unfolded).toHaveBeenCalledOnce()
