@@ -1,7 +1,7 @@
 """What every player of a recalculation is judged with, read once from one state of the database."""
 from collections.abc import AsyncIterator, Collection, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from sqlalchemy import func, select, text
@@ -12,6 +12,7 @@ from core.datetimes import to_utc
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackPauseEvent
 from models.portal.achievement import Achievement
+from models.portal.profile import UserProfile
 from services.portal import watch_xp_recalc
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
@@ -65,6 +66,8 @@ async def one_state(db: AsyncSession) -> AsyncIterator[None]:
 
 async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tuple[int, str]] = ()) -> Context:
     watched_by = await watch_xp_recalc.build_context(db, as_of)
+    deleted = frozenset(await db.scalars(select(UserProfile.user_id).where(UserProfile.deleted_at.is_not(None))))
+    watched_by = replace(watched_by, scope={user_id: emby_id for user_id, emby_id in watched_by.scope.items() if user_id not in deleted})
     watch_xp = await watch_xp_recalc.plan_all(db, watched_by)
     _, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
     direct, standing = await _trophies(db)

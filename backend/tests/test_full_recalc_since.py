@@ -10,11 +10,13 @@ from constants.full_recalc import KeptBecause, TakenBecause
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
+from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_debug import admin_unlock_achievement
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
 from services.portal.admin_users_links import link_emby_accounts
+from services.portal.full_recalc import plan_all
 from services.portal.trophy_rules import COMPETITOR_POSITIONS
 from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
 from services.settings import set_setting
@@ -22,6 +24,8 @@ from services.stats import delete_user_stats
 from tests._full_recalc_helpers import (
     DAY,
     HOUR,
+    NOW,
+    UPDATED,
     WON,
     earn,
     hold,
@@ -185,3 +189,17 @@ async def test_a_rival_back_in_the_ranking_takes_no_podium_along(db_session, pla
 
     plan = await plan_of(db_session, alice)
     assert plan.taken == () and _of(plan, "competitor_4").reason is KeptBecause.RANKING_CHANGED_SINCE
+
+
+@pytest.mark.parametrize("fate", ["switched off", "deleted"])
+async def test_an_account_switched_off_is_recalculated_and_a_deleted_one_is_not(db_session, players, fate):
+    """Its watch XP either, nor what it is owed: it waits in the bin."""
+    alice, bob = players["alice"], players["bob"]
+    await watch(db_session, await user_of(db_session, "bob"), *range(10), reference="{item}:{day}")
+    away = {"deleted_at": UPDATED} if fate == "deleted" else {}
+    await db_session.execute(update(UserProfile).where(UserProfile.user_id == bob).values(account_active=False, **away))
+    await db_session.execute(update(User).where(User.id == bob).values(is_active=False))
+    await db_session.commit()
+    plan = await plan_all(db_session, NOW)
+    assert plan.failed == () and [one.user_id for one in plan.players] == ([alice] if fate == "deleted" else [alice, bob])
+    assert all(one.given and one.watch.changed for one in plan.players if one.user_id == bob)

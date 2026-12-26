@@ -66,7 +66,7 @@ async def plan_all(
     db: AsyncSession, as_of: datetime | None = None, *, keep: Collection[tuple[int, str]] = (),
     progress: Callable[[int, int], None] = lambda done, total: None,
 ) -> Plan:
-    """The plan of every account linked to the media server, switched off included, on one state of the
+    """The plan of every account linked to the media server, switched off included, deleted aside, on one state of the
     database. ``keep``: the trophies an admin means to leave, ``(user_id, trophy)``. ``progress`` is told how
     many players are done, out of how many. One whose plan breaks stops nobody; a database that is lost does."""
     async with one_state(db):
