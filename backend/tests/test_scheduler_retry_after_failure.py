@@ -9,14 +9,17 @@ and the catch-up a restart now performs.
 """
 import asyncio
 from datetime import date, datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from models.base import Base
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.scheduler import _scheduler as scheduler_module
 from services.scheduler._scheduler import Scheduler
 
 DAY_SEC = 86400
@@ -176,3 +179,91 @@ async def test_a_restart_keeps_the_interval_after_a_successful_run(shared_engine
 
     # An hour of the day already elapsed, so the rest of it remains.
     assert _delay_armed(sched) == pytest.approx(DAY_SEC - 3600, abs=30)
+
+
+# The database can be away for a moment, as a task starts or as it ends
+
+
+def _is_away_for(monkeypatch, step: str, times: int) -> None:
+    """``step`` cannot reach the database that many times, then works."""
+    real, tries = getattr(scheduler_module, step), iter(range(times))
+
+    async def reaches(*args):
+        if next(tries, None) is not None:
+            raise ConnectionRefusedError("the database is restarting")
+        await real(*args)
+
+    monkeypatch.setattr(scheduler_module, step, reaches)
+
+
+async def _row(engine) -> tuple[str, str | None, int]:
+    async with AsyncSession(engine) as db:
+        columns = SchedulerTask.last_status, SchedulerTask.last_error, SchedulerTask.run_count
+        return tuple((await db.execute(select(*columns).where(SchedulerTask.key == KEY))).one())
+
+
+@pytest.fixture
+def told(monkeypatch) -> AsyncMock:
+    alert = AsyncMock()
+    monkeypatch.setattr(scheduler_module, "alert_outage", alert)
+    return alert
+
+
+@pytest.mark.asyncio
+async def test_a_task_that_cannot_start_is_tried_again_and_told_of(shared_engine, monkeypatch, told):
+    await _seed(shared_engine, TaskStatus.OK.value)
+    _is_away_for(monkeypatch, "_mark_running", 1)
+    sched, handler = _scheduler(), AsyncMock()
+    sched._engine = shared_engine
+
+    await sched._exec_task(KEY, {"handler": handler})
+
+    handler.assert_not_awaited()
+    told.assert_awaited_once()
+    assert _delay_armed(sched) == pytest.approx(300, abs=5)
+    assert await _row(shared_engine) == (TaskStatus.ERROR.value, "ConnectionRefusedError", 1)
+
+    await sched._exec_task(KEY, {"handler": handler})
+
+    handler.assert_awaited_once()
+    assert _delay_armed(sched) == pytest.approx(DAY_SEC, abs=5)
+    assert await _row(shared_engine) == (TaskStatus.OK.value, None, 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fails", [None, ValueError("test")])
+async def test_an_end_that_cannot_be_written_is_once_the_database_is_back(shared_engine, monkeypatch, told, fails):
+    await _seed(shared_engine, TaskStatus.OK.value)
+    _is_away_for(monkeypatch, "_mark_done", 2)
+    sched = _scheduler()
+    sched._engine = shared_engine
+
+    await sched._exec_task(KEY, {"handler": AsyncMock(side_effect=fails)})
+
+    # One that failed is tried again whatever became of its row.
+    assert (KEY in sched._timers) == bool(fails)
+    for _ in range(2):
+        assert (await _row(shared_engine))[0] == TaskStatus.RUNNING.value
+        await sched._write_missing_ends()
+    ended = (TaskStatus.ERROR.value, "ValueError", 1) if fails else (TaskStatus.OK.value, None, 1)
+    assert await _row(shared_engine) == ended
+    await sched._write_missing_ends()
+    assert await _row(shared_engine) == ended
+
+
+@pytest.mark.asyncio
+async def test_the_end_of_a_run_is_not_written_over_the_next_one(shared_engine, monkeypatch, told):
+    await _seed(shared_engine, TaskStatus.OK.value)
+    _is_away_for(monkeypatch, "_mark_done", 1)
+    sched = _scheduler()
+    sched._engine = shared_engine
+    await sched._exec_task(KEY, {"handler": AsyncMock(side_effect=ValueError("test"))})
+
+    async def meanwhile(_db) -> None:
+        await sched._write_missing_ends()
+        assert (await _row(shared_engine))[0] == TaskStatus.RUNNING.value
+
+    monkeypatch.setitem(scheduler_module.TASK_DEFINITIONS, KEY, {"handler": meanwhile})
+    await sched._run_task(KEY)
+
+    assert await _row(shared_engine) == (TaskStatus.OK.value, None, 1)

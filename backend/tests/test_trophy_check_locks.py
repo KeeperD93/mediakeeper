@@ -24,7 +24,7 @@ from services.portal.achievements import (
 )
 from services.portal.achievements_utils import _progress
 from services.portal.gdpr import purge_pending_deletions
-from services.portal.xp import ACHIEVEMENT_XP_ACTION
+from services.portal.xp import ACHIEVEMENT_XP_ACTION, locked_profile
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres, somebody_waits
@@ -120,6 +120,28 @@ async def test_an_account_erased_while_its_first_trophy_is_won(db_session, alice
     # The account is gone: the check has nobody left to write for.
     _, purged = await _at_once(db_session, lambda session: safe_check_all_achievements(session, alice, "test"), purge)
     assert purged == 1
+
+
+@needs_postgres
+async def test_a_trophy_another_check_wrote_first_is_won_beside_a_deletion(db_session, alice):
+    """This check found no row for it, and there is one by now, that the deletion holds: whoever wins
+    does not keep the profile meanwhile."""
+    db_session.add(UserAchievement(user_id=alice, achievement_id="movie_buff_1", progress=1))
+    await db_session.commit()
+    begun = asyncio.Event()
+
+    async def purge(session) -> None:
+        await gdpr_erased._lock_trophies(session, alice)
+        begun.set()
+        await somebody_waits(db_session.bind)
+        await locked_profile(session, alice)
+
+    async def check(session) -> dict | None:
+        await begun.wait()
+        return await _progress.update_progress(session, alice, "movie_buff_1", new_value=10_000, ua_map={})
+
+    _, won = await _at_once(db_session, purge, check)
+    assert won["achievement_id"] == "movie_buff_1"
 
 
 @needs_postgres

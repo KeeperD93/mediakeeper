@@ -43,11 +43,8 @@ async def update_progress(
     ua = ua_map.get(achievement_id) if ua_map is not None else await _get_user_achievement_row(db, user_id, achievement_id)
     goal = achievement.threshold if threshold is None else threshold
     if ua is None:
-        if (increment if new_value is None else new_value) >= goal:
-            # A new row holds the account, and its XP takes the profile: in that order a deletion, that
-            # takes the profile first, could wait for this check while it waits for the deletion.
-            await locked_profile(db, user_id)
-        ua = await _insert_user_achievement(db, user_id, achievement_id)
+        wins = (increment if new_value is None else new_value) >= goal
+        ua = await _insert_user_achievement(db, user_id, achievement_id, wins=wins)
         if ua_map is not None:
             ua_map[achievement_id] = ua
 
@@ -94,10 +91,10 @@ async def _write_if_still_locked(db: AsyncSession, ua: UserAchievement, values: 
 
 
 async def _insert_user_achievement(
-    db: AsyncSession, user_id: int, achievement_id: str
+    db: AsyncSession, user_id: int, achievement_id: str, *, wins: bool
 ) -> UserAchievement:
     """Insert the user's row for this trophy, or hand back the one a concurrent
-    check committed after the caller read its map."""
+    check committed after the caller read its map. ``wins``: its XP comes next."""
     # Explicit ``unlocked=False`` here, even though the column has a
     # ``server_default="false"``: under SQLite the default is stored
     # as the TEXT 'false' which SQLAlchemy's Boolean type can read
@@ -113,6 +110,11 @@ async def _insert_user_achievement(
     try:
         # ``begin_nested`` flushes pending changes first: only this insert can roll back.
         async with db.begin_nested():
+            if wins:
+                # A deletion takes the trophies there are, then the profile, then the account. A new row holds
+                # the account: the profile comes before it. A row already there comes before the profile, that
+                # the failed insert lets go of.
+                await locked_profile(db, user_id)
             db.add(ua)
             await db.flush()
     except IntegrityError:

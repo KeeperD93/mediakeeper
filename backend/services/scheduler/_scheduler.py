@@ -57,6 +57,7 @@ class Scheduler:
         self._running_lock = asyncio.Lock()
         self._retry_step: dict[str, int] = {}  # key → consecutive failures
         self._launched: set[asyncio.Task] = set()
+        self._unwritten: dict[str, str | None] = {}  # key → error of a run whose end is not in the database
 
     def is_task_running(self, key: str) -> bool:
         return key in self._running_tasks
@@ -101,10 +102,10 @@ class Scheduler:
         is_quiet = self._config.get(key, {}).get("interval_sec", 86400) < self._QUIET_UNDER_SEC
         routine = logging.DEBUG if is_quiet else logging.INFO
         logger.log(routine, "[scheduler] Starting task : %s", key)
-        async with AsyncSession(self._engine, expire_on_commit=False) as db:
-            await _mark_running(db, key)
         error = None
         try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as db:
+                await _mark_running(db, key)
             async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
                 await defn["handler"](db)
         except Exception as e:
@@ -116,10 +117,25 @@ class Scheduler:
             await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
         else:
             outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
-        async with AsyncSession(self._engine, expire_on_commit=False) as db:
-            await _mark_done(db, key, error)
+        await self._write_end(key, error)
         self._apply_run_outcome(key, error)
         logger.log(logging.INFO if error else routine, "[scheduler] Task %s done — %s", key, "ERROR" if error else "OK")
+
+    async def _write_end(self, key: str, error: str | None) -> None:
+        """Kept while the database is away: a row left "running" would refuse every launch by hand."""
+        self._unwritten[key] = error
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as db:
+                await _mark_done(db, key, error)
+        except Exception as e:
+            logger.error("[scheduler] End of %s not written yet: %s", key, e)
+        else:
+            del self._unwritten[key]
+
+    async def _write_missing_ends(self) -> None:
+        async with self._running_lock:  # none of them starts again meanwhile
+            for key in self._unwritten.keys() - self._running_tasks:
+                await self._write_end(key, self._unwritten[key])
 
     def _apply_run_outcome(self, key: str, error: str | None) -> None:
         """Re-arm the timer of a task that just ended, from its result.
@@ -249,6 +265,7 @@ class Scheduler:
 
             if now - last_reload >= CONFIG_RELOAD:
                 await self._reload_config()
+                await self._write_missing_ends()
                 last_reload = now
 
             # Inter-process "Run Now" trigger — the API stamps
