@@ -80,9 +80,9 @@ async function portal(page) {
       on('/api/portal/push/held', ({ endpoint }) => ({ held: boxes.get(endpoint) === member })),
       on('/api/portal/push/release', ({ endpoint }) => {
         const holder = boxes.get(endpoint)
-        if (!holder || holder === member) return { mark: null }
+        if (!holder || holder === member) return { mark: null, key: KEY }
         boxes.delete(endpoint)
-        return { mark: MARKS[holder] }
+        return { mark: MARKS[holder], key: KEY }
       }),
       on('/api/portal/push/subscribe', ({ endpoint }) => {
         boxes.set(endpoint, member)
