@@ -1,5 +1,6 @@
 """Build a backup ZIP (settings, preferences, scheduler, watchlist, logs, pg_dump)."""
 import asyncio
+import errno
 import json
 import logging
 import os
@@ -14,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.backup import BACKUP_LABEL_MAX_LENGTH
+from core.database import release_connection
 from core.encryption import get_persistent_fernet_key
 from models.scheduler_task import SchedulerTask
 from models.user_preferences import UserPreference
@@ -34,6 +36,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # A temporary archive older than any write can take was left by a write cut
 # short (crash, restart); a younger one may belong to a backup still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
+# What some network shares answer when asked to write to the disk at once: they do not know how.
+_NO_SUCH_ORDER = frozenset({errno.EINVAL, errno.ENOSYS, errno.ENOTSUP})
 
 _INCLUDED_KEY_WARNING = (
     "This archive embeds the active Fernet key under "
@@ -162,6 +166,11 @@ async def create_backup(
         except Exception as e:
             logger.error("[backup] %s: %r", part, e)
             failed.append(part)
+            # PostgreSQL refuses every query after one that failed: those of the next parts, then
+            # the note of this try.
+            await db.rollback()
+    # The dump and the archive can take minutes, and the database restart meanwhile.
+    await release_connection(db)
 
     if opts.get("pg_dump"):
         next_step("Database")
@@ -219,11 +228,22 @@ def _write_archive(
                 "encryption_key": _embed_encryption_key(zf),
             }
             zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        _flush(tmp)
         os.replace(tmp, dest)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
     return failed, dest.stat().st_size
+
+
+def _flush(archive: Path) -> None:
+    """Older archives go on the strength of this one: a full disk may only say so here."""
+    with archive.open("rb+") as written:
+        try:
+            os.fsync(written.fileno())
+        except OSError as e:
+            if e.errno not in _NO_SUCH_ORDER:
+                raise
 
 
 def _remove_stale_temp_archives(backup_dir: Path) -> None:

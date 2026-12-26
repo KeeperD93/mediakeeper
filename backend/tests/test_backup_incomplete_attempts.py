@@ -3,20 +3,23 @@ next one replaces it, once written, and nothing else goes with it.
 
 The task and the archives are the real ones; only the database dump and the clock are not.
 """
+import errno
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy import text
 
-from services.backup import attempts, create_backup
+from services.backup import attempts, create_backup, restore_backup
 from services.backup import create as backup_create
 from services.backup.attempts import INCOMPLETE_ATTEMPTS_KEY
 from services.scheduler import _handlers
 from services.scheduler._handlers import _handler_backup
 from services.settings import get_setting, set_setting
 from tests._backup_archives import DATABASE_DUMP, remaining, write_archive
+from tests._postgres_database import needs_postgres
 
 DUMP_FAILS = None
 START = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
@@ -45,14 +48,15 @@ def bench(db_session, backup_dir, monkeypatch):
     monkeypatch.setattr(backup_create, "dump_database", dump)
     monkeypatch.setattr(_handlers, "update_progress", lambda *_: None)  # kept in memory, for the screen
 
-    async def run(*, watchlist: bool = True, database: str | None = DATABASE_DUMP) -> str:
-        """Returns the name of the archive written, as ``remaining`` gives it."""
+    async def run(*, watchlist: bool = True, database: str | None = DATABASE_DUMP, broken: tuple | None = None) -> str:
+        """Returns the name of the archive written, as ``remaining`` gives it. ``broken``: the
+        parts, when another one than the last fails."""
         nonlocal minutes
         minutes += 1
         dump.return_value = database
-        broken = (*exports[:-1], (*exports[-1][:-1], unreadable))  # the watchlist comes last
-        monkeypatch.setattr(backup_create, "_DB_EXPORTS", exports if watchlist else broken)
-        if watchlist and database:
+        without = (*exports[:-1], (*exports[-1][:-1], unreadable))  # the watchlist comes last
+        monkeypatch.setattr(backup_create, "_DB_EXPORTS", broken or (exports if watchlist else without))
+        if watchlist and database and not broken:
             await _handler_backup(db_session)
         else:
             with pytest.raises(RuntimeError, match="retention suspended"):
@@ -75,6 +79,52 @@ async def test_a_night_of_partial_failures_costs_no_good_backup(db_session, back
 
     assert remaining(backup_dir) == {"good1", "good2", recovered}
     assert json.loads(await get_setting(db_session, INCOMPLETE_ATTEMPTS_KEY)) == []
+
+
+@needs_postgres
+async def test_a_part_the_database_refuses_costs_neither_the_others_nor_the_note(db_session, backup_dir, bench, caplog):
+    """PostgreSQL then refuses everything the session asks for, until it is told to start over."""
+    async def refused(db):
+        await db.execute(text("SELECT * FROM no_such_table"))
+
+    second = (backup_create._DB_EXPORTS[0], (*backup_create._DB_EXPORTS[1][:-1], refused), *backup_create._DB_EXPORTS[2:])
+    write_archive(backup_dir, "good", age_days=1)
+
+    for _ in range(3):
+        last = await bench(broken=second)
+        assert remaining(backup_dir) == {"good", last}
+    assert "Earlier try replaced: removed" in caplog.text
+    assert "written without: preferences" in caplog.text
+
+
+async def test_the_note_of_the_tries_does_not_come_back_with_a_restore(db_session, backup_dir, bench):
+    """An archive put back in the folder under the name of a former try would be taken for one."""
+    await bench(watchlist=False)
+    good = await bench()  # its settings were read while the try was still noted
+
+    await restore_backup(db_session, backup_dir / f"mediakeeper_backup_{good}.zip", components={"settings": True})
+
+    db_session.expire_all()
+    assert json.loads(await get_setting(db_session, INCOMPLETE_ATTEMPTS_KEY)) == []
+
+
+@pytest.mark.parametrize(("code", "is_made"), [(errno.EINVAL, True), (errno.ENOTSUP, True), (errno.ENOSPC, False)])
+async def test_an_archive_is_on_the_disk_before_older_ones_go(db_session, backup_dir, bench, monkeypatch, code, is_made):
+    """A full disk may only say so then. A share that cannot do it is no reason to have no backup."""
+    await set_setting(db_session, "backup.retention_days", "-1")
+    write_archive(backup_dir, "good", age_days=1)
+
+    def answer(_descriptor):
+        raise OSError(code, "no")
+
+    monkeypatch.setattr(backup_create.os, "fsync", answer)
+    if is_made:
+        made = await bench()
+        assert remaining(backup_dir) == {made}
+        return
+    with pytest.raises(OSError, match="no"):
+        await bench()
+    assert remaining(backup_dir) == {"good"}
 
 
 @pytest.mark.asyncio

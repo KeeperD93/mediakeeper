@@ -84,7 +84,7 @@ async def _handler_backup(db: AsyncSession) -> None:
     if result.failed:  # only the optional log files are missing
         logger.warning("[backup] %s written without its log files", result.path.name)
     try:
-        await apply_configured_retention(db)
+        await apply_configured_retention(db, result.path)
     except Exception:
         # The backup is made: a task in error would make it again every half hour, and each
         # one would push a good backup out.

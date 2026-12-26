@@ -31,6 +31,37 @@ def test_incomplete_backups_do_not_push_the_good_ones_out(tmp_path):
     assert {n for n in remaining(tmp_path) if not n.startswith("partial")} == {"recovered", "good1", "good2"}
 
 
+@pytest.mark.parametrize("setting", [-1, -2, THIRTY_DAYS])
+def test_the_one_just_made_is_the_newest_whatever_the_dates_say(tmp_path, setting):
+    """The clock was ahead when the others were made, or they come from a machine that is."""
+    for days in (400, 401):
+        write_archive(tmp_path, f"ahead{days}", age_days=-days)
+    made = write_archive(tmp_path, "made")
+
+    apply_retention_for_setting(setting, tmp_path, made)
+
+    assert "made" in remaining(tmp_path)
+
+
+@pytest.mark.parametrize("setting", [-1, THIRTY_DAYS])
+def test_a_link_to_the_last_backup_is_not_a_backup(tmp_path, setting):
+    last = write_archive(tmp_path, "20260101_120000", age_days=40)
+    try:
+        (tmp_path / "mediakeeper_backup_latest.zip").symlink_to(last)
+    except OSError:
+        pytest.skip("this system does not let a program make a link")
+
+    apply_retention_for_setting(setting, tmp_path)
+
+    assert last.exists()
+
+
+def test_a_folder_that_cannot_be_read_is_not_taken_for_an_empty_one(tmp_path):
+    """The clean-up would do nothing, and the log would not say so."""
+    with pytest.raises(OSError):
+        apply_retention_for_setting(KEEP_3, tmp_path / "gone")
+
+
 def test_an_incomplete_backup_older_than_the_ones_kept_goes(tmp_path):
     write_archive(tmp_path, "partial_old", age_days=5, failed=["watchlist"])
     for day in (3, 2, 1):

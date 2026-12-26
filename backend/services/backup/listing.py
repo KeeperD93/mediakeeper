@@ -121,22 +121,31 @@ def delete_backup(filename: str, backup_dir: Path) -> bool:
         return True
 
 
-def _delete_backups(backup_dir: Path, expired: Callable[[Path, float, _Archive], bool]) -> int:
+def _delete_backups(
+    backup_dir: Path,
+    expired: Callable[[Path, float, _Archive], bool],
+    *,
+    just_made: Path | None = None,
+    why: str = "Retention",
+) -> int:
     """Delete the backups for which ``expired``, asked from the newest to the oldest, is true.
     Returns the number removed.
 
-    Two never go: one that cannot be read, and the last one that holds the database.
+    Three never go: one that cannot be read, the last one that holds the database, and the one
+    ``just_made``, the newest whatever the dates of the files say. A link is not a backup.
     """
     removed = 0
     last_with_database: Path | None = None
     with _FILES_LOCK:
-        dated = [(m, f) for f in backup_dir.glob("mediakeeper_backup_*.zip") if (m := _mtime(f)) is not None]
-        for mtime, f in sorted(dated, reverse=True):
+        # Not glob: it takes a folder it cannot read for an empty one, and nobody would know.
+        archives = [f for f in backup_dir.iterdir() if f.match("mediakeeper_backup_*.zip") and not f.is_symlink()]
+        dated = [(f == just_made, m, f) for f in archives if (m := _mtime(f)) is not None]
+        for is_newest, mtime, f in sorted(dated, reverse=True):
             archive = _read_archive(f)
             if archive is None:
-                logger.warning("[backup] Retention: %s kept, it cannot be read", f.name)
+                logger.warning("[backup] %s: %s kept, it cannot be read", why, f.name)
                 continue
-            goes = expired(f, mtime, archive)
+            goes = expired(f, mtime, archive) and not is_newest
             # Looked for again each time: the other process (web / worker) may have deleted it.
             if archive.has_database and not (last_with_database and last_with_database.exists()):
                 last_with_database = f
@@ -146,24 +155,24 @@ def _delete_backups(backup_dir: Path, expired: Callable[[Path, float, _Archive],
             try:
                 f.unlink(missing_ok=True)
             except OSError as e:
-                logger.warning("[backup] Retention: %s could not be removed: %r", f.name, e)
+                logger.warning("[backup] %s: %s could not be removed: %r", why, f.name, e)
                 continue
             removed += 1
-            logger.info("[backup] Retention: removed %s", f.name)
+            logger.info("[backup] %s: removed %s", why, f.name)
     return removed
 
 
-def apply_retention(retention_days: int, backup_dir: Path) -> int:
+def apply_retention(retention_days: int, backup_dir: Path, just_made: Path | None = None) -> int:
     """Delete backups older than retention_days, but never the last one that holds
     the database. Returns the number removed."""
     if retention_days <= 0:
         return 0
     # Plain timestamps: an absurd number of days cannot overflow a date.
     cutoff = time.time() - retention_days * 86400
-    return _delete_backups(backup_dir, lambda _, mtime, __: mtime < cutoff)
+    return _delete_backups(backup_dir, lambda _, mtime, __: mtime < cutoff, just_made=just_made)
 
 
-def apply_retention_by_count(max_count: int, backup_dir: Path) -> int:
+def apply_retention_by_count(max_count: int, backup_dir: Path, just_made: Path | None = None) -> int:
     """Keep the N most recent complete backups, and delete what is older than them, but
     never the last one that holds the database. Returns the number removed."""
     if max_count <= 0:
@@ -177,29 +186,31 @@ def apply_retention_by_count(max_count: int, backup_dir: Path) -> int:
         complete += archive.complete
         return False
 
-    return _delete_backups(backup_dir, older_than_the_kept)
+    return _delete_backups(backup_dir, older_than_the_kept, just_made=just_made)
 
 
 def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
     """Delete the incomplete backups so named, but never the last one that holds the
     database. Returns the number removed."""
-    return _delete_backups(backup_dir, lambda f, _, archive: f.name in names and not archive.complete)
+    return _delete_backups(
+        backup_dir, lambda f, _, archive: f.name in names and not archive.complete, why="Earlier try replaced",
+    )
 
 
-def apply_retention_for_setting(retention: int, backup_dir: Path) -> int:
+def apply_retention_for_setting(retention: int, backup_dir: Path, just_made: Path | None = None) -> int:
     """Apply the ``backup.retention_days`` policy. A negative value means "keep
     the N most recent complete ones" (count-based); a positive value means
     "delete older than N days"."""
     if retention < 0:
-        return apply_retention_by_count(abs(retention), backup_dir)
-    return apply_retention(retention, backup_dir)
+        return apply_retention_by_count(abs(retention), backup_dir, just_made)
+    return apply_retention(retention, backup_dir, just_made)
 
 
-async def apply_configured_retention(db: AsyncSession) -> int:
+async def apply_configured_retention(db: AsyncSession, just_made: Path | None = None) -> int:
     """Apply the configured policy to the backup directory, off the event loop
     (globbing and deleting archives can stall on a slow NAS). Every caller
     (manual backup, "apply now", scheduled backup) goes through here so the
     paths can't diverge. Returns the number of backups removed."""
     retention = await get_retention_days(db)
     backup_dir = await resolve_backup_dir(db)
-    return await asyncio.to_thread(apply_retention_for_setting, retention, backup_dir)
+    return await asyncio.to_thread(apply_retention_for_setting, retention, backup_dir, just_made)

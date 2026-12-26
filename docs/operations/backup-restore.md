@@ -116,16 +116,18 @@ backup, manual or automatic:
 - **By count** keeps the last N *complete* backups and deletes what is
   older than them. An incomplete backup does not count.
 
-Whatever the setting, two kinds of backups are never deleted
-automatically: the last one that holds `pg_dump.sql`, even once the
-database part is no longer ticked, and any archive that cannot be read.
-Delete those yourself from the list once you have checked them.
+Whatever the setting, three kinds of backups are never deleted
+automatically: the one just made, the last one that holds `pg_dump.sql`,
+even once the database part is no longer ticked, and any archive that
+cannot be read. Delete those yourself from the list once you have
+checked them. A symbolic link in the folder is left alone.
 
 An automatic backup that ends incomplete is tried again after 5, 15,
 then every 30 minutes. Each new archive replaces the incomplete one of
 the try before, unless that one is the last to hold the database. A
-manual backup, or an archive you put back in the folder, is never taken
-for such a try.
+manual backup is never taken for such a try, nor is an archive you put
+back in the folder, unless it is the very try the next one is about to
+replace.
 
 The age of a backup is the date of its file, not the one in its name:
 keep that date when you copy archives back into the folder, or they pass
