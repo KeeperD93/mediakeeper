@@ -161,6 +161,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur et alertes — erreurs résumées par leur type, le détail reste dans les journaux.
 - Journaux — un fichier est rangé aussi à 50 Mo, sous ses vraies dates, et le suivant se remplit bien.
 - Journaux — le détail d'une erreur passe par le même masquage des clés et mots de passe que son message.
+- Paramètres — une espace ou un retour à la ligne collé avec une clé d'API est retiré.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
 - Tableau de bord — les cartes du portail et « Doublons » n'affichent plus 0 quand leur chargement échoue.

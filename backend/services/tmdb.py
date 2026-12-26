@@ -62,7 +62,7 @@ async def _get_tmdb_key(db: AsyncSession | None = None) -> str:
             _cached_key = key
             return key
     # 2. Fallback env var
-    key = os.getenv("TMDB_API_KEY", "")
+    key = os.getenv("TMDB_API_KEY", "").strip()
     if key:
         _cached_key = key
     return key
