@@ -1,5 +1,5 @@
 """The clock and the pauses of the day a trophy was won, that may not be those of today."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -10,6 +10,7 @@ from models.portal.audit import AdminAuditLog
 from services.backup.restore import restore_json_backup
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
+from services.portal.streak_pauses import STREAK_PAUSES_KEY, add_detected_pauses
 from services.portal.zone_correction import load_zone_saved_at
 from services.settings import set_setting
 from tests._full_recalc_helpers import (
@@ -22,6 +23,11 @@ from tests._full_recalc_helpers import (
     user_of,
 )
 from tests._full_recalc_helpers import said_of as _of
+from tests._portal_profile_helpers import (
+    PORTAL_COOKIE,
+    make_portal_user,
+    portal_token,
+)
 from tests._trophy_loss_helpers import NOON, watch
 from tests._zone_correction_helpers import save_zone
 
@@ -91,3 +97,26 @@ async def test_a_zone_a_backup_brought_takes_nothing_back(db_session, players, a
         await _change_zone(db_session, was, to, WON + n * DAY)
         was = to
     assert _of(await plan_of(db_session, alice), "all_nighter_1").reason is KeptBecause.WON_ON_ANOTHER_CLOCK
+
+
+@pytest.mark.parametrize("why", ["taken away", "found by itself, taken away", "lost with a restored backup"])
+async def test_a_pause_that_is_no_more_breaks_no_run(client, db_session, players, why):
+    """The server was down for a day: the page of the pauses says that what was won through one is not taken back."""
+    alice, day, url = players["alice"], date(2026, 3, 12), "/api/portal/admin/streak-pauses"
+    await make_portal_user(db_session, username="root", role="admin")
+    client.cookies.set(PORTAL_COOKIE, portal_token("root"))
+    await watch(db_session, await user_of(db_session, "alice"), 0, 1, 3)
+    await hold(db_session, alice, "regular_1", WON)
+    assert _of(await plan_of(db_session, alice), "regular_1").reason is TakenBecause.RUN_OF_DAYS
+    if why.startswith("found"):
+        await add_detected_pauses(db_session, [day])
+        await db_session.commit()
+    else:
+        assert (await client.post(url, json={"start": day.isoformat(), "end": day.isoformat()})).status_code == 200
+    assert _of(await plan_of(db_session, alice), "regular_1").reason is KeptBecause.MAY_HAVE_COUNTED
+
+    if "backup" in why:
+        await set_setting(db_session, STREAK_PAUSES_KEY, "")
+    else:
+        assert (await client.delete(f"{url}/{day}")).json() == {"pauses": []}
+    assert _of(await plan_of(db_session, alice), "regular_1").reason is KeptBecause.MAY_HAVE_COUNTED

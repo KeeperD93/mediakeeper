@@ -8,7 +8,7 @@ titles left out are read with and without for the others too: nothing says since
 from collections import defaultdict
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from math import inf
 from types import SimpleNamespace
 
@@ -58,12 +58,15 @@ class Doubts:
     evenings: int = 0
     # When the libraries were first listed: nothing says since when a title was there by then.
     first_reading: datetime | None = None
+    # The days that broke no run once, and may today.
+    paused_once: Collection[date] = frozenset()
 
 
 class Careful:
     """One player, with every title, even left out of the statistics."""
 
     def __init__(self, player: Player, doubts: Doubts) -> None:
+        player = replace(player, paused_days=frozenset({*player.paused_days, *doubts.paused_once}))
         self._readings, self._doubts = list(readings(player, doubts.left_out, doubts.others)), doubts
         self._most: dict[tuple[str, datetime | None], float] = {}
 

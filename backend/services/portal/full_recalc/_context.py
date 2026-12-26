@@ -2,7 +2,7 @@
 from collections.abc import AsyncIterator, Collection, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,7 @@ from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
 from services.portal.erased_plays import load_erasures, load_measured_since
 from services.portal.exclusions import is_excluded
+from services.portal.streak_pauses import load_days_paused_once
 from services.portal.trophy_rules import RULES, Shared, rule_key
 from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
@@ -54,6 +55,7 @@ class Context:
     # What an admin gave by hand, or means to leave: ``(user_id, trophy)``.
     gifts: frozenset[tuple[int, str]]
     erased: Mapping[int, datetime]
+    paused_once: frozenset[date]
 
 
 @asynccontextmanager
@@ -80,6 +82,7 @@ async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tupl
         as_of=as_of, shared=Shared(db), past=await _load_past(db, as_of, max(erased.values(), default=None)), direct=direct, standing=standing,
         watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp),
         lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
+        paused_once=await load_days_paused_once(db),
     )
 
 
