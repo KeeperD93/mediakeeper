@@ -304,6 +304,21 @@ async def test_two_rounds_at_once_tell_everybody_once(db_session, at_once, membe
     assert await db_session.scalar(select(func.count(MKNotification.id)).where(MKNotification.type == "poll_result")) == len(members)
 
 
+async def test_a_poll_told_by_another_round_meanwhile_is_let_go_of(db_session, members):
+    """Held for nothing, it would keep whoever answers it waiting for as long as the next one takes."""
+    first, second = [await add_poll(db_session, question=question, announced_at=None) for question in ("One?", "Two?")]
+    async with asyncio.timeout(30), AsyncSession(db_session.bind) as other, AsyncSession(db_session.bind) as db:
+        told = await other.get(Poll, first, with_for_update=True)
+        polls = _announce._each(db, Poll.announced_at.is_(None))
+        due = asyncio.create_task(anext(polls))
+        await somebody_waits(db_session.bind)
+        told.announced_at = datetime.now(UTC)
+        await other.commit()
+        assert (await due).id == second
+        assert await other.scalar(select(Poll.id).where(Poll.id == first).with_for_update(nowait=True)) == first
+        await polls.aclose()
+
+
 async def test_whoever_answers_as_the_reminder_goes_out_is_not_asked_again(db_session, at_once, members, monkeypatch):
     monkeypatch.setattr(_announce, "REMINDER_HOUR", 0)
     asked = datetime.now(UTC) - timedelta(days=2)

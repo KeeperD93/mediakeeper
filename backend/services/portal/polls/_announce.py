@@ -39,6 +39,8 @@ async def _each(db: AsyncSession, *due: ColumnElement[bool]) -> AsyncIterator[Po
         )
         if poll is not None:
             yield poll
+        else:
+            await db.commit()  # told while it was waited for: it is held all the same
 
 
 async def _readers(db: AsyncSession, poll: Poll, *, but: int | None = None) -> list[int]:
