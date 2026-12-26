@@ -7,6 +7,7 @@ stores "0 series" over the saved results and empties the Manquants screen
 until someone runs a scan by hand. ``strict=True`` therefore makes the
 helpers raise, and both scan paths leave the stored results untouched.
 """
+import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -245,19 +246,35 @@ async def _admin_client(raw_client, admin_user):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("route, target", [
-    ("/api/watchlist/scan/refresh", "api.watchlist.incremental_scan"),
-    ("/api/watchlist/scan/full", "api.watchlist.full_scan"),
-])
-async def test_the_scan_routes_name_the_outage_to_the_screen(raw_client, admin_user, route, target):
+@pytest.mark.parametrize("route", ["/api/watchlist/scan/refresh", "/api/watchlist/scan/full"])
+async def test_the_screen_reads_why_the_scan_it_asked_for_stopped(raw_client, admin_user, db_session, monkeypatch, route):
     """The toast reads this code: pin it, or the screen quietly goes generic."""
     client = await _admin_client(raw_client, admin_user)
+    monkeypatch.setattr(_state, "engine_ref", [db_session.bind])
+    asked, answers = asyncio.Event(), asyncio.Event()
 
-    with patch(target, new=AsyncMock(side_effect=EmbyUnavailable(EMBY_UNREACHABLE))):
-        resp = await client.post(route, headers=_csrf_headers(client))
+    async def out_of_reach(*_, **__):
+        asked.set()
+        await answers.wait()
+        raise EmbyUnavailable(EMBY_UNREACHABLE)
+    monkeypatch.setattr(scan_mod, "_get_all_emby_series", out_of_reach)
 
-    assert resp.status_code == 503
-    assert resp.json()["detail"] == EMBY_UNREACHABLE
+    async def status() -> dict:
+        return (await client.get("/api/watchlist/scan/status")).json()
+
+    # Answered while the media server is still being asked: a proxy waits for a minute or so.
+    async with asyncio.timeout(10):
+        assert (await client.post(route, headers=_csrf_headers(client))).json() == {"success": True}
+        assert (await status())["running"] is True
+        await asked.wait()
+        again = await client.post(route, headers=_csrf_headers(client))
+        assert (again.status_code, again.json()["detail"]) == (409, "scan_already_running")
+        answers.set()
+        await _state._launched
+
+    ended = await status()
+    assert (ended["running"], ended["error"]) == (False, EMBY_UNREACHABLE)
+    assert ended["finished_at"]
 
 
 # --- The incremental re-stamping, until now uncovered ----------------------

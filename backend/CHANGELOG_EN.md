@@ -141,6 +141,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — a title with accents that comes from a Mac is recognised, and no longer missing from the catalog.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Watchlist — an episode announced without a date is upcoming, no longer missing.
+- Watchlist — a long scan no longer ends in an error: the page follows it, then updates itself.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
@@ -223,6 +224,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal — opens even when the time of the visit cannot be saved.
 - Sign-in — when it worked right after an update, it no longer says "Couldn't sign in".
 - Updates — from the next one on, the new version shows on the first page load.
+- Updates — a long update of the database no longer makes Docker call the container unhealthy.
 - Password — a refused change says which rule is not met.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.

@@ -208,12 +208,12 @@ async def incremental_scan(db: AsyncSession) -> dict:
         raise
 
 
-async def run_background_scan():
+async def run_background_scan(*, full: bool = False):
     if not _state.engine_ref[0]:
         return
     try:
         async with AsyncSession(_state.engine_ref[0]) as db:
-            existing = await _state._load_from_db(db)
+            existing = None if full else await _state._load_from_db(db)
             if existing and existing.get("series"):
                 await incremental_scan(db)
             else:
