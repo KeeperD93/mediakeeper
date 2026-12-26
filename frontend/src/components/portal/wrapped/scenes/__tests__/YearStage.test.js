@@ -185,14 +185,15 @@ describe('YearStage, the scenes', () => {
     await goTo('Vos incontournables')
     const [first, second] = wrapper.findAll('.sf-card')
 
-    expect(first.text()).toBe('1, Test Movie,Test Movie8 h 064 fois')
-    expect(second.text()).toBe('2, Third Movie,Third Movie1 h 30')
+    expect(first.get('.sr-only').text()).toBe('1, Test Movie, 8 h 06, 4 fois')
+    expect(first.get('.sf-back').text()).toBe('8 h 064 fois')
+    expect(second.get('.sr-only').text()).toBe('2, Third Movie, 1 h 30')
     expect(second.find('img').exists()).toBe(false)
     await first.trigger('click')
     expect(first.attributes('aria-pressed')).toBe('true')
 
     await wrapper.findAll('.sf-tabs button')[1].trigger('click')
-    expect(wrapper.get('.sf-card').text()).toBe('1, Test Show,Test Show87 h96 épisodes')
+    expect(wrapper.get('.sf-card .sr-only').text()).toBe('1, Test Show, 87 h, 96 épisodes')
   })
 })
 

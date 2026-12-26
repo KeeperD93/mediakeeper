@@ -99,6 +99,7 @@
   margin: var(--portal-space-2-5) auto 0;
   font-size: var(--portal-text-md);
   color: var(--portal-year-ink-soft);
+  overflow-wrap: anywhere;
 }
 .yst-text strong {
   color: var(--portal-year-ink);

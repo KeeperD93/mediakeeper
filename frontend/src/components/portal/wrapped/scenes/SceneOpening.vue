@@ -143,6 +143,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
   margin: var(--portal-space-1-5) 0 0;
   font-size: clamp(20px, 2.2vw, 72px);
   font-weight: var(--portal-font-bold);
+  overflow-wrap: anywhere;
 
   --i: 2;
 }

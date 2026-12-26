@@ -32,7 +32,7 @@
           @pointermove="lean"
           @pointerleave="straighten"
         >
-          <span class="sr-only">{{ i + 1 }}, {{ line.title }},</span>
+          <span class="sr-only">{{ [i + 1, line.title, ...backOf(line)].join(', ') }}</span>
           <YearPoster
             :line="line"
             :caption="line.title"
@@ -41,7 +41,7 @@
             large
             aria-hidden="true"
           />
-          <span class="sf-back">
+          <span class="sf-back" aria-hidden="true">
             <strong>{{ backOf(line)[0] }}</strong>
             <span>{{ backOf(line)[1] }}</span>
           </span>
@@ -174,6 +174,11 @@ function straighten({ currentTarget: card }) {
 }
 .sf-card > * {
   backface-visibility: hidden;
+}
+/* Out of sight until the card is turned, whether or not the browser knows which side it looks at. */
+.sf-card[aria-pressed='false'] .sf-back {
+  visibility: hidden;
+  transition: visibility 0s 0.4s;
 }
 .sf-back {
   position: absolute;
