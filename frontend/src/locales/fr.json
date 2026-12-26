@@ -4458,6 +4458,7 @@
       "noVote": "Aucun vote pour l'instant.",
       "noAnswer": "Aucune réponse pour l'instant.",
       "nobody": "Personne n'a répondu.",
+      "gone": "Ce sondage n'est plus affiché.",
       "answersFailed": "Les réponses n'ont pas pu être lues.",
       "privacy": {
         "choice": {

@@ -9,8 +9,10 @@ import { aPoll } from '@/__tests__/pollFixtures'
 const apiGet = vi.fn()
 const apiPost = vi.fn()
 const forgetPoll = vi.fn()
+const showToast = vi.fn()
 const profile = ref({ user_id: 1 })
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost }) }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/portal/useNotifications', () => ({
   useNotifications: () => ({ forgetPoll }),
 }))
@@ -21,7 +23,7 @@ import { usePolls } from '../usePolls'
 const open = changes => aPoll({ answered: false, answer: null, reward: null, ...changes })
 const anonymous = changes =>
   open({ anonymous: true, names_visible: false, shows_names: false, ...changes })
-const { polls, adopt, refresh, ownAnswer, choiceOf, edit, send } = usePolls()
+const { polls, pointed, pointAt, adopt, refresh, ownAnswer, choiceOf, edit, send } = usePolls()
 /** What the server says of the polls from now on. */
 const nowSays = list => apiGet.mockResolvedValue({ items: list })
 const posted = path =>
@@ -204,6 +206,39 @@ describe('what was not sent yet', () => {
     profile.value = { user_id: ++member }
     await adopt([poll])
     expect(choiceOf(poll)).toEqual({ picks: [], text: '' })
+  })
+})
+
+describe('a notification about a poll that shows no more', () => {
+  const GONE = [
+    expect.stringMatching(/^(Ce sondage n'est plus affiché|This poll is no longer shown)\.$/),
+    'warn',
+  ]
+
+  it('says so once, whether the window opens or was open already', async () => {
+    pointAt('9')
+    await adopt([open()])
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(...GONE)
+    await adopt([open()])
+    expect(showToast).toHaveBeenCalledOnce()
+
+    pointAt('9')
+    nowSays([])
+    await refresh()
+    expect(showToast).toHaveBeenCalledTimes(2)
+    expect(showToast).toHaveBeenLastCalledWith(...GONE)
+  })
+
+  it('says nothing of one that is there, nor while nothing could be read', async () => {
+    await adopt([open()])
+    pointAt('9')
+    apiGet.mockRejectedValue(new Error('http_502'))
+    await refresh()
+    pointAt('7')
+    await adopt([open()])
+    expect(showToast).not.toHaveBeenCalled()
+    expect(pointed.value).toBe(7) // for its card to take
+    pointAt(null)
   })
 })
 

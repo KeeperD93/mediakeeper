@@ -4458,6 +4458,7 @@
       "noVote": "No vote yet.",
       "noAnswer": "No answer yet.",
       "nobody": "Nobody answered.",
+      "gone": "This poll is no longer shown.",
       "answersFailed": "The answers could not be read.",
       "privacy": {
         "choice": {

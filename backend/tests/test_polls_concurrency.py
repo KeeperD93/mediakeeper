@@ -138,6 +138,20 @@ async def test_everybody_is_paid_once_whoever_pays(db_session, at_once, members,
     assert [await _paid(db_session, member) for member in members] == [(100, 1)] * len(members)
 
 
+async def test_a_poll_deleted_as_its_result_goes_out_leaves_no_line(db_session, at_once, members):
+    for _ in range(5):
+        poll_id = await add_poll(db_session, **NAMED, ends_in=timedelta(seconds=-1))
+        db_session.add_all([PollAnswer(poll_id=poll_id, user_id=member, value={"picks": [0]}) for member in members[:5]])
+        await db_session.commit()
+
+        async def delete(db, poll_id=poll_id):
+            await delete_poll(db, poll_id)
+            await db.commit()
+
+        await at_once(announce_polls, delete, announce_polls)
+        assert await db_session.scalar(select(func.count(MKNotification.id))) == 0
+
+
 async def test_a_poll_deleted_while_everybody_answers_pays_those_it_heard(db_session, at_once, members):
     poll_id = await add_poll(db_session)
 

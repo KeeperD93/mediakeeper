@@ -2,7 +2,10 @@ import { reactive, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useNotifications } from '@/composables/portal/useNotifications'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { useToast } from '@/composables/useToast'
 import { POLL_OUTCOME, POLL_REFUSAL } from '@/constants/polls'
+import { TOAST_TYPE } from '@/constants/toast'
+import i18n from '@/i18n'
 import { ensurePollKey, pollKey } from '@/utils/portal/pollKey'
 import { placeToWrite } from '@/utils/portal/polls'
 
@@ -39,6 +42,7 @@ export function usePolls() {
   const { apiGet, apiPost } = useApi()
   const { profile } = usePortalAuth()
   const { forgetPoll } = useNotifications()
+  const { showToast } = useToast()
 
   /**
    * The answer of the member: `here` tells whether it can be changed from this browser,
@@ -77,6 +81,11 @@ export function usePolls() {
       if (draft && draft.revision !== poll.revision) edit(poll, { picks: [] })
     }
     polls.value = list
+    // Deleted, or its result shown long enough: the window opens on the others.
+    if (pointed.value && !list.some(poll => poll.id === pointed.value)) {
+      pointed.value = null
+      showToast(i18n.global.t('portal.polls.gone'), TOAST_TYPE.WARN)
+    }
     await Promise.all(
       list
         .filter(poll => poll.open && poll.anonymous && poll.answered && isUnread(poll))

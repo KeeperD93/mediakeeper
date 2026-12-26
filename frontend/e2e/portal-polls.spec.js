@@ -193,6 +193,11 @@ test('a notification opens the window on its poll, however far down it stands', 
   await expect(page).toHaveURL(/\/portal\/lists$/)
 })
 
+test('a notification about a poll that was deleted says so', async ({ page }) => {
+  await openDigestWithPoll(page, asked(), { path: '/portal/lists?open=digest&digest=99' })
+  await expect(page.getByText("Ce sondage n'est plus affiché.")).toBeVisible()
+})
+
 test('long questions and answers stay inside a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   const { card } = await openDigestWithPoll(page, asked(LONG))

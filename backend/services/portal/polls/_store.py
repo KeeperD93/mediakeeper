@@ -117,11 +117,14 @@ async def close_poll(db: AsyncSession, poll_id: int) -> tuple[Poll, bool]:
 
 async def delete_poll(db: AsyncSession, poll_id: int) -> str:
     """With its answers, once their XP is paid. Closed first, and that is committed: nobody answers any
-    more, and one cut short stays closed, to be deleted again. Returns the question, for the trace."""
-    await close_poll(db, poll_id)
+    more nor hears of its result, and one cut short stays closed, to be deleted again. Returns the
+    question, for the trace."""
+    poll, _ = await close_poll(db, poll_id)
+    poll.end_announced_at = poll.end_announced_at or datetime.now(UTC)
+    await take_back(db, await lines_of(db, poll_id))
     await db.commit()
     await settle_polls(db, poll_id)
     poll = await locked_poll(db, poll_id)
-    await take_back(db, await lines_of(db, poll_id))  # over already, some may still be there
+    await take_back(db, await lines_of(db, poll_id))  # those somebody held the first time
     await db.delete(poll)
     return poll.question
