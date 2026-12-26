@@ -305,7 +305,12 @@ describe('AdminDebugFullRecalc', () => {
       'apply',
       'done',
       { result: { ...RESULT, backup: 'test.zip' } },
-      ['2 members changed', '3 given, 1 taken back, 4 dated again', 'test.zip', 'tell the members'],
+      [
+        '2 members changed',
+        'given: 3, taken back: 1, dated again: 4',
+        'test.zip',
+        'tell the members',
+      ],
     ],
     [
       'apply',

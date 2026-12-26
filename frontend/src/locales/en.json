@@ -5124,7 +5124,7 @@
           "appliedTo": "Recalculation over: {n} member changed. | Recalculation over: {n} members changed.",
           "appliedNothing": "Recalculation over: there was nothing to change.",
           "appliedToNobody": "Recalculation over: nobody changed.",
-          "trophiesMoved": "Trophies: {given} given, {taken} taken back, {redated} dated again.",
+          "trophiesMoved": "Trophies given: {given}, taken back: {taken}, dated again: {redated}.",
           "spared": "Kept because you asked: {n} trophy. | Kept because you asked: {n} trophies.",
           "gone": "Left aside, deleted meanwhile: {n} member. | Left aside, deleted meanwhile: {n} members.",
           "broken": "{n} member could not be read: nothing changed for them, and another recalculation awaits them. The logs say why. | {n} members could not be read: nothing changed for them, and another recalculation awaits them. The logs say why.",

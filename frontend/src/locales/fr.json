@@ -5124,7 +5124,7 @@
           "appliedTo": "Recalcul terminé : {n} membre a changé. | Recalcul terminé : {n} membres ont changé.",
           "appliedNothing": "Recalcul terminé : il n'y avait rien à changer.",
           "appliedToNobody": "Recalcul terminé : personne n'a changé.",
-          "trophiesMoved": "Trophées : {given} donnés, {taken} repris, {redated} datés de nouveau.",
+          "trophiesMoved": "Trophées donnés : {given}, repris : {taken}, datés de nouveau : {redated}.",
           "spared": "Gardé à votre demande : {n} trophée. | Gardés à votre demande : {n} trophées.",
           "gone": "Laissé de côté, supprimé entre-temps : {n} membre. | Laissés de côté, supprimés entre-temps : {n} membres.",
           "broken": "{n} membre n'a pas pu être lu : rien n'a changé pour lui, un autre recalcul l'attend. Les journaux disent pourquoi. | {n} membres n'ont pas pu être lus : rien n'a changé pour eux, un autre recalcul les attend. Les journaux disent pourquoi.",
@@ -5194,7 +5194,7 @@
           "nothing": "Rien à changer : tout est déjà juste. Appliquez quand même, pour que le recalcul soit noté comme fait.",
           "outOf": "{n} sur {m}",
           "fromTo": "{from} → {to}",
-          "upAndDown": "{up} montent, {down} baissent",
+          "upAndDown": "{up} en hausse, {down} en baisse",
           "noDate": "date inconnue",
           "fact": {
             "members": "Membres qui changent",
