@@ -28,7 +28,11 @@ from services.portal._watch_threshold import (
     WATCHED_THRESHOLD,
     session_meets_threshold,
 )
-from services.portal.mk_events_utils import _serialize_event, is_currently_in_room
+from services.portal.mk_events_utils import (
+    _serialize_event,
+    is_currently_in_room,
+    room_opens_at,
+)
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 logger = logging.getLogger("mediakeeper.portal.mk_events.marathon")
@@ -89,8 +93,7 @@ def _current_media(event: MKEvent) -> dict | None:
 
 async def _gather_participant_progress(
     db: AsyncSession,
-    event_id: int,
-    media_items: list[dict],
+    event: MKEvent,
     lang: str,
 ) -> tuple[list[dict], int]:
     """Return ``(participants, ineligible_count)`` for the per-user films.
@@ -98,16 +101,19 @@ async def _gather_participant_progress(
     Each participant scans the ``PlaybackSession`` matching the TMDB id
     of *their* current ``user_step`` rather than a shared step — that
     way a viewer who finished film 1 can have their bar fill up on film
-    2 even while a latecomer's row still shows film 1. ``media_items``
-    is the event's full ``tmdb_ids`` list; the lookup falls back to
-    item 0 if a participant's ``user_step`` ever lands out of range
-    (defensive guard against stale rows).
+    2 even while a latecomer's row still shows film 1. The lookup falls
+    back to item 0 if a participant's ``user_step`` ever lands out of
+    range (defensive guard against stale rows).
+
+    Only what they watch since the room opens: that somebody had seen the
+    film before is nobody's business, and makes nobody ready.
 
     Participants without an Emby identifier cannot be tracked, so they
     are excluded from the readiness gate and counted separately in
     ``ineligible_count``. Returning them in ``ready=False`` instead would
     deadlock marathons containing a non-Emby member.
     """
+    media_items = event.tmdb_ids or []
     rows = (await db.execute(
         select(
             MKEventInvitation.user_id,
@@ -119,7 +125,7 @@ async def _gather_participant_progress(
         .join(User, User.id == MKEventInvitation.user_id, isouter=True)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
         .where(
-            MKEventInvitation.event_id == event_id,
+            MKEventInvitation.event_id == event.id,
             MKEventInvitation.status == InvitationStatus.ACCEPTED.value,
             MKEventInvitation.seat_index.isnot(None),
         )
@@ -153,6 +159,7 @@ async def _gather_participant_progress(
             .where(
                 PlaybackSession.user_id == emby_user_id,
                 EmbyTmdbIndex.tmdb_id == tmdb_id,
+                PlaybackSession.last_seen_at >= room_opens_at(event),
             )
             .order_by(PlaybackSession.id.desc())
             .limit(1)
@@ -260,9 +267,7 @@ async def compute_marathon_progress(
             "ineligible_count": 0,
         }
 
-    participants, ineligible = await _gather_participant_progress(
-        db, event_id, items, lang,
-    )
+    participants, ineligible = await _gather_participant_progress(db, event, lang)
     ready = bool(participants) and all(p["meets_threshold"] for p in participants)
     return {
         "is_marathon": is_marathon,
@@ -325,9 +330,7 @@ async def advance_marathon_step(
     if not current_media or current_media["tmdb_id"] is None:
         await db.rollback()
         raise MarathonError(400, "invalid_current_media")
-    participants, ineligible = await _gather_participant_progress(
-        db, event_id, items, lang,
-    )
+    participants, ineligible = await _gather_participant_progress(db, event, lang)
     if not participants or not all(p["meets_threshold"] for p in participants):
         payload = {
             "participants": [
