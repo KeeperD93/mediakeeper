@@ -23,7 +23,7 @@ class RetentionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Days to keep (1-365), 0 = disabled, negative = number of backups to keep
-    # (1-100): the bounds of the settings screen. Strict: true or "30" is refused.
+    # of each kind (1-100): the bounds of the settings screen. Strict: true or "30" is refused.
     days: int = Field(ge=-100, le=365, strict=True)
 
 

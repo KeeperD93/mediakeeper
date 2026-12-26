@@ -121,6 +121,7 @@ backup, manual or automatic:
   as N complete ones of one kind, whichever it is, are newer. A kind you
   no longer make stays as it is: delete those you do not need from the
   list, each one holds the encryption key.
+- **Disabled** keeps them all.
 
 Whatever the setting, three kinds of backups are never deleted
 automatically: the one just made, the last one that holds `pg_dump.sql`,

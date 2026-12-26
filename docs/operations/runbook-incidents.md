@@ -233,6 +233,9 @@ git checkout <last-good-commit>
 docker compose build && docker compose up -d
 ```
 
+An older version cleans up the backups by its own rule: first copy those
+you may need out of the folder.
+
 **Case B — code + database:**
 
 1. Stop the container (`docker stop mediakeeper`).

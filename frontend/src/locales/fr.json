@@ -2132,7 +2132,7 @@
     "dirLocked": "Le répertoire de sauvegarde est verrouillé par la configuration BACKUP_PATH.",
     "dirLockedNotice": "Le répertoire de sauvegarde est défini par la variable d'environnement BACKUP_PATH et ne peut pas être modifié ici. Modifiez votre configuration compose pour le changer.",
     "retentionTitle": "Politique de rétention",
-    "retentionDesc": "Par durée : efface les sauvegardes plus vieilles que le nombre de jours choisi. Par nombre : garde les dernières avec la base de données, et autant sans, manuelles et automatiques confondues ; une incomplète ne compte pas. La dernière qui contient la base de données n'est jamais effacée automatiquement. Une sauvegarde automatique incomplète est remplacée par l'essai suivant.",
+    "retentionDesc": "Par durée : efface les sauvegardes plus vieilles que le nombre de jours choisi. Par nombre : garde les dernières avec la base de données, et autant sans, manuelles et automatiques confondues ; une incomplète ne compte pas. Désactivé : les garde toutes. La dernière qui contient la base de données n'est jamais effacée automatiquement. Une sauvegarde automatique incomplète est remplacée par l'essai suivant.",
     "retentionByDays": "Par durée",
     "retentionByCount": "Par nombre",
     "retentionOff": "Désactivé",
