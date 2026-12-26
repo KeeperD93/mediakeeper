@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import LACKING_KEY
+from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
@@ -42,6 +43,7 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # recalculation starts from goes with the XP and the trophies, which stay as well. Every
 # phone subscribed with the pair of keys there is: with another one, none hears anything.
 # The incomplete tries noted are those of the folder there is.
+# How the last health scan ended goes with its results.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -52,6 +54,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "setup.onboarding_done",
     "subtitle_auto.last_check",
     "system.last_alive_at",
+    HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
     INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,

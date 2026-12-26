@@ -2,13 +2,17 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useSubtitles } from '@/composables/useSubtitles'
 import { useSubLibraryItem } from '@/composables/useSubLibraryItem'
+import { useRunningTotal } from '@/composables/useRunningTotal'
+
+// What the server gives at once: asked for more, it refuses.
+const MOST_A_PAGE = 200
 
 function computePageSize() {
   const w = window.innerWidth - 80
   const h = window.innerHeight - 120
   const cols = Math.max(1, Math.floor((w + 12) / (155 + 12)))
   const rows = Math.max(4, Math.ceil(h / 230) + 2)
-  return Math.max(60, cols * rows)
+  return Math.min(MOST_A_PAGE, Math.max(60, cols * rows))
 }
 
 export function useSubLibrary(emit) {
@@ -17,7 +21,12 @@ export function useSubLibrary(emit) {
 
   const PAGE_SIZE = ref(computePageSize())
   const libraryItems = ref([])
-  const libraryTotal = ref(0)
+  const {
+    total: libraryTotal,
+    atLeast: libraryTotalAtLeast,
+    follow: followTotal,
+    stop: stopFollowing,
+  } = useRunningTotal()
   const libLoading = ref(false)
   const libSearch = ref('')
   const libType = ref('Movie,Episode')
@@ -48,6 +57,7 @@ export function useSubLibrary(emit) {
   let _debounceTimer = null
   let _countTimer = null
   let _resizeTimer = null
+  let _lastAsked = 0
 
   const displayItems = computed(() => {
     const items = libraryItems.value
@@ -120,27 +130,33 @@ export function useSubLibrary(emit) {
   }
 
   async function loadPage() {
+    const asked = ++_lastAsked
+    stopFollowing()
     libLoading.value = true
     try {
       const params = new URLSearchParams({
-        start: String((currentPage.value - 1) * PAGE_SIZE.value),
-        limit: String(PAGE_SIZE.value),
         type: libType.value,
         languages: defaultLanguagesParam.value,
       })
       if (libSearch.value.trim()) params.set('search', libSearch.value.trim())
       if (libLibrary.value) params.set('library', libLibrary.value)
       if (libStatus.value) params.set('status', libStatus.value)
-      const d = await apiGet(`/api/subtitles/library?${params}`)
+      const url = `/api/subtitles/library?${params}`
+      const start = (currentPage.value - 1) * PAGE_SIZE.value
+      const d = await apiGet(`${url}&start=${start}&limit=${PAGE_SIZE.value}`)
+      // Another page, or another filter, was asked for meanwhile.
+      if (asked !== _lastAsked) return
       if (d && d.items) {
         libraryItems.value = d.items
-        libraryTotal.value = d.total
+        followTotal(d, `${url}&limit=0`)
+        // The titles of the last page may all have been completed since.
+        if (currentPage.value > totalPages.value) return goToPage(totalPages.value)
         scheduleCountLoad()
       }
     } catch {
       /* silent: library page fetch */
     }
-    libLoading.value = false
+    if (asked === _lastAsked) libLoading.value = false
   }
 
   function resetLibrary() {
@@ -295,6 +311,7 @@ export function useSubLibrary(emit) {
     PAGE_SIZE,
     libraryItems,
     libraryTotal,
+    libraryTotalAtLeast,
     libLoading,
     libSearch,
     libType,

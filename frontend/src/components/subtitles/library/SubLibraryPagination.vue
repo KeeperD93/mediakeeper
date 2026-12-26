@@ -20,7 +20,13 @@
     >
       <ChevronRight :size="14" />
     </button>
-    <span class="sp-info">{{ libraryTotal }} {{ $t('subtitles.results') }}</span>
+    <span class="sp-info">
+      {{
+        atLeast
+          ? $t('subtitles.resultsAtLeast', { n: libraryTotal }, libraryTotal)
+          : `${libraryTotal} ${$t('subtitles.results')}`
+      }}
+    </span>
   </div>
 </template>
 
@@ -32,6 +38,8 @@ defineProps({
   totalPages: { type: Number, default: 1 },
   visiblePages: { type: Array, default: () => [] },
   libraryTotal: { type: Number, default: 0 },
+  // The server is still counting, or could not count to the end.
+  atLeast: { type: Boolean, default: false },
 })
 const emit = defineEmits(['go-to'])
 </script>
@@ -39,6 +47,7 @@ const emit = defineEmits(['go-to'])
 <style scoped>
 .sp-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 4px;

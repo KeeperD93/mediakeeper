@@ -114,7 +114,12 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — téléchargement automatique : tout ce qui arrive est regardé une semaine, les plus récents d'abord.
 - Sous-titres — aucun téléchargement perdu quand le dossier refuse l'écriture ; chaque échec dit sa raison.
 - Sous-titres — l'historique se filtre par toutes les langues qu'il contient.
-- Sous-titres — la grille d'une série de plus de 500 épisodes les montre tous.
+- Sous-titres — la grille d'une série montre aussi les épisodes au-delà de 500, et compte une fois un épisode en deux fichiers.
+- Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la grille et la recherche.
+- Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
+- Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
+- Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
+- Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
 - Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
@@ -136,7 +141,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — filtrer par une étiquette accentuée trouve ses membres.
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
+- Portail — un titre accentué venu d'un Mac est reconnu, et ne manque plus au catalogue.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
+- Suivi — un épisode annoncé sans date est « à venir », et non plus « manquant ».
 - Suivi — une longue analyse ne finit plus en erreur : la page la suit, puis se met à jour seule.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
@@ -151,6 +158,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Textes — deux-points à la bonne place en français et en anglais.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Planificateur et alertes — erreurs résumées par leur type, le détail reste dans les journaux.
+- Journaux — un fichier est rangé aussi à 50 Mo, sous ses vraies dates, et le suivant se remplit bien.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
 - Tableau de bord — les cartes du portail et « Doublons » n'affichent plus 0 quand leur chargement échoue.

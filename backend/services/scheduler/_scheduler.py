@@ -43,6 +43,10 @@ class Scheduler:
     # holding on the last. Catches up a short outage without hammering.
     _RETRY_DELAYS_SEC = (300, 900, 1800)
 
+    # A task that comes round more often is only told of when it fails: those of every
+    # minute were three quarters of the log, put away before its week was over.
+    _QUIET_UNDER_SEC = 300
+
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
         self._config: dict[str, dict] = {}  # key → {enabled, interval_sec}
@@ -94,7 +98,9 @@ class Scheduler:
 
     async def _exec_task(self, key: str, defn: dict) -> None:
         """Actual execution of a task."""
-        logger.info("[scheduler] Starting task : %s", key)
+        is_quiet = self._config.get(key, {}).get("interval_sec", 86400) < self._QUIET_UNDER_SEC
+        routine = logging.DEBUG if is_quiet else logging.INFO
+        logger.log(routine, "[scheduler] Starting task : %s", key)
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_running(db, key)
         error = None
@@ -113,7 +119,7 @@ class Scheduler:
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_done(db, key, error)
         self._apply_run_outcome(key, error)
-        logger.info("[scheduler] Task %s done — %s", key, "OK" if not error else "ERROR")
+        logger.log(logging.INFO if error else routine, "[scheduler] Task %s done — %s", key, "ERROR" if error else "OK")
 
     def _apply_run_outcome(self, key: str, error: str | None) -> None:
         """Re-arm the timer of a task that just ended, from its result.

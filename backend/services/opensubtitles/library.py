@@ -6,6 +6,16 @@ from core.http_client import get_internal_client
 
 from ._constants import logger
 from ._lang import _normalize_lang
+from ._listing import Listing, listing
+from ._readable import readable_languages
+
+# Whether a title that fits the filter has all the languages.
+_ANSWERS = {"missing": False, "complete": True}
+
+
+def _held(raw: dict) -> set[str]:
+    sources = raw.get("MediaSources") or [{}]
+    return readable_languages(sources[0].get("MediaStreams") or [])
 
 
 async def get_emby_libraries(db: AsyncSession) -> list[dict]:
@@ -67,14 +77,7 @@ async def browse_library(
             sources = raw.get("MediaSources") or []
             file_path = sources[0].get("Path", "") if sources else ""
 
-            sub_langs = set()
-            if sources:
-                for s in sources[0].get("MediaStreams", []):
-                    if s.get("Type") == "Subtitle":
-                        lang = (s.get("Language") or "").strip()
-                        if lang:
-                            sub_langs.add(_normalize_lang(lang))
-
+            sub_langs = _held(raw)
             sub_status = {lang: (lang in sub_langs) for lang in languages}
             providers = raw.get("ProviderIds") or {}
             imdb_id = providers.get("Imdb", "")
@@ -119,26 +122,21 @@ async def browse_library(
             })
         return parsed
 
-    def _matches_status(item: dict) -> bool:
-        all_ok = all(item["subtitle_status"].values())
-        if status_filter == "missing":
-            return not all_ok
-        if status_filter == "complete":
-            return all_ok
-        return True
+    among = {"IncludeItemTypes": item_types}
+    if search:
+        among["SearchTerm"] = search
+    if parent_id:
+        among["ParentId"] = parent_id
 
     try:
-        if not status_filter:
+        if status_filter not in _ANSWERS:
             params = {
-                "IncludeItemTypes": item_types, "Recursive": "true",
+                **among, "Recursive": "true",
                 "Fields": "MediaSources,MediaStreams,Path,ProviderIds",
                 "SortBy": "SortName", "SortOrder": "Ascending",
                 "StartIndex": start_index, "Limit": limit,
                 "EnableImageTypes": "Primary",
             }
-            if search: params["SearchTerm"] = search
-            if parent_id: params["ParentId"] = parent_id
-
             res = await client.get(f"{url}/Items", params=params, headers=headers, timeout=30.0)
             if res.status_code != 200:
                 return {"items": [], "total": 0}
@@ -147,62 +145,13 @@ async def browse_library(
             items = await _parse_items(data.get("Items", []))
             return {"items": items, "total": data.get("TotalRecordCount", 0)}
 
-        batch_size = 200
-        emby_offset = 0
-        matched = []
-        total_matched = 0
-        need_skip = start_index
-        need_collect = limit
-        emby_scanned = 0
-
-        count_params = {
-            "IncludeItemTypes": item_types, "Recursive": "true", "Limit": 0,
-        }
-        if search: count_params["SearchTerm"] = search
-        if parent_id: count_params["ParentId"] = parent_id
-        count_res = await client.get(f"{url}/Items", params=count_params, headers=headers, timeout=15.0)
-        emby_total = count_res.json().get("TotalRecordCount", 0) if count_res.status_code == 200 else 0
-
-        while emby_offset < emby_total and need_collect > 0:
-            params = {
-                "IncludeItemTypes": item_types, "Recursive": "true",
-                "Fields": "MediaSources,MediaStreams,Path,ProviderIds",
-                "SortBy": "SortName", "SortOrder": "Ascending",
-                "StartIndex": emby_offset, "Limit": batch_size,
-                "EnableImageTypes": "Primary",
-            }
-            if search: params["SearchTerm"] = search
-            if parent_id: params["ParentId"] = parent_id
-
-            res = await client.get(f"{url}/Items", params=params, headers=headers, timeout=30.0)
-            if res.status_code != 200:
-                break
-
-            raw_items = res.json().get("Items", [])
-            if not raw_items:
-                break
-
-            parsed = await _parse_items(raw_items)
-            emby_scanned += len(parsed)
-
-            for item in parsed:
-                if _matches_status(item):
-                    total_matched += 1
-                    if need_skip > 0:
-                        need_skip -= 1
-                    elif need_collect > 0:
-                        matched.append(item)
-                        need_collect -= 1
-
-            emby_offset += batch_size
-
-        if emby_scanned > 0 and emby_offset < emby_total:
-            ratio = total_matched / emby_scanned
-            estimated_total = int(ratio * emby_total)
-        else:
-            estimated_total = total_matched
-
-        return {"items": matched, "total": estimated_total}
+        wanted = frozenset(languages)
+        titles = listing(
+            (cfg, status_filter, wanted, *among.items()),
+            lambda: Listing(client, url, headers, among, lambda raw: (wanted <= _held(raw)) is _ANSWERS[status_filter]),
+        )
+        raw_items, count = await titles.page(start_index, limit)
+        return {"items": await _parse_items(raw_items), **count}
 
     except Exception as e:
         logger.error("[opensubtitles] Browse library error: %s", e)
