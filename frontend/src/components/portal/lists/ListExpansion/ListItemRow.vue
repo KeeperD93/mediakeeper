@@ -31,12 +31,19 @@
           <span class="ale-item-type">{{ item.media_type }}</span>
           <span v-if="item.year" class="ale-item-year">{{ item.year }}</span>
           <span class="ale-item-id">#{{ item.tmdb_id }}</span>
+          <span v-if="item.added_by" class="ale-item-by">
+            {{
+              $t('portal.lists.addedBy', {
+                name: item.added_by.username ?? $t('portal.lists.someMember'),
+              })
+            }}
+          </span>
         </span>
       </span>
       <span class="ale-item-date">{{ formatDate(item.added_at) }}</span>
     </router-link>
     <button
-      v-if="canEdit"
+      v-if="item.can_remove"
       class="ale-item-remove"
       type="button"
       :title="$t('common.delete')"
@@ -54,7 +61,6 @@ import { Check, Copy, X } from 'lucide-vue-next'
 defineProps({
   item: { type: Object, required: true },
   copied: { type: Boolean, default: false },
-  canEdit: { type: Boolean, default: false },
   formatDate: { type: Function, required: true },
 })
 defineEmits(['copy', 'remove'])

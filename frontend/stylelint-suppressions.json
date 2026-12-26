@@ -812,7 +812,7 @@
   },
   "src/components/portal/lists/AddToListOverlay.vue": {
     "mediakeeper/no-raw-color": {
-      "count": 7
+      "count": 3
     },
     "mediakeeper/no-transition-all": {
       "count": 2
@@ -827,11 +827,8 @@
     }
   },
   "src/components/portal/lists/ListExpansion/ListContributors.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
     "mediakeeper/no-raw-color": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/portal/lists/ListExpansion/ListHistory.vue": {

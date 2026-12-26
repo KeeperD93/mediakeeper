@@ -17,7 +17,6 @@
             :key="item.id"
             :item="item"
             :copied="copied === item.id"
-            :can-edit="canEdit"
             :format-date="formatDate"
             @copy="copy($event.title || `#${$event.tmdb_id}`, $event.id)"
             @remove="$emit('remove-item', $event)"
@@ -30,8 +29,10 @@
       <aside v-if="lst.privacy !== 'private'" class="ale-col ale-col--side">
         <ListContributors
           :contributors="allContributors"
+          :more="moreContributors"
           :is-owner="lst.is_owner"
           @remove="$emit('remove-contributor', $event)"
+          @restore="$emit('restore-contributor', $event)"
         />
         <ListHistory
           v-model:history-open="historyOpen"
@@ -60,7 +61,7 @@ import { localizedDate } from '@/utils/datetime'
 const props = defineProps({
   lst: { type: Object, required: true },
 })
-defineEmits(['remove-item', 'remove-contributor'])
+defineEmits(['remove-item', 'remove-contributor', 'restore-contributor'])
 
 const { t } = useI18n()
 const svc = usePortalLists()
@@ -68,6 +69,7 @@ const svc = usePortalLists()
 const ITEMS_PER_PAGE = 50
 const detail = ref(null)
 const contributors = ref([])
+const moreContributors = ref(0)
 const history = ref([])
 const loadingItems = ref(false)
 const loadingMore = ref(false)
@@ -80,11 +82,10 @@ const hasMoreItems = computed(
   () => (detail.value?.items?.length || 0) < (detail.value?.items_total || 0),
 )
 
-const canEdit = computed(() => props.lst.is_owner)
-
 // Owner is implicit in the DB — prepend as synthetic row.
 const allContributors = computed(() => {
   const owner = {
+    id: 'owner',
     user_id: props.lst.owner_id,
     username: props.lst.owner_username || detail.value?.owner_username,
     badge: props.lst.owner_badge || detail.value?.owner_badge,
@@ -102,6 +103,7 @@ async function load() {
     if (d && !d.error) {
       detail.value = d
       contributors.value = d.contributors || []
+      moreContributors.value = (d.contributors_total || 0) - contributors.value.length
     }
   } finally {
     loadingItems.value = false
@@ -157,6 +159,11 @@ function actionLabel(h) {
     deleted: t('portal.lists.history.deleted'),
     contributor_added: t('portal.lists.history.contributorAdded'),
     contributor_removed: t('portal.lists.history.contributorRemoved'),
+    contributor_muted: t('portal.lists.history.contributorMuted'),
+    contributor_unmuted: t('portal.lists.history.contributorUnmuted'),
+    owner_muted: t('portal.lists.history.ownerMuted'),
+    owner_unmuted: t('portal.lists.history.ownerUnmuted'),
+    admin_undeleted: t('portal.lists.history.adminUndeleted'),
   }
   return map[h.action] || h.action
 }

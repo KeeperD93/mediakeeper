@@ -61,9 +61,11 @@
           />
           <ListExpansion
             v-if="expandedId === lst.id"
+            ref="expansion"
             :lst="lst"
             @remove-item="onRemoveItem(lst, $event)"
             @remove-contributor="onRemoveContributor(lst, $event)"
+            @restore-contributor="onRestoreContributor(lst, $event)"
           />
         </template>
       </div>
@@ -127,6 +129,7 @@ const listsTabs = computed(() => {
   return tabs
 })
 const expandedId = ref(null)
+const expansion = ref(null) // one at most, in the list of its v-for
 const formOpen = ref(false)
 const saving = ref(false)
 const formMode = ref('create')
@@ -152,11 +155,13 @@ async function attempt(where, fallbackKey, action) {
   }
 }
 
-async function loadTab(tab) {
+const LOAD_FAILED = 'common.apiError.loadFailed'
+const fetchTab = () =>
+  activeTab.value === 'mine' ? svc.fetchMyLists() : svc.fetchPublicLists({ limit: PUBLIC_PAGE })
+
+async function loadTab() {
   loading.value = true
-  await attempt('loadTab', 'common.apiError.loadFailed', () =>
-    tab === 'mine' ? svc.fetchMyLists() : svc.fetchPublicLists({ limit: PUBLIC_PAGE }),
-  )
+  await attempt('loadTab', LOAD_FAILED, fetchTab)
   loading.value = false
 }
 
@@ -176,7 +181,7 @@ async function switchTab(tab) {
   activeTab.value = tab
   expandedId.value = null
   if (tab === 'admin' || tab === 'followed') return // each loads its own
-  await loadTab(tab)
+  await loadTab()
 }
 
 function toggleExpand(id) {
@@ -212,7 +217,7 @@ async function onSubmitForm(data) {
   if (res?.success) {
     formOpen.value = false
     showToast(t('common.success'), TOAST_TYPE.OK)
-    await loadTab(activeTab.value)
+    await loadTab()
   }
 }
 
@@ -227,7 +232,7 @@ async function remove(lst) {
   const res = await attempt('remove', 'common.apiError.deleteFailed', () => svc.deleteList(lst.id))
   if (res?.success) {
     expandedId.value = null
-    await loadTab(activeTab.value)
+    await loadTab()
   }
 }
 
@@ -235,7 +240,7 @@ async function copy(lst) {
   const res = await attempt('copy', 'common.apiError.saveFailed', () => svc.copyList(lst.id))
   if (res?.success) {
     showToast(t('common.success'), TOAST_TYPE.OK)
-    if (activeTab.value === 'mine') await loadTab('mine')
+    if (activeTab.value === 'mine') await loadTab()
   }
 }
 
@@ -243,23 +248,44 @@ async function onRemoveItem(lst, itemId) {
   const res = await attempt('onRemoveItem', 'common.apiError.deleteFailed', () =>
     svc.removeItems(lst.id, { item_ids: [itemId] }),
   )
-  if (res?.success) {
-    showToast(t('common.success'), TOAST_TYPE.OK)
-    await svc.fetchList(lst.id)
-  }
+  if (res?.success) await showChanged()
 }
 
-async function onRemoveContributor(lst, userId) {
+// The open list stays open: only what it shows is read again.
+async function showChanged() {
+  showToast(t('common.success'), TOAST_TYPE.OK)
+  await Promise.all([attempt('refresh', LOAD_FAILED, fetchTab), expansion.value?.[0]?.reload()])
+}
+
+async function onRemoveContributor(lst, contributor) {
+  const name = contributor.username || t('portal.lists.someMember')
+  const sure = await mkConfirm({
+    title: t('portal.lists.contributor.removeTitle'),
+    message: t('portal.lists.contributor.removeMessage', { name }),
+    variant: 'danger',
+    confirmLabel: t('portal.lists.contributor.removeConfirm'),
+  })
+  if (!sure) return
+  const withTitles = await mkConfirm({
+    title: t('portal.lists.contributor.titlesTitle'),
+    message: t('portal.lists.contributor.titlesMessage', { name }),
+    confirmLabel: t('portal.lists.contributor.titlesRemove'),
+    cancelLabel: t('portal.lists.contributor.titlesKeep'),
+  })
   const res = await attempt('onRemoveContributor', 'common.apiError.deleteFailed', () =>
-    svc.removeContributor(lst.id, userId),
+    svc.removeContributor(lst.id, contributor.id, { withTitles }),
   )
-  if (res?.success) {
-    showToast(t('common.success'), TOAST_TYPE.OK)
-    await loadTab(activeTab.value)
-  }
+  if (res?.success) await showChanged()
 }
 
-onMounted(() => loadTab('mine'))
+async function onRestoreContributor(lst, contributor) {
+  const res = await attempt('onRestoreContributor', 'common.apiError.saveFailed', () =>
+    svc.restoreContributor(lst.id, contributor.id),
+  )
+  if (res?.success) await showChanged()
+}
+
+onMounted(loadTab)
 </script>
 
 <style scoped>

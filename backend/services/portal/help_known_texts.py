@@ -186,9 +186,11 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     "creer-et-partager-une-liste": {
         "fr": (
             "e42512ba5e21abe8",
+            "f92ee07e276c6e75",
         ),
         "en": (
             "3402ee1394bd636e",
+            "e0174f50faab71c6",
         ),
     },
     "suivre-une-serie-et-attendre-un-film": {

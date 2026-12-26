@@ -12,6 +12,9 @@ const h = vi.hoisted(() => ({
   addItems: vi.fn(),
   createList: vi.fn(),
   fetchMyLists: vi.fn(),
+  fetchPublicLists: vi.fn(),
+  publicLists: { __v_isRef: true, value: [] },
+  publicHasMore: { __v_isRef: true, value: false },
   showToast: vi.fn(),
   known: new Set(['portal.lists.errors.rate_limited', 'portal.lists.errors.owner_muted']),
 }))
@@ -28,10 +31,14 @@ vi.mock('@/composables/useApi', () => ({
 }))
 vi.mock('@/composables/portal/usePortalLists', () => ({
   usePortalLists: () => ({
-    lists: ref([{ id: 1, name: 'My list', is_owner: true, privacy: 'private', item_count: 0 }]),
-    publicLists: ref([]),
+    lists: ref([
+      { id: 1, name: 'My list', is_owner: true, can_add: true, privacy: 'private', item_count: 0 },
+    ]),
+    publicLists: h.publicLists,
+    publicHasMore: h.publicHasMore,
+    publicCursor: ref('next'),
     fetchMyLists: h.fetchMyLists,
-    fetchPublicLists: vi.fn().mockResolvedValue([]),
+    fetchPublicLists: h.fetchPublicLists,
     addItems: h.addItems,
     createList: h.createList,
   }),
@@ -66,6 +73,7 @@ describe('AddToListOverlay — failures', () => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     h.fetchMyLists.mockResolvedValue([])
+    h.fetchPublicLists.mockResolvedValue([])
   })
 
   it("shows the list's own reason when the server gives one", async () => {
@@ -135,5 +143,56 @@ describe('AddToListOverlay — failures', () => {
     await flushPromises()
 
     expect(errors()).toEqual([['common.apiError.loadFailed', 'err']])
+  })
+})
+
+describe('AddToListOverlay — the lists of the others', () => {
+  const theirs = more => ({
+    is_owner: false,
+    owner_username: 'Alice',
+    privacy: 'collaborative',
+    item_count: 3,
+    ...more,
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.fetchMyLists.mockResolvedValue([])
+    h.fetchPublicLists.mockResolvedValue([])
+    h.addItems.mockResolvedValue({ success: true })
+    h.publicLists.value = [
+      theirs({ id: 2, name: 'Open to all', can_add: true }),
+      theirs({ id: 3, name: 'Taken off', can_add: false }),
+      theirs({ id: 4, name: 'Read-only', can_add: false, privacy: 'public_readonly' }),
+    ]
+    h.publicHasMore.value = true
+  })
+
+  async function publicTab() {
+    const w = mountOverlay()
+    await w.findAll('[role="tab"]')[1].trigger('click')
+    return w
+  }
+
+  it('offers those the server lets them add to, under the name of their owner', async () => {
+    const w = await publicTab()
+    const rows = w.findAll('.atl-list .atl-row')
+
+    expect(
+      rows.map(row => [row.find('.atl-row-name').text(), 'disabled' in row.attributes()]),
+    ).toEqual([
+      ['Open to all portal.lists.ownedBy:{"name":"Alice"}', false],
+      ['Taken off portal.lists.ownedBy:{"name":"Alice"}', true],
+      ['Read-only portal.lists.ownedBy:{"name":"Alice"}', true],
+    ])
+    await rows[0].trigger('click')
+    await flushPromises()
+    expect(h.addItems.mock.calls[0][0]).toBe(2)
+  })
+
+  it('reads the lists that follow the first page', async () => {
+    const w = await publicTab()
+    await w.find('.pmlm').trigger('click')
+    expect(h.fetchPublicLists).toHaveBeenLastCalledWith({ cursor: 'next', append: true })
   })
 })

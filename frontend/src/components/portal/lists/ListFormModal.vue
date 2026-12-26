@@ -45,6 +45,7 @@
                 {{ $t(`portal.lists.privacy.${p}`) }}
               </button>
             </div>
+            <p class="lfm-hint">{{ $t(`portal.lists.privacyHint.${local.privacy}`) }}</p>
 
             <label class="lfm-label">{{ $t('portal.lists.form.contentTypeLabel') }}</label>
             <div class="lfm-pill-row">
@@ -237,6 +238,11 @@ useFocusTrap({
   outline-offset: 1px;
 }
 
+.lfm-hint {
+  margin: 6px 0 0;
+  color: var(--portal-text-body-muted);
+  font-size: var(--portal-text-xs);
+}
 .lfm-pill-row {
   display: flex;
   flex-wrap: wrap;

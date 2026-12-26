@@ -4,52 +4,74 @@
       <h4>{{ $t('portal.lists.contributors') }}</h4>
     </div>
     <ul v-if="contributors.length" class="ale-contributors">
-      <li v-for="c in contributors" :key="c.user_id" class="ale-contrib">
+      <li
+        v-for="c in contributors"
+        :key="c.id"
+        class="ale-contrib"
+        :class="{ 'ale-contrib--out': c.muted }"
+      >
         <MkAvatar
-          :name="c.username || ''"
+          :name="nameOf(c)"
           :src="c.avatar_url || null"
           :size="26"
           :tier="c.tier || 'bronze'"
           class="ale-contrib-avatar"
         />
         <span class="ale-contrib-name">
-          {{ c.username || `#${c.user_id}` }}
+          {{ nameOf(c) }}
           <StaffBadge :badge="c.badge" />
         </span>
         <span v-if="c.is_owner_row" class="ale-contrib-owner">
           {{ $t('portal.lists.ownerBadge') }}
         </span>
-        <span
-          v-if="c.muted"
-          class="ale-contrib-muted"
-          :title="$t('portal.lists.errors.contributor_muted')"
-        >
-          🔇
-        </span>
-        <button
-          v-if="isOwner && !c.is_owner_row"
-          class="ale-contrib-remove"
-          type="button"
-          :title="$t('common.delete')"
-          @click="$emit('remove', c.user_id)"
-        >
-          ✕
-        </button>
+        <template v-else-if="isOwner">
+          <button
+            v-if="c.muted"
+            class="ale-contrib-btn"
+            type="button"
+            :title="$t('portal.lists.contributor.restore', { name: nameOf(c) })"
+            :aria-label="$t('portal.lists.contributor.restore', { name: nameOf(c) })"
+            @click="$emit('restore', c)"
+          >
+            <UserPlus :size="16" />
+          </button>
+          <button
+            v-else
+            class="ale-contrib-btn ale-contrib-btn--remove"
+            type="button"
+            :title="$t('portal.lists.contributor.remove', { name: nameOf(c) })"
+            :aria-label="$t('portal.lists.contributor.remove', { name: nameOf(c) })"
+            @click="$emit('remove', c)"
+          >
+            <UserX :size="16" />
+          </button>
+        </template>
       </li>
     </ul>
     <p v-else class="ale-empty">—</p>
+    <p v-if="more > 0" class="ale-contrib-more">
+      {{ $t('portal.lists.contributor.more', { n: more }, more) }}
+    </p>
   </div>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+import { UserPlus, UserX } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import StaffBadge from '@/components/common/StaffBadge.vue'
 
 defineProps({
   contributors: { type: Array, required: true },
+  // How many there are beyond those shown.
+  more: { type: Number, default: 0 },
   isOwner: { type: Boolean, default: false },
 })
-defineEmits(['remove'])
+defineEmits(['remove', 'restore'])
+
+const { t } = useI18n()
+// A private profile takes part without its name.
+const nameOf = contributor => contributor.username || t('portal.lists.someMember')
 </script>
 
 <style scoped>
@@ -83,6 +105,8 @@ defineEmits(['remove'])
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
 }
 .ale-contrib {
   display: flex;
@@ -102,8 +126,14 @@ defineEmits(['remove'])
   font-weight: var(--portal-font-medium);
   min-width: 0;
 }
-.ale-contrib-muted {
-  font-size: var(--portal-text-sm);
+.ale-contrib--out .ale-contrib-avatar,
+.ale-contrib--out .ale-contrib-name {
+  opacity: 0.45;
+}
+.ale-contrib-more {
+  margin: 6px 0 0;
+  font-size: var(--portal-text-xs);
+  color: var(--portal-text-secondary);
 }
 .ale-contrib-owner {
   font-size: var(--portal-text-4xs);
@@ -116,15 +146,29 @@ defineEmits(['remove'])
   letter-spacing: var(--portal-tracking-caps);
   flex-shrink: 0;
 }
-.ale-contrib-remove {
+.ale-contrib-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
   background: transparent;
   border: none;
-  color: rgb(255, 255, 255, 0.35);
+  border-radius: var(--portal-radius-md);
+  color: var(--portal-text-secondary);
   cursor: pointer;
-  font-size: var(--portal-text-base);
-  padding: 0 6px;
+  -webkit-tap-highlight-color: transparent;
 }
-.ale-contrib-remove:hover {
-  color: var(--portal-color-error-soft);
+@media (hover: hover) {
+  .ale-contrib-btn:hover {
+    color: var(--portal-text-primary);
+  }
+  .ale-contrib-btn--remove:hover {
+    color: var(--portal-color-error-soft);
+  }
+}
+.ale-contrib-btn:focus-visible {
+  outline: var(--portal-focus-ring);
 }
 </style>

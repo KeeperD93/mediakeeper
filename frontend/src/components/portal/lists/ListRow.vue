@@ -151,7 +151,7 @@ const backdropStyle = computed(() => {
   return { background: `radial-gradient(ellipse 50% 50% at 15% 50%, ${c}, transparent 70%)` }
 })
 
-const ownerLabel = computed(() => props.lst.contributors?.[0]?.username || `#${props.lst.owner_id}`)
+const ownerLabel = computed(() => props.lst.owner_username || `#${props.lst.owner_id}`)
 </script>
 
 <style scoped>
