@@ -30,13 +30,13 @@ _SAME_EPISODE = TICKS_PER_SECOND // 100
 # Begun since, and not closed: longer ago, nothing will close it, and it counts for what it is.
 _STILL_PLAYING = timedelta(days=1)
 # How long before ``now`` a play that was open then may bear its end, with the time the collector takes to see it.
-_MAY_BE_OPEN = max(SILENCE_LIMIT, RESUME_WINDOW) + timedelta(minutes=1)
+MAY_BE_OPEN = max(SILENCE_LIMIT, RESUME_WINDOW) + timedelta(minutes=1)
 
 
 def may_be_open(ended_at: datetime | None, now: datetime) -> bool:
     """Whether it may have been open ``now``. A play is closed on the last moment it really played, long before when it
     was paused, and one just closed can go on."""
-    return ended_at is None or ended_at > now - _MAY_BE_OPEN
+    return ended_at is None or ended_at > now - MAY_BE_OPEN
 
 
 def is_playing(started_at: datetime | None, ended_at: datetime | None, now: datetime) -> bool:

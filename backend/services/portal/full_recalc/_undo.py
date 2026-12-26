@@ -47,10 +47,10 @@ async def undo_full_recalc(
     db: AsyncSession, *, as_of: datetime, asked: Asked, told: Told = lambda step, done, total: None,
 ) -> dict:
     """``as_of``: the moment the one to undo was about, as the admin saw it."""
-    await _refuse_unless_there(db, as_of)
+    await refuse_unless_there(db, as_of)
     told(Step.WAITING, 0, 0)
     async with recalculation(db) as alone:
-        await _refuse_unless_there(alone, as_of)
+        await refuse_unless_there(alone, as_of)
         undone = await all_or_nothing(
             alone, lambda: undo_all(alone, as_of, asked, told), failed=UNDO_FAILED, uncertain=UNDO_UNCERTAIN,
             tell=lambda code: note_failure(alone, as_of, asked, code, action=ACTION_DEBUG_FULL_RECALC_UNDONE),
@@ -59,7 +59,7 @@ async def undo_full_recalc(
     return undone
 
 
-async def _refuse_unless_there(db: AsyncSession, as_of: datetime) -> None:
+async def refuse_unless_there(db: AsyncSession, as_of: datetime) -> None:
     await refuse_unless_closed(db)
     there = await load_undoable(db)
     if there is None or there.as_of != as_of:

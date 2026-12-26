@@ -6,6 +6,7 @@ from api.portal.achievements import router as achievements_router
 from api.portal.activity import router as activity_router
 from api.portal.admin import router as admin_router
 from api.portal.admin_debug import router as admin_debug_router
+from api.portal.admin_debug_full_recalc import router as admin_debug_full_recalc_router
 from api.portal.admin_debug_trophies import router as admin_debug_trophies_router
 from api.portal.admin_debug_watch_xp import router as admin_debug_watch_xp_router
 from api.portal.admin_debug_zone import router as admin_debug_zone_router
@@ -73,6 +74,8 @@ router.include_router(events_router)
 router.include_router(admin_router)
 for debug_router in (admin_debug_router, admin_debug_trophies_router, admin_debug_zone_router, admin_debug_watch_xp_router):
     router.include_router(debug_router, dependencies=[Depends(require_admin), Depends(no_recalculation)])
+# Not that one: it would wait for itself.
+router.include_router(admin_debug_full_recalc_router)
 router.include_router(discover_router)
 router.include_router(available_router)
 router.include_router(activity_router)

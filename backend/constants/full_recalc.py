@@ -11,6 +11,10 @@ XP_HISTORY_START_KEY: Final[str] = "portal.xp_history_start"
 # one. There as soon as the search is begun, which goes on to its end.
 NAMED_SERIES_ASKED_KEY: Final[str] = "portal.named_series_asked"
 
+# The simulation, the application or the undoing that goes on, as JSON, and nothing once it is over: one still there
+# when nothing runs was cut by a restart.
+RECALC_RUNNING_KEY: Final[str] = "portal.full_recalc_running"
+
 # In the journal of a member, the rows of watch XP that alone told of a play that is gone (``trophy_rules._doubts``).
 LAST_TRACES: Final[str] = "last_traces"
 
@@ -33,6 +37,12 @@ NOTHING_TO_UNDO: Final[str] = "nothing_to_undo"
 UNDO_FAILED: Final[str] = "undo_failed"
 UNDO_UNCERTAIN: Final[str] = "undo_uncertain"
 
+# One at a time, whichever it is, and whoever asks.
+ALREADY_RUNNING: Final[str] = "already_running"
+NO_SIMULATION: Final[str] = "no_simulation"
+# What nothing foresaw: the log has it.
+RECALCULATION_BROKE: Final[str] = "recalculation_broke"
+
 # How long what everybody had before the last one is kept, for an admin to take it back.
 UNDO_KEPT_FOR: Final[timedelta] = timedelta(days=30)
 
@@ -45,6 +55,24 @@ class Step(StrEnum):
     PLANNING = "planning"
     BACKING_UP = "backing_up"
     WRITING = "writing"
+    # Whoever finished a play meanwhile: their check was skipped.
+    CHECKING = "checking"
+
+
+class Work(StrEnum):
+    """What an admin asks for."""
+
+    SIMULATE = "simulate"
+    APPLY = "apply"
+    UNDO = "undo"
+
+
+class WorkState(StrEnum):
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    # By a restart: it goes no further.
+    INTERRUPTED = "interrupted"
 
 
 class TakenBecause(StrEnum):

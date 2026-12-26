@@ -13,7 +13,7 @@ from models.portal.full_recalc_undo import FullRecalcUndo
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.backup.create import BackupResult
-from services.portal.full_recalc import Asked, _apply
+from services.portal.full_recalc import Asked, _apply, plan_all
 from services.portal.full_recalc._write import PlanOutdated, write_player
 from services.portal.progress_notifications import announce_top3_entries
 from services.portal.xp import WatchedTitle, grant_completion_xp
@@ -21,6 +21,7 @@ from services.settings import get_setting
 from tests._full_recalc_apply_helpers import (
     ARCHIVE,
     FIRST,
+    TENTH,
     a_past_to_put_right,
     apply,
     ledger_of,
@@ -74,6 +75,19 @@ async def test_what_is_earned_during_the_backup_is_kept(db_session, players, bac
     rows = await ledger_of(db_session, alice)
     assert sum(action == "watch_movie" for action, _ in rows) == 10  # paid once each
     assert (await _profile(db_session, alice)).xp == plan.xp_after + 10
+
+
+async def test_what_a_check_gave_since_the_simulation_goes_to_its_day(db_session, players, backups):
+    """The plan of the screen gave it, the one that is written moves it: it comes to the same."""
+    alice, as_of = players["alice"], datetime.now(UTC)
+    simulated = await plan_all(db_session, as_of)
+    after = next(one for one in simulated.players if one.user_id == alice).xp_after
+    await hold(db_session, alice, "movie_buff_1", as_of, xp=60)
+
+    applied = await apply(db_session, as_of, plan=simulated.fingerprint)
+
+    assert applied["redated"] == 2 and (await ledger_of(db_session, alice))["achievement_unlocked", "ach:movie_buff_1"] == (20, TENTH)
+    assert (await _profile(db_session, alice)).xp == after
 
 
 async def test_a_member_deleted_meanwhile_is_passed_over(db_session, players, backups, monkeypatch):

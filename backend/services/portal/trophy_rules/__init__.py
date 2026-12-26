@@ -26,6 +26,7 @@ from ._load import load_player, load_titles
 from ._others import Others
 from ._play import (
     EPISODE,
+    MAY_BE_OPEN,
     MOVIE,
     Play,
     Title,
@@ -45,6 +46,7 @@ __all__ = [
     "COMPETITOR_POSITIONS",
     "EPISODE",
     "FINISHED",
+    "MAY_BE_OPEN",
     "MOVIE",
     "RULES",
     "SETTLING",
