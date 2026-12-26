@@ -453,3 +453,31 @@ async def test_naming_a_title_twice_takes_it_out_once(people, shared, db_session
     assert twice.json()["removed"] == 1
     removed = await db_session.scalars(select(UserListHistory).where(UserListHistory.action == "removed"))
     assert len(removed.all()) == 1
+
+
+async def test_the_titles_of_a_private_list_are_out_of_reach_through_another(people, shared, db_session):
+    secret = (await people.ask("carol", "POST", name="Secret", privacy=PRIVACY_PRIVATE)).json()["id"]
+    await people.add("carol", secret, 50)
+    hidden = await db_session.scalar(select(UserListItem.id).where(UserListItem.list_id == secret))
+    own = (await people.ask("alice", "POST", name="Own", privacy=PRIVACY_PRIVATE)).json()["id"]
+
+    removed = await people.ask("alice", "DELETE", f"/{shared}/items", item_ids=[hidden])
+    copied = await people.ask("alice", "POST", f"/{shared}/copy-items", dst_list_id=own, item_ids=[hidden])
+    straight = await people.ask("alice", "POST", f"/{secret}/copy-items", dst_list_id=own, item_ids=[hidden])
+
+    assert (removed.json()["removed"], copied.json()["added"], straight.status_code) == (0, 0, 403)
+    assert (set(await people.titles("carol", secret)), await people.titles("alice", own)) == ({50}, {})
+
+
+async def test_taking_off_or_leaving_touches_this_list_only(people, shared):
+    there = (await people.ask("carol", "POST", name="There", privacy=PRIVACY_COLLABORATIVE)).json()["id"]
+    home = (await people.ask("bob", "POST", name="Home", privacy=PRIVACY_PRIVATE)).json()["id"]
+    for made in (shared, there, home):
+        await people.add("bob", made, 1, 2)
+    [bob] = (await people.ask("alice", "GET", f"/{shared}")).json()["contributors"]
+
+    await people.ask("alice", "DELETE", f"/{shared}/contributors/{bob['id']}?with_titles=true")
+    assert [set(await people.titles("bob", made)) for made in (shared, there, home)] == [set(), {1, 2}, {1, 2}]
+
+    await people.ask("bob", "DELETE", f"/{there}/contributors/me")
+    assert [set(await people.titles("bob", made)) for made in (there, home)] == [set(), {1, 2}]
