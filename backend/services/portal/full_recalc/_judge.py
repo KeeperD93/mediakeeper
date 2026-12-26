@@ -119,9 +119,9 @@ def left_alone(trophy: Trophy, holder: Holder, past: Past) -> KeptBecause | None
         return KeptBecause.UNDATED
     if not past.before_the_rules(trophy, won_at):
         return KeptBecause.WON_WITH_THESE_RULES
-    if trophy.id not in holder.paid and not past.was_an_estimate(trophy, won_at):
-        return KeptBecause.NO_XP_ROW
-    return None
+    if trophy.rule in ENDURANCE:
+        return None if past.was_an_estimate(trophy, won_at) else KeptBecause.WON_SINCE_THE_MEASURE
+    return None if trophy.id in holder.paid else KeptBecause.NO_XP_ROW
 
 
 def given(trophy: Trophy, holder: Holder, at: datetime | None) -> Given:
@@ -215,11 +215,7 @@ def settle(question: InQuestion, holder: Holder, careful: Careful) -> Outcome:
 
 
 def _because(question: InQuestion, player: Player) -> TakenBecause:
-    """An exploit that comes to the question was won on time that was measured, and a film of Christmas on the
-    day itself: that one had only been begun."""
-    rule, reason = question.trophy.rule, TAKEN_BECAUSE[question.trophy.rule]
-    of_the_day = RULES[rule].on_day
+    """Of the trophies of a day, that of Christmas says which one it was: won on it, its film had only been begun."""
+    of_the_day = RULES[question.trophy.rule].on_day
     on_the_day = of_the_day is not None and of_the_day(player.on_clock(question.won_at))
-    if rule in ENDURANCE or reason is TakenBecause.NOT_ON_CHRISTMAS_DAY and on_the_day:
-        return TakenBecause.CONDITION_NOT_MET
-    return reason
+    return TakenBecause.CONDITION_NOT_MET if on_the_day else TAKEN_BECAUSE[question.trophy.rule]

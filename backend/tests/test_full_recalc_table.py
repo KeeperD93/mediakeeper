@@ -28,6 +28,7 @@ from services.portal.full_recalc._outcome import (
     WatchPlan,
 )
 from services.portal.full_recalc._policy import (
+    ENDURANCE,
     NEVER_TAKEN,
     STANDING,
     TAKEN_BECAUSE,
@@ -313,7 +314,7 @@ def test_pauses_were_not_always_kept(won_at, first_pause, reason):
 
 
 class TestEndurance:
-    """Counted before the time watched was measured: gone, then back to whoever has earned them since."""
+    """Counted before the time watched was measured: gone, then back to whoever has earned them since. Won after, kept."""
 
     MEASURED = datetime(2026, 4, 1, 1, tzinfo=UTC)
 
@@ -326,25 +327,16 @@ class TestEndurance:
             assert reason_of("secret_ghost", films(1), **fields) is TakenBecause.BEFORE_THE_MEASURE
         assert reason_of("secret_ghost", films(1), gifts={"secret_ghost"}) is KeptBecause.GIFT
 
-    @pytest.mark.parametrize(("fields", "erased", "reason"), [
-        ({}, None, TakenBecause.CONDITION_NOT_MET),
-        ({"won_at": MEASURED}, None, TakenBecause.CONDITION_NOT_MET),
-        ({"won_at": MEASURED - MINUTE}, None, TakenBecause.BEFORE_THE_MEASURE),
-        ({"paid": False}, None, KeptBecause.NO_XP_ROW),
-        ({"doubts": {Need.PLAYS: WON - DAY}}, None, KeptBecause.PLAYS_LOST),
-        ({"doubts": {Need.OTHERS: WON - DAY}}, None, KeptBecause.PLAYS_LOST),
-        # Of anybody: these rules look at what the others watched as well.
-        ({}, WON + DAY, KeptBecause.PLAYS_ERASED),
-        ({}, WON - DAY, TakenBecause.CONDITION_NOT_MET),
+    @pytest.mark.parametrize(("fields", "reason"), [
+        ({}, KeptBecause.WON_SINCE_THE_MEASURE), ({"won_at": MEASURED}, KeptBecause.WON_SINCE_THE_MEASURE),
+        ({"won_at": MEASURED - MINUTE}, TakenBecause.BEFORE_THE_MEASURE),
+        ({"paid": False}, KeptBecause.WON_SINCE_THE_MEASURE), ({"won_at": None}, KeptBecause.UNDATED),
+        ({"won_at": UPDATED}, KeptBecause.WON_WITH_THESE_RULES),
     ])
-    def test_one_won_since_the_measure_is_judged_as_any_other(self, fields, erased, reason):
-        """Its time was right: it takes a proof to take it back, and the screen says nothing of the measure."""
-        assert reason_of("secret_ghost", films(1), past=replace(PAST, first_measure=self.MEASURED, erased_at=erased), **fields) is reason
-
-    def test_the_plays_of_the_others_say_nothing_of_a_rule_on_ones_own(self):
-        past = replace(PAST, first_measure=self.MEASURED, erased_at=WON + DAY)
-        assert reason_of("secret_no_life", films(1), past=past) is TakenBecause.CONDITION_NOT_MET
-        assert reason_of("secret_no_life", films(1), past=past, erased_at=WON + DAY) is KeptBecause.PLAYS_ERASED
+    @pytest.mark.parametrize("trophy_id", sorted(ENDURANCE))
+    def test_one_won_since_the_measure_stays(self, trophy_id, fields, reason):
+        """Nothing was lost, nothing is in doubt, and nothing proves it: its time was right, that is enough."""
+        assert reason_of(trophy_id, films(1), past=replace(PAST, first_measure=self.MEASURED), **fields) is reason
 
     def test_one_won_since_the_measure_does_not_move(self):
         night, past = self._alone_at_night(), replace(PAST, first_measure=self.MEASURED)

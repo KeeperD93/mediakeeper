@@ -8,7 +8,7 @@ from services.portal.trophy_rules import COMPETITOR_POSITIONS
 from services.portal.trophy_rules._held import MASTERIES, VETERAN
 
 # Judged on measured plays alone. Won before the measure, on estimates, they go with neither doubt nor missing
-# XP row to hold them back, and come back to whoever has earned them since; won after it, as any other.
+# XP row to hold them back, and come back to whoever has earned them since; won after it, they always stay.
 ENDURANCE = frozenset({
     "secret_no_life", "secret_allnight", "secret_ultramarathon", "secret_bgNoise",
     "secret_sync", "secret_lonely", "secret_ghost", "secret_double",

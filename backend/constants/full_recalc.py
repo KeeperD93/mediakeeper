@@ -53,6 +53,8 @@ class KeptBecause(StrEnum):
     NO_XP_ROW = "no_xp_row"
     UNDATED = "undated"
     WON_WITH_THESE_RULES = "won_with_these_rules"
+    # Time watched, or shared, that was measured when it was won.
+    WON_SINCE_THE_MEASURE = "won_since_the_measure"
     ALREADY_RECALCULATED = "already_recalculated"
     # The doubt is theirs.
     MAY_HAVE_COUNTED = "may_have_counted"

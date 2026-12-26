@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from constants.full_recalc import KeptBecause, TakenBecause
 from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
@@ -65,8 +66,12 @@ async def _erased(db, user_id: int, at: datetime) -> None:
 
 
 async def _together(db, **bob) -> None:
-    """Alice and Bob watch the same film for an hour, the day before the trophy."""
-    for name, fields in (("alice", {}), ("bob", bob)):
+    """Alice and Bob watch the same film for an hour, the day before the trophy: it has just come, and she is the first
+    to finish it. No XP tells of it."""
+    db.add(EmbyTmdbIndex(
+        emby_item_id="film-1", tmdb_id=1, media_type="movie", title="Test Movie", production_year=2026, date_created=WON - 2 * DAY, enriched_at=WON,
+    ))
+    for name, fields in (("alice", {"completed_at": WON - DAY + HOUR}), ("bob", bob)):
         db.add(PlaybackSession(**{
             "session_key": f"{name}-1", "user_id": f"emby-{name}", "user_name": name, "item_id": "film-1", "item_name": "Test Movie", "item_type": "Movie",
             "started_at": WON - DAY, "last_seen_at": WON - DAY + HOUR, "ended_at": WON - DAY + HOUR, "watched_seconds": 3600, "measured": True,
@@ -76,17 +81,32 @@ async def _together(db, **bob) -> None:
 
 
 @pytest.mark.parametrize("whose", ["emby-alice", "emby-bob"])
-async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_session, players, whose):
-    """Neither finished the film: no XP tells that anything was lost."""
+async def test_who_came_first_stays_first_when_either_loses_their_plays(db_session, players, whose):
+    """Somebody else has to watch: Bob did."""
     await _together(db_session)
-    await hold(db_session, players["alice"], "secret_sync", WON)
-    assert _of(await plan_of(db_session, players["alice"]), "secret_sync") is None
+    await hold(db_session, players["alice"], "secret_pilot", WON)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot") is None
     for name in ("alice", "bob"):  # the last one tells, whoever it is of
         await _erased(db_session, players[name], WON - DAY)
 
     await delete_user_stats(db_session, whose)
 
-    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.PLAYS_ERASED
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot").reason is KeptBecause.PLAYS_ERASED
+
+
+@pytest.mark.parametrize("since", ["erased", "erased for Bob", "left out", "Bob paused once she had left"])
+async def test_an_exploit_won_since_the_measure_stays_whatever_came_after(db_session, players, since):
+    await _together(db_session)
+    await hold(db_session, players["alice"], "secret_sync", WON)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync") is None
+    if since.startswith("erased"):
+        await delete_user_stats(db_session, "emby-bob" if "Bob" in since else "emby-alice")
+    elif since == "left out":
+        await _leave_out(db_session, "Test Movie")
+    else:
+        await db_session.execute(update(PlaybackSession).where(PlaybackSession.user_name == "bob").values(ended_at=WON - DAY + 3 * HOUR))
+        await db_session.commit()
+    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.WON_SINCE_THE_MEASURE
 
 
 async def test_an_exploit_won_before_anything_was_measured_goes_all_the_same(db_session, players):
@@ -104,28 +124,25 @@ async def _leave_out(db, *names: str) -> None:
     await set_setting(db, "stats.exclusions", json.dumps([{"mode": "exact", "value": name} for name in names]))
 
 
-async def test_a_title_left_out_since_takes_no_company_away(db_session, players):
-    """Out of the statistics of Alice, and of those of Bob she watched it with."""
+async def test_a_title_left_out_since_takes_no_first_place_away(db_session, players):
+    """Out of the statistics of Alice, and of those of Bob who watched it with her."""
     await _together(db_session)
-    await hold(db_session, players["alice"], "secret_sync", WON)
+    await hold(db_session, players["alice"], "secret_pilot", WON)
     await _leave_out(db_session, "Test Movie")
-    assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is KeptBecause.MAY_HAVE_COUNTED
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot").reason is KeptBecause.MAY_HAVE_COUNTED
 
 
-async def test_a_title_left_out_all_along_makes_no_company(db_session, players):
-    """Bob was before an intro, that counted for nobody: Alice was alone with a film left out since."""
-    night = (WON - DAY).replace(hour=2)
-    await _together(db_session, item_name="Test Intro", item_id="intro", started_at=night, ended_at=night + HOUR)
-    await db_session.execute(update(PlaybackSession).where(PlaybackSession.user_name == "alice").values(
-        started_at=night, ended_at=night + HOUR, completed_at=night + HOUR,
-    ))
+async def test_a_title_left_out_all_along_comes_before_nobody(db_session, players):
+    """Bob had been before an intro whose id went to the film: that counted for nobody. The film was left out since."""
+    before = WON - 90 * DAY
+    await _together(db_session, item_name="Test Intro", started_at=before, ended_at=before + HOUR, completed_at=before + HOUR)
     await watch(db_session, await user_of(db_session, "bob"), -50, item="other")
     await db_session.execute(update(PlaybackSession).where(PlaybackSession.item_id == "other").values(item_name="Other Movie"))
     await _leave_out(db_session, "Test Intro")
-    await hold(db_session, players["alice"], "secret_ghost", WON)
-    assert _of(await plan_of(db_session, players["alice"]), "secret_ghost") is None
+    await hold(db_session, players["alice"], "secret_pilot", WON)
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot") is None
     await _leave_out(db_session, "Test Intro", "Test Movie")
-    assert _of(await plan_of(db_session, players["alice"]), "secret_ghost").reason is KeptBecause.MAY_HAVE_COUNTED
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot").reason is KeptBecause.MAY_HAVE_COUNTED
 
 
 @pytest.mark.parametrize("why", ["a play lost", "a gift", "without a date"])
