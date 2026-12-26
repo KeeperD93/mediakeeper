@@ -14,7 +14,14 @@
       </span>
       <span class="ppl-when">{{ facts }}</span>
     </p>
-    <component :is="compact ? 'h2' : 'h3'" :id="questionId" class="ppl-question" dir="auto">
+    <component
+      :is="compact ? 'h2' : 'h3'"
+      :id="questionId"
+      ref="questionRef"
+      class="ppl-question"
+      tabindex="-1"
+      dir="auto"
+    >
       {{ poll.question }}
     </component>
     <p v-if="poll.description" class="ppl-description" dir="auto">{{ poll.description }}</p>
@@ -49,7 +56,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PollVote from '@/components/portal/polls/PollVote.vue'
 import PollVotes from '@/components/portal/polls/PollVotes.vue'
@@ -72,10 +79,11 @@ const VOTES = 'votes'
 
 const { t } = useI18n()
 const { showToast } = useToast()
-const { polls, ownAnswer, choiceOf, edit, send } = usePolls()
+const { polls, pointed, ownAnswer, choiceOf, edit, send } = usePolls()
 
 const questionId = useId()
 const viewRef = ref(null)
+const questionRef = ref(null)
 const busy = ref(false)
 /** { text, failed } of the last answer sent. */
 const message = ref(null)
@@ -126,6 +134,20 @@ const note = computed(() => {
   if (isElsewhere.value) return t('portal.polls.elsewhere')
   return isRemoved.value && props.poll.open ? t('portal.polls.removed') : ''
 })
+
+// A notification led here: the window opens on this poll, not on its top. After the
+// window itself, which takes the focus as it opens.
+watch(
+  pointed,
+  async pollId => {
+    if (pollId !== props.poll.id) return
+    pointed.value = null
+    await nextTick()
+    questionRef.value?.focus({ preventScroll: true })
+    questionRef.value?.closest('.ppl').scrollIntoView?.({ block: 'start' })
+  },
+  { immediate: true, flush: 'post' },
+)
 
 /** The buttons of the view that leaves go with it: the one that comes takes the focus. */
 async function focusView() {

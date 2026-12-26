@@ -2728,6 +2728,7 @@
           "xpHistoryEmpty": "No XP gain recorded yet."
         },
         "xpAction": {
+          "poll_answered": "Poll answered",
           "watch_movie": "Movie watched",
           "watch_episode": "Episode watched",
           "complete_series": "Series completed",
@@ -5364,7 +5365,7 @@
       },
       "polls": {
         "title": "Polls",
-        "hint": "Members answer in “What's new today?”. {n} polls can be open at a time.",
+        "hint": "Members answer in “Today's digest”. {n} polls can be open at a time.",
         "create": "Create a poll",
         "full": "{n} polls are open: close one to create another.",
         "created": "Poll launched: members are told within the next few minutes.",

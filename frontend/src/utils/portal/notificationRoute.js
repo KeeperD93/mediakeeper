@@ -12,6 +12,10 @@ const listsPage = () => ({ name: PORTAL_TAB.LISTS })
 const ownProfile = () => ({ name: PORTAL_TAB.ME })
 const leaderboard = () => ({ name: PORTAL_TAB.LEADERBOARD })
 const digest = () => ({ name: PORTAL_TAB.HOME, query: { open: PORTAL_OVERLAY.DIGEST } })
+const poll = p => ({
+  name: PORTAL_TAB.HOME,
+  query: { open: PORTAL_OVERLAY.DIGEST, [PORTAL_OVERLAY.DIGEST]: p.poll_id },
+})
 const chatPanel = () => ({ name: PORTAL_TAB.HOME, query: { open: PORTAL_OVERLAY.CHAT } })
 const settingsTab = tab => () => ({ name: PORTAL_TAB.SETTINGS, hash: `#${tab}` })
 const accountTab = settingsTab('account')
@@ -50,11 +54,12 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.DISPLAY_NAME_RESET]: settingsTab('identity'),
   // Read once the portal is back.
   [NOTIF_TYPE.MAINTENANCE_STARTED]: () => ({ name: PORTAL_TAB.HOME }),
-  // Neither the news nor the polls have a page: today's digest holds them.
+  // Neither the news nor the polls have a page: today's digest holds them, and turns to
+  // the poll it is about.
   [NOTIF_TYPE.NEWS_PUBLISHED]: digest,
-  [NOTIF_TYPE.POLL_OPENED]: digest,
-  [NOTIF_TYPE.POLL_REMINDER]: digest,
-  [NOTIF_TYPE.POLL_RESULT]: digest,
+  [NOTIF_TYPE.POLL_OPENED]: poll,
+  [NOTIF_TYPE.POLL_REMINDER]: poll,
+  [NOTIF_TYPE.POLL_RESULT]: poll,
   [NOTIF_TYPE.PORTAL_VERSION]: () => ({ name: PORTAL_TAB.CHANGELOG }),
   [NOTIF_TYPE.CHAT_MENTION]: chatPanel,
   // Named by its title, it was a bug or a suggestion, which has no page to follow.

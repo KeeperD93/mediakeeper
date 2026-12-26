@@ -54,6 +54,7 @@ _TICKET_PAGE: Final[str] = "/portal/tickets/{ticket_id}"
 _EVENT_WINDOW: Final[str] = "/portal?open=event&event={event_id}"
 _ACCOUNT_TAB: Final[str] = "/portal/settings#account"
 _DIGEST: Final[str] = "/portal?open=digest"
+_POLL: Final[str] = "/portal?open=digest&digest={poll_id}"
 # Read in full in the bell, and nowhere else.
 BELL_PAGE: Final[str] = "/portal?open=notifications"
 
@@ -95,9 +96,9 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_ACCESS_ENDING: _ACCOUNT_TAB,
     NOTIF_MAINTENANCE_STARTED: "/portal",
     NOTIF_NEWS_PUBLISHED: _DIGEST,
-    NOTIF_POLL_OPENED: _DIGEST,
-    NOTIF_POLL_REMINDER: _DIGEST,
-    NOTIF_POLL_RESULT: _DIGEST,
+    NOTIF_POLL_OPENED: _POLL,
+    NOTIF_POLL_REMINDER: _POLL,
+    NOTIF_POLL_RESULT: _POLL,
     NOTIF_PORTAL_VERSION: "/portal/changelog",
     NOTIF_ADMIN_MESSAGE: BELL_PAGE,
     NOTIF_CHAT_MENTION: "/portal?open=chat",

@@ -2728,6 +2728,7 @@
           "xpHistoryEmpty": "Aucun gain d'XP enregistré pour le moment."
         },
         "xpAction": {
+          "poll_answered": "Réponse à un sondage",
           "watch_movie": "Film regardé",
           "watch_episode": "Épisode regardé",
           "complete_series": "Série terminée",

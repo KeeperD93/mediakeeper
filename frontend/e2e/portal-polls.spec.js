@@ -1,4 +1,4 @@
-// A poll in « What's new today? »: what is said before anybody votes, the votes without
+// A poll in the daily digest: what is said before anybody votes, the votes without
 // leaving the poll, and an answer that survives a server gone silent. Every call mocked.
 
 import { test, expect } from '@playwright/test'
@@ -132,6 +132,19 @@ test('a silent server loses nothing of what was written, even once the window is
   await card.getByRole('button', { name: 'Envoyer' }).click()
   await expect(card.getByRole('status')).toContainText('Votre réponse est enregistrée.')
   expect(answers).toHaveLength(1)
+})
+
+test('a notification opens the window on its poll, however far down it stands', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  const { card } = await openDigestWithPoll(page, asked(), {
+    path: '/portal/lists?open=digest&digest=7',
+  })
+  const question = card.getByRole('heading', { name: 'Which movie?' })
+  await expect(question).toBeFocused()
+  await inView(question)
+  await expect(page).toHaveURL(/\/portal\/lists$/)
 })
 
 test('long questions and answers stay inside a phone', async ({ page }) => {

@@ -17,6 +17,7 @@ HELP_PROFILE: list[dict] = [
   <li><strong>+20 XP par heure</strong> de film ou d'épisode vu en entier : la fin atteinte et au moins les trois quarts de sa durée vraiment regardés. Un film de 2 h rapporte 40 XP, un épisode de 45 min 15 XP.</li>
   <li><strong>+10 XP</strong> à ta première visite du portail, une fois par jour.</li>
   <li><strong>+5 XP</strong> par nouvelle demande, jusqu'à 25 XP par jour.</li>
+  <li><strong>+100 XP</strong> par sondage ouvert à tout le monde, une seule fois : aussitôt si chacun peut voir qui a répondu quoi, sinon à la fin du sondage.</li>
   <li><strong>Les trophées</strong> : chacun rapporte son XP une seule fois, quand tu le débloques. Le montant s'affiche dans <strong>« Voir tous les trophées »</strong>, sur <strong>« Mon profil »</strong>.</li>
 </ul>
 <p><strong>Ne rapportent rien :</strong> revoir le même titre dans les 24 heures, un titre laissé en pause ou passé en avance rapide, un titre lu en même temps qu'un autre sur ton compte. Un lecteur qui n'indique pas où il en est (certains lecteurs de fichiers) ne rapporte pas d'XP de visionnage. Les autres actions (créer un événement ou une liste publique, écrire dans le chat…) ne donnent pas d'XP, mais font avancer certains trophées.</p>
@@ -64,7 +65,7 @@ HELP_PROFILE: list[dict] = [
             "body_html": """
 <p>Le <strong>classement</strong> compare l'activité des membres. Sur <strong>« Mon profil »</strong>, le bloc <strong>« Classement ce mois »</strong> montre ta place, et la carte <strong>« Classement »</strong> les premiers du moment. Touche le titre de la carte pour voir le classement complet.</p>
 <p><strong>Quatre périodes :</strong> <em>Aujourd'hui</em>, <em>Semaine</em>, <em>Mois</em> et <em>Tout temps</em>. La semaine commence le lundi et le mois le 1er : à chaque nouvelle période, tout le monde repart de zéro.</p>
-<p><strong>Ce qui compte :</strong> seulement l'XP gagnée par ton activité sur la période, c'est-à-dire les films et épisodes regardés, les visites et les demandes. L'XP des trophées fait monter ton niveau, pas ton classement.</p>
+<p><strong>Ce qui compte :</strong> seulement l'XP gagnée par ton activité sur la période, c'est-à-dire les films et épisodes regardés, les visites et les demandes. L'XP des trophées et des sondages fait monter ton niveau, pas ton classement.</p>
 <ul>
   <li>Ta <strong>place</strong> (#1, #2…) et ton <strong>« Top x% »</strong> te situent parmi les membres classés ce mois-ci.</li>
   <li>Dans ce bloc, l'écart (par exemple « +2 places ») compare ta place à celle de la fin du mois dernier. Dans la carte et le classement complet, la petite flèche compare avec la veille, la semaine dernière ou le mois dernier, selon la période choisie.</li>

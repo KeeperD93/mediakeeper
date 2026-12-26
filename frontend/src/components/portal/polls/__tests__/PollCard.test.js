@@ -60,8 +60,13 @@ beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  // The end of a poll says its year in another one.
+  vi.setSystemTime(new Date('2026-07-12T12:00:00Z'))
 })
-afterEach(() => wrapper.unmount())
+afterEach(() => {
+  wrapper.unmount()
+  vi.useRealTimers()
+})
 
 describe('before anybody answers', () => {
   it.each([
@@ -246,6 +251,21 @@ it('leaves the focus on « Other » when the keyboard walks along the answers', 
   await flushPromises()
   expect(wrapper.find('textarea').exists()).toBe(true)
   expect(document.activeElement).toBe(inputs()[2].element)
+})
+
+it('takes the focus when a notification is about it, whichever comes first', async () => {
+  const { pointAt } = usePolls()
+  pointAt('7')
+  await shown(open())
+  expect(document.activeElement.textContent.trim()).toBe('Which movie?')
+
+  document.activeElement.blur()
+  pointAt(8)
+  await flushPromises()
+  expect(document.activeElement).toBe(document.body)
+  pointAt(7)
+  await flushPromises()
+  expect(document.activeElement.textContent.trim()).toBe('Which movie?')
 })
 
 describe('an answer in place', () => {

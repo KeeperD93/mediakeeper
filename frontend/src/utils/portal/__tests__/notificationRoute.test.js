@@ -8,6 +8,7 @@ const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
 const chat = { name: 'portal-home', query: { open: 'chat' } }
 const account = { name: 'portal-settings', hash: '#account' }
 const digest = { name: 'portal-home', query: { open: 'digest' } }
+const poll = { name: 'portal-home', query: { open: 'digest', digest: 7 } }
 const page = (type, id) => ({ name: 'portal-media-detail', params: { type, id } })
 
 describe('routeForNotification', () => {
@@ -27,9 +28,9 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.DISPLAY_NAME_RESET, {}, { name: 'portal-settings', hash: '#identity' }],
     [NOTIF_TYPE.MAINTENANCE_STARTED, {}, { name: 'portal-home' }],
     [NOTIF_TYPE.NEWS_PUBLISHED, { news_id: 4, title: 'Test news' }, digest],
-    [NOTIF_TYPE.POLL_OPENED, { poll_id: 7, title: 'Which movie?' }, digest],
-    [NOTIF_TYPE.POLL_REMINDER, { poll_id: 7, title: 'Which movie?' }, digest],
-    [NOTIF_TYPE.POLL_RESULT, { poll_id: 7, title: 'Which movie?' }, digest],
+    [NOTIF_TYPE.POLL_OPENED, { poll_id: 7, title: 'Which movie?' }, poll],
+    [NOTIF_TYPE.POLL_REMINDER, { poll_id: 7, title: 'Which movie?' }, poll],
+    [NOTIF_TYPE.POLL_RESULT, { poll_id: 7, title: 'Which movie?' }, poll],
     [NOTIF_TYPE.PORTAL_VERSION, { version: '1.2.3' }, { name: 'portal-changelog' }],
     [NOTIF_TYPE.CHAT_MENTION, { from: 'Alice' }, chat],
     [NOTIF_TYPE.REPORT_HANDLED, {}, chat],

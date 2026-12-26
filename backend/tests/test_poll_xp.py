@@ -10,6 +10,7 @@ from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.admin_users_feed import list_user_xp_ledger
 from services.portal.polls import _answer, _settle, settle_polls
 from services.portal.xp import ACTIVITY_XP_ACTIONS
 from services.scheduler import TASK_DEFINITIONS
@@ -211,3 +212,17 @@ async def test_the_history_keeps_the_day_and_nothing_of_the_poll(client, db_sess
     assert {assume_utc(row.created_at) for row in rows} == {day}
     assert len({row.reference for row in rows}) == 4
     assert all(len(row.reference) == 32 and int(row.reference, 16) for row in rows)
+
+
+async def test_the_administrators_read_the_day_alone_on_the_clock_of_the_instance(db_session):
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Pacific/Kiritimati")
+    alice, _ = await make_portal_user(db_session, username="alice")
+    midnight_there = datetime(2026, 7, 13, 10, tzinfo=UTC)
+    db_session.add_all([
+        XpLedger(user_id=alice.id, action=action, reference=action, xp=100, created_at=midnight_there)
+        for action in ("poll_answered", "watch_movie")
+    ])
+    await db_session.commit()
+    dates = {item["action"]: item["created_at"] for item in (await list_user_xp_ledger(db_session, alice.id))["items"]}
+    assert dates["poll_answered"] == "2026-07-14"
+    assert dates["watch_movie"].startswith("2026-07-13T10:00:00")

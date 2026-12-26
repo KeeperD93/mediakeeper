@@ -54,11 +54,15 @@ export const NAMELESS = Object.freeze({
 })
 
 /**
- * Opens « What's new today? » in French with this poll in it. Returns what the page sent:
+ * Opens the daily digest in French with this poll in it. Returns what the page sent:
  * `calls`, each address asked since, and `answers`, each one posted. `failing.status`: what
  * every call about the polls gets back while it is set.
  */
-export async function openDigestWithPoll(page, poll, { compact = false } = {}) {
+export async function openDigestWithPoll(
+  page,
+  poll,
+  { compact = false, path = '/portal/lists' } = {},
+) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
   const calls = []
@@ -120,7 +124,7 @@ export async function openDigestWithPoll(page, poll, { compact = false } = {}) {
       },
     ],
   })
-  await page.goto('/portal/lists')
+  await page.goto(path)
   await expect(page.getByRole('dialog', { name: "Quoi de neuf aujourd'hui ?" })).toBeVisible()
   const card = page.getByRole('article', { name: poll.question })
   await expect(card).toBeVisible()

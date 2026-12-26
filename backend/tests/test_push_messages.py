@@ -124,6 +124,11 @@ def _sent(way: str, language: str) -> dict[str, str]:
     return message
 
 
+@pytest.mark.parametrize("kind", ["poll_opened", "poll_reminder", "poll_result"])
+def test_what_is_said_of_a_poll_opens_the_window_on_it(kind):
+    assert _sent(kind, "en")["url"] == "/portal?open=digest&digest=7"
+
+
 def test_every_wording_is_covered_here_and_belongs_to_a_situation():
     assert kinds() - {TEST} == set(PAYLOADS)
     # No choice about an event being edited: no screen does it yet.

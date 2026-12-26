@@ -16,6 +16,8 @@ const polls = ref([])
 const drafts = reactive({})
 /** What this browser answered to the anonymous polls: the list cannot say it. */
 const ownAnswers = reactive({})
+/** The poll a notification is about: its card takes the focus as it shows. */
+const pointed = ref(null)
 let account = null
 let latest = 0
 
@@ -145,5 +147,10 @@ export function usePolls() {
     }
   }
 
-  return { polls, adopt, refresh, ownAnswer, choiceOf, edit, send }
+  /** Turn the window that opens to this poll, or to none. */
+  function pointAt(pollId) {
+    pointed.value = Number(pollId) || null
+  }
+
+  return { polls, pointed, pointAt, adopt, refresh, ownAnswer, choiceOf, edit, send }
 }
