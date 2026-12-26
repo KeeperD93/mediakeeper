@@ -1,4 +1,4 @@
-// Floating "+" of the portal: on a phone above the page, under any open window,
+// Quick menu of the portal, under the MediaKeeper logo: on a phone above the page, under any open window,
 // and its chat panel above it; with a keyboard, its open menu reachable with Tab.
 
 import { test, expect } from '@playwright/test'
@@ -49,7 +49,7 @@ const layerAt = (page, selector) =>
     return hit ? hit.tagName : 'nothing'
   }, selector)
 
-test.describe('The floating "+" on a phone', () => {
+test.describe('The quick menu on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone layout')
   test.use({ viewport: { width: 393, height: 851 } })
 
@@ -75,7 +75,7 @@ test.describe('The floating "+" on a phone', () => {
     expect(tracker.unexpected).toEqual([])
   })
 
-  // The two that open from the top bar, long enough to come down to the "+".
+  // The two that open from the top bar, long enough to come down to the button.
   for (const [name, popup, open] of [
     ['bell', '.pt-bell-popup', page => page.locator('.pt-bell').click()],
     [
@@ -140,7 +140,7 @@ test.describe('The floating "+" on a phone', () => {
   test('opens its chat panel above itself', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true })
     await page.locator('.pt-fab-main').click()
-    await page.locator('.pt-fab-btn[title="Chat"]').click()
+    await page.getByRole('button', { name: 'Chat', exact: true }).click()
     await expect(page.locator('.pt-chat')).toBeVisible()
 
     expect(await layerAt(page, '.pt-fab-main')).toBe('chat')
@@ -148,8 +148,8 @@ test.describe('The floating "+" on a phone', () => {
   })
 })
 
-test.describe('The floating "+" with a keyboard', () => {
-  test('Tab walks the open menu from the "+", nearest button first', async ({ page }) => {
+test.describe('The quick menu with a keyboard', () => {
+  test('Tab walks the open menu from its button, top to bottom', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true }, 3)
     const main = page.locator('.pt-fab-main')
     await expect(main).toHaveAccessibleName('Quick actions, 3 unread messages')
@@ -157,9 +157,9 @@ test.describe('The floating "+" with a keyboard', () => {
     await main.focus()
     await page.keyboard.press('Enter')
     await expect(main).toHaveAttribute('aria-expanded', 'true')
-    // Each stop sits higher on screen: the menu still stacks upward from the "+".
-    let previousTop = (await main.boundingBox()).y
-    for (const name of ['Chat, 3 unread messages', 'Surprise me!', 'Create event']) {
+    const button = (await main.boundingBox()).y
+    let previousTop = 0
+    for (const name of ['Chat, 3 unread messages', 'Surprise me!', 'Movie night']) {
       await page.keyboard.press('Tab')
       const focused = page.locator(':focus')
       await expect(focused).toHaveAccessibleName(name)
@@ -167,7 +167,8 @@ test.describe('The floating "+" with a keyboard', () => {
       await expect(focused).toHaveCSS('outline-style', 'solid')
       await expect(focused).toHaveCSS('outline-offset', '2px')
       const top = (await focused.boundingBox()).y
-      expect(top, `${name} above the previous stop`).toBeLessThan(previousTop)
+      expect(top, `${name} below the previous stop`).toBeGreaterThan(previousTop)
+      expect(top, `${name} above the button`).toBeLessThan(button)
       previousTop = top
     }
 

@@ -35,7 +35,7 @@
 .pt-bell-shade {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--portal-z-fab) + 1); /* a tap on the "+" closes the window first */
+  z-index: calc(var(--portal-z-fab) + 1); /* a tap on the FAB closes the window first */
 }
 
 .pt-bell-popup {

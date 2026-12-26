@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import i18n from '@/i18n'
+import HomeFab from '@/components/portal/HomeFab.vue'
 import PortalDailyDigestOverlay from '@/components/portal/PortalDailyDigestOverlay.vue'
 import PortalLayout from '@/components/portal/PortalLayout.vue'
 import PortalOnboardingWizard from '@/components/portal/wizard/PortalOnboardingWizard.vue'
@@ -78,6 +79,7 @@ async function visit(profile) {
 
 const wizard = wrapper => wrapper.findComponent(PortalOnboardingWizard)
 const digest = wrapper => wrapper.findComponent(PortalDailyDigestOverlay)
+const fab = wrapper => wrapper.findComponent(HomeFab)
 
 beforeEach(() => {
   resetBench()
@@ -107,6 +109,14 @@ describe('PortalOnboardingWizard in the portal page, its end', () => {
     expect(usePortalAuth().profile.value.onboarding_pending).toBe(false)
     expect(wizard(wrapper).exists()).toBe(false)
     expect(digest(wrapper).props()).toMatchObject({ open: true, chained: true, auto: false })
+
+    // The tour hid the quick menu: it is pointed at once the digest is closed, and once only.
+    expect(fab(wrapper).props('hint')).toBe(false)
+    await digest(wrapper).vm.$emit('close')
+    expect(fab(wrapper).props('hint')).toBe(true)
+    await fab(wrapper).vm.$emit('hint-seen')
+    await digest(wrapper).vm.$emit('close')
+    expect(fab(wrapper).props('hint')).toBe(false)
   })
 
   it('hands a name reset over to « What’s new today? », chained', async () => {
@@ -121,5 +131,7 @@ describe('PortalOnboardingWizard in the portal page, its end', () => {
     expect(usePortalAuth().profile.value.display_name).toBe('Bruno')
     expect(wizard(wrapper).exists()).toBe(false)
     expect(digest(wrapper).props()).toMatchObject({ open: true, chained: true, auto: false })
+    await digest(wrapper).vm.$emit('close')
+    expect(fab(wrapper).props('hint')).toBe(false) // they know the portal already
   })
 })

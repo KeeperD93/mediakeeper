@@ -58,7 +58,11 @@
   --portal-shadow-panel: 0 32px 80px rgb(0, 0, 0, 0.55);
   --portal-shadow-deep: 0 30px 80px rgb(0, 0, 0, 0.7);
   --portal-shadow-arrow: 0 6px 24px rgb(0, 0, 0, 0.55), inset 0 1px 0 rgb(255, 255, 255, 0.18);
-  --portal-shadow-fab: 0 8px 28px rgb(var(--portal-accent-rgb), 0.45), 0 4px 12px rgb(0, 0, 0, 0.3);
+  /* The owl button (HomeFab), then lit: under the pointer, or open. */
+  --portal-shadow-fab: inset 0 1px 0 rgb(255, 255, 255, 0.22), 0 12px 30px rgb(0, 0, 0, 0.5);
+  --portal-shadow-fab-lit:
+    inset 0 1px 0 rgb(255, 255, 255, 0.3), 0 12px 30px rgb(0, 0, 0, 0.5),
+    0 0 40px color-mix(in srgb, var(--portal-brand-keeper) 60%, transparent);
   --portal-shadow-accent: 0 6px 18px rgb(var(--portal-accent-rgb), 0.35);
   --portal-shadow-accent-strong: 0 10px 24px rgb(var(--portal-accent-rgb), 0.45);
   /* Active pill halo — mirrors admin --mk-pill-shadow at --mk-glow: 1. */
@@ -90,6 +94,13 @@
   );
   /* Night indigo shown where a news item has no image. */
   --portal-gradient-news-fallback: linear-gradient(160deg, #3730a3 0%, #1e1b4b 55%, #0f172a 100%);
+
+  /* The owl button (HomeFab) and its double in the welcome tour: night violet of the brand. */
+  --portal-fab-bg: radial-gradient(120% 120% at 30% 0, #4a3f86, #221d3d 70%);
+  --portal-fab-border: color-mix(in srgb, var(--portal-brand-keeper) 45%, transparent);
+  --portal-fab-border-lit: color-mix(in srgb, var(--portal-brand-keeper) 85%, transparent);
+  --portal-fab-glow: color-mix(in srgb, var(--portal-brand-keeper) 55%, transparent);
+  --portal-fab-tint: color-mix(in srgb, var(--portal-brand-keeper) 28%, transparent);
 
   /* Overlays */
   --portal-veil-page: rgb(var(--portal-bg-primary-rgb), 0.6); /* page root backdrop tint */
@@ -188,13 +199,13 @@
 :root {
   /* stylelint-disable-next-line length-zero-no-unit -- added up in calc(), which refuses a bare 0 */
   --portal-bottom-nav-space: 0px;
-  /* Same for the "+" button at the right of every page (HomeFab), a little air included. */
-  --portal-fab-space: 88px;
+  /* Same for the owl at the bottom right of every page (HomeFab), a little air included. */
+  --portal-fab-space: 76px;
 }
 @media (max-width: 767px) {
   :root {
     --portal-bottom-nav-space: calc(72px + env(safe-area-inset-bottom, 0px));
-    --portal-fab-space: 78px;
+    --portal-fab-space: 70px;
   }
 }
 

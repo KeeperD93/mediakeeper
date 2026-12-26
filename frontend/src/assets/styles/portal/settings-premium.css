@@ -866,7 +866,7 @@
     0 -8px 30px rgb(0, 0, 0, 0.45),
     inset 0 1px 0 rgb(255, 255, 255, 0.07);
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
-  /* The "+" button floats over the end of the bar: "Save" stops before it. */
+  /* The FAB floats over the end of the bar: "Save" stops before it. */
   padding-right: max(1.1rem, calc(var(--portal-fab-space) - var(--pt-set-side)));
   transition:
     box-shadow var(--portal-dur-base) var(--portal-ease-default),

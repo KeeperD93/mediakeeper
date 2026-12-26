@@ -3283,6 +3283,14 @@
       "quickActions": "Quick actions",
       "quickActionsUnread": "Quick actions, 1 unread message | Quick actions, {n} unread messages"
     },
+    "quickMenu": {
+      "chat": "Talk with the other members",
+      "surprise": "A title drawn at random for you",
+      "nightTitle": "Movie night",
+      "night": "Plan a movie together",
+      "hint": "The chat, Surprise and movie nights are here.",
+      "hintNoChat": "Surprise and movie nights are here."
+    },
     "avatar": {
       "menu": "Account menu",
       "account": "My account",
@@ -3635,12 +3643,12 @@
           },
           "profile": {
             "title": "My profile",
-            "text": "Your level, your trophies, your pending requests and ideas to watch based on your tastes.",
+            "text": "Your level, your trophies, your pending requests, ideas based on your tastes and your year in review.",
             "where": "My profile"
           },
           "lists": {
             "title": "Lists",
-            "text": "Create private, public or shared lists, and browse other members' lists.",
+            "text": "Create private, public or shared lists, and add titles to those open to everyone.",
             "where": "Lists"
           },
           "issues": {
@@ -3654,14 +3662,19 @@
             "where": "Calendar"
           },
           "fab": {
-            "title": "The \"+\" button",
-            "text": "It opens the chat, the Surprise (a title drawn for you) and event creation.",
+            "title": "The MediaKeeper logo",
+            "text": "It opens the chat, Surprise (a title drawn for you) and movie nights.",
             "where": "Bottom right"
           },
           "notifications": {
             "title": "Notifications",
-            "text": "Request available, answer to an issue, invitation: the bell lets you know.",
+            "text": "Request available, new episode of a series you follow, answer to an issue, invitation: the bell lets you know.",
             "where": "Bell, at the top"
+          },
+          "follow": {
+            "title": "Follow a series",
+            "text": "Follow a series or wait for a movie to come out: you're told on the day.",
+            "where": "Page of the title"
           }
         },
         "mapTitle": "Where to find them",
@@ -3670,13 +3683,13 @@
           "search": "\"Search\" field: to find a title and request it",
           "icons": "Icons: lists, calendar, notifications",
           "avatar": "Your avatar: Settings, Help, Today's digest",
-          "fab": "\"+\" button: bottom right"
+          "fab": "MediaKeeper logo: bottom right"
         },
         "phone": {
           "tabs": "Tabs at the bottom: Home, My profile, Lists, Issues",
           "top": "At the top: the magnifying glass (search), notifications, your avatar",
           "calendar": "Calendar: in your avatar menu",
-          "fab": "\"+\" button: bottom right"
+          "fab": "MediaKeeper logo: bottom right"
         }
       },
       "progress": {
@@ -3796,7 +3809,7 @@
           "avatarOwn": "Your picture"
         },
         "nextTitle": "What's next: \"Today's digest\"",
-        "nextText": "News, your progress and what's new in the library. This summary opens right away, then every day there is something new."
+        "nextText": "News, polls, your progress and what's new in the library. This summary opens right away, then every day there is something new."
       }
     },
     "lists": {

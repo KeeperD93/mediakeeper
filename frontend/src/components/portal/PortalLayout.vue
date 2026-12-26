@@ -28,12 +28,17 @@
       @navigate="onNavigate"
     />
 
-    <!-- Floating action cluster (chat / surprise / promotion). The chat
+    <!-- Quick menu (chat / surprise / movie night). The chat
          panel is mounted from inside the FAB so we only instantiate it
          once per layout and keep the singleton websocket happy.
          Hidden while the first-login wizard is due so nobody drops into
          chat before choosing a name. -->
-    <HomeFab v-if="!wizardMode && !isMaintenancePage" @open-surprise="surpriseOpen = true" />
+    <HomeFab
+      v-if="!wizardMode && !isMaintenancePage"
+      :hint="fabHint"
+      @hint-seen="fabHint = false"
+      @open-surprise="surpriseOpen = true"
+    />
 
     <SurpriseOverlay v-if="surpriseOpen" @close="surpriseOpen = false" />
 
@@ -165,6 +170,8 @@ useOpenFromUrl(PORTAL_OVERLAY.DIGEST, onOpenDailyDigest)
 function onDigestClose() {
   dailyDigestOpen.value = false
   digestChained.value = false
+  fabHint.value = tourTaken.value
+  tourTaken.value = false
 }
 
 function onWizardDone() {
@@ -192,10 +199,18 @@ const wizardMode = computed(() => {
 })
 // The wizard opens the digest itself when it ends: the digest does not look for
 // content on its own during that visit.
-const wizardShownThisVisit = ref(!!wizardMode.value)
-watch(wizardMode, mode => {
-  if (mode) wizardShownThisVisit.value = true
-})
+const wizardShownThisVisit = ref(false)
+// The tour hides the FAB: it is pointed at once, when the digest that follows closes.
+const tourTaken = ref(false)
+const fabHint = ref(false)
+watch(
+  wizardMode,
+  mode => {
+    if (mode) wizardShownThisVisit.value = true
+    if (mode === WIZARD_MODE.FULL) tourTaken.value = true
+  },
+  { immediate: true },
+)
 const wizardShown = computed(
   () => wizardMode.value === WIZARD_MODE.RESET || (!!wizardMode.value && !isMaintenancePage.value),
 )
