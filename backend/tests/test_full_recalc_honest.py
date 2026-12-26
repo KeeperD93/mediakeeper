@@ -14,11 +14,7 @@ import pytest
 from sqlalchemy import delete, select, update
 
 from models.library_title import LibraryTitle
-from models.playback_stats import (
-    PlaybackCompletion,
-    PlaybackPauseEvent,
-    PlaybackSession,
-)
+from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
