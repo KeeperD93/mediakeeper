@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user, grant_portal_admin_session, require_csrf
+from api.portal.chat import tell_message_deleted
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_SCOPE
 from constants.security import LOGIN_BLOCKED
 from core.database import get_db
@@ -146,5 +147,7 @@ async def admin_delete_chat_message(
     msg = await db.get(ChatMessage, message_id)
     if not msg:
         raise HTTPException(status_code=404, detail="message_not_found")
+    room_id = msg.room_id
     await delete_as_admin(db, msg, current.id)
+    await tell_message_deleted(room_id, message_id)
     return {"ok": True}
