@@ -14,7 +14,10 @@ from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_debug import admin_unlock_achievement
-from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
+from services.portal.admin_users_constants import (
+    ACTION_SYSTEM_TIMEZONE_CHANGED,
+    ACTION_USER_PLAYS_ERASED,
+)
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.full_recalc import plan_all
 from services.portal.trophy_rules import COMPETITOR_POSITIONS
@@ -61,6 +64,11 @@ async def test_a_member_linked_to_another_account_keeps_what_the_former_one_gave
     assert _of(await plan_of(db_session, alice), "movie_buff_1").reason is KeptBecause.PLAYS_ERASED
 
 
+async def _erased(db, user_id: int, at: datetime) -> None:
+    db.add(AdminAuditLog(action=ACTION_USER_PLAYS_ERASED, target_user_id=user_id, payload={"plays": 1}, created_at=at))
+    await db.commit()
+
+
 async def _together(db, **bob) -> None:
     """Alice and Bob watch the same film for an hour, the day before the trophy."""
     for name, fields in (("alice", {}), ("bob", bob)):
@@ -78,6 +86,8 @@ async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_
     await _together(db_session)
     await hold(db_session, players["alice"], "secret_sync", WON)
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync") is None
+    for name in ("alice", "bob"):  # the last one tells, whoever it is of
+        await _erased(db_session, players[name], WON - DAY)
 
     await delete_user_stats(db_session, whose)
 
@@ -87,6 +97,8 @@ async def test_what_was_watched_together_stays_when_either_loses_their_plays(db_
 async def test_an_exploit_won_before_anything_was_measured_goes_all_the_same(db_session, players):
     """And comes back to whoever has earned it since: the day it was, whatever was erased in between."""
     await _together(db_session)
+    await watch(db_session, await user_of(db_session, "alice"), -90)
+    await db_session.execute(update(PlaybackSession).where(PlaybackSession.item_id != "film-1").values(measured=False))
     await hold(db_session, players["alice"], "secret_sync", WON - 30 * DAY)
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync").at == WON - DAY + HOUR
     await delete_user_stats(db_session, "emby-bob")

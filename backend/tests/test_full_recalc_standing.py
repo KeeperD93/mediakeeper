@@ -9,7 +9,7 @@ from services.portal.achievements_required import (
     required_of,
     trophies_of,
 )
-from services.portal.full_recalc._judge import Holder, Past
+from services.portal.full_recalc._judge import Holder, Past, below_what_stays
 from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
 from services.portal.full_recalc._policy import STANDING
 from services.portal.full_recalc._standing import Before, standing
@@ -77,7 +77,13 @@ def test_the_tiers_under_one_that_stays_are_kept_and_count():
     # Twelve and those three make fifteen: the second is theirs. One that is not held is given to nobody.
     assert set(after(some(12), *held, "veteran_1", gifts={"collector_3"}, xp=short)) == {"collector_3"}
     assert "collector_2" not in after(some(3), "collector_1", "collector_3", gifts={"collector_3"})
+    assert after(some(1), *held, gifts={"collector_1", "collector_3"})["collector_1"].reason is KeptBecause.GIFT
     assert isinstance(after(some(3), *held, gifts={"collector_1"})["collector_2"], Taken)
+
+
+def test_the_highest_tier_that_stays_tells_whatever_the_order():
+    third_first = [TROPHIES[f"collector_{tier}"] for tier in (3, 2, 1)]
+    assert below_what_stays(third_first, {"collector_3", "collector_2"}) == {"collector_2", "collector_1"}
 
 
 def test_veteran_follows_the_level_once_the_xp_is_made_again():
@@ -124,6 +130,13 @@ def test_the_ultimate_collector_asks_for_everything_masters_included():
     without = {one: at for one, at in everything.items() if one != "movie_buff_5"}
     left = after(without, "secret_ultimate_collector", "meta_master_watching", xp=level_floor_xp(50))
     assert {one for one, what in left.items() if isinstance(what, Taken)} == {"secret_ultimate_collector", "meta_master_watching"}
+
+
+def test_the_bonus_a_collector_loses_makes_no_level():
+    """Given since the update at three times its worth, it goes back to twenty points: ten short of the level."""
+    holder = Holder(1, Player(NOW, UTC), {"collector_1": UPDATED + timedelta(hours=1)} | dict.fromkeys(some(5), WON), {"collector_1": 60})
+    outcomes = standing(ALL, holder, PAST, Before(held=some(5), xp=level_floor_xp(5) - 30, gains=(), asks=_asks), NOW)
+    assert [(one.achievement_id, one.xp_moves) for one in outcomes] == [("collector_1", -40)]
 
 
 def test_one_given_since_the_update_goes_back_to_its_day():

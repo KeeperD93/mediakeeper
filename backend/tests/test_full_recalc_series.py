@@ -83,12 +83,24 @@ def test_what_was_begun_only_goes(trophy_id):
     assert why(trophy_id, shelf, [play for play in in_a_row(shelf) if play.episode_number == 1]) is TakenBecause.WHOLE_ON_THE_DAY
 
 
+def test_a_season_begun_before_the_libraries_were_listed_was_asked_for():
+    """The first one whole, one episode of the second: it was there, then, and never finished."""
+    shelf = [*shelves(), *shelves(season=2)]
+    assert why("completionist_1", shelf, in_a_row(shelf[:4])) is TakenBecause.WHOLE_ON_THE_DAY
+
+
 def test_what_was_whole_on_the_day_is_what_the_screen_tells_of():
     """One of them has a season more since: of the five it asks for, two were whole, and one is."""
     shelf = [*shelves("Series 1"), *shelves("Series 2")]
     later = shelves("Series 2", season=2, released_at=NOW - 26 * DAY)
     gone = told("completionist_2", [*shelf, *later], in_a_row(shelf))
     assert (gone.found, gone.asked, gone.progress) == (2, 5, 1)
+
+
+def test_a_season_that_was_there_already_was_asked_for():
+    """Listed long before the trophy was won, and not begun: nothing says that it came since."""
+    shelf = [*shelves(arrived_at=NOW - 90 * DAY), *shelves(season=2, arrived_at=NOW - 90 * DAY)]
+    assert why("completionist_1", shelf, in_a_row(shelf[:3])) is TakenBecause.WHOLE_ON_THE_DAY
 
 
 @BOTH
@@ -141,6 +153,13 @@ def test_three_episodes_make_a_season_within_a_day_alone(gap, reason):
     plays = [seen(title, datetime(2024, 1, 5, tzinfo=UTC) + n * gap) for n, title in enumerate(shelves("Series 9"))]
     assert why("season_binge_1", [], plays) is reason
     assert why("completionist_1", [], plays) is KeptBecause.MAY_HAVE_COUNTED
+
+
+def test_episodes_of_two_seasons_make_none():
+    """Two of the first and one of the second, in one evening."""
+    evening = in_a_row([*shelves("Series 9")[:2], *shelves("Series 9", season=2)[:1]])
+    assert why("season_binge_1", [], evening) is TakenBecause.WHOLE_ON_THE_DAY
+    assert why("completionist_1", [], evening) is KeptBecause.MAY_HAVE_COUNTED
 
 
 def test_nothing_is_said_while_the_libraries_are_not_known():

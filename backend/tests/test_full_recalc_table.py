@@ -19,7 +19,14 @@ from services.portal.full_recalc._judge import (
     judge,
     settle,
 )
-from services.portal.full_recalc._outcome import Given, Kept, Redated, Taken
+from services.portal.full_recalc._outcome import (
+    Given,
+    Kept,
+    PlayerPlan,
+    Redated,
+    Taken,
+    WatchPlan,
+)
 from services.portal.full_recalc._policy import (
     NEVER_TAKEN,
     STANDING,
@@ -71,6 +78,20 @@ def films(count: int, first: int = 1, every: timedelta = DAY, **fields) -> list:
     """Certain in every way."""
     return [a_play(PAST_START + n * every, **{"item_id": f"film-{n}", "session_key": f"play-{n}", "genres": "Drama", "length_ticks": 3600 * SECOND, **fields})
             for n in range(first, first + count)]
+
+
+@pytest.mark.parametrize(("plan", "is_empty"), [
+    (PlayerPlan(1, 0, 1), True),
+    (PlayerPlan(1, 0, 1, kept=(Kept("movie_buff_1", KeptBecause.GIFT),), lower={"movie_buff_2": (8, 2)}), True),
+    (PlayerPlan(1, 0, 1, watch=WatchPlan(1, 0, 1, kept=(), deleted=(), inserted=())), True),
+    (PlayerPlan(1, 0, 1, watch=WatchPlan(1, 0, 1, kept=(), deleted=(object(),), inserted=())), False),
+    (PlayerPlan(1, 0, 1, given=(Given("movie_buff_1", WON, 0),)), False),
+    (PlayerPlan(1, 0, 1, taken=(Taken("movie_buff_1", 0, 10, TakenBecause.FILMS, 20),)), False),
+    (PlayerPlan(1, 0, 1, redated=(Redated("movie_buff_1", WON, None, 0),)), False),
+    (PlayerPlan(1, 0, 1, decorations={"selected_title": None}), False),
+])
+def test_a_plan_is_empty_when_there_is_nothing_to_write(plan, is_empty):
+    assert plan.is_empty is is_empty
 
 
 def test_every_rule_has_one_line_and_every_trophy_a_rule():
@@ -277,6 +298,10 @@ def test_what_a_ranking_gave_is_never_taken_back():
 def test_an_evening_a_guest_may_have_come_to_counts(evenings, reason):
     counters = NOTHING["counters"] | {"events_created": (WON,) * 4}
     assert reason_of("organizer_2", counters=counters, besides=Doubts(evenings=evenings)) is reason
+
+
+def test_an_evening_does_not_rest_on_what_was_watched():
+    assert reason_of("organizer_1", erased_at=WON + DAY, past=replace(PAST, erased_at=WON + DAY)) is TakenBecause.EVENINGS
 
 
 @pytest.mark.parametrize(("won_at", "first_pause", "reason"), [

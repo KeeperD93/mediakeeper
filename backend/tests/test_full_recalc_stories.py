@@ -357,6 +357,7 @@ async def test_a_progress_shown_higher_than_what_is_found_is_told(db_session, pl
     await watch(db_session, alice, 0, 1)
     db_session.add_all([
         UserAchievement(user_id=alice.id, achievement_id="movie_buff_1", progress=8, unlocked=False, notified=False),
+        UserAchievement(user_id=alice.id, achievement_id="movie_buff_2", progress=2, unlocked=False, notified=False),  # as it is
         UserAchievement(user_id=alice.id, achievement_id="regular_2", progress=6, unlocked=False, notified=False),  # a run falls on its own
     ])
     await db_session.commit()
