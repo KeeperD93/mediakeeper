@@ -73,6 +73,8 @@ watch(reducedMotion, reduced => {
 onMounted(() => {
   display.value = props.formatter(0)
   if (!props.value) return
+  // Nothing to count up: the figure is there before it comes on screen.
+  if (reducedMotion.value) return animate(props.value)
   // Kick in as soon as the element is on screen so counters that sit
   // below the fold still play their animation when the user scrolls to
   // them (avoids "already finished" when the section appears).

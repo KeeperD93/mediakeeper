@@ -19,6 +19,9 @@ _USER_IMAGE_HIT_TTL = 1800
 _USER_IMAGE_MISS_TTL = 120
 _IMAGE_CACHE_MAX = 256
 _USER_IMAGE_CACHE_MAX = 256
+# In pixels: enough for a card or a line, then for a picture that fills a scene of the year in review.
+_POSTER_HEIGHT, _LARGE_POSTER_HEIGHT = 300, 900
+_PHOTO_HEIGHT, _LARGE_PHOTO_HEIGHT = 80, 400
 
 _image_cache: "OrderedDict[str, tuple[float, tuple[bytes, str] | None]]" = OrderedDict()
 _user_image_cache: "OrderedDict[str, tuple[float, tuple[bytes, str] | None]]" = OrderedDict()
@@ -29,7 +32,9 @@ def _reset_image_caches() -> None:
     _user_image_cache.clear()
 
 
-async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary") -> tuple[bytes, str] | None:
+async def proxy_image(
+    db: AsyncSession, item_id: str, image_type: str = "Primary", *, large: bool = False,
+) -> tuple[bytes, str] | None:
     """
     Download an Emby/Jellyfin image on the server side.
     image_type: Primary, Backdrop, Banner, Thumb...
@@ -48,7 +53,7 @@ async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary
     if image_type not in allowed_types:
         image_type = "Primary"
 
-    cache_key = f"{item_id}:{image_type}"
+    cache_key = f"{item_id}:{image_type}:{large}"
     cached = _get_cached_blob(_image_cache, cache_key)
     if cached is not _CACHE_MISS:
         return cached
@@ -56,7 +61,7 @@ async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary
     url, api_key = cfg
     headers = {"X-Emby-Token": api_key}
 
-    max_h = 300 if image_type == "Primary" else 500
+    max_h = (_LARGE_POSTER_HEIGHT if large else _POSTER_HEIGHT) if image_type == "Primary" else 500
 
     try:
         client = get_internal_client()
@@ -109,7 +114,7 @@ async def proxy_image(db: AsyncSession, item_id: str, image_type: str = "Primary
         return None
 
 
-async def proxy_user_image(db: AsyncSession, user_id: str) -> tuple[bytes, str] | None:
+async def proxy_user_image(db: AsyncSession, user_id: str, *, large: bool = False) -> tuple[bytes, str] | None:
     """Download l'image de profil d'un user Emby/Jellyfin."""
     cfg = await _get_emby_config(db)
     await release_connection(db)
@@ -119,7 +124,8 @@ async def proxy_user_image(db: AsyncSession, user_id: str) -> tuple[bytes, str] 
     if not re.match(r'^[a-zA-Z0-9]+$', user_id):
         return None
 
-    cached = _get_cached_blob(_user_image_cache, user_id)
+    cache_key = f"{user_id}:{large}"
+    cached = _get_cached_blob(_user_image_cache, cache_key)
     if cached is not _CACHE_MISS:
         return cached
 
@@ -130,14 +136,14 @@ async def proxy_user_image(db: AsyncSession, user_id: str) -> tuple[bytes, str] 
         client = get_internal_client()
         res = await client.get(
             f"{url}/Users/{user_id}/Images/Primary",
-            params={"maxHeight": 80},
+            params={"maxHeight": _LARGE_PHOTO_HEIGHT if large else _PHOTO_HEIGHT},
             headers=headers,
         )
         if res.status_code == 200:
             content_type = res.headers.get("content-type", "image/jpeg")
             return _store_cached_blob(
                 _user_image_cache,
-                user_id,
+                cache_key,
                 (res.content, content_type),
                 ttl=_USER_IMAGE_HIT_TTL,
                 max_entries=_USER_IMAGE_CACHE_MAX,
@@ -150,7 +156,7 @@ async def proxy_user_image(db: AsyncSession, user_id: str) -> tuple[bytes, str] 
             )
         return _store_cached_blob(
             _user_image_cache,
-            user_id,
+            cache_key,
             None,
             ttl=_USER_IMAGE_MISS_TTL,
             max_entries=_USER_IMAGE_CACHE_MAX,

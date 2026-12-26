@@ -2,6 +2,7 @@
 import itertools
 import logging
 import re
+import sys
 import time
 from types import SimpleNamespace
 
@@ -13,6 +14,7 @@ from core.log_redaction import (
     install_log_redactor,
     safe_request_url,
 )
+from core.logging_config import JSONFormatter
 
 
 # Helpers
@@ -190,6 +192,36 @@ def test_redacts_inside_lazy_format_args():
     assert REDACTED in record.getMessage()
 
 
+# The trace of an error, that repeats what it said
+
+@pytest.mark.parametrize("formatter", [JSONFormatter(), logging.Formatter("%(message)s")], ids=["file", "console"])
+@pytest.mark.parametrize("said, secret", [
+    ("Illegal header value b'Bearer 0123456789abcdef0123456789abcdef '", "0123456789abcdef"),
+    ("https://example.com/3?api_key=abcdef123456&page=2", "abcdef123456"),
+    ("password=hunter2", "hunter2"),
+    ("https://discord.com/api/webhooks/123456/webhook-secret", "webhook-secret"),
+])
+def test_redacts_the_trace_as_the_message(formatter, said, secret):
+    """The cause included: a service refuses, and the code that asked fails in turn."""
+    try:
+        try:
+            raise ValueError(said)
+        except ValueError as cause:
+            raise RuntimeError("the service did not answer") from cause
+    except RuntimeError:
+        record = _make_record("call failed")
+        record.exc_info = sys.exc_info()
+    for _ in range(2):  # one filter on each handler
+        LogRedactor().filter(record)
+
+    line = formatter.format(record)
+
+    assert secret not in line
+    assert REDACTED in line
+    assert "RuntimeError: the service did not answer" in line
+    assert "test_log_redaction.py" in line
+
+
 # Patterns — negative cases (false-positive guards)
 
 @pytest.mark.parametrize(
@@ -243,6 +275,19 @@ def test_install_log_redactor_is_idempotent():
         assert len(redactors) == 1
     finally:
         root.removeHandler(handler)
+
+
+def test_the_errors_of_uvicorn_are_covered_once():
+    """It writes them on the console itself, past the handlers of the application."""
+    server = logging.getLogger("uvicorn.error")
+    kept = server.filters[:]
+    server.filters = []
+    try:
+        install_log_redactor()
+        install_log_redactor()
+        assert [type(f) for f in server.filters] == [LogRedactor]
+    finally:
+        server.filters = kept
 
 
 def test_handler_attached_filter_redacts_propagated_records(caplog):

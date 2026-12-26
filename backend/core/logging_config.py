@@ -45,7 +45,8 @@ class JSONFormatter(logging.Formatter):
             "msg": _capped(record.getMessage()),
         }
         if record.exc_info and record.exc_info[0]:
-            log_entry["exception"] = _capped(self.formatException(record.exc_info))
+            # The one ``LogRedactor`` cleaned, when it went by.
+            log_entry["exception"] = _capped(record.exc_text or self.formatException(record.exc_info))
         if hasattr(record, "request_method"):
             log_entry["method"] = record.request_method
         if hasattr(record, "request_path"):

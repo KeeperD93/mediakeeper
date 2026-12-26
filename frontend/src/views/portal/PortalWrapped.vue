@@ -1,219 +1,209 @@
 <template>
-  <div class="pt-wrapped" @click="nextSlide">
-    <transition name="pt-slide" mode="out-in">
-      <div :key="currentSlide" class="pt-wrapped-slide" :class="`pt-slide-${currentSlide}`">
-        <template v-if="currentSlide === 0">
-          <h1 class="pt-wrapped-title">{{ $t('portal.wrapped.yourYear') }}</h1>
-          <p class="pt-wrapped-sub">{{ $t('portal.wrapped.tapToContinue') }}</p>
-        </template>
+  <!-- One stage per year: another one starts again from its first scene, and none plays while the year
+       asked for loads: the one before would tell its own. -->
+  <YearStage
+    v-if="review && !loading && !isSummary"
+    :key="review.year"
+    :review="review"
+    @summary="$router.push(summaryOf(review.year))"
+  />
+  <div v-else class="yr mk-page-root">
+    <header class="yr-header">
+      <h1>{{ $t('portal.wrapped.title') }}</h1>
+      <p v-if="review" class="yr-subtitle">
+        {{ $t('portal.wrapped.subtitle', { year: review.year }) }}
+        <span v-if="review.in_progress" class="yr-pill">{{ $t('portal.wrapped.inProgress') }}</span>
+      </p>
+      <router-link v-if="review" :to="{ query: { year: review.year } }" class="yr-action yr-open">
+        <Clapperboard :size="18" aria-hidden="true" />
+        {{ $t('portal.wrapped.scenes.open') }}
+      </router-link>
+      <nav v-if="years.length > 1" :aria-label="$t('portal.wrapped.years')">
+        <ul class="yr-years">
+          <li v-for="year in years" :key="year">
+            <router-link
+              :to="summaryOf(year)"
+              class="yr-year"
+              :class="{ 'yr-year--on': year === review?.year }"
+              :aria-current="year === review?.year ? 'page' : undefined"
+            >
+              {{ year }}
+            </router-link>
+          </li>
+        </ul>
+      </nav>
+    </header>
 
-        <template v-else-if="currentSlide === 1">
-          <p class="pt-wrapped-label">{{ $t('portal.wrapped.moviesWatched') }}</p>
-          <CountUp class="pt-wrapped-big-number" :value="data.movies_count || 0" :duration="2000" />
-        </template>
+    <div v-if="loading" class="yr-note"><MkSpinner size="sm" /></div>
 
-        <template v-else-if="currentSlide === 2">
-          <p class="pt-wrapped-label">{{ $t('portal.wrapped.favoriteGenre') }}</p>
-          <h2 class="pt-wrapped-glitch">{{ data.top_genre || '—' }}</h2>
-        </template>
+    <div v-else-if="failed" class="yr-note" role="alert">
+      <p>{{ $t('portal.wrapped.loadFailed') }}</p>
+      <button type="button" class="yr-action" @click="load(asked)">{{ $t('common.retry') }}</button>
+    </div>
 
-        <template v-else-if="currentSlide === 3">
-          <p class="pt-wrapped-label">{{ $t('portal.wrapped.totalTime') }}</p>
-          <CountUp class="pt-wrapped-big-number" :value="data.total_hours || 0" :duration="2000" />
-          <p class="pt-wrapped-sub">{{ $t('portal.wrapped.hours') }}</p>
-        </template>
-
-        <template v-else-if="currentSlide === 4">
-          <p class="pt-wrapped-label">{{ $t('portal.wrapped.topMovie') }}</p>
-          <h2>{{ data.top_movie || '—' }}</h2>
-        </template>
-
-        <template v-else-if="currentSlide === 5">
-          <p class="pt-wrapped-label">{{ $t('portal.wrapped.level') }}</p>
-          <CountUp class="pt-wrapped-big-number" :value="data.level || 1" :duration="1500" />
-          <p class="pt-wrapped-sub">
-            {{ data.badges_count || 0 }} {{ $t('portal.wrapped.badgesUnlocked') }}
-          </p>
-        </template>
-
-        <template v-else>
-          <h2>{{ $t('portal.wrapped.thanks') }}</h2>
-          <button
-            class="pt-btn pt-btn--primary"
-            @click.stop="$router.push({ name: 'portal-settings' })"
-          >
-            {{ $t('portal.wrapped.backToProfile') }}
-          </button>
-        </template>
+    <template v-else-if="review">
+      <p v-if="review.in_progress" class="yr-hint">{{ $t('portal.wrapped.inProgressHint') }}</p>
+      <YearFigures :review="review" />
+      <div class="yr-columns">
+        <YearFavorites
+          v-if="review.top_movies.length"
+          :heading="$t('portal.wrapped.topMovies')"
+          :titles="review.top_movies"
+        />
+        <YearFavorites
+          v-if="review.top_series.length"
+          :heading="$t('portal.wrapped.topSeries')"
+          :titles="review.top_series"
+        />
+        <YearGenres v-if="review.genres.length" :genres="review.genres" />
+        <YearTrophies v-if="review.trophies.hardest.length" :trophies="review.trophies.hardest" />
       </div>
-    </transition>
+    </template>
 
-    <div class="pt-wrapped-dots">
-      <span
-        v-for="i in totalSlides"
-        :key="i"
-        class="pt-dot"
-        :class="{ active: currentSlide === i - 1 }"
-      />
+    <div v-else class="yr-note">
+      <CalendarDays :size="32" aria-hidden="true" />
+      <p>{{ $t(missing ? 'portal.wrapped.nothingThatYear' : 'portal.wrapped.nothingYet') }}</p>
+      <router-link v-if="missing" :to="{ query: {} }" class="yr-action">
+        {{ $t('portal.wrapped.otherYears') }}
+      </router-link>
+      <router-link v-else :to="{ name: PORTAL_TAB.ME }" class="yr-action">
+        {{ $t('portal.wrapped.backToProfile') }}
+      </router-link>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useApi } from '@/composables/useApi'
-import CountUp from '@/components/portal/CountUp.vue'
+import { computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { CalendarDays, Clapperboard } from 'lucide-vue-next'
+import MkSpinner from '@/components/common/MkSpinner.vue'
+import YearFavorites from '@/components/portal/wrapped/YearFavorites.vue'
+import YearFigures from '@/components/portal/wrapped/YearFigures.vue'
+import YearGenres from '@/components/portal/wrapped/YearGenres.vue'
+import YearTrophies from '@/components/portal/wrapped/YearTrophies.vue'
+import YearStage from '@/components/portal/wrapped/scenes/YearStage.vue'
+import { useYearInReview } from '@/composables/portal/useYearInReview'
+import { PORTAL_TAB } from '@/constants/portal'
+import { YEAR_VIEW } from '@/constants/yearInReview'
 
-const { apiGet } = useApi()
-const data = ref({})
-const currentSlide = ref(0)
-const totalSlides = 7
+const route = useRoute()
+const { review, years, loading, failed, missing, load } = useYearInReview()
 
-function nextSlide() {
-  if (currentSlide.value < totalSlides - 1) {
-    currentSlide.value++
-  }
-}
+const isSummary = computed(() => route.query.view === YEAR_VIEW.SUMMARY)
+const summaryOf = year => ({ query: { year, view: YEAR_VIEW.SUMMARY } })
 
-onMounted(async () => {
-  // Wrapped data would come from a dedicated endpoint
-  // For now using profile stats
-  const profile = await apiGet('/api/portal/profiles/me').catch(() => null)
-  if (profile) {
-    data.value = {
-      movies_count: profile.xp ? Math.floor(profile.xp / 10) : 0,
-      top_genre: 'Action',
-      total_hours: profile.xp ? Math.floor(profile.xp / 5) : 0,
-      top_movie: '—',
-      level: profile.level || 1,
-      badges_count: 0,
-    }
-  }
-})
+// The address names the year, for the notification to lead to its own.
+const asked = computed(() => route.query.year)
+watch(
+  asked,
+  year => {
+    // Leaving also takes the year off the address: nothing to work out for that.
+    if (route.name === PORTAL_TAB.WRAPPED) load(year)
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
-.pt-wrapped {
-  position: fixed;
-  inset: 0;
-  z-index: 8000;
-  background: linear-gradient(135deg, #0f0a1a 0%, #1a0a2e 50%, #0a1628 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  user-select: none;
+.yr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--portal-space-6);
+  /* As wide as the ranking page, whatever a year holds. */
+  width: min(100%, 880px);
+  margin: 0 auto var(--portal-space-6);
+  /* The layout keeps the page clear of the bars, above and below. */
+  padding-inline: var(--portal-space-4);
 }
-.pt-wrapped-slide {
-  text-align: center;
-  padding: 2rem;
-  max-width: 600px;
-}
-.pt-wrapped-title {
-  font-size: 3rem;
-  font-weight: var(--portal-font-black);
-  color: var(--portal-text-primary);
-  margin-bottom: 0.5rem;
-}
-.pt-wrapped-label {
-  font-size: var(--portal-text-md);
-  color: rgb(255, 255, 255, 0.6);
-  margin-bottom: 1rem;
-  text-transform: uppercase;
-  letter-spacing: var(--portal-tracking-eyebrow);
-}
-.pt-wrapped-big-number {
-  font-size: 5rem;
-  font-weight: var(--portal-font-black);
-  color: var(--portal-accent);
-  display: block;
-}
-.pt-wrapped-sub {
-  font-size: var(--portal-text-md);
-  color: rgb(255, 255, 255, 0.5);
-  margin-top: 0.5rem;
-}
-.pt-wrapped-glitch {
-  font-size: 2.5rem;
+.yr-header h1 {
+  margin: 0;
+  font-size: var(--portal-text-xl);
   font-weight: var(--portal-font-extrabold);
   color: var(--portal-text-primary);
-  animation: pt-glitch 0.3s ease-in-out;
 }
-.pt-wrapped-dots {
-  position: absolute;
-  bottom: 2rem;
+.yr-subtitle {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--portal-space-2);
+  margin: var(--portal-space-1) 0 0;
+  font-size: var(--portal-text-base);
+  color: var(--portal-text-body-muted);
 }
-.pt-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--portal-radius-circle);
-  background: rgb(255, 255, 255, 0.2);
-}
-.pt-dot.active {
-  background: var(--portal-accent);
-}
-.pt-btn {
-  padding: 0.6rem 2rem;
-  border-radius: var(--radius-btn);
-  border: none;
+.yr-pill {
+  padding: var(--portal-space-0-5) var(--portal-space-2);
+  font-size: var(--portal-text-xs);
   font-weight: var(--portal-font-bold);
-  cursor: pointer;
-  font-size: var(--portal-text-md);
+  color: var(--portal-color-warning-soft);
+  border: var(--portal-border-width) solid currentColor;
+  border-radius: var(--portal-radius-pill);
 }
-.pt-btn--primary {
-  background: var(--portal-accent);
+.yr-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--portal-space-2);
+  margin: var(--portal-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.yr-year,
+.yr-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--portal-touch-target);
+  min-height: var(--portal-touch-target);
+  padding: 0 var(--portal-space-4);
+  font-size: var(--portal-text-base);
+  font-weight: var(--portal-font-bold);
   color: var(--portal-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--portal-surface-3);
+  border: var(--portal-border-width) solid var(--portal-border-default);
+  border-radius: var(--portal-radius-pill);
 }
-
-.pt-slide-enter-active {
-  animation: pt-slide-in 0.5s ease;
+.yr-open {
+  gap: var(--portal-space-2);
+  margin-top: var(--portal-space-3);
 }
-.pt-slide-leave-active {
-  animation: pt-slide-out 0.3s ease;
+.yr-year--on {
+  background: var(--portal-accent);
+  box-shadow: var(--portal-shadow-pill);
 }
-
-@keyframes pt-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(30px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.yr-hint {
+  margin: 0;
+  font-size: var(--portal-text-sm);
+  color: var(--portal-text-body-muted);
 }
-@keyframes pt-slide-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
+.yr-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--portal-space-6);
 }
-@keyframes pt-glitch {
-  0%,
-  100% {
-    transform: none;
-  }
-  25% {
-    transform: translate(-3px, 2px);
-  }
-  50% {
-    transform: translate(3px, -2px);
-  }
-  75% {
-    transform: translate(-1px, 1px);
-  }
+.yr-note {
+  display: grid;
+  justify-items: center;
+  gap: var(--portal-space-4);
+  padding: var(--portal-space-12) var(--portal-space-4);
+  font-size: var(--portal-text-base);
+  color: var(--portal-text-body-muted);
+  text-align: center;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .pt-slide-enter-active,
-  .pt-slide-leave-active,
-  .pt-wrapped-glitch {
-    animation: none;
+.yr-note p {
+  margin: 0;
+}
+.yr-year:focus-visible,
+.yr-action:focus-visible {
+  outline: var(--portal-focus-ring);
+  outline-offset: var(--portal-focus-ring-offset);
+}
+@media (hover: hover) {
+  .yr-year:not(.yr-year--on):hover,
+  .yr-action:hover {
+    background: var(--portal-surface-5);
   }
 }
 </style>

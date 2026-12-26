@@ -16,15 +16,22 @@ from models.user_preferences import UserPreference
 from models.watchlist_scans import WatchlistScan
 
 
+def _without_blanks(key: str) -> str:
+    """A key pasted with a space or a line break, which no key holds, is refused by every service."""
+    return "".join(key.split())
+
+
 def _decode(key: str, value: str) -> str:
     if not value:
         return ""
     if is_sensitive_key(key):
-        return decrypt_value(value)
-    return value
+        value = decrypt_value(value)
+    return _without_blanks(value) if key.endswith(".api_key") else value
 
 
 def _encode(key: str, value: str) -> str:
+    if key.endswith(".api_key"):
+        value = _without_blanks(value or "")
     if not value:
         return ""
     if is_sensitive_key(key):

@@ -61,6 +61,27 @@ describe('CountUp.vue — reduced motion', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    [true, '1000'],
+    [false, '0'],
+  ])('below the fold, waits to be seen only to count up (reduced: %s)', async (reduced, shown) => {
+    stubReducedMotion(reduced)
+    const observe = vi.fn()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      vi.fn(function () {
+        Object.assign(this, { observe, disconnect: vi.fn() })
+      }),
+    )
+    const wrapper = mountCount()
+    vi.advanceTimersByTime(2000)
+    await nextTick()
+
+    expect(wrapper.text()).toBe(shown)
+    expect(observe).toHaveBeenCalledTimes(reduced ? 0 : 1)
+    wrapper.unmount()
+  })
+
   it('ends a count under way when reduced motion is turned on', async () => {
     stubReducedMotion(false)
     const wrapper = mountCount()

@@ -276,7 +276,7 @@ async def ping_tool(
 
     # Special case: OpenSubtitles (no URL, probe via API)
     if tool_key == TOOL_OPENSUBTITLES:
-        api_key = cfg.get("api_key", "").strip()
+        api_key = cfg.get("api_key", "")
         if not api_key:
             return {"online": False, "reason": "no_api_key"}
         try:
@@ -299,7 +299,7 @@ async def ping_tool(
 
     # Special case: TMDB (no URL, probe via API)
     if tool_key == TOOL_TMDB:
-        api_key = cfg.get("api_key", "").strip()
+        api_key = cfg.get("api_key", "")
         if not api_key:
             return {"online": False, "reason": "no_api_key"}
         try:

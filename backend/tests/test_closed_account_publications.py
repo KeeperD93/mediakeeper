@@ -121,3 +121,19 @@ async def test_a_public_evening_is_left_to_those_who_said_yes(client, db_session
     assert (await client.get(f"/api/portal/events/rooms/{event_id}")).status_code == 403
     joined = await client.post(f"/api/portal/events/rooms/{event_id}/respond", json={"decision": "accept"})
     assert joined.status_code >= 400
+
+
+@pytest.mark.asyncio
+async def test_the_open_profiles_of_others_do_not_stand_for_a_closed_one(client, db_session, people):
+    """Carol waits for an administrator to open her profile: her account alone is in service."""
+    carol, profile, bob = people
+    shared = UserList(user_id=carol.id, name="Test List", privacy=PRIVACY_PUBLIC_READONLY)
+    db_session.add(shared)
+    await db_session.flush()
+    list_id = shared.id
+    await _public_evening(db_session, carol.id, bob.id)
+    profile.account_active = False
+    await db_session.commit()
+
+    assert await _reads_list(client, "alice", list_id) == [404, 404, 404]
+    assert await _evenings(client, "alice") == []

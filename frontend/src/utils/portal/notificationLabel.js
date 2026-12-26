@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   ClipboardCheck,
   Copy,
   Film,
@@ -45,6 +46,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
+  if (type === NOTIF_TYPE.YEAR_IN_REVIEW) return CalendarDays
   if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
   if (type === NOTIF_TYPE.FOLLOWED_SERIES) return Tv
   if (type === NOTIF_TYPE.AWAITED_FILM) return CalendarCheck
@@ -184,6 +186,8 @@ export function labelForNotification(n, t) {
         rank: p.rank ?? '?',
         xp: p.xp == null ? '?' : localizedNumber(p.xp),
       })
+    case NOTIF_TYPE.YEAR_IN_REVIEW:
+      return t('portal.notifications.tpl.yearInReview', { year: p.year ?? '?' })
     // A browser the server could not name is told as such, not left blank.
     case NOTIF_TYPE.NEW_DEVICE:
       return p.device

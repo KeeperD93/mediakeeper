@@ -41,6 +41,10 @@ from tests._writes_elsewhere import nothing_written_outside
 
 # So that some wait for their turn, and not only for the services.
 _AT_ONCE = 3
+# A page gives its connection back at once, or never: how long before saying which, while nothing moves.
+_PATIENCE_S = 1.0
+# What a turn of the loop counts for at most: one that a page kept busy says nothing of the connections.
+_TURN_S = 0.02
 _CSRF = "pytest-csrf-token-padded-to-pass-allowlist"
 
 _NOW = datetime.now(UTC)
@@ -105,28 +109,50 @@ class SlowServices:
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine, self._pool = engine.sync_engine, engine.pool
-        self._last_work = 0.0
+        self._at_work: set[int] = set()  # the connections whose query or commit is not over
+        self._moves = 0
         self._page = ""
         self.asked: set[str] = set()
         self.held: set[str] = set()
         self.status: int | None = 200  # ``None``: they never answer.
-        # A page gives its connection back at once, or never: how long before saying which, once the database
-        # has nothing left to do. The writes of the other visitors take their time on a busy machine.
-        self.patience_s = 1.0
 
     @contextmanager
     def watching_the_database(self) -> Iterator[None]:
-        def note(*_args) -> None:
-            self._last_work = time.monotonic()
+        """The writes of the other visitors take their time on a busy machine."""
+        def begins(connection, *_) -> None:
+            self._moves += 1
+            self._at_work.add(id(connection.connection.dbapi_connection))
 
-        moments = ("before_cursor_execute", "after_cursor_execute", "commit", "rollback")
-        for moment in moments:
+        def is_over(connection, *_) -> None:
+            self._moves += 1
+            self._at_work.discard(id(connection.connection.dbapi_connection))
+
+        def comes_back(connection, _record) -> None:
+            self._moves += 1
+            self._at_work.discard(id(connection))
+
+        moments = {
+            "before_cursor_execute": begins, "after_cursor_execute": is_over,
+            # Nothing tells the end of these two: the session gives its connection back.
+            "commit": begins, "rollback": begins, "checkin": comes_back,
+        }
+        for moment, note in moments.items():
             event.listen(self._engine, moment, note)
         try:
             yield
         finally:
-            for moment in moments:
+            for moment, note in moments.items():
                 event.remove(self._engine, moment, note)
+
+    async def _keeps_one(self) -> bool:
+        """Whether a connection stays out while the database has nothing left to do."""
+        idle_s = 0.0
+        while self._pool.checkedout() and idle_s < _PATIENCE_S:
+            moves, began = self._moves, time.monotonic()
+            await asyncio.sleep(0.002)
+            still = moves == self._moves and not self._at_work
+            idle_s = idle_s + min(time.monotonic() - began, _TURN_S) if still else 0.0
+        return bool(self._pool.checkedout())
 
     async def open_at_once(
         self, visitor: httpx.AsyncClient, page: str, *, visitors: int = _AT_ONCE, **options,
@@ -141,13 +167,10 @@ class SlowServices:
         return answers[0]
 
     async def get(self, url: str, **_options) -> httpx.Response:
-        page, asked_at = self._page, time.monotonic()
+        page = self._page
         self.asked.add(page)
-        patience_s = 0 if page in self.held else self.patience_s
         await asyncio.sleep(0.003)  # Whoever opens the page at the same time takes theirs meanwhile.
-        while self._pool.checkedout() and time.monotonic() < max(asked_at, self._last_work) + patience_s:  # noqa: ASYNC110 -- a pool tells nobody
-            await asyncio.sleep(0.002)
-        if self._pool.checkedout():
+        if page not in self.held and await self._keeps_one():
             self.held.add(page)
         request = httpx.Request("GET", str(url))
         if self.status is None:

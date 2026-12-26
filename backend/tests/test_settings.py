@@ -6,8 +6,9 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from api.settings_dashboard import DashboardLayoutRequest
-from core.encryption import ENCRYPTED_PREFIX
+from core.encryption import ENCRYPTED_PREFIX, encrypt_value
 from models.notification_channels import NotificationChannel
+from models.settings import Setting
 from services.settings import (
     get_setting, set_setting,
     get_settings_map, set_settings_map,
@@ -15,6 +16,7 @@ from services.settings import (
     get_watchlist_data, set_watchlist_data,
     get_notification_channel, set_notification_channel,
 )
+from services.tmdb import _get_tmdb_key
 
 
 @pytest.mark.asyncio
@@ -31,6 +33,29 @@ async def test_get_set_setting(db_session):
     await set_setting(db_session, "test.key", "world")
     val = await get_setting(db_session, "test.key")
     assert val == "world"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("saved_now", [True, False], ids=["saved now", "saved before"])
+async def test_a_key_pasted_with_a_blank_works(db_session, saved_now):
+    """The service would refuse it, and the check of the settings accepts it."""
+    pasted = {"tmdb.api_key": "test-\r\nkey ", "emby.api_key": "\ttest-key", "opensubtitles.password": " two words "}
+    if saved_now:
+        await set_settings_map(db_session, pasted)
+    else:
+        db_session.add_all(Setting(key=key, value=encrypt_value(value)) for key, value in pasted.items())
+        await db_session.commit()
+
+    assert await get_settings_map(db_session, list(pasted)) == {
+        "tmdb.api_key": "test-key", "emby.api_key": "test-key", "opensubtitles.password": " two words ",
+    }
+    assert await _get_tmdb_key(db_session) == "test-key"
+
+
+@pytest.mark.asyncio
+async def test_a_key_of_the_environment_is_read_without_its_blanks(db_session, monkeypatch):
+    monkeypatch.setenv("TMDB_API_KEY", "test-key \n")
+    assert await _get_tmdb_key(db_session) == "test-key"
 
 
 @pytest.mark.asyncio

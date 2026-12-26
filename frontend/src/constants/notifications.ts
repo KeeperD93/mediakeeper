@@ -29,6 +29,7 @@ export const NOTIF_TYPE = Object.freeze({
   XP_BOOST_STARTED: 'xp_boost_started',
   LEADERBOARD_TOP3: 'leaderboard_top3',
   LEADERBOARD_MONTH: 'leaderboard_month',
+  YEAR_IN_REVIEW: 'year_in_review',
   STREAK_AT_RISK: 'streak_at_risk',
   NEW_DEVICE: 'new_device_sign_in',
   SIGN_IN_REFUSED: 'sign_in_refused',

@@ -3,10 +3,10 @@
 This module covers two complementary concerns:
 
 * :class:`LogRedactor` — a :class:`logging.Filter` attached to every
-  root-logger handler so that sensitive values (passwords, tokens,
-  bearer headers, JWTs, Discord webhook secrets, MediaKeeper cookies)
-  never reach the rotated log file even when an upstream caller
-  forgets to mask them.
+  root-logger handler, and to what uvicorn writes on its own, so that
+  sensitive values (passwords, tokens, bearer headers, JWTs, Discord
+  webhook secrets, MediaKeeper cookies) never reach the rotated log
+  file even when an upstream caller forgets to mask them.
 
 * :func:`safe_request_url` — a tiny helper for the global FastAPI
   exception handler. It returns the request URL stripped of its query
@@ -107,6 +107,9 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_TRACES = logging.Formatter()
+
+
 class LogRedactor(logging.Filter):
     """Logging filter that scrubs sensitive values from every record.
 
@@ -115,6 +118,10 @@ class LogRedactor(logging.Filter):
     through every redaction pattern, and the record's ``msg`` is
     rewritten with ``args`` cleared so downstream handlers do not
     re-interpolate the original values.
+
+    The trace of an error goes through the same patterns, and stays on the
+    record as ``exc_text``, which a formatter takes before rendering its own.
+    Its lines of code can lose a word too: the file and the number tell them.
 
     The filter never raises: a malformed format string (which would
     blow up ``getMessage``) falls through unchanged so a formatting
@@ -127,14 +134,19 @@ class LogRedactor(logging.Filter):
         super().__init__(self.name)
         self._patterns = tuple(patterns)
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        try:
-            text = record.getMessage()
-        except Exception:
-            return True
-        original = text
+    def _cleaned(self, text: str) -> str:
         for pattern, replacement in self._patterns:
             text = pattern.sub(replacement, text)
+        return text
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.exc_info:
+            record.exc_text = self._cleaned(record.exc_text or _TRACES.formatException(record.exc_info))
+        try:
+            original = record.getMessage()
+        except Exception:
+            return True
+        text = self._cleaned(original)
         if text != original:
             record.msg = text
             record.args = None
@@ -142,7 +154,8 @@ class LogRedactor(logging.Filter):
 
 
 def install_log_redactor() -> None:
-    """Attach a :class:`LogRedactor` to every root-logger handler.
+    """Attach a :class:`LogRedactor` to every root-logger handler, and to the
+    errors uvicorn writes on a console of its own.
 
     Idempotent: calling it twice (e.g. once in the API process and
     once in the worker process) leaves at most one redactor per
@@ -152,10 +165,9 @@ def install_log_redactor() -> None:
     catch.
     """
     redactor = LogRedactor()
-    for handler in logging.getLogger().handlers:
-        if any(isinstance(f, LogRedactor) for f in handler.filters):
-            continue
-        handler.addFilter(redactor)
+    for target in (*logging.getLogger().handlers, logging.getLogger("uvicorn.error")):
+        if not any(isinstance(f, LogRedactor) for f in target.filters):
+            target.addFilter(redactor)
 
 
 def safe_request_url(request) -> str:

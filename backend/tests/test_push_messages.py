@@ -94,6 +94,7 @@ PAYLOADS = {
     NOTIF_XP_BOOST_STARTED: {"name": "Test Boost", "multiplier": 2.0, **ENDING},
     kinds_of.NOTIF_LEADERBOARD_TOP3: {"rank": 2},
     kinds_of.NOTIF_LEADERBOARD_MONTH: {"rank": 7, "xp": 1240},
+    kinds_of.NOTIF_YEAR_IN_REVIEW: {"year": 2026},
     NOTIF_STREAK_AT_RISK: {"days": 12, "until": "2026-01-02T00:00:00+01:00"},
     NOTIF_NEW_DEVICE: {"device": "Firefox · Linux"},
     kinds_of.NOTIF_SIGN_IN_REFUSED: {},
@@ -246,8 +247,13 @@ def test_every_message_opens_a_page_the_front_has():
         address = _sent(way, "fr")["url"]
         path, _, query = address.partition("#")[0].partition("?")
         assert any(page.fullmatch(path) for page in pages), address
-        if query:
-            assert f"'{parse_qs(query)['open'][0]}'" in overlays, address
+        asked = parse_qs(query)
+        if "open" in asked:
+            assert f"'{asked['open'][0]}'" in overlays, address
+        elif asked:
+            # The one page that reads its address for something else than a window to open.
+            assert (path, [*asked]) == ("/portal/wrapped", ["year"])
+            assert "route.query.year" in (FRONT / "views/portal/PortalWrapped.vue").read_text(encoding="utf-8")
 
 
 def test_the_available_request_points_at_the_media_page_and_names_it():

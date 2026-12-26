@@ -53,12 +53,12 @@ async def test_the_hourly_pass_reads_the_language_of_each_library(db_session):
 
     at = await read(db_session, server)
     # The one the server is set to stands in for the one a library has not.
-    assert await _kept(db_session) == {"films": "pt", "series": "en"}
+    assert await _kept(db_session) == {"films": "pt-BR", "series": "EN"}
 
     server.languages["films"], server.own_language = "fr", None
     at = await read(db_session, server, at)
     # The server did not say: what was known is worth more than half an answer.
-    assert await _kept(db_session) == {"films": "pt", "series": "en"}
+    assert await _kept(db_session) == {"films": "pt-BR", "series": "EN"}
 
     server.own_language = ""
     at = await read(db_session, server, at)
@@ -71,7 +71,7 @@ async def test_the_hourly_pass_reads_the_language_of_each_library(db_session):
 
 
 @pytest.mark.parametrize(("languages", "locale", "asks"), [
-    (["fr", "fr"], "fr", False), (["en"], "en", False),
+    (["fr", "fr"], "fr", False), (["en"], "en", False), (["FR", "fr-CA"], "fr", False),
     # The titles of Emby in English, read by a French member, then the other way round.
     (["en"], "fr", True), (["fr"], "en", True),
     # Nobody told Emby a language: nothing says they are in that of the reader.

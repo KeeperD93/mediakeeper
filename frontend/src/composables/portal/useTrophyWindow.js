@@ -15,7 +15,7 @@ const SHOW_MS = 5000
 // Before each window: a page that opens another one right away keeps the first one waiting.
 const PAUSE_MS = 800
 // Administration, or a page that fills the screen: the trophies wait for the next page.
-const QUIET_PAGES = [PORTAL_TAB.REQUESTS, PORTAL_TAB.ROOM, PORTAL_TAB.WRAPPED]
+const QUIET_PAGES = [PORTAL_TAB.REQUESTS, PORTAL_TAB.ROOM]
 
 const isPageSeen = () => document.visibilityState !== 'hidden'
 

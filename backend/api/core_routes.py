@@ -225,6 +225,7 @@ async def emby_image(
     item_id: str,
     request: Request,
     type: str = "Primary",
+    large: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -233,7 +234,7 @@ async def emby_image(
     """
     await _authenticate_media_proxy_request(request, db)
 
-    result = await proxy_image(db, item_id, image_type=type)
+    result = await proxy_image(db, item_id, image_type=type, large=large)
     if not result:
         raise HTTPException(status_code=404, detail="image_not_available")
     image_bytes, content_type = result
@@ -248,11 +249,12 @@ async def emby_image(
 async def emby_user_image(
     user_id: str,
     request: Request,
+    large: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """Proxy image de profil user Emby."""
     await _authenticate_media_proxy_request(request, db)
-    result = await proxy_user_image(db, user_id)
+    result = await proxy_user_image(db, user_id, large=large)
     if not result:
         return Response(status_code=204)
     image_bytes, content_type = result

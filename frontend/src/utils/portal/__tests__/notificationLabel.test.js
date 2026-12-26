@@ -109,6 +109,15 @@ describe('labelForNotification', () => {
     expect(String(params.xp)).toMatch(/1.240/)
   })
 
+  it('names the year there is to look back on', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'year_in_review', payload: { year: 2026 } }, spy)
+
+    // As it is written, never grouped into « 2 026 ».
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.yearInReview', { year: 2026 })
+  })
+
   it('names how many days a run at stake has behind it', () => {
     const spy = vi.fn(key => key)
 
