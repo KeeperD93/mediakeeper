@@ -1,4 +1,5 @@
-// The scenes of the year in review with the longest names, and the other side of a card.
+// The scenes of the year in review with the longest names and the widest frames, and the other
+// side of a card.
 
 import { test, expect } from '@playwright/test'
 import { RIVAL } from './_fixtures/portal-year-in-review.js'
@@ -49,3 +50,43 @@ test('the other side of a favourite is out of sight until it is turned', async (
   await card.click()
   await expect(back).toBeHidden()
 })
+
+for (const [width, height] of [
+  [360, 640],
+  [375, 548],
+  [375, 667],
+  [768, 1024],
+  [1234, 560],
+  [2560, 1325],
+]) {
+  test(`the widest frames stay clear of all there is around, ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await openYear(page, {
+      profile: { avatar_effect: 'special' },
+      rival: { ...RIVAL, avatar_effect: 'special' },
+    })
+    await reveal(page)
+
+    const room = await page.locator('.sv').evaluate(duel => {
+      const [mine, theirs] = [...duel.querySelectorAll('.pt-avf-layer')].map(frame =>
+        frame.getBoundingClientRect(),
+      )
+      const words = document.createRange()
+      words.selectNodeContents(duel.querySelector('.sv-versus'))
+      const versus = words.getBoundingClientRect()
+      const box = duel.getBoundingClientRect()
+      // On each side, the rays go a sixteenth past their frame.
+      const rays = mine.height / 16
+      return {
+        left: mine.left,
+        right: window.innerWidth - theirs.right,
+        versus: Math.min(versus.left - mine.right, theirs.left - versus.right),
+        above: mine.top - rays - box.top,
+        below: box.bottom - mine.bottom - rays,
+      }
+    })
+    for (const [side, left] of Object.entries(room)) expect(left, side).toBeGreaterThanOrEqual(0)
+  })
+}

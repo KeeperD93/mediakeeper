@@ -2,17 +2,23 @@
    the score. Every class starts with sv-. */
 
 .sv {
-  /* In pixels, without the unit: the frame of an avatar is drawn after it. */
-  --pt-avf-size: 120;
-  --sv-size: calc(var(--pt-avf-size) * 1px);
+  /* An avatar, in pixels without the unit: its frame is drawn after it. */
+  --sv-base: 120;
+  --pt-avf-size: var(--sv-base);
+  /* In avatars: how far each stands from the middle, and how large one is within a frame, twice as
+     large as it, to stay clear of « VS », of the edge of a phone and of the words around. */
+  --sv-apart: 0.84;
+  --sv-framed: 0.65;
 
   position: relative;
-  height: calc(var(--sv-size) * 1.7);
+  height: calc(var(--sv-base) * 1.7px);
   margin-top: var(--portal-space-3);
 
   --i: 2;
 }
 .sv-one {
+  --sv-size: calc(var(--pt-avf-size) * 1px);
+
   position: absolute;
   top: 50%;
   left: 50%;
@@ -30,11 +36,14 @@
   z-index: 1;
   background: var(--portal-year-disc-theirs);
 }
+.sv-one:has(.pt-avf--fx) {
+  --pt-avf-size: calc(var(--sv-base) * var(--sv-framed));
+}
 .sv-one--me {
-  --sv-side: -84%;
+  --sv-side: calc(var(--sv-base) * var(--sv-apart) * -1px);
 }
 .sv-one--them {
-  --sv-side: 84%;
+  --sv-side: calc(var(--sv-base) * var(--sv-apart) * 1px);
 }
 .sv-unknown {
   display: grid;
@@ -208,13 +217,9 @@
 }
 @media (min-width: 640px) {
   .sv {
-    --pt-avf-size: 150;
-  }
-  .sv-one--me {
-    --sv-side: -112%;
-  }
-  .sv-one--them {
-    --sv-side: 112%;
+    --sv-base: 150;
+    --sv-apart: 1.12;
+    --sv-framed: 0.82;
   }
   .sv-versus {
     font-size: 54px;
@@ -222,9 +227,11 @@
 }
 @media (max-height: 620px) {
   .sv {
-    --pt-avf-size: 96;
+    --sv-base: 96;
+    --sv-apart: 1.12;
+    --sv-framed: 0.65;
 
-    height: calc(var(--sv-size) * 1.4);
+    height: calc(var(--sv-base) * 1.4px);
   }
   .sv-score {
     padding: var(--portal-space-1-5) var(--portal-space-4);
