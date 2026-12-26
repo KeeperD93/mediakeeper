@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
 import api.portal.availability as availability
 from api.media._move import BatchDeleteRequest
+from api.portal import _member_picks
 from api.portal._events_rooms import CreateMKEvent, MKEventMedia
 from api.portal.availability import AvailabilityQuery
 from api.portal.lists import ItemsMove, ItemsRemove
@@ -105,6 +107,17 @@ def test_the_seasons_of_a_request_or_a_ticket_have_one_shape_and_one_size(entry)
     ):
         with pytest.raises(ValidationError):
             _read(entry, [forged])
+
+
+@pytest.mark.parametrize("entry", [_request, _ticket])
+def test_seasons_nested_too_deep_to_be_measured_are_too_long(monkeypatch, entry):
+    """How deep that is depends on the machine."""
+    def _gives_up(_seasons):
+        raise RecursionError
+
+    monkeypatch.setattr(_member_picks, "json", SimpleNamespace(dumps=_gives_up))
+    with pytest.raises(ValidationError, match="seasons_too_long"):
+        _read(entry, [entry(1)])
 
 
 def test_a_bare_season_number_is_still_a_request():
