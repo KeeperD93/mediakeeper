@@ -129,6 +129,7 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
+- Mon profil — « Plus long marathon » : films et épisodes seulement, et deux écrans à la fois comptent une fois.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.

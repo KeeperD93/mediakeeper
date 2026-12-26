@@ -49,6 +49,19 @@ async def test_a_member_of_one_film_has_no_record_but_the_first(db_session, alic
     }
 
 
+async def test_the_longest_sitting_is_watched_and_never_twice_at_once(db_session, alice):
+    """Music goes on for hours, and a tablet plays while the film is on: neither makes the evening longer. A clip
+    opened on the way does not cut it either."""
+    for n in range(9):
+        play(db_session, utc(2025, 4, 6, 9 + n), film=50 + n, item_type="Audio", exclusive_seconds=0)
+    play(db_session, utc(2025, 3, 1, 18), film=1, seconds=3 * HOUR)
+    episode(db_session, utc(2025, 3, 1, 18, 10), number=1, seconds=300, exclusive_seconds=0)
+    episode(db_session, utc(2025, 3, 1, 19), number=2, exclusive_seconds=0)
+    play(db_session, utc(2025, 3, 1, 21, 5), film=2, seconds=2 * HOUR)
+
+    assert await _record(db_session, alice, "longest_session") == 5 * 60
+
+
 async def test_the_longest_run_of_days_skips_the_days_the_server_was_down(db_session, alice):
     await in_paris(db_session)
     await set_setting(db_session, STREAK_PAUSES_KEY, json.dumps([{"start": "2025-04-03", "end": "2025-04-04"}]))

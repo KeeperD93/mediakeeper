@@ -127,6 +127,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
+- My profile — "Longest marathon": movies and episodes only, and two screens at once count once.
 - Genres — series count towards the profile's genres and the genre trophies.
 - My profile — your genres are right whatever the language your library's titles are described in.
 - Numbers — written in the app's language, no longer the browser's.
