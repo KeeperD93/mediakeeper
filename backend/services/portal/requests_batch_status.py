@@ -20,6 +20,7 @@ async def get_batch_status(
     *,
     anonymize: bool = False,
     name_everyone: bool = False,
+    viewer_id: int | None = None,
     lang: str = "fr",
 ) -> dict:
     """
@@ -46,6 +47,9 @@ async def get_batch_status(
 
     A private profile and a closed or deleted account are not named either, unless ``name_everyone``:
     ``requested_by`` is then empty, for all but the admins.
+
+    ``reject_reason`` was written for the requester: it goes to them (``viewer_id``) and to the
+    admins.
 
     Archived requests are left out, like in the Requests lists.
     """
@@ -84,8 +88,9 @@ async def get_batch_status(
             "retry_count": req.retry_count or 0,
         }
         if not anonymize:
+            theirs = name_everyone or (req.user_id is not None and req.user_id == viewer_id)
             entry["reject_reason"] = (
-                req.reject_reason if req.status == REQUEST_REJECTED else None
+                req.reject_reason if theirs and req.status == REQUEST_REJECTED else None
             )
             # ``user_id IS NULL`` after GDPR-purge (FK ``SET NULL`` since
             # migration 041). Flag it so the frontend renders an i18n

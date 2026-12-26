@@ -16,6 +16,7 @@ from constants.push import (
 )
 from models.portal.push_subscription import PushSubscription
 from services.portal.push import (
+    _store,
     devices_of,
     forget_device,
     record_outcomes,
@@ -53,6 +54,24 @@ async def test_a_device_is_held_once_per_address(db_session, admin_user):
     assert len(rows) == 1
     assert rows[0].device_label == "second"
     assert rows[0].p256dh == "rotated"
+
+
+@pytest.mark.asyncio
+async def test_a_device_is_dated_by_the_clock_that_dates_the_sign_outs(db_session, admin_user, monkeypatch):
+    """The two are compared: by the one of the database, a device could be older than a sign-out before it."""
+    ours = datetime(2031, 5, 4, 3, 2, 1, 987654, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return ours
+
+    monkeypatch.setattr(_store, "datetime", Clock)
+    await _save(db_session, admin_user.id)
+    await db_session.execute(update(PushSubscription).values(device_label="read again"))
+    db_session.expire_all()
+    [row] = await _rows(db_session)
+    assert row.created_at.replace(tzinfo=timezone.utc) == ours
 
 
 @pytest.mark.asyncio

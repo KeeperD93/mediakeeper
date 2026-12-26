@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from constants.full_recalc import RECALCULATION_RUNNING
 from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
@@ -147,7 +148,8 @@ class BackgroundTaskManager:
         knows, the next ones can read those titles from it. When it fails, or for a
         title the server did not answer about, those of the films that left wait for
         the next pass: a recreated film would pass for one of them, and what they
-        write stays."""
+        write stays. It waits itself for the end of a recalculation of the trophies:
+        that is no failure, and ends none."""
         failed: dict[str, str] = {}
         relinked, unsure = False, ()
 
@@ -171,10 +173,11 @@ class BackgroundTaskManager:
         ):
             if name in OF_GONE_FILMS and not relinked:
                 continue
-            if error := await self._library_step(name, step):
-                failed[name] = error
-            else:
+            error = await self._library_step(name, step)
+            if error is None:
                 outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
+            elif error != RECALCULATION_RUNNING:
+                failed[name] = error
         # A database or a media server that is away takes most steps with it: one alert.
         await alert_outages(
             AlertType.BACKGROUND_LOOP_CRASHED, [f"library_cache/{name}" for name in failed],
@@ -183,8 +186,9 @@ class BackgroundTaskManager:
 
     async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> str | None:
         """One step in a session of its own: failing, it holds none of the next ones back
-        and leaves them nothing half done. Returns what an alert can say of its failure: the
-        type of the error, or the code it gave up with."""
+        and leaves them nothing half done. Returns what an alert can say of its failure, the
+        type of the error or the code it gave up with, and ``RECALCULATION_RUNNING`` for one
+        put off."""
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as session:
                 said = await step(session)
@@ -194,7 +198,8 @@ class BackgroundTaskManager:
         code = said.get("error") if isinstance(said, dict) else None
         if not code or code in NOTHING_TO_ASK:
             return None
-        logger.error("Library pass: %s gave up, the next steps go on: %s", name, code)
+        if code != RECALCULATION_RUNNING:
+            logger.error("Library pass: %s gave up, the next steps go on: %s", name, code)
         return code
 
     async def _periodic_library_cache(self):

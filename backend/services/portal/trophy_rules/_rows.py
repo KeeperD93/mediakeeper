@@ -16,10 +16,10 @@ from models.playback_stats import PlaybackSession
 from services.instance_time import to_local
 from services.portal._watch_threshold import WATCHED_THRESHOLD
 from services.portal.achievements_utils import _session_duration_seconds
-from services.portal.exclusions import title_filters
+from services.portal.exclusions import load_exclusion_entries, title_filters
 
-from ._others import OtherPlay, Others
-from ._play import Play, length_unknown
+from ._others import Everybody, OtherPlay, Others
+from ._play import Play, is_playing, length_unknown
 from ._player import ALWAYS
 
 PLAY_COLUMNS = (
@@ -66,7 +66,7 @@ def finished_at(row) -> datetime | None:
 
 def _may_have_finished_at(row) -> datetime | None:
     """The same of somebody else's play, for whoever claims to come first: what nobody knows is no proof."""
-    return finished_at(row) or (to_utc(row.ended_at) if length_unknown(row) else None)
+    return to_utc(row.ended_at) if length_unknown(row) else None
 
 
 def play_of(row, zone: tzinfo) -> Play:
@@ -111,6 +111,18 @@ def on_clock(plays: Iterable[Play], zone: tzinfo) -> list[Play]:
 _UNTIL = func.coalesce(
     PlaybackSession.ended_at, PlaybackSession.last_seen_at, PlaybackSession.started_at,
 ).label("ended_at")
+_THEIR_TITLES = (
+    PlaybackSession.item_id, PlaybackSession.completed_at, PlaybackSession.watched_seconds, PlaybackSession.measured,
+    PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
+)
+
+
+def _other_play(row) -> OtherPlay:
+    completed = finished_at(row)
+    return OtherPlay(
+        row.item_id, to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS,
+        completed or _may_have_finished_at(row), row.watched_seconds, row.measured, may_have_ended=not completed and length_unknown(row),
+    )
 
 
 async def load_others(
@@ -121,21 +133,34 @@ async def load_others(
 
     The plays of the whole instance, at each check: no more of them is read than what is asked for.
     Without ``titles``, only when they were."""
-    columns = (PlaybackSession.started_at, _UNTIL)
-    if titles:
-        columns += (
-            PlaybackSession.item_id, PlaybackSession.completed_at, PlaybackSession.watched_seconds,
-            PlaybackSession.measured, PlaybackSession.session_key, PlaybackSession.item_type, PlaybackSession.runtime_ticks,
-        )
-    rows = (await db.execute(select(*columns).where(
+    rows = (await db.execute(select(PlaybackSession.started_at, _UNTIL, *(_THEIR_TITLES if titles else ())).where(
         ~played, PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES),
         *title_filters(PlaybackSession.item_name, excluded),
     ))).all()
     if not titles:
         return Others([OtherPlay("", to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS) for row in rows])
-    return Others([
-        OtherPlay(
-            row.item_id, to_utc(row.started_at), to_utc(row.ended_at) or ALWAYS,
-            to_utc(row.completed_at) or _may_have_finished_at(row), row.watched_seconds, row.measured,
-        ) for row in rows
-    ])
+    return Others([_other_play(row) for row in rows])
+
+
+async def load_everybody(db: AsyncSession, now: datetime, every_title: bool) -> Everybody:
+    """The same for whoever comes: every play once, with who bears it (``playback_owner.load_bearers``). Read
+    again about the same ``now``, it is the same whatever was watched meanwhile."""
+    excluded = [] if every_title else await load_exclusion_entries(db)
+    rows = await db.execute(
+        select(
+            PlaybackSession.user_id, PlaybackSession.user_name, PlaybackSession.started_at, _UNTIL, PlaybackSession.ended_at.label("closed_at"),
+            *_THEIR_TITLES,
+        )
+        .where(PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES), *title_filters(PlaybackSession.item_name, excluded))
+        .order_by(PlaybackSession.started_at)
+    )
+    known: dict[tuple[str, str], tuple[str, str]] = {}
+    plays, bearers = [], []
+    for row in rows:
+        bearer, play = (row.user_id, row.user_name), _other_play(row)
+        if play.started_at and play.started_at > now:
+            continue
+        bearers.append(known.setdefault(bearer, bearer))
+        # Of one that went on then, nothing tells how much had been watched.
+        plays.append(play._replace(watched_seconds=0) if is_playing(play.started_at, to_utc(row.closed_at), now) else play)
+    return Everybody(plays, bearers)

@@ -16,6 +16,12 @@ WATCH_ITEM_TYPES = frozenset({"Movie", "Episode"})
 # Sittings older than this no longer add up to the same viewing.
 COMPLETION_WINDOW = timedelta(days=30)
 
+# Some players make Emby drop a paused session after about a minute: when the same Emby
+# session plays again within this delay, it is the same viewing.
+RESUME_WINDOW = timedelta(minutes=30)
+# With nothing really played for this long, a play is closed at its last real second.
+SILENCE_LIMIT = timedelta(minutes=30)
+
 # What ``resolution`` says of a picture of 2 100 lines or more.
 RESOLUTION_4K = "4K"
 

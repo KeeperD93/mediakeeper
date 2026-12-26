@@ -124,16 +124,19 @@ class Player:
                 titles[play.title_in_series].append(play)
         return titles
 
+    def unknown_titles(
+        self, field: str, films_only: bool, on_day: Callable[[datetime], bool] | None = None,
+    ) -> Iterator[FinishedPlay]:
+        """The plays of the titles whose ``field`` is not known for certain, oldest first."""
+        plays = self.finished if on_day is None else [play for play in with_start(self.finished) if on_day(play.local_start)]
+        return (play for play in plays if not (films_only and play.item_type == EPISODE) and not self._knows(play, field))
+
     def unknown_title_at(
         self, field: str, films_only: bool, on_day: Callable[[datetime], bool] | None = None,
     ) -> datetime | None:
         """When a title was first watched whose ``field`` is not known for certain: what the rules on
         the titles now find in a later one, they may have found in that one, had it been ``on_day``."""
-        plays = self.finished if on_day is None else [play for play in with_start(self.finished) if on_day(play.local_start)]
-        return next((
-            play.completed_at for play in plays
-            if not (films_only and play.item_type == EPISODE) and not self._knows(play, field)
-        ), None)
+        return next((play.completed_at for play in self.unknown_titles(field, films_only, on_day)), None)
 
     def _knows(self, play: Play, field: str) -> bool:
         """Whether what the index says of ``field``, nothing included, is said of that title."""

@@ -1,10 +1,11 @@
 """First-login wizard endpoint: the member's choices, saved at once at the end."""
-from typing import Annotated, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.portal._member_picks import FavoriteGenres
 from api.portal.deps import get_current_profile
 from constants import display_name as dn
 from core.database import get_db
@@ -17,9 +18,6 @@ from services.portal.profiles import serialize_profile_with_effective_lang
 
 router = APIRouter(prefix="/profiles", tags=["portal-onboarding"])
 
-# The genre picker offers 18 genres: the cap only bounds a forged payload.
-_MAX_GENRES = 30
-
 
 class OnboardingChoices(BaseModel):
     """The wizard's choices; one left out keeps its stored value, as on PUT /me."""
@@ -28,9 +26,7 @@ class OnboardingChoices(BaseModel):
     # None follows the instance default, as « Default » does in the settings.
     language: Literal["fr", "en"] | None = None
     is_public: bool
-    favorite_genres: list[Annotated[int, Field(gt=0)]] | None = Field(
-        None, max_length=_MAX_GENRES,
-    )
+    favorite_genres: FavoriteGenres | None = None
 
 
 @router.post("/me/onboarding")

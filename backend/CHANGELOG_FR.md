@@ -68,6 +68,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 - Doublons — la recherche prend beaucoup moins de mémoire sur une grande bibliothèque.
+- Réseau — le cache d'images garde 2 Go au plus, jusqu'à ce qu'on le vide.
 
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
@@ -120,7 +121,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
-- Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
+- Planificateur — une tâche en échec réessaie après quelques minutes, base injoignable comprise ; sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
 - Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
@@ -175,6 +176,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
 - Emby ou TMDB lents — ouvrir une page qui les interroge ne fait plus attendre les autres.
+- TMDB, Discord et notifications — si une adresse du service ne répond pas, la suivante est essayée.
 - Statistiques — temps de visionnage : lecture coupée en début de titre plus comptée jusqu'au bout.
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.

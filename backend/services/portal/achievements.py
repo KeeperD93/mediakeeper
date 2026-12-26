@@ -46,6 +46,7 @@ from services.portal.achievements_utils import (
 )
 from services.portal.finished_series import keep_finished
 from services.portal.progress_notifications import notify_unlocks
+from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     RULES,
     Need,
@@ -143,12 +144,23 @@ async def check_all_achievements(
 
     When ``unlocks`` is given, each unlock lands in it as soon as it is granted,
     so the caller keeps them even if the check raises afterwards.
+
+    Skipped while everything is recalculated: the next check reads it all again.
     """
     if unlocks is None:
         unlocks = []
+    async with outside_recalculation(db) as is_free:
+        if is_free:
+            await _check(db, user_id, unlocks)
+        else:
+            logger.info("achievements check skipped: a recalculation is running", extra={"user_id": user_id})
+    return unlocks
+
+
+async def _check(db: AsyncSession, user_id: int, unlocks: list[dict]) -> None:
     # Whoever or whatever triggers the check, an account that may not earn gets nothing.
     if not await account_earns(db, user_id):
-        return unlocks
+        return
 
     trophies = (await db.execute(select(Achievement))).scalars().all()
     ua_map = await _load_user_achievement_map(db, user_id)
@@ -156,7 +168,7 @@ async def check_all_achievements(
     to_earn = _still_to_earn(trophies, held)
     player = await load_player(db, user_id, to_earn)
     if player is None:
-        return unlocks
+        return
     required = await load_required_trophies(db, user_id)
     thresholds = master_thresholds(required)
     player = replace(player, held=held, required=required)
@@ -187,7 +199,6 @@ async def check_all_achievements(
     await db.commit()
     await keep_finished(db, user_id, player, answered)
     await db.commit()
-    return unlocks
 
 
 async def safe_check_all_achievements(

@@ -30,6 +30,7 @@ from services.portal.lists import (
     can_view,
 )
 from services.portal.media_title_localize import localize_titles
+from services.portal.mk_events_utils import is_invitable
 
 logger = logging.getLogger("mediakeeper.portal.lists_admin")
 
@@ -47,13 +48,12 @@ async def add_contributor(
     if target_user_id == owner_id:
         return {"error": "owner_implicit"}
 
-    target = await db.get(User, target_user_id)
-    if not target or not target.is_active:
-        return {"error": "user_not_found"}
-
     existing = await _contributor_row(db, list_id, target_user_id)
     if existing:
         return {"success": True, "already": True}
+    # The panel shows who they are: nobody the member may not ask to an event either.
+    if not await is_invitable(db, target_user_id):
+        return {"error": "user_not_found"}
 
     db.add(UserListContributor(list_id=list_id, user_id=target_user_id))
     await _log(db, list_id, owner_id, "contributor_added",
@@ -145,7 +145,7 @@ async def get_history(
     chosen portal pseudo or the localized anonymous alias — never the raw
     Emby ``User.username``."""
     lst = await db.get(UserList, list_id)
-    if not lst:
+    if not lst or not await can_view(db, lst, user_id):
         return []
     is_owner = lst.user_id == user_id
     is_contributor = (await _contributor_row(db, list_id, user_id)) is not None

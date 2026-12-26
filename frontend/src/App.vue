@@ -106,16 +106,17 @@ const { toasts, removeToast } = useToast()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
-const { isAuthenticated } = useAuth()
+const { isAuthenticated, sessionRenewals } = useAuth()
 const { isPortalAuth } = usePortalAuth()
 const { resume } = usePushDevice()
 
 const { backendDown, start, stop } = useBackendHealth({ fetchApiResponse, router })
 
 // Wherever they land, whoever is back on a device they signed out of gets their
-// notifications again.
+// notifications again. So does whoever changes their password here: it closes every
+// session of the account, which silences its devices.
 const signedIn = computed(() => isAuthenticated.value || isPortalAuth.value)
-watch(signedIn, now => {
+watch([signedIn, sessionRenewals], ([now]) => {
   if (now) resume().catch(err => console.error('[App.resume]', err))
 })
 

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
 from models.playback_stats import PlaybackSession
+from services.portal.erased_plays import note_erased_plays
 from services.portal.gdpr_erased import load_erased_identities
 
 from ._activity import (
@@ -78,7 +79,7 @@ async def import_jellystats_backup(db: AsyncSession, data: dict | list) -> dict:
     return report
 
 
-async def purge_jellystats_import(db: AsyncSession) -> dict:
+async def purge_jellystats_import(db: AsyncSession, *, admin_user_id: int | None = None) -> dict:
     """
     Delete ONLY the data imported from Jellystats.
     Identified by session_key starting with 'js_' or 'jsplugin_'.
@@ -93,9 +94,9 @@ async def purge_jellystats_import(db: AsyncSession) -> dict:
     total_js = count_js.scalar() or 0
     total_plugin = count_plugin.scalar() or 0
 
-    await db.execute(
-        delete(PlaybackSession).where(or_(from_activity, from_plugin))
-    )
+    imported = or_(from_activity, from_plugin)
+    await note_erased_plays(db, imported, admin_user_id=admin_user_id)
+    await db.execute(delete(PlaybackSession).where(imported))
 
     # library_cache is untouched: it is refreshed by the periodic task.
     await db.commit()

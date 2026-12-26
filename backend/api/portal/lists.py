@@ -27,7 +27,7 @@ class ListCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=1000)
     privacy: str = Field("private", pattern="^(private|public_readonly|collaborative)$")
     content_type: str = Field("mixed", pattern="^(movies|series|documentaries|mixed)$")
-    genres: Optional[list[str]] = None
+    genres: Optional[list[str]] = Field(None, max_length=100)
 
 
 class ListUpdate(BaseModel):
@@ -36,7 +36,7 @@ class ListUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=1000)
     privacy: Optional[str] = Field(None, pattern="^(private|public_readonly|collaborative)$")
     content_type: Optional[str] = Field(None, pattern="^(movies|series|documentaries|mixed)$")
-    genres: Optional[list[str]] = None
+    genres: Optional[list[str]] = Field(None, max_length=100)
 
 
 class ItemPayload(BaseModel):

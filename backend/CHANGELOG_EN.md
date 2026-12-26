@@ -68,6 +68,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — an end of access applies on time, without waiting for the scheduled task.
 - Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 - Duplicates — the search takes far less memory on a large library.
+- Network — the image cache keeps 2 GB at most, until it is emptied.
 
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
@@ -120,7 +121,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — the library also shows on a very large screen, a 4K one for example.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
 - Health — the results of an older version all open, and the list goes to its end.
-- Scheduler — a failed task retries after a few minutes, its row says so.
+- Scheduler — a failed task retries after a few minutes, even when the database was away; its row says so.
 - Alerts — a lasting outage sends only one per task, and no longer hides another.
 - Statistics — genres, lengths and languages are completed even when one of these repairs fails, and an alert names it.
 - Scheduler — the progress bar of a long task shows.
@@ -175,6 +176,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.
 - Sign-in — signing in while Emby is slow no longer keeps members already signed in waiting.
 - Slow Emby or TMDB — opening a page that asks them no longer holds up the others.
+- TMDB, Discord and notifications — when one address of the service does not answer, the next one is tried.
 - Statistics — watch time: playback cut off early in a title no longer counted to the end.
 - Statistics — day streak: a device switched off at the start of an unwatched title no longer counts.
 - Statistics — libraries: size and number of titles kept when Emby does not answer.

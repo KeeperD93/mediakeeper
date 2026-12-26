@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, PORTAL_COOKIE_NAME, PORTAL_SCOPE, SESSION_REVOKED
 from constants.notifications import NOTIF_PASSWORD_CHANGED
 from constants.security import UNKNOWN_CLIENT_IP
+from constants.uploads import OPEN_ROUTE_BODY_BYTES
 from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
@@ -139,7 +140,7 @@ async def _stop_notifications(db: AsyncSession, endpoint: str) -> str | None:
     return mark
 
 
-@router.post("/logout")
+@router.post("/logout", max_body_size=OPEN_ROUTE_BODY_BYTES)
 async def logout(
     request: Request,
     response: Response,
