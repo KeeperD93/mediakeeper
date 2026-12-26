@@ -50,9 +50,9 @@ async def test_an_import_taken_back_is_noted_for_each_player_it_told_of(db_sessi
 
     await purge_jellystats_import(db_session, admin_user_id=99)
 
-    assert await _noted(db_session) == {members["alice"]: (99, {"plays": 2}), members["bob"]: (99, {"plays": 1})}
+    assert await _noted(db_session) == {members["alice"]: (99, {"plays": 2}), members["bob"]: (99, {"plays": 1}), None: (99, {"plays": 1})}
     await purge_jellystats_import(db_session)  # nothing left: nothing to say
-    assert len(await _noted(db_session)) == 2
+    assert len(await _noted(db_session)) == 3
 
 
 async def test_plays_erased_from_the_activity_are_noted_music_aside(authed_client, db_session, admin_user, members):

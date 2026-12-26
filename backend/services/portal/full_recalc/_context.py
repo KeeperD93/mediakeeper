@@ -54,7 +54,8 @@ class Context:
     left_out: frozenset[str]
     # What an admin gave by hand, or means to leave: ``(user_id, trophy)``.
     gifts: frozenset[tuple[int, str]]
-    erased: Mapping[int, datetime]
+    # When plays of each account were last erased, and under ``None`` those nobody here had.
+    erased: Mapping[int | None, datetime]
     paused_once: frozenset[date]
 
 

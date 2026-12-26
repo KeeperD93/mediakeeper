@@ -28,6 +28,7 @@ from tests._full_recalc_helpers import (
     UPDATED,
     WON,
     earn,
+    erase_account,
     hold,
     plan_of,
     two_players,
@@ -92,6 +93,20 @@ async def test_who_came_first_stays_first_when_either_loses_their_plays(db_sessi
     await delete_user_stats(db_session, whose)
 
     assert _of(await plan_of(db_session, players["alice"]), "secret_pilot").reason is KeptBecause.PLAYS_ERASED
+
+
+async def test_the_plays_of_somebody_who_left_cast_their_doubt_once_erased(db_session, players):
+    """Bob had his account erased, then the administrator his statistics: he had been there all the same."""
+    await _together(db_session)
+    await hold(db_session, players["alice"], "secret_pilot", WON)
+    await hold(db_session, players["alice"], "movie_buff_1", WON)
+    await erase_account(db_session, players["bob"])
+    assert _of(await plan_of(db_session, players["alice"]), "secret_pilot") is None
+
+    await delete_user_stats(db_session, "emby-bob")
+
+    plan = await plan_of(db_session, players["alice"])
+    assert (_of(plan, "secret_pilot").reason, _of(plan, "movie_buff_1").reason) == (KeptBecause.PLAYS_ERASED, TakenBecause.FILMS)
 
 
 @pytest.mark.parametrize("since", ["erased", "erased for Bob", "left out", "Bob paused once she had left"])

@@ -1,4 +1,4 @@
-"""Says in the journal of a player that plays of theirs were erased, or went to somebody else, and when.
+"""Says in the journal that plays of a player, or of nobody here, were erased or went to somebody else, and when.
 
 A trophy won before that may have rested on them. Those that had paid XP leave a gain without its play
 (``trophy_rules._doubts``); an imported play, or one that was not watched to the end, leaves nothing.
@@ -44,8 +44,10 @@ async def _count(db: AsyncSession, some: ColumnElement[bool]) -> dict[_Bearer, _
 async def _note(
     db: AsyncSession, lost: Mapping[_Bearer, _Lost], theirs: Mapping[int, Collection[_Bearer]], *, admin_user_id: int | None,
 ) -> None:
-    """One line for each account that loses some."""
-    for account, bearers in sorted(theirs.items()):
+    """One line for each account that loses some, and one that names nobody for the plays nobody here had: a trophy
+    that looks at the others may have rested on them as well."""
+    somebodys = {bearer for bearers in theirs.values() for bearer in bearers}
+    for account, bearers in (*sorted(theirs.items()), (None, lost.keys() - somebodys)):
         if some := [lost[bearer] for bearer in bearers if bearer in lost]:
             measured_since = min((one.measured_since for one in some if one.measured_since), default=None)
             await record_audit(
@@ -71,8 +73,8 @@ async def note_plays_left(db: AsyncSession, before: Mapping[int, Collection[_Bea
         await _note(db, lost, left, admin_user_id=admin_user_id)
 
 
-async def load_erasures(db: AsyncSession) -> dict[int, datetime]:
-    """Account -> the last time some of its plays were erased."""
+async def load_erasures(db: AsyncSession) -> dict[int | None, datetime]:
+    """Account -> the last time some of its plays were erased; ``None`` for those nobody here had."""
     rows = await db.execute(
         select(AdminAuditLog.target_user_id, func.max(AdminAuditLog.created_at))
         .where(AdminAuditLog.action == ACTION_USER_PLAYS_ERASED).group_by(AdminAuditLog.target_user_id)

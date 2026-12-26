@@ -11,6 +11,7 @@ from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.achievements import seed_achievements
 from services.portal.full_recalc import Plan, PlayerPlan, plan_all
+from services.portal.gdpr import GDPR_ENABLED_KEY, purge_pending_deletions
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     achievement_xp_reference,
@@ -43,6 +44,15 @@ async def two_players(db) -> dict[str, int]:
 
 async def user_of(db, name: str) -> User:
     return await db.scalar(select(User).where(User.username == name))
+
+
+async def erase_account(db, user_id: int) -> None:
+    """As the daily job does for a member who asked for it."""
+    await set_setting(db, GDPR_ENABLED_KEY, "true")
+    await db.execute(update(User).where(User.id == user_id).values(pending_deletion_at=UPDATED))
+    await db.commit()
+    assert await purge_pending_deletions(db) == 1
+    db.expire_all()
 
 
 async def plan_of(db, user_id: int, as_of: datetime = NOW, **options) -> PlayerPlan:
