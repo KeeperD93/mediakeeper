@@ -328,6 +328,16 @@ class BackgroundTaskManager:
                         )
             except Exception as e:
                 logger.error("[NOTIF_PURGE] error: %s", e)
+            try:
+                from services.portal.full_recalc import drop_old_copies
+
+                async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                    removed = await drop_old_copies(session)
+                    await session.commit()
+                    if removed:
+                        logger.info("[FULL_RECALC] the last recalculation is too old to be undone: %d copies removed", removed)
+            except Exception as e:
+                logger.error("[FULL_RECALC] error removing the old copies: %s", e)
             await asyncio.sleep(86400)
 
     async def start(self):

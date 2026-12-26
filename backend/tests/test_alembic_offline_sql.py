@@ -174,6 +174,14 @@ def test_offline_sql_renders_the_finished_series_and_their_outlines():
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
 
 
+def test_offline_sql_renders_what_undoes_a_recalculation():
+    sql = _render("107_the_past_waits_to_be_recalculated:108_a_recalculation_can_be_undone")
+    assert "CREATE TABLE full_recalc_undo" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    # No sequence: a member has one line.
+    assert "user_id INTEGER NOT NULL" in sql and "PRIMARY KEY (user_id)" in sql
+
+
 def test_offline_sql_renders_107_without_reading_the_plays():
     sql = _render("106_a_finished_series_stays_finished:107_the_past_waits_to_be_recalculated")
     assert "SET version_num='107_the_past_waits_to_be_recalculated'" in sql

@@ -1,4 +1,5 @@
 """What the full recalculation of trophies and XP is known by: its settings, the first two set once by migration 107, and its refusals."""
+from datetime import timedelta
 from enum import StrEnum
 from typing import Final
 
@@ -13,6 +14,9 @@ NAMED_SERIES_ASKED_KEY: Final[str] = "portal.named_series_asked"
 # What is refused while everything is recalculated, and a recalculation while something of that is not over.
 RECALCULATION_RUNNING: Final[str] = "recalculation_running"
 RECALCULATION_WAITED: Final[str] = "recalculation_waited"
+
+# How long what everybody had before the last one is kept, for an admin to take it back.
+UNDO_KEPT_FOR: Final[timedelta] = timedelta(days=30)
 
 
 class TakenBecause(StrEnum):

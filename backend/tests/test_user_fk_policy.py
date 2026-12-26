@@ -52,6 +52,7 @@ _EXPECTED: dict[tuple[str, str], str] = {
     ("user_preferences",         "user_id"): "CASCADE",
     ("user_achievements",        "user_id"): "CASCADE",
     ("finished_series",          "user_id"): "CASCADE",
+    ("full_recalc_undo",         "user_id"): "CASCADE",
     ("user_ratings",             "user_id"): "CASCADE",
     ("user_rating_likes",        "user_id"): "CASCADE",
     ("user_lists",               "user_id"): "CASCADE",
