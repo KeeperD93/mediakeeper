@@ -88,6 +88,7 @@ function _connect(roomId, catchUp) {
       return // not a chat frame
     }
     if (data?.type === 'message') handlers.message(data.data)
+    else if (data?.type === 'deleted') handlers.deleted(data.data.id)
   }
 
   socket.onclose = () => {

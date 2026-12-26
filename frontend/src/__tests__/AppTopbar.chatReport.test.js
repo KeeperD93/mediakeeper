@@ -47,7 +47,7 @@ vi.mock('@/composables/useApi', () => ({
 
 import AppTopbar from '@/components/layout/AppTopbar.vue'
 
-async function openBell(locale) {
+async function mountTopbar(locale) {
   const i18n = createI18n({ legacy: false, locale, messages: { fr, en } })
   const wrapper = mount(AppTopbar, {
     global: {
@@ -56,6 +56,11 @@ async function openBell(locale) {
     },
   })
   await flushPromises()
+  return { wrapper, i18n }
+}
+
+async function openBell(locale) {
+  const { wrapper, i18n } = await mountTopbar(locale)
   await wrapper.find('.tb-action-wrap .tb-action-btn').trigger('click')
   await nextTick()
   return { wrapper, i18n }
@@ -68,6 +73,16 @@ describe('AppTopbar reported chat message', () => {
   ])('reads in %s', async (locale, shown) => {
     const { wrapper } = await openBell(locale)
     expect(wrapper.find('.tb-notif-text').text()).toBe(shown)
+    wrapper.unmount()
+  })
+
+  it('is counted in the name of the bell, for whoever cannot see the badge', async () => {
+    const { wrapper } = await mountTopbar('fr')
+    const bell = wrapper.find('.tb-action-wrap .tb-action-btn')
+    expect(bell.attributes('aria-label')).toBe(`${bell.attributes('title')} (1)`)
+
+    await bell.trigger('click') // read: nothing left to count
+    expect(bell.attributes('aria-label')).toBe(bell.attributes('title'))
     wrapper.unmount()
   })
 

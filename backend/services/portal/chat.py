@@ -257,9 +257,10 @@ async def delete_message(
     msg = await db.get(ChatMessage, message_id)
     if not msg:
         return {"error": "not_found"}
+    room_id = msg.room_id
     if is_admin:
         await delete_as_admin(db, msg, user_id)
-        return {"success": True}
+        return {"success": True, "room_id": room_id}
     if msg.user_id != user_id:
         return {"error": "forbidden"}
     # 60-second grace window for self-delete.
@@ -270,4 +271,4 @@ async def delete_message(
     msg.deleted = True
     db.add(msg)
     await db.commit()
-    return {"success": True}
+    return {"success": True, "room_id": room_id}

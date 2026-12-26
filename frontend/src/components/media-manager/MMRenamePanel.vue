@@ -166,6 +166,7 @@ import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
+import { numbersInName } from '@/composables/mediaManagerHelpers'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { ArrowLeftRight, Check, ChevronRight, Copy, Trash2, X } from 'lucide-vue-next'
@@ -249,27 +250,12 @@ function onScroll(e) {
 defineExpose({ rightListRef })
 
 // Live episode coherence check
-function _extractEpNum(name) {
-  if (!name) return null
-  const mSE = name.match(/[Ss]\d{1,2}[Ee](\d{1,2})/)
-  if (mSE) return parseInt(mSE[1])
-  const mXx = name.match(/\d{1,2}x(\d{2})/)
-  if (mXx) return parseInt(mXx[1])
-  return null
-}
-function _extractSeasonNum(name) {
-  if (!name) return null
-  const m = name.match(/[Ss](\d{1,2})[Ee]\d{1,2}/)
-  return m ? parseInt(m[1]) : null
-}
 const liveEpCheck = computed(() => {
   return newNames.value.map((n, i) => {
     const srcFile = filtered.value[i]
     if (!srcFile || srcFile.type !== FILE_TYPE.FILE) return null
-    const srcEp = _extractEpNum(srcFile.name)
-    const propEp = _extractEpNum(n.name)
-    const srcSeason = _extractSeasonNum(srcFile.name)
-    const propSeason = _extractSeasonNum(n.name)
+    const { season: srcSeason, episode: srcEp } = numbersInName(srcFile.name)
+    const { season: propSeason, episode: propEp } = numbersInName(n.name)
     if (srcEp === null || propEp === null) return null
     return {
       epMismatch: srcEp !== propEp,

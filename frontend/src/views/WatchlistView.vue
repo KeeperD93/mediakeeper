@@ -3,7 +3,7 @@
     <!-- Mesh background identical to Dashboard/Stats -->
 
     <div class="wl-inner">
-      <div v-if="loading && !data" class="wl-center">
+      <div v-if="(loading || !opened) && !data" class="wl-center">
         <MkSpinner size="md" />
       </div>
 
@@ -35,7 +35,7 @@
 
 <script setup>
 defineOptions({ name: 'WatchlistView' })
-import { reactive, watch, onMounted, defineAsyncComponent } from 'vue'
+import { reactive, ref, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWatchlist } from '@/composables/useWatchlist'
 import { useTabSync } from '@/composables/useTabSync'
@@ -81,9 +81,12 @@ watch(
 // resolves display fields per request from the X-MK-Locale header).
 watch(locale, reloadForLocale)
 
+// Nothing is said of the scan before it was asked for: what is ignored comes first.
+const opened = ref(false)
 onMounted(async () => {
   await Promise.all([loadIgnored(), loadTracked()])
   loadScan()
+  opened.value = true
   prefetchCalendar() // populates calCache + timelineItems in the background
 })
 </script>

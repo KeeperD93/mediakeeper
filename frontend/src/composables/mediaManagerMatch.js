@@ -24,7 +24,7 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { sanitize, getGenreCategory } from './mediaManagerHelpers'
+import { sanitize, getGenreCategory, numbersInName } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
@@ -315,10 +315,8 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   }
   const neededSeasons = new Set()
   matchFiles.forEach(f => {
-    const mSE = f.name.match(/[Ss](\d{1,2})[Ee](\d{1,2})/)
-    const mXx = f.name.match(/(\d{1,2})x(\d{2})/)
-    if (mSE) neededSeasons.add(parseInt(mSE[1]))
-    else if (mXx) neededSeasons.add(parseInt(mXx[1]))
+    const { season } = numbersInName(f.name)
+    if (season !== null) neededSeasons.add(season)
   })
   if (neededSeasons.size === 0) neededSeasons.add(currentSeason.value || 1)
   const _lang = titleLang.value
@@ -336,18 +334,11 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   if (!wanted()) return
   matchFiles.forEach(f => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    let fileSeason = null,
-      fileEpNum = null
-    const mSE = f.name.match(/[Ss](\d{1,2})[Ee](\d{1,2})/)
-    const mXx = f.name.match(/(\d{1,2})x(\d{2})/)
-    const mEp = f.name.match(/[Ee](\d{1,2})/)
-    if (mSE) {
-      fileSeason = parseInt(mSE[1])
-      fileEpNum = parseInt(mSE[2])
-    } else if (mXx) {
-      fileSeason = parseInt(mXx[1])
-      fileEpNum = parseInt(mXx[2])
-    } else if (mEp) fileEpNum = parseInt(mEp[1])
+    let { season: fileSeason, episode: fileEpNum } = numbersInName(f.name)
+    if (fileEpNum === null) {
+      const alone = f.name.match(/[Ee](\d{1,4})/)
+      if (alone) fileEpNum = parseInt(alone[1])
+    }
     const targetSeason = fileSeason || currentSeason.value || parseInt(Object.keys(allEps)[0]) || 1
     const eps = allEps[targetSeason] || Object.values(allEps)[0] || []
     let ep = null

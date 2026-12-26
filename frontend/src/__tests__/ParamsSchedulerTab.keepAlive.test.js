@@ -132,14 +132,15 @@ describe('ParamsSchedulerTab — kept alive by SettingsView', () => {
     serverSays('running')
     const { wrapper } = await mountHost()
 
+    // Seen idle twice in a row before it is let go.
     serverSays('ok')
-    await vi.advanceTimersByTimeAsync(TASKS_EVERY_MS)
-    expect(callsTo(TASKS)).toBe(2)
+    await vi.advanceTimersByTimeAsync(2 * TASKS_EVERY_MS)
+    expect(callsTo(TASKS)).toBe(3)
 
     const cacheCalls = callsTo(CACHES)
     await vi.advanceTimersByTimeAsync(CACHES_EVERY_MS)
     expect(callsTo(CACHES)).toBe(cacheCalls + 1)
-    expect(callsTo(TASKS)).toBe(2)
+    expect(callsTo(TASKS)).toBe(3)
     wrapper.unmount()
   })
 

@@ -44,6 +44,33 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('an episode kept in two files counts once on the card of its series', async () => {
+  const episode = (item_id, season, number) => ({
+    item_id,
+    type: 'Episode',
+    name: `Episode ${number}`,
+    series_name: 'Test Series',
+    season,
+    episode: number,
+    subtitle_status: {},
+  })
+  const items = [
+    episode('a', 1, 1),
+    episode('b', 1, 2),
+    episode('b-bis', 1, 2),
+    episode('c', 2, 1),
+    episode('x', null, null),
+    episode('y', null, null),
+  ]
+  apiGet.mockResolvedValue({ items, total: 6 })
+  const library = use(useSubLibrary)
+  await library.loadPage()
+
+  const [series] = library.displayItems.value
+  expect(series._episodeCount).toBe(5)
+  expect(series._episodes).toHaveLength(6)
+})
+
 it('the number of titles is "at least" until the server has counted them all', async () => {
   apiGet
     .mockResolvedValueOnce(page(60, 60, { counting: true }))

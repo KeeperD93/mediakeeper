@@ -102,6 +102,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — deleting, moving, extracting or renaming only touches what was chosen, even if the list changes.
 - Media Manager — while names are proposed, Delete deletes no file and Backspace keeps the folder.
 - Media Manager — names proposed for files go away with their folder, and those shown are those sent.
+- Media manager — "Generate names" gives the right episode past the hundredth.
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — a tab can be named in any alphabet.
@@ -110,6 +111,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — the deletion question names what goes away and counts the files of the folders.
 - Media Manager — undoing a move or a rename no longer touches a file that took its place since.
 - Media Manager — a failed move, rename or deletion now says why.
+- Media manager — "Information" recognises Dolby Vision.
 - Appearance — saving it no longer clears your portal choices (digest already seen) or your language.
 - Scheduler — a task cut short by a stop no longer stays "running": it can be launched again.
 - Duplicates — the rules list the files before deleting and first check the version kept.
@@ -129,11 +131,14 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — the library no longer takes subtitles made of pictures for text, as the search does.
 - Subtitles — filtered library and track search: the number of results and pages is the true one.
 - Subtitles — the library also shows on a very large screen, a 4K one for example.
+- Subtitles — an episode kept in two files counts once on the card of its series.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
 - Health — the results of an older version all open, and the list goes to its end.
+- Health — the scan you start is followed to its end, and its failure is told.
 - Scheduler — a failed task retries after a few minutes, even when the database was away; its row says so.
 - Alerts — a lasting outage sends only one per task, and no longer hides another.
-- Scheduler — the progress bar of a long task shows.
+- Scheduler — the progress bar of a long task is displayed, from "Run now" on.
+- Scheduler — nothing sticks out on a small phone any more.
 - Scheduler — a task can no longer stop halfway without saying so.
 - Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.
 - XP bonus — only the actions that pay are offered.
@@ -147,17 +152,20 @@ This section intentionally has no date so it is not shown to users.
 - Dashboard — the activity feed names the titles, whatever the language of Emby.
 - Searches, exclusions and sorting — a capital with an accent, in Greek or Cyrillic no longer gets in the way.
 - Users — filtering by a tag with an accent finds its members.
+- Users, news and XP events — the "Administrator" role, the chosen tab and the tags can be read again.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
 - Portal — a title with accents that comes from a Mac is recognised, and no longer missing from the catalog.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Watchlist — an episode announced without a date is upcoming, no longer missing.
 - Watchlist — a long scan no longer ends in an error: the page follows it, then updates itself.
+- Watchlist — the page no longer says "No scan available" while it opens.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
 - Help — an edited starter article is no longer made again; a double nobody edited goes to the trash.
 - Help — a starter article nobody edited is brought up to date at each version, even once opened in the editor.
 - Help — a starter article deleted for good no longer comes back at the next start.
+- Help — deleting an article is confirmed in the application, no longer in a browser window.
 - Portal — opens right away for an admin, without the third-of-a-second pause.
 - News — a refused save says why, and the window stays open to fix it.
 - News — a failed deletion says so instead of announcing success.
@@ -171,7 +179,7 @@ This section intentionally has no date so it is not shown to users.
 - Settings — a space or a line break pasted with an API key is taken off.
 - Statistics — Tools: removing an exclusion removes the one shown.
 - Statistics — a failed load is reported, the playback cards offer to try again.
-- Dashboard — the portal cards and "Duplicates" no longer show 0 when they fail to load.
+- Dashboard — a figure that fails to load is a dash, no longer a 0 or a grey card.
 - Debug tools — "Run recheck" also counts trophies granted before an error.
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
@@ -192,6 +200,7 @@ This section intentionally has no date so it is not shown to users.
 - Statistics — a library named in Japanese, Russian or Greek keeps its own plays.
 - Notification bell — reported chat messages translated, tag included.
 - Bell — deleting a reported message from the portal chat settles its report too.
+- Bell — screen readers say its name and how many notifications are waiting.
 - Users — "Send a notification": the whole message in the bell, its title on the member's devices.
 - About — the full stop follows each link directly.
 - Portal — age rating, "where to watch" and platforms of the country picked, no longer those of France or another.

@@ -8,13 +8,16 @@ it runs. Synthetic users only.
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 import api.portal.chat as chat
 from models.portal.chat import ChatMessage
+from models.portal.profile import UserProfile
+from models.user import User
 from tests._chat_ws_helpers import ChatPeer, chat_token, leave, open_socket, seed_lounge, wait_until
 
 
@@ -163,6 +166,49 @@ async def test_the_db_connection_is_released_before_the_post_fan_out(lounge, cli
     resp = await client.post(f"/api/portal/chat/rooms/{room.id}/messages", json={"content": "m1"})
     assert resp.status_code == 200
     assert in_transaction == [False]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("who", ["its author", "an administrator, from the chat", "an administrator, from the reports"])
+async def test_a_deleted_message_leaves_the_other_screens(lounge, client, authed_client, db_session, who):
+    _, room = lounge
+    reader = ChatPeer(chat_token("chatter_b"), room.id)
+    task = await open_socket(reader, room.id)
+    client.cookies.set("rq_token", chat_token("chatter_a"))
+    posted = await client.post(f"/api/portal/chat/rooms/{room.id}/messages", json={"content": "m1"})
+    message_id = posted.json()["message"]["id"]
+
+    if who == "its author":
+        answer = await client.delete(f"/api/portal/chat/messages/{message_id}")
+    elif who.endswith("chat"):
+        moderator = select(User.id).where(User.username == "chatter_b").scalar_subquery()
+        await db_session.execute(update(UserProfile).where(UserProfile.user_id == moderator).values(role="admin"))
+        await db_session.commit()
+        client.cookies.set("rq_token", chat_token("chatter_b"))
+        answer = await client.delete(f"/api/portal/chat/messages/{message_id}")
+    else:
+        answer = await authed_client.delete(f"/api/portal/admin/requests/chat/messages/{message_id}")
+
+    assert answer.status_code == 200
+    frames = [json.loads(m["text"]) for m in reader.sent if m["type"] == "websocket.send"]
+    assert frames[-1] == {"type": "deleted", "data": {"id": message_id}}
+    await leave((reader, task))
+
+
+@pytest.mark.asyncio
+async def test_a_refused_deletion_tells_nobody(lounge, client):
+    _, room = lounge
+    client.cookies.set("rq_token", chat_token("chatter_a"))
+    posted = await client.post(f"/api/portal/chat/rooms/{room.id}/messages", json={"content": "m1"})
+    reader = ChatPeer(chat_token("chatter_a"), room.id)
+    task = await open_socket(reader, room.id)
+
+    client.cookies.set("rq_token", chat_token("chatter_b"))
+    refused = await client.delete(f"/api/portal/chat/messages/{posted.json()['message']['id']}")
+
+    assert refused.status_code == 403
+    assert [m for m in reader.sent if m["type"] == "websocket.send"] == []
+    await leave((reader, task))
 
 
 @pytest.mark.asyncio

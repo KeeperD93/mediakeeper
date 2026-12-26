@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 
 // sessionStorage-backed module cache so duplicates count survives component
 // remounts and doesn't re-hit the API on every dashboard open.
-let __duplicatesCache = { loaded: false, count: '—' }
+let __duplicatesCache = { loaded: false, count: null }
 try {
   const cached =
     typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_duplicates_count') : null
@@ -17,6 +17,8 @@ try {
 }
 
 const MAX_HISTORY = 15
+// Said of a figure the server did not give; a figure not answered yet is null.
+const UNKNOWN = '—'
 
 const inBytes = gigabytes => formatBytes(gigabytes * GIGABYTE)
 
@@ -47,9 +49,9 @@ export function useDashboardData() {
   const alerts = ref([])
   const seenAlertIds = ref(new Set())
   const duplicatesCount = ref(__duplicatesCache.count)
-  const watchlistLabel = ref('—')
+  const watchlistLabel = ref(null)
   const watchlistScanAgo = ref('')
-  const mediaStats = reactive({ plays: '—', duration: '—', storage: '—', activeUsers: '0' })
+  const mediaStats = reactive({ plays: null, duration: null, storage: null, activeUsers: '0' })
   const topUsers = ref([])
   const leaderboardEntries = ref([])
   const cpuHistory = ref([])
@@ -203,7 +205,10 @@ export function useDashboardData() {
       /* silent: no answer is no number */
     }
     // Not kept: the next visit asks again.
-    if (typeof count !== 'number') return
+    if (typeof count !== 'number') {
+      duplicatesCount.value ??= UNKNOWN
+      return
+    }
     duplicatesCount.value = String(count)
     __duplicatesCache = { loaded: true, count: duplicatesCount.value }
     try {
@@ -230,6 +235,7 @@ export function useDashboardData() {
     } catch {
       /* silent: dashboard poll */
     }
+    watchlistLabel.value ??= UNKNOWN
   }
 
   async function loadMediaStats() {
@@ -238,17 +244,18 @@ export function useDashboardData() {
       if (totals) {
         mediaStats.plays = (totals.total_plays || 0).toLocaleString(undefined)
         const h = Math.floor((totals.total_duration_ticks || 0) / 1e7 / 3600)
-        mediaStats.duration = h > 0 ? h.toLocaleString(undefined) + 'h' : '—'
+        mediaStats.duration = h > 0 ? h.toLocaleString(undefined) + 'h' : UNKNOWN
         mediaStats.activeUsers = String(totals.active_users_24h || 0)
         mediaStats.storage = totals.total_storage_bytes
           ? formatBytes(totals.total_storage_bytes)
-          : '—'
+          : UNKNOWN
       }
       const pb = await apiGet('/api/stats/playback?days=99999')
       if (pb?.top_users_hours) topUsers.value = pb.top_users_hours.slice(0, 3)
     } catch {
       /* silent: dashboard poll */
     }
+    for (const figure of ['plays', 'duration', 'storage']) mediaStats[figure] ??= UNKNOWN
   }
 
   async function loadLeaderboard() {

@@ -62,7 +62,7 @@ const progressPct = computed(() => {
 }
 .pt-badge--tier-1 .pt-badge-icon {
   background: rgb(var(--accent-rgb), 0.15);
-  color: var(--accent);
+  color: var(--portal-accent-400);
 }
 .pt-badge--tier-2 .pt-badge-icon {
   background: rgb(var(--portal-color-success-rgb), 0.15);
