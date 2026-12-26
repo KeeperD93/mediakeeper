@@ -159,6 +159,17 @@ async def lock_account(db: AsyncSession, user: User) -> bool:
     return await _still_as_read(db, user)
 
 
+async def hold_portal_session(db: AsyncSession, profile: UserProfile) -> None:
+    """Hold what the account has open on the portal until the commit, for a write that must not
+    outlive it. Refused when it was closed since this request read it."""
+    held = (await db.execute(
+        select(UserProfile.tokens_invalidated_at).where(UserProfile.id == profile.id).with_for_update(key_share=True)
+    )).one_or_none()
+    if held is None or assume_utc(held.tokens_invalidated_at) != assume_utc(profile.tokens_invalidated_at):
+        await db.rollback()
+        raise _refused(SESSION_REVOKED)
+
+
 async def issue_session(db: AsyncSession, user: User, signed_in_at: datetime, *, remember: bool) -> dict:
     """The claims of a new sign-in, for the caller to commit. ``signed_in_at``: taken before
     the request read anything of the account. ``remember``: what the box of the sign-in says.

@@ -22,6 +22,8 @@ const busy = ref(false)
 const instanceReady = ref(null)
 // What this browser would remember whoever is signed in by, once the portal has said it.
 let ownMark = null
+// The `resume` under way, if any: until it is over, the portal may say that this browser is silent.
+let underWay = null
 
 /** The application server key travels as base64url; subscribe() wants bytes. */
 function keyToBytes(raw) {
@@ -178,7 +180,18 @@ export function usePushDevice() {
    * their own notifications start again where they had been stopped, or where the portal
    * changed keys since: a database put back from elsewhere brings others.
    */
-  async function resume() {
+  function resume() {
+    const run = resumeInTurn().finally(() => {
+      if (underWay === run) underWay = null
+    })
+    underWay = run
+    return run
+  }
+
+  /** The `resume` under way, or null: what is read before its end is to be read again. */
+  const resumeUnderWay = () => underWay
+
+  async function resumeInTurn() {
     if (!navigator.locks) return resumeAlone()
     // Tabs opened together would each give up the box another just got: one at a time. The
     // others wait their turn: it may be closed in the middle, or somebody else sign in meanwhile.
@@ -272,6 +285,7 @@ export function usePushDevice() {
     address,
     letGo,
     resume,
+    resumeUnderWay,
     loadDevices,
     forget,
     sendTest,
