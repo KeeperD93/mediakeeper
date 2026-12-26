@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from constants.backup import BACKUP_KEY_MISMATCH
+from constants.uploads import FORM_MARGIN_BYTES
 from core.database import get_db
 from core.file_validation import (
     ZIP_MAGIC_PREFIX_BYTES,
@@ -37,6 +38,7 @@ from ._shared import (
     BACKUP_ARCHIVE_ALLOWED_NAMES,
     BACKUP_ARCHIVE_ALLOWED_PREFIXES,
     MAX_BACKUP_UNCOMPRESSED_BYTES,
+    MAX_BACKUP_UPLOAD_BYTES,
     _parse_components_payload,
     _save_upload_to_path,
     logger,
@@ -100,7 +102,7 @@ async def restore_backup_endpoint(
     return {"success": True, "results": results, "warning": _RESTORE_WARNING}
 
 
-@router.post("/upload-restore")
+@router.post("/upload-restore", max_body_size=MAX_BACKUP_UPLOAD_BYTES + FORM_MARGIN_BYTES)
 async def upload_and_restore(
     file: UploadFile = File(...),
     components: str = Form("{}"),
@@ -133,7 +135,7 @@ async def upload_and_restore(
         await asyncio.to_thread(tmp.unlink, missing_ok=True)
 
 
-@router.post("/upload-restore-json")
+@router.post("/upload-restore-json", max_body_size=MAX_BACKUP_UPLOAD_BYTES + FORM_MARGIN_BYTES)
 async def upload_and_restore_json(
     file: UploadFile = File(...),
     components: str = Form("{}"),

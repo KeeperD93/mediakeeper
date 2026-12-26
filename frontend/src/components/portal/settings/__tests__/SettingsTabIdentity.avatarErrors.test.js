@@ -7,6 +7,7 @@ const showToast = vi.fn()
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
 import { RATE_LIMITED_NOTIFIED } from '@/composables/apiClient'
+import { AVATAR_MAX_BYTES } from '@/constants/portalOnboarding'
 import SettingsTabIdentity from '../SettingsTabIdentity.vue'
 
 const initial = i18n.global.locale.value
@@ -18,19 +19,20 @@ afterEach(() => {
   i18n.global.locale.value = initial
 })
 
-async function toastFor(code) {
+async function toastFor(code, { size = 1, uploadAvatar } = {}) {
   const wrapper = mount(SettingsTabIdentity, {
     global: { plugins: [i18n] },
     props: {
       form: { display_name: 'Alice', bio: '' },
       usernameCheck: { suggestions: [] },
-      uploadAvatar: vi.fn().mockRejectedValue(new Error(code)),
+      uploadAvatar: uploadAvatar ?? vi.fn().mockRejectedValue(new Error(code)),
       deleteCustomAvatar: vi.fn(),
       checkUsername: vi.fn(),
     },
   })
   const input = wrapper.find('input[type="file"]')
-  Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'photo.png')] })
+  const photo = Object.defineProperty(new File(['x'], 'photo.png'), 'size', { value: size })
+  Object.defineProperty(input.element, 'files', { value: [photo] })
   await input.trigger('change')
   await flushPromises()
   expect(showToast).toHaveBeenCalledTimes(1)
@@ -51,6 +53,13 @@ describe('SettingsTabIdentity.vue, refused photo', () => {
     const [text, type] = await toastFor(code)
     expect(text).toContain(words)
     expect(type).toBe('err')
+  })
+
+  it('says the size allowed for a photo past it, without sending it', async () => {
+    const uploadAvatar = vi.fn()
+    const [text] = await toastFor(null, { size: AVATAR_MAX_BYTES + 1, uploadAvatar })
+    expect(text).toBe('Image trop grande (5 Mo maximum).')
+    expect(uploadAvatar).not.toHaveBeenCalled()
   })
 
   it('adds nothing to the toast of a rate limit', async () => {
