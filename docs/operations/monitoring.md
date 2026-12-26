@@ -4,16 +4,16 @@ MediaKeeper can push runtime alerts to a webhook when something
 critical happens inside the container. The feature is fully **opt-in**:
 without configuration nothing is sent.
 
-This document explains what is reported, how to enable it, how the
-debounce works and how to troubleshoot delivery problems.
+This document explains what is reported, how to enable it, when an
+outage is announced and how to troubleshoot delivery problems.
 
 ---
 
 ## 1. What gets reported
 
-Six categories of incidents are pushed to the webhook. Each category
-has its own deduplication key, so a flapping component cannot block
-unrelated alerts.
+Six categories of incidents are pushed to the webhook. A task or a loop
+that keeps failing is announced once, and never hides another one that
+fails meanwhile (section 4).
 
 | Category | When it fires | Severity |
 |---|---|---|
@@ -79,15 +79,28 @@ channel. Error strings are clipped to 200 characters.
 
 ---
 
-## 4. Debounce
+## 4. One alert per outage
 
-Each category has a 30-minute debounce window backed by an in-memory
-dictionary. Two events of the same category inside the window collapse
-into a single delivery; events of different categories are independent.
+A scheduled task that fails is tried again after 5, 15, then every 30
+minutes. Only the first failure is announced: the next ones stay silent
+until the task works again, and a failure after that is a new outage.
+Each task counts on its own, and so do the background loops, `pg_dump`
+and the connection pool. A loop that crashes at each restart is announced
+once, until it has run for half an hour.
 
-The state is per-process and lost on restart. This is intentional:
+On top of that, two alerts about the same thing are always at least 30
+minutes apart (the debounce). A task that recovers and fails again
+within that time is announced by the first try that fails after it.
 
-- A container restart is itself a strong operational signal.
+Nothing announces the end of an outage, except for the database: the
+scheduler page shows the state of each task.
+
+What was announced is kept in memory, per process, and lost on restart:
+restarting in the middle of an outage sends one more alert for each
+thing still failing. This is intentional:
+
+- A container restart is itself a strong operational signal, and the
+  alert then says that the outage outlived it.
 - The typical container uptime exceeds the debounce window, so the
   trade-off is acceptable.
 - Avoiding persistent storage keeps the alert path completely
@@ -106,9 +119,9 @@ tries to clear the debounce state.
 1. Confirm `MK_DISCORD_ALERT_WEBHOOK` is set and not empty inside the
    container: `docker exec mediakeeper printenv MK_DISCORD_ALERT_WEBHOOK`
    should print the URL.
-2. Check the debounce window: an earlier alert of the same category in
-   the last 30 minutes will suppress the new one. Restart the container
-   to clear state for an end-to-end test.
+2. Look for an earlier alert about the same task or loop: an outage is
+   announced once, and two alerts about the same thing are 30 minutes
+   apart. Restart the container to clear state for an end-to-end test.
 3. Look for `mediakeeper.monitoring` lines in the application log. A
    delivery failure is logged as a warning.
 4. Check the URL: only Discord webhooks over https (`discord.com` or
@@ -118,11 +131,12 @@ tries to clear the debounce state.
 
 ### The webhook is being spammed
 
-The debounce should make this almost impossible. If you see more than
-one alert per category per 30 minutes:
+Each outage is announced once, so the same task coming back means it
+recovers and fails again. If its row on the scheduler page says it never
+recovered:
 
 1. Check whether multiple containers share the same webhook URL — each
-   container has its own debounce state.
+   container keeps its own state.
 2. Confirm the container did not restart between alerts.
 3. Inspect the log for repeated `[health_monitor]` warnings; an
    intermittent DB issue can legitimately fire `db_unavailable` then
@@ -132,9 +146,10 @@ one alert per category per 30 minutes:
 
 A 5-second limit covers each delivery: a failure is logged as a warning
 and never triggers a second alert, and only an HTTP 429 is retried once
-within that limit. The alert is not sent again: the failed attempt still
-starts the category's 30-minute debounce, and a database that stays down
-does not alert again until it has recovered.
+within that limit. The failed attempt still starts the 30-minute
+debounce. After it, a task, a loop or `pg_dump` that fails again sends
+the alert again, until one is delivered. A database that stays down does
+not: it alerts again only once it has recovered.
 
 ---
 

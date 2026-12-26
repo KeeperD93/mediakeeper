@@ -31,7 +31,7 @@ async def test_supervised_alerts_when_loop_crashes():
             raise asyncio.CancelledError()
 
     with patch("services.background_tasks.asyncio.sleep", new=_fake_sleep), patch(
-        "services.monitoring.send_alert", new=AsyncMock(return_value=True)
+        "services.monitoring.webhook.send_alert", new=AsyncMock(return_value=True)
     ) as alert_mock:
         with pytest.raises(asyncio.CancelledError):
             await manager._supervised("test_loop", _raises_then_cancels, restart_delay=0.0)

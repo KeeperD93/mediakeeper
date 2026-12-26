@@ -116,6 +116,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — the history filters by every language it holds.
 - Subtitles — the grid of a series of more than 500 episodes shows them all.
 - Scheduler — a failed task retries after a few minutes, its row says so.
+- Alerts — a lasting outage sends only one per task, and no longer hides another.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.
 - Scheduler — Emby index scan: beyond 10,000 movies or series, all of them are read.

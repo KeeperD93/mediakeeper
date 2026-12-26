@@ -5,6 +5,8 @@ from .webhook import (
     DEBOUNCE_WINDOW_SEC,
     ENV_WEBHOOK_VAR,
     HTTP_TIMEOUT_SEC,
+    alert_outage,
+    outage_over,
     reset_debounce_state,
     send_alert,
 )
@@ -16,7 +18,9 @@ __all__ = [
     "DEBOUNCE_WINDOW_SEC",
     "ENV_WEBHOOK_VAR",
     "HTTP_TIMEOUT_SEC",
+    "alert_outage",
     "build_alert_payload",
+    "outage_over",
     "reset_debounce_state",
     "send_alert",
 ]

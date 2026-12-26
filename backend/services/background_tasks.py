@@ -10,6 +10,7 @@ from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
 from services.logs import fetch_and_store_emby_logs
+from services.monitoring import AlertType, alert_outage, outage_over, send_alert
 from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
@@ -38,6 +39,8 @@ HEALTH_MONITOR_DB_TIMEOUT_SEC = 3.0
 HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
 # Past it, a beat the database never answers would silence the next ones for good.
 HEARTBEAT_TIMEOUT_SEC = 60
+# A loop that ran this long was working: crashing now is another outage.
+LOOP_WORKED_SEC = 1800
 
 
 async def purge_chat_messages(db: AsyncSession) -> int | None:
@@ -68,6 +71,7 @@ class BackgroundTaskManager:
 
     async def _supervised(self, name: str, coro_fn, restart_delay: float = 5.0):
         while True:
+            started = time.monotonic()
             try:
                 await coro_fn()
             except asyncio.CancelledError:
@@ -78,15 +82,11 @@ class BackgroundTaskManager:
                     "Task %s crashed: %s — restarting in %ss",
                     name, e, restart_delay,
                 )
-                try:
-                    from services.monitoring import AlertType, send_alert
-
-                    await send_alert(
-                        AlertType.BACKGROUND_LOOP_CRASHED,
-                        {"loop": name, "error": str(e)[:200]},
-                    )
-                except Exception:
-                    logger.exception("Failed to push monitoring alert for loop %s", name)
+                if time.monotonic() - started >= LOOP_WORKED_SEC:
+                    outage_over(AlertType.BACKGROUND_LOOP_CRASHED, name)
+                await alert_outage(
+                    AlertType.BACKGROUND_LOOP_CRASHED, name, {"loop": name, "error": str(e)[:200]},
+                )
                 await asyncio.sleep(restart_delay)
 
     async def _run_scheduler(self):
@@ -188,8 +188,6 @@ class BackgroundTaskManager:
         startup hiccups, and never relies on the DB to remember its
         debounce state (which lives in :mod:`services.monitoring`).
         """
-        from services.monitoring import AlertType, send_alert
-
         await asyncio.sleep(60)
         consecutive_failures = 0
         last_state_was_down = False
@@ -239,12 +237,12 @@ class BackgroundTaskManager:
                         pool_saturation_streak += 1
                     else:
                         pool_saturation_streak = 0
+                        outage_over(AlertType.POOL_SATURATED, "pool")
                     if pool_saturation_streak >= HEALTH_MONITOR_FAILURES_BEFORE_ALERT:
-                        await send_alert(
-                            AlertType.POOL_SATURATED,
+                        await alert_outage(
+                            AlertType.POOL_SATURATED, "pool",
                             {"checked_out": checked_out, "capacity": capacity},
                         )
-                        pool_saturation_streak = 0
                 except Exception as exc:
                     logger.debug("[health_monitor] pool inspection failed: %s", exc)
 

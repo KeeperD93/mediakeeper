@@ -14,6 +14,7 @@ from core.instance_role import (
     unattended_work,
 )
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.monitoring import AlertType, alert_outage, outage_over
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
 from ._progress import progress_shown
@@ -105,15 +106,10 @@ class Scheduler:
             # message (a path, a query) stays in the log.
             error = type(e).__name__
             logger.exception("[scheduler] Task error %s: %s", key, e)
-            try:
-                from services.monitoring import AlertType, send_alert
-
-                await send_alert(
-                    AlertType.SCHEDULER_TASK_CRASHED,
-                    {"task": key, "error": error},
-                )
-            except Exception:
-                logger.exception("[scheduler] Failed to push monitoring alert")
+            # Once per outage: the retries that fail add none.
+            await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
+        else:
+            outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             await _mark_done(db, key, error)
         self._apply_run_outcome(key, error)
