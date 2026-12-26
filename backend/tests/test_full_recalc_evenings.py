@@ -1,9 +1,10 @@
 """The evenings of a host whose guests are not to be seen any more: Organizer stays when one may have come."""
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from constants.full_recalc import KeptBecause, TakenBecause
 from models.portal.event import MKEvent, MKEventInvitation, MKEventMessage
+from services.portal.admin_users_emby import create_local_user
 from services.portal.full_recalc import Taken
 from services.portal.mk_events_crud import cancel_event
 from services.portal.mk_events_members import remove_member, respond
@@ -12,11 +13,13 @@ from tests._full_recalc_helpers import (
     HOUR,
     MINUTE,
     WON,
+    erase_account,
     hold,
     plan_of,
     said_of,
     two_players,
 )
+from tests._portal_profile_helpers import make_portal_user
 
 
 @pytest.fixture
@@ -71,6 +74,33 @@ async def test_a_guest_who_erased_their_account_leaves_a_message(db_session, pla
     plan = await plan_of(db_session, alice)
     assert (said_of(plan, "organizer_1").reason, said_of(plan, "organizer_2").reason) == (KeptBecause.MAY_HAVE_COUNTED, TakenBecause.EVENINGS)
     await _evening(db_session, alice, 4, message_of=(None,))
+    assert said_of(await plan_of(db_session, alice), "organizer_2").reason is KeptBecause.MAY_HAVE_COUNTED
+
+
+@pytest.mark.parametrize("who", ["a member", "a local account"])
+async def test_a_guest_who_erased_their_account_may_leave_nothing(db_session, players, monkeypatch, who):
+    """Their invitation goes with them, and they had written nothing in the room."""
+    alice, guest = players["alice"], players["bob"]
+    dana = (await make_portal_user(db_session, username="dana"))[0].id
+    if who == "a local account":
+        monkeypatch.setenv("MK_ADMIN_USERS", "admin,carol")
+        guest = (await create_local_user(db_session, username="carol", password="Test-Password-1", admin_user_id=alice))["user_id"]
+    evening = await _evening(db_session, alice, guest={"user_id": guest, "seat_index": 1})
+    called_off = await _evening(db_session, alice, 2, guest={"user_id": guest, "seat_index": 1})
+    assert "ok" in await cancel_event(db_session, called_off, alice)
+    await hold(db_session, alice, "organizer_1", WON)
+    await hold(db_session, alice, "organizer_2", WON)
+    assert await _organizer(db_session, alice) is None
+
+    await erase_account(db_session, guest)
+
+    assert await db_session.scalar(select(MKEventInvitation.id).where(MKEventInvitation.event_id == evening)) is None
+    assert (await _organizer(db_session, alice)).reason is KeptBecause.MAY_HAVE_COUNTED
+    # With three whose guest is to be seen, and that count once, it makes four of the five the second asks for.
+    for n in range(3, 6):
+        await _evening(db_session, alice, n, guest={"user_id": dana, "seat_index": 1})
+    assert said_of(await plan_of(db_session, alice), "organizer_2").reason is TakenBecause.EVENINGS
+    await _evening(db_session, alice, 6)
     assert said_of(await plan_of(db_session, alice), "organizer_2").reason is KeptBecause.MAY_HAVE_COUNTED
 
 

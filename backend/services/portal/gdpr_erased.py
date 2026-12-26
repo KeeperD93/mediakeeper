@@ -71,6 +71,14 @@ async def load_erased_identities(db: AsyncSession) -> frozenset[str]:
     return frozenset(rows.scalars())
 
 
+async def has_erased_somebody(db: AsyncSession) -> bool:
+    """Whether an account ever left for good. A local one has no identity to remember: the trail alone still names it."""
+    without_account = select(AdminAuditLog.id).where(
+        AdminAuditLog.target_user_id.is_not(None), AdminAuditLog.target_user_id.not_in(select(User.id)),
+    )
+    return bool(await load_erased_identities(db)) or await db.scalar(without_account.limit(1)) is not None
+
+
 def is_erased(erased: frozenset[str], emby_user_id: str | None, username: str | None) -> bool:
     """By Emby id or by name: a name given to someone else on Emby is blocked too, or that
     person would read the erased person's plays (``playback_owner.played_by``). Creating a

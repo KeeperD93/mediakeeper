@@ -30,6 +30,7 @@ from models.portal.request import MediaRequest
 from models.portal.social import UserList, UserListItem
 from models.portal.ticket import Ticket
 from models.portal.xp_ledger import XpLedger
+from services.portal.gdpr_erased import has_erased_somebody
 from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 
 from ._lists import SHARED, list_moments
@@ -132,7 +133,8 @@ async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
 
 async def load_evenings_in_doubt(db: AsyncSession, user_id: int) -> int:
     """How many rooms opened without a guest to be seen today, that one may have come to: they said no since,
-    the host put them out, on a day nothing tells, or all that is left is a message of theirs."""
+    the host put them out, on a day nothing tells, or all that is left is a message of theirs. An account erased
+    takes its invitations along: once one was, any of these rooms may be where they sat."""
     by_somebody_else = select(MKEventMessage.id).where(
         MKEventMessage.event_id == MKEvent.id, MKEventMessage.user_id.is_distinct_from(user_id),
     ).exists()
@@ -142,9 +144,10 @@ async def load_evenings_in_doubt(db: AsyncSession, user_id: int) -> int:
             and_(MKEventInvitation.status == InvitationStatus.DECLINED.value, MKEventInvitation.responded_at > MKEvent.room_opened_at),
         ),
     ).exists()
+    traces = [] if await has_erased_somebody(db) else [or_(by_somebody_else, left_since)]
     return await db.scalar(select(func.count()).select_from(MKEvent).where(
         MKEvent.creator_user_id == user_id, MKEvent.status != EventStatus.CANCELLED.value, MKEvent.room_opened_at.is_not(None),
-        ~_took_place(user_id), or_(by_somebody_else, left_since),
+        ~_took_place(user_id), *traces,
     )) or 0
 
 
