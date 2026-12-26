@@ -13,7 +13,7 @@ from services.portal.trophy_rules import RULES, Need, Player, Progress
 
 from ._careful import Careful
 from ._outcome import Given, Kept, Redated, Taken
-from ._policy import ENDURANCE, NEVER_TAKEN, TAKEN_BECAUSE
+from ._policy import ENDURANCE, NEVER_TAKEN, STANDING, TAKEN_BECAUSE
 
 type Outcome = Given | Redated | Taken | Kept
 _ON_PLAYS = frozenset({Need.PLAYS, Need.BREAKS, Need.OTHERS})
@@ -198,7 +198,8 @@ def taken(trophy: Trophy, holder: Holder, progress: Progress) -> Taken:
 
 
 def _goes(trophy: Trophy, holder: Holder, found: int, because: TakenBecause, today: int | None = None) -> Taken:
-    was_enough = 0 < holder.won_with.get(trophy.id, 0) <= found
+    # Those earned by holding others go for what they lose: one that only asks for more stays (``_standing``).
+    was_enough = trophy.rule not in STANDING and 0 < holder.won_with.get(trophy.id, 0) <= found
     reason = TakenBecause.MORE_IS_ASKED if was_enough else because
     return Taken(trophy.id, found, trophy.threshold, reason, holder.paid.get(trophy.id, 0), today)
 

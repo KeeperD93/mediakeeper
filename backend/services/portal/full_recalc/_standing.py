@@ -11,9 +11,14 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from constants.full_recalc import KeptBecause
-from services.portal.achievements_required import master_thresholds, threshold_of
+from services.portal.achievements_required import (
+    ULTIMATE,
+    asked_by,
+    master_thresholds,
+    threshold_of,
+)
 from services.portal.trophy_rules import RULES, Need, Progress
-from services.portal.trophy_rules._held import VETERAN
+from services.portal.trophy_rules._held import MASTERIES, VETERAN
 from services.portal.xp import level_from_xp
 
 from ._judge import (
@@ -31,6 +36,9 @@ from ._judge import (
 from ._outcome import Kept
 
 type Gains = Sequence[tuple[datetime, int]]
+# Made of the others by name, and not by their number: how many depends on who plays here, on what there is to watch
+# and on the trophies there were.
+_MADE_OF_OTHERS = frozenset({ULTIMATE, *MASTERIES})
 
 
 @dataclass(frozen=True)
@@ -91,9 +99,24 @@ class _Standing:
         sure: dict[str, _Owned] = {}
         while True:
             owned = self._all_given(sure, required)
+            self._keep_what_asked_for_less(owned, required)
             if not (unproved := self._kept.keys() - owned.keys()):
                 return owned
             sure |= {trophy_id: _Owned(self._holder.held[trophy_id], self._holder.paid.get(trophy_id, 0)) for trophy_id in unproved}
+
+    def _keep_what_asked_for_less(self, owned: Mapping[str, _Owned], required: frozenset[str]) -> None:
+        """Those that miss nothing they had the day they were won: what they miss was not asked for then."""
+        there = self._before.held.keys() | owned.keys()
+        for trophy in self._trophies:
+            if trophy.rule in _MADE_OF_OTHERS and trophy.id in self._holder.held.keys() - there and not any(
+                self._was_held_with(trophy, one) for one in asked_by(trophy.id, required) - there
+            ):
+                self._kept.setdefault(trophy.id, KeptBecause.MORE_IS_ASKED)
+
+    def _was_held_with(self, trophy: Trophy, other: str) -> bool:
+        held = self._holder.held
+        won_at, at = held[trophy.id], held.get(other)
+        return other in held and (at is None or won_at is None or at <= won_at)
 
     def _left(self, trophy: Trophy, owned: Mapping[str, _Owned], required: frozenset[str]) -> Outcome | None:
         """What to say of one that the others do not prove."""

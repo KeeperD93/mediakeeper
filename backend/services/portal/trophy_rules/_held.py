@@ -3,7 +3,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from services.portal.achievement_defs import META_TARGET_CATEGORY
-from services.portal.achievements_required import COLLECTOR, ULTIMATE, trophies_of
+from services.portal.achievements_required import COLLECTOR, ULTIMATE, asked_by
 from services.portal.xp import MIN_LEVEL, level_from_xp
 
 from ._player import Need, Player, Rule
@@ -32,15 +32,15 @@ def veteran(player: Player) -> Progress:
 
 def ultimate(player: Player) -> Progress:
     """Every other trophy asked for: one held beside them makes up for none that is missing."""
-    asked = set(player.required) - {ULTIMATE}
+    asked = asked_by(ULTIMATE, frozenset(player.required))
     return once(in_order(player.held[trophy] for trophy in asked)[-1:] if asked and asked <= player.held.keys() else [])
 
 
-def _mastery(category: str) -> Callable[[Player], Progress]:
-    """Trophies held among those the mastery of ``category`` asks for: its threshold is their number
+def _mastery(master: str) -> Callable[[Player], Progress]:
+    """Trophies held among those this Master asks for: its threshold is their number
     (``achievements_required.master_thresholds``)."""
     return lambda player: Progress(in_order(
-        player.held[trophy] for trophy in trophies_of(category) if trophy in player.required and trophy in player.held
+        player.held[trophy] for trophy in asked_by(master, frozenset(player.required)) if trophy in player.held
     ))
 
 
@@ -49,7 +49,4 @@ STANDING_RULES = {
     VETERAN: Rule(veteran, frozenset({Need.PROFILE}), at_its_turn=True),
     ULTIMATE: Rule(ultimate, frozenset()),
 }
-MASTERIES = {
-    trophy: Rule(_mastery(category), frozenset(), at_its_turn=True)
-    for trophy, category in META_TARGET_CATEGORY.items()
-}
+MASTERIES = {master: Rule(_mastery(master), frozenset(), at_its_turn=True) for master in META_TARGET_CATEGORY}

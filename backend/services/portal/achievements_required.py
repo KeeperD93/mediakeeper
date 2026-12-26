@@ -63,12 +63,17 @@ def required_trophies(alone: bool, lacking: Set[str] = frozenset(), held: Set[st
     }
 
 
+def asked_by(trophy_id: str, required: frozenset[str]) -> frozenset[str]:
+    """The trophies a Master, or the Ultimate Collector, is made of; none for any other trophy."""
+    if trophy_id == ULTIMATE:
+        return required - {ULTIMATE}
+    category = META_TARGET_CATEGORY.get(trophy_id)
+    return required.intersection(trophies_of(category)) if category else frozenset()
+
+
 def master_thresholds(required: frozenset[str]) -> dict[str, int]:
     """How many trophies each Master asks for. One left without any is out of reach, not given away."""
-    return {
-        master: max(1, len(required.intersection(trophies_of(category))))
-        for master, category in META_TARGET_CATEGORY.items()
-    }
+    return {master: max(1, len(asked_by(master, required))) for master in META_TARGET_CATEGORY}
 
 
 def threshold_of(trophy, thresholds: dict[str, int]) -> int:

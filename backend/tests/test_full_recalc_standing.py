@@ -5,6 +5,8 @@ import pytest
 
 from constants.full_recalc import KeptBecause, TakenBecause
 from services.portal.achievements_required import (
+    ULTIMATE,
+    asked_by,
     master_thresholds,
     required_of,
     trophies_of,
@@ -30,10 +32,10 @@ def _asks(owned) -> frozenset[str]:
     return required_of(1, SOMEBODY_ELSE, frozenset(), frozenset(owned))
 
 
-def after(left: dict, *held: str, xp: int = 0, won_at: datetime | None = WON, gifts=(), paid: bool = True, gains=(), won_with=()) -> dict:
-    """What becomes of the standing trophies ``held`` with ``left`` of the others, by trophy."""
+def after(left: dict, *held: str, xp: int = 0, won_at: datetime | None = WON, gifts=(), paid: bool = True, gains=(), won_with=(), lost=()) -> dict:
+    """What becomes of the standing trophies ``held`` with ``left`` of the others, by trophy. ``lost``: those that go, by date."""
     holder = Holder(
-        1, Player(NOW, UTC), dict.fromkeys(held, won_at) | dict.fromkeys(left, WON), {one: TROPHIES[one].xp for one in held if paid},
+        1, Player(NOW, UTC), dict.fromkeys(held, won_at) | dict.fromkeys(left, WON) | dict(lost), {one: TROPHIES[one].xp for one in held if paid},
         gifts=frozenset(gifts), won_with=dict(won_with),
     )
     outcomes = standing(ALL, holder, PAST, Before(held=left, xp=xp, gains=gains, asks=_asks), NOW)
@@ -126,17 +128,26 @@ def test_a_master_asks_for_all_of_its_category(missing):
     required = _asks(())
     asked = [one for one in trophies_of("community") if one in required]
     left = dict.fromkeys(asked[missing:], WON)
-    outcome = after(left, master, won_with={master: 99}).get(master)
+    outcome = after(left, master, won_with={master: 1}, lost={asked[0]: WON}).get(master)
     threshold = master_thresholds(required)[master]
     assert threshold == len(asked)
     assert outcome == (Taken(master, threshold - 1, threshold, TakenBecause.TROPHIES_LEFT, 2000) if missing else None)
 
 
-def test_a_master_whose_category_grew_says_so():
-    master = "meta_master_community"
-    asked = [one for one in trophies_of("community") if one in _asks(())]
-    outcome = after(dict.fromkeys(asked[1:], WON), master, won_with={master: len(asked) - 1})[master]
-    assert (outcome.reason, outcome.found, outcome.asked) == (TakenBecause.MORE_IS_ASKED, len(asked) - 1, len(asked))
+@pytest.mark.parametrize(("lost_at", "stays"), [("never held", True), (WON + DAY, True), (WON, False), (WON - DAY, False), (None, False)])
+@pytest.mark.parametrize("master", ["meta_master_community", "secret_ultimate_collector"])
+def test_what_is_made_of_others_stays_when_it_misses_what_it_did_not_ask_for(master, lost_at, stays):
+    """Nobody else played then, or no series was there, or the trophy itself: what was not held was not asked for."""
+    asked = asked_by(master, _asks(()))
+    missing = "organizer_1"
+    assert missing in asked
+    lost = {} if lost_at == "never held" else {missing: lost_at}
+    standing_too = [one for one in asked if TROPHIES[one].rule in STANDING]
+    left = after(dict.fromkeys(asked - {missing, *standing_too}, WON), master, *standing_too, xp=level_floor_xp(50), lost=lost)
+    assert left[master] == (
+        Kept(master, KeptBecause.MORE_IS_ASKED) if stays
+        else Taken(master, 0 if master == ULTIMATE else len(asked) - 1, 1 if master == ULTIMATE else len(asked), TakenBecause.TROPHIES_LEFT, TROPHIES[master].xp)
+    )
 
 
 def test_the_ultimate_collector_asks_for_everything_masters_included():
@@ -144,8 +155,16 @@ def test_the_ultimate_collector_asks_for_everything_masters_included():
     given = after(everything, xp=level_floor_xp(50), gains=[(WON, level_floor_xp(50))])
     assert {one.id for one in ALL} == set(given) and all(isinstance(one, Given) for one in given.values())
     without = {one: at for one, at in everything.items() if one != "movie_buff_5"}
-    left = after(without, "secret_ultimate_collector", "meta_master_watching", xp=level_floor_xp(50))
+    left = after(without, "secret_ultimate_collector", "meta_master_watching", xp=level_floor_xp(50), lost={"movie_buff_5": WON})
     assert {one for one, what in left.items() if isinstance(what, Taken)} == {"secret_ultimate_collector", "meta_master_watching"}
+
+
+def test_a_master_with_nothing_left_to_ask_for_stays():
+    """The media server holds no series any more, say: it was won when there were some."""
+    required = _asks(()) - {*trophies_of("community"), "meta_master_community"}
+    holder = Holder(1, Player(NOW, UTC), {"meta_master_community": WON}, {"meta_master_community": 2000})
+    outcomes = standing(ALL, holder, PAST, Before(held={}, xp=0, gains=(), asks=lambda owned: required), NOW)
+    assert Kept("meta_master_community", KeptBecause.MORE_IS_ASKED) in outcomes
 
 
 def test_the_bonus_a_collector_loses_makes_no_level():
