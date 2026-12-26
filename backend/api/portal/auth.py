@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.rate_limit import limiter, portal_user_or_ip_key
 from api.auth._csrf import ensure_csrf_cookie
 from api.portal.deps import get_profile_even_closed
@@ -135,12 +135,15 @@ async def portal_me(
         )
 
     unread = await _safe_get_unread_news(db, user.id)
-    return {
+    told = {
         "profile": await serialize_profile_with_effective_lang(db, profile, user=user),
         "unread_news_count": len(unread),
         "ui": await _safe_serialize_ui_flags(db, profile),
         "gdpr": await _safe_serialize_gdpr(db, user),
     }
+    # What follows the answer takes one of its own: fifteen first visits at once would each wait for another's.
+    await release_connection(db)
+    return told
 
 
 async def _safe_serialize_gdpr(db: AsyncSession, user: User) -> dict:
