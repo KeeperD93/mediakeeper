@@ -17,7 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
+- Notifications — trophées, niveaux, bonus d'XP, classement du mois, série de jours en danger et rétrospective du 1er janvier.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
@@ -42,6 +42,7 @@ utilisateurs.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
 - Données personnelles — l'export inclut tes choix de notifications, tes séries suivies ou finies, tes réponses aux sondages.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
+- Mon profil — « Rétrospective » : ton année en scènes animées (jours, mois, favoris, records, rival), que toi seul vois.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
 - Fiche d'un film à venir — « Me prévenir à la sortie », puis à son arrivée dans la bibliothèque.
@@ -131,6 +132,7 @@ utilisateurs.
 - Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
 - Mon profil — jours de la semaine et durées dans la langue de l'application.
 - Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
+- Mon profil — « Plus long marathon » : films et épisodes seulement, et deux écrans à la fois comptent une fois.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
@@ -238,6 +240,7 @@ utilisateurs.
 - Fiche d'un titre — âge conseillé et « où regarder » du pays de ton serveur, jamais d'un autre.
 - Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
+- Fiche d'un titre — langue d'origine bien écrite : « Cantonais » au lieu de « Cn ».
 - Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
 - Données personnelles — l'export marche aussi avec un nom écrit en russe, en japonais ou autre.
 - Chat — le message que tu as signalé est supprimé par un administrateur : la cloche te le dit toujours.

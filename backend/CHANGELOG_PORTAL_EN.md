@@ -15,7 +15,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
-- Notifications — trophies, levels, XP boosts, the month's ranking and a run of days at stake announced in the bell.
+- Notifications — trophies, levels, XP boosts, the month's ranking, a run of days at stake, your year in review on January 1.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
 - Notifications — library arrivals: a requested season, your lists, your genres, followed series, awaited movies.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
@@ -40,6 +40,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
 - Personal data — the export includes your notification choices, your followed or finished series, your poll answers.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
+- My profile — "Year in review": your year in animated scenes (days, months, favorites, records, rival), for your eyes only.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Series page — "Follow": told once when several episodes land together.
 - Page of a movie to come — "Tell me when it's out", then when it lands in the library.
@@ -129,6 +130,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — pinning one no longer hides the Privacy tab of the Settings.
 - My profile — weekdays and durations in the app's language.
 - My profile — "Favorite day": always 7 bars after a language change.
+- My profile — "Longest marathon": movies and episodes only, and two screens at once count once.
 - Genres — series count towards the profile's genres and the genre trophies.
 - My profile — your genres are right whatever the language your library's titles are described in.
 - Numbers — written in the app's language, no longer the browser's.
@@ -236,6 +238,7 @@ This section intentionally has no date so it is not shown to users.
 - Title page — age rating and "where to watch" of the country of your server, never of another.
 - Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
+- Title page — original language written properly: "Cantonese" instead of "Cn".
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
 - Chat — an administrator deletes the message you reported: the bell always tells you.

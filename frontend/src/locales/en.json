@@ -1966,7 +1966,7 @@
     "cleanup_available_requests": "Archives available requests after the configured delay; they still count in statistics.",
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
-    "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
+    "progress_notifications": "Checks hourly what progression has to announce: an XP boost that starts, the month's ranking, a run of days at stake, the year in review.",
     "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library, or an episode of a series they follow.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
     "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
@@ -3009,7 +3009,7 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Wrapped"
+      "wrapped": "Year in review"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -3941,6 +3941,7 @@
         "xp_boost_started": "An XP boost starts",
         "leaderboard_top3": "You enter the month's top 3",
         "leaderboard_month": "Your final rank for the month",
+        "year_in_review": "Your year in review is ready",
         "streak_at_risk": "Your run of days ends tonight",
         "new_device_sign_in": "Sign-in from a new device",
         "sign_in_refused": "Refused sign-in attempts",
@@ -4010,6 +4011,7 @@
         "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})",
         "leaderboardTop3": "You are in the month's top 3, at rank {rank}.",
         "leaderboardMonth": "The month's ranking is in: you finished at rank {rank} with {xp} XP.",
+        "yearInReview": "Your {year} in review is ready: look back on it in figures.",
         "streakAtRisk": "Your {days}-day run ends tonight unless you watch something.",
         "requestSeasonAvailable": "Season {season} of \"{title}\" is now available",
         "listItemAvailable": "\"{title}\", from your lists, has landed in the library",
@@ -5905,17 +5907,184 @@
       "totalUsers": "users"
     },
     "wrapped": {
-      "yourYear": "Your cinema year",
-      "tapToContinue": "Tap to continue",
-      "moviesWatched": "Movies watched",
-      "favoriteGenre": "Favorite genre",
-      "totalTime": "Total time",
-      "hours": "hours",
-      "topMovie": "Most watched movie",
-      "level": "Your level",
-      "badgesUnlocked": "badges unlocked",
-      "thanks": "Thanks for this year!",
-      "backToProfile": "Back to profile"
+      "title": "Year in review",
+      "subtitle": "Your {year} in figures",
+      "years": "Choose a year",
+      "inProgress": "In progress",
+      "inProgressHint": "The year is not over: these figures will still change.",
+      "movies": "movie watched | movies watched",
+      "episodes": "episode watched | episodes watched",
+      "trophies": "trophy won | trophies won",
+      "levels": "level gained | levels gained",
+      "levelReached": "Level {level} reached",
+      "topMovies": "Your favorite movies",
+      "topSeries": "Your favorite series",
+      "topGenres": "Your favorite genres",
+      "topTrophies": "Your finest trophies",
+      "nothingYet": "Nothing to look back on yet: watch a movie or an episode, and your year starts here.",
+      "nothingThatYear": "There is nothing to look back on for that year.",
+      "otherYears": "See my other years",
+      "loadFailed": "Your year in review could not be loaded.",
+      "backToProfile": "Back to my profile",
+      "fromProfile": "Your year in figures",
+      "scenes": {
+        "bar": "The scenes of your year",
+        "position": "Scene {n} of {total}: {title}",
+        "next": "Next scene",
+        "play": "Play by itself",
+        "pause": "Pause",
+        "calm": "Without animation",
+        "summary": "See the summary",
+        "replay": "See it again from the start",
+        "open": "See it again in scenes",
+        "title": {
+          "days": "Each line, one day",
+          "hours": "Your very own time",
+          "hoursOf": {
+            "night_owl": "A true\nnight owl",
+            "early_bird": "Up before\neverybody else"
+          },
+          "months": "Your months, your titles",
+          "twelveMonths": "Twelve months, twelve titles",
+          "favorites": "Your must-sees",
+          "records": "Your records",
+          "rival": "Your greatest rival",
+          "genres": "Your genres, up for grabs",
+          "decades": "{n} decade | {n} decades",
+          "languages": "{n} language | {n} languages",
+          "trophies": "{n} trophy | {n} trophies"
+        },
+        "count": {
+          "plays": "{n} play | {n} plays",
+          "months": "{n} month | {n} months",
+          "movies": "{n} movie | {n} movies",
+          "episodes": "{n} episode | {n} episodes",
+          "titles": "{n} title | {n} titles",
+          "times": "{n} time | {n} times",
+          "days": "{n} day | {n} days",
+          "evenings": "{n} evening | {n} evenings",
+          "levels": "{n} level gained | {n} levels gained"
+        },
+        "percent": "{n}%",
+        "time": {
+          "minutes": "{m}m",
+          "hours": "{h}h",
+          "hoursMinutes": "{h}h {m}m",
+          "hoursWord": "hour | hours",
+          "minutesWord": "minute | minutes"
+        },
+        "opening": {
+          "hello": "{name}, here is your year",
+          "helloSoFar": "{name}, here is your year so far",
+          "story": "{plays}, {months}, one story."
+        },
+        "days": {
+          "pick": "Day of the year",
+          "hint": "Slide around the circle",
+          "day": "{day}: {time}",
+          "nothing": "{day}: nothing"
+        },
+        "hours": {
+          "pick": "Hour of the week",
+          "best": "Your very own time: {day}, {hour}.",
+          "hour": "{day}, from {from} to {to}: {time}"
+        },
+        "months": {
+          "pick": "Month of the year",
+          "month": "{month}: {time}",
+          "nothing": "Nothing that month.",
+          "favorite": "Your title of the month: {title}"
+        },
+        "favorites": {
+          "top_movies": "Movies",
+          "top_series": "Series"
+        },
+        "records": {
+          "longest": "your longest sitting",
+          "streak": "in a row, from {from} to {to}",
+          "seriesFinished": "series finished this year | series finished this year",
+          "more": "more time watched than in {year}",
+          "less": "time watched, next to {year}",
+          "same": "as much time watched as in {year}",
+          "rewatched": "{title}, the movie you came back to the most",
+          "firstTitle": "{title} opened the year",
+          "requests": "request granted | requests granted",
+          "eveningsHeld": "you held with the others | you held with the others"
+        },
+        "rival": {
+          "hint": "One person kept up with you, month after month.",
+          "reveal": "Reveal",
+          "retry": "Try again",
+          "failed": "Your rival could not be called.",
+          "gone": "Your rival slipped away: their profile is public no more.",
+          "months": "{name}, {n} month out of {all} one place apart. | {name}, {n} months out of {all} one place apart.",
+          "duel": {
+            "months_ahead": "Months ahead of the other",
+            "trophies": "Trophies won in the year",
+            "level": "Level today"
+          }
+        },
+        "genres": {
+          "hint": "Throw a bubble.",
+          "genre": "{genre}: {share}% of your genres, {titles}"
+        },
+        "roots": {
+          "pick": "Decades of your titles",
+          "decade": "{decade}s: {titles}",
+          "oldest": "The oldest one: {title}, {year}."
+        },
+        "trophies": {
+          "word": "trophy | trophies",
+          "bestRank": "Best place in the ranking: #{rank}, in {month}."
+        },
+        "card": {
+          "label": "Year in review {year}",
+          "time": "Time watched",
+          "month": "Busiest month",
+          "movies": "Movies",
+          "episodes": "Episodes",
+          "genre": "Genre",
+          "trophies": "Trophies"
+        }
+      },
+      "viewer": {
+        "night_owl": {
+          "name": "Night owl",
+          "why": "At least a third of your time between 11 pm and 6 am."
+        },
+        "early_bird": {
+          "name": "Early bird",
+          "why": "At least a third of your time between 6 am and noon."
+        },
+        "marathoner": {
+          "name": "Marathoner",
+          "why": "At least five days of eight hours or more."
+        },
+        "nostalgic": {
+          "name": "Nostalgic",
+          "why": "At least a third of your titles are older than the year 2000."
+        },
+        "globetrotter": {
+          "name": "Globetrotter",
+          "why": "Titles from six languages or more."
+        },
+        "movie_lover": {
+          "name": "Movie lover",
+          "why": "At least two thirds of your time went to movies."
+        },
+        "series_fan": {
+          "name": "Series fan",
+          "why": "At least four fifths of your time went to series."
+        },
+        "explorer": {
+          "name": "Explorer",
+          "why": "No genre took more than a fifth of your genres."
+        },
+        "own_pace": {
+          "name": "At your own pace",
+          "why": "A bit of everything, whenever you feel like it."
+        }
+      }
     },
     "type": {
       "tv": "TV show",

@@ -124,7 +124,7 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — the library also shows on a very large screen, a 4K one for example.
 - Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
 - Health — the results of an older version all open, and the list goes to its end.
-- Scheduler — a failed task retries after a few minutes, its row says so.
+- Scheduler — a failed task retries after a few minutes, even when the database was away; its row says so.
 - Alerts — a lasting outage sends only one per task, and no longer hides another.
 - Statistics — genres, lengths and languages are completed even when one of these repairs fails, and an alert names it.
 - Scheduler — the progress bar of a long task shows.

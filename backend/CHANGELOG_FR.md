@@ -124,7 +124,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
-- Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
+- Planificateur — une tâche en échec réessaie après quelques minutes, base injoignable comprise ; sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
 - Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.

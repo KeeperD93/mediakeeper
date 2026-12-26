@@ -46,6 +46,7 @@ from constants.notifications import (
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
     NOTIF_XP_BOOST_STARTED,
+    NOTIF_YEAR_IN_REVIEW,
 )
 from services.portal.push._wordings import OTHERWISE
 
@@ -88,6 +89,7 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_XP_BOOST_STARTED: "/portal",
     NOTIF_LEADERBOARD_TOP3: "/portal/leaderboard",
     NOTIF_LEADERBOARD_MONTH: "/portal/leaderboard",
+    NOTIF_YEAR_IN_REVIEW: "/portal/wrapped?year={year}",
     NOTIF_STREAK_AT_RISK: "/portal/me",
     NOTIF_NEW_DEVICE: _ACCOUNT_TAB,
     NOTIF_SIGN_IN_REFUSED: _ACCOUNT_TAB,

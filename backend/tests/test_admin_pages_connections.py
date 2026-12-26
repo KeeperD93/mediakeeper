@@ -1,16 +1,17 @@
 """The pages of the administration wait for Emby, TMDB, OpenSubtitles and GitHub without a database
 connection, as those of the portal do."""
-import time
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy.util import await_only
 
 from api.subtitles import _search as subtitles_search
 from services import tmdb
 from services.emby import activity
 from services.portal import admin_users_emby, admin_users_links
+from tests import _slow_services
 from tests._slow_services import alice, forget, services, site  # noqa: F401 -- fixtures
 
 TOMORROW = datetime.now(UTC) + timedelta(days=1)  # when the next episode comes
@@ -118,17 +119,18 @@ async def test_what_was_read_before_waiting_is_still_shown(services, alice, forg
 @pytest.mark.parametrize("gives_back", [True, False], ids=["given back", "kept"])
 async def test_a_slow_disk_is_not_a_connection_kept(services, alice, forget, site, monkeypatch, gives_back):
     """What this file relies on: a page that keeps its connection is seen, one whose writes are slow is not accused."""
-    page = "/api/portal/requests/admin"
+    page, dialect = "/api/portal/requests/admin", site.sync_engine.dialect
+    commit = dialect.do_commit
 
-    def write_slowly(_connection) -> None:
-        time.sleep(0.4)
+    def commit_slowly(connection) -> None:
+        await_only(asyncio.sleep(0.4))
+        commit(connection)
 
-    event.listen(site.sync_engine, "commit", write_slowly)
+    monkeypatch.setattr(dialect, "do_commit", commit_slowly)
+    monkeypatch.setattr(_slow_services, "_PATIENCE_S", 0.2)
     if not gives_back:
         monkeypatch.setattr(tmdb, "release_connection", AsyncMock())
-    try:
-        await services.open_at_once(alice, page)
-    finally:
-        event.remove(site.sync_engine, "commit", write_slowly)
+
+    await services.open_at_once(alice, page)
 
     assert services.held == (set() if gives_back else {page})

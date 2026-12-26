@@ -45,6 +45,7 @@ const ROUTES = Object.freeze({
   [NOTIF_TYPE.STREAK_AT_RISK]: ownProfile,
   [NOTIF_TYPE.LEADERBOARD_TOP3]: leaderboard,
   [NOTIF_TYPE.LEADERBOARD_MONTH]: leaderboard,
+  [NOTIF_TYPE.YEAR_IN_REVIEW]: p => ({ name: PORTAL_TAB.WRAPPED, query: { year: p.year } }),
   // Told in full by today's digest, on the home page.
   [NOTIF_TYPE.XP_BOOST_STARTED]: () => ({ name: PORTAL_TAB.HOME }),
   [NOTIF_TYPE.NEW_DEVICE]: accountTab,

@@ -112,7 +112,8 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
     """Tell the members what their own progression owes them on a timer.
 
     What has no instant of its own to hang on: a boost whose window opens, a
-    standing in the month's top three, the ranking of a month just closed.
+    standing in the month's top three, the ranking of a month just closed, the year
+    just ended.
     Hourly, so a boost that starts at noon is news at noon.
     """
     from services.portal.progress_notifications import (
@@ -121,9 +122,11 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
         announce_top3_entries,
         warn_streaks_about_to_break,
     )
+    from services.portal.year_in_review import announce_year_in_review
 
     await announce_started_boosts(db)
     await announce_month_recap(db)
+    await announce_year_in_review(db)
     await announce_top3_entries(db)
     await warn_streaks_about_to_break(db)
 

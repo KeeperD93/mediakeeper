@@ -6,6 +6,7 @@ from datetime import timedelta
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.playback import WATCH_ITEM_TYPES
 from models.playback_stats import PlaybackSession
 from services.portal._watch_threshold import session_meets_threshold
 from services.portal.personal import _infer_genres_from_history_full
@@ -97,8 +98,9 @@ async def compute_longest_session(
 ) -> int:
     """Longest binge-watch chain in minutes. A 'marathon' is a sequence of
     back-to-back playback sessions where each starts within 30 min of the
-    previous one ending. Each session's contribution is capped by its
-    media's runtime so a paused/abandoned session doesn't inflate the chain.
+    others ending. Each session's contribution is capped by its media's
+    runtime so a paused/abandoned session doesn't inflate the chain. Films
+    and episodes alone, and what two screens play at once counts once.
     Returns the total watched time (in minutes) of the longest chain."""
     try:
         result = await db.execute(
@@ -108,7 +110,7 @@ async def compute_longest_session(
                 PlaybackSession.last_seen_at,
                 PlaybackSession.duration_ticks,
             )
-            .where(user_filter, *excl_filters)
+            .where(user_filter, PlaybackSession.item_type.in_(WATCH_ITEM_TYPES), *excl_filters)
             .order_by(PlaybackSession.started_at)
         )
         chain_secs = 0
@@ -128,11 +130,12 @@ async def compute_longest_session(
             if watched <= 0:
                 continue
 
+            end = row.started_at + timedelta(seconds=watched)
             if chain_end and (row.started_at - chain_end).total_seconds() <= MARATHON_GAP_SECONDS:
-                chain_secs += watched
+                chain_secs += max(0, int((end - max(chain_end, row.started_at)).total_seconds()))
+                chain_end = max(chain_end, end)
             else:
-                chain_secs = watched
-            chain_end = row.started_at + timedelta(seconds=watched)
+                chain_secs, chain_end = watched, end
 
             if chain_secs > longest_secs:
                 longest_secs = chain_secs

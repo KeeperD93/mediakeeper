@@ -142,10 +142,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
         "fr": (
             "58c146daf9a2b88d",
             "f92f87c96211411e",
+            "563bf5de23b6b6a5",
+            "fa7f37d448b9aa50",
         ),
         "en": (
             "7c89bec67a4c7429",
             "3fdd68425e70fa93",
+            "338cdd94754e6f76",
+            "9a53a7d0d4920acd",
         ),
     },
     "parametrer-son-compte": {
