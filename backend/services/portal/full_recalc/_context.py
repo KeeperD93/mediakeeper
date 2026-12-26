@@ -13,6 +13,7 @@ from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent
 from models.portal.achievement import Achievement
 from models.portal.profile import UserProfile
+from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal import watch_xp_recalc
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_required import load_lacking, load_ranked_players
@@ -23,8 +24,8 @@ from services.portal.watch_xp_recalc import Rankings
 from services.portal.xp import ACTIVITY_XP_ACTIONS, WATCH_XP_ACTIONS
 from services.portal.zone_correction import (
     load_admin_gifts,
-    load_zone_moved_at,
     load_zone_saved_at,
+    load_zones_left,
 )
 from services.settings import get_setting
 
@@ -76,7 +77,7 @@ async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tupl
     direct, standing = await _trophies(db)
     erased = await load_erasures(db)
     return Context(
-        as_of=as_of, shared=Shared(db), past=await _load_past(db, max(erased.values(), default=None)), direct=direct, standing=standing,
+        as_of=as_of, shared=Shared(db), past=await _load_past(db, as_of, max(erased.values(), default=None)), direct=direct, standing=standing,
         watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp),
         lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
     )
@@ -102,12 +103,13 @@ async def _left_out(db: AsyncSession, exclusions: Collection[dict]) -> frozenset
     return frozenset(title.item_id for title in titles if is_excluded(title.item_name, [*exclusions]))
 
 
-async def _load_past(db: AsyncSession, erased_at: datetime | None) -> Past:
-    awaited_since = await get_setting(db, RECALC_AWAITED_KEY)
+async def _load_past(db: AsyncSession, as_of: datetime, erased_at: datetime | None) -> Past:
+    awaited_since, zone = await get_setting(db, RECALC_AWAITED_KEY), await get_setting(db, INSTANCE_TIMEZONE_KEY)
     return Past(
         updated_at=datetime.fromisoformat(awaited_since) if awaited_since else None,
         zone_saved_at=await load_zone_saved_at(db),
-        zone_moved_at=await load_zone_moved_at(db),
+        zone=zone,
+        zones_left=await load_zones_left(db, zone, as_of),
         first_pause=to_utc(await db.scalar(select(func.min(PlaybackPauseEvent.pause_started_at)))),
         first_measure=await load_measured_since(db),
         first_reading=to_utc(await db.scalar(select(func.min(LibraryTitle.arrived_at)))),

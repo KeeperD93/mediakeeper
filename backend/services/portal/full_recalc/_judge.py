@@ -4,7 +4,7 @@ One that is no longer proved goes when everything says so: it can be taken back 
 was paid, it was won before these rules, nothing that counted then is lost, and no reading of what is
 left in doubt gives it. In any doubt, it stays.
 """
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -40,8 +40,9 @@ class Past:
     updated_at: datetime | None = None
     # When it was first told its time zone: the hour was that of Greenwich before.
     zone_saved_at: datetime | None = None
-    # When it last went from a zone to another: the hours and the days of before were not those of today.
-    zone_moved_at: datetime | None = None
+    # Its zone today, and those it may have been in until each of these moments, oldest first.
+    zone: str | None = None
+    zones_left: Sequence[tuple[datetime, str]] = ()
     first_pause: datetime | None = None
     # When the time watched began to be measured: that of the plays before is an estimate.
     first_measure: datetime | None = None
@@ -59,9 +60,11 @@ class Past:
         return bool(RULES[trophy.rule].by_the_clock and self.zone_saved_at and won_at < self.zone_saved_at)
 
     def was_on_another_clock(self, trophy: Trophy, won_at: datetime) -> bool:
-        """Whether it was won in a zone chosen then and left since: it was right there, and nothing keeps the days it had."""
-        return bool(
-            RULES[trophy.rule].by_the_clock and self.zone_moved_at and won_at < self.zone_moved_at
+        """Whether it may have been won in another zone, chosen then and left since: it was right there, and nothing
+        keeps the days it had. One left and taken again is the same clock."""
+        until = next((left_at for left_at, _ in self.zones_left if won_at < left_at), None)
+        return (
+            RULES[trophy.rule].by_the_clock and any(zone != self.zone for left_at, zone in self.zones_left if left_at == until)
             and not self._was_on_greenwich(trophy, won_at)
         )
 

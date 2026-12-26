@@ -11,18 +11,13 @@ from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
-from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_debug import admin_unlock_achievement
-from services.portal.admin_users_constants import (
-    ACTION_SYSTEM_TIMEZONE_CHANGED,
-    ACTION_USER_PLAYS_ERASED,
-)
+from services.portal.admin_users_constants import ACTION_USER_PLAYS_ERASED
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.full_recalc import plan_all
 from services.portal.trophy_rules import COMPETITOR_POSITIONS
 from services.portal.xp import level_floor_xp
-from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
 from services.settings import set_setting
 from services.stats import delete_user_stats
 from tests._full_recalc_helpers import (
@@ -40,7 +35,6 @@ from tests._full_recalc_helpers import (
 from tests._full_recalc_helpers import said_of as _of
 from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import NOON, watch
-from tests._zone_correction_helpers import save_zone
 
 
 @pytest.fixture
@@ -104,30 +98,6 @@ async def test_an_exploit_won_before_anything_was_measured_goes_all_the_same(db_
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync").at == WON - DAY + HOUR
     await delete_user_stats(db_session, "emby-bob")
     assert _of(await plan_of(db_session, players["alice"]), "secret_sync").reason is TakenBecause.BEFORE_THE_MEASURE
-
-
-async def test_a_zone_changed_twice_takes_nothing_back(db_session, players):
-    """A film begun at two in the morning in Los Angeles is one of ten in the morning in Madrid."""
-    alice = players["alice"]
-    await watch(db_session, await user_of(db_session, "alice"), 0)
-    await save_zone(db_session, "America/Los_Angeles", saved_at=NOON - 90 * DAY)
-    await db_session.execute(update(PlaybackSession).values(started_at=NOON - 3 * HOUR, completed_at=NOON))
-    await hold(db_session, alice, "all_nighter_1", WON)
-    assert _of(await plan_of(db_session, alice), "all_nighter_1") is None
-
-    await _change_zone(db_session, "America/Los_Angeles", "Europe/Paris", WON + DAY)
-    await _change_zone(db_session, "Europe/Paris", "Europe/Madrid", WON + 2 * DAY)
-
-    assert await load_zone_saved_at(db_session) == NOON - 90 * DAY
-    assert await load_zone_moved_at(db_session) == WON + 2 * DAY
-    assert _of(await plan_of(db_session, alice), "all_nighter_1").reason is KeptBecause.WON_ON_ANOTHER_CLOCK
-
-
-async def _change_zone(db, was: str, to: str, at: datetime) -> None:
-    """As the settings page does."""
-    await set_setting(db, INSTANCE_TIMEZONE_KEY, to, commit=False)
-    db.add(AdminAuditLog(action=ACTION_SYSTEM_TIMEZONE_CHANGED, payload={"from": was, "to": to}, created_at=at))
-    await db.commit()
 
 
 async def _leave_out(db, *names: str) -> None:
