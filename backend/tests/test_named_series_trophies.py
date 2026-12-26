@@ -78,11 +78,16 @@ async def test_the_trophies_are_given_for_good(db_session, tmdb_of_series):
 
 
 async def test_an_episode_more_than_tmdb_lists_is_asked_of_everybody(db_session, tmdb_of_series):
-    """The titles say it is this series: whoever did not see that one has not finished it. Bob does not know there is one."""
-    tmdb_of_series.add(7, "Test Series", SEA)
-    counted = await _counted(db_session, [*watch("alice", [*SEA, "The Epilogue"]), *watch("bob", SEA, days_ago=200)])
+    """The titles say it is this series: whoever did not see that one has not finished it. Bob does not know there is one,
+    in its season alone."""
+    tmdb_of_series.add(7, "Test Series", SEA[:5], WOOD)
+    counted = await _counted(db_session, [
+        *watch("alice", SEA[:5]), *watch("alice", [*WOOD, "The Epilogue"], season=2, days_ago=250),
+        *watch("bob", SEA[:5], days_ago=200), *watch("bob", WOOD, season=2, days_ago=150),
+    ])
     assert (counted["alice"][WHOLE], counted["bob"][WHOLE]) == (1, 0)
-    assert await db_session.scalar(select(SeriesOutline.seasons)) == {"1": list(range(1, 12))}
+    assert (counted["alice"][IN_A_DAY], counted["bob"][IN_A_DAY]) == (2, 1)
+    assert await db_session.scalar(select(SeriesOutline.seasons)) == {"1": list(range(1, 6)), "2": list(range(1, 12))}
 
 
 async def test_a_season_tmdb_does_not_list_leaves_nobody_told(db_session, tmdb_of_series):

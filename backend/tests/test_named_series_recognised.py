@@ -51,6 +51,17 @@ async def test_the_name_and_the_titles_are_those_of_a_language(tmdb, name, title
     assert await _linked(tmdb, watch("alice", titles, name=name), languages) == {7: {"alice": titles}}
 
 
+async def test_a_library_that_changed_its_language_is_read_in_both(tmdb):
+    tmdb.add(7, "Test Series", [{"fr": french, "en": english} for french, english in zip(WOOD, SEA, strict=True)])
+    seen = (*WOOD[:5], *SEA[5:])
+    assert await _linked(tmdb, watch("alice", seen)) == {7: {"alice": seen}}
+
+
+async def test_the_original_name_is_one_of_its_names(tmdb):
+    tmdb.add(7, {"fr": "La Série", "en": "The Series"}, SEA, original_name="Test Series")
+    assert await _linked(tmdb, watch("alice", SEA)) == {7: {"alice": SEA}}
+
+
 @pytest.mark.parametrize("added", [" (2005)", " (US)", "(1999)"])
 async def test_a_year_or_a_country_added_to_the_name_is_left_out(tmdb, added):
     tmdb.add(7, "Test Series", SEA)
@@ -162,8 +173,23 @@ async def test_of_two_series_of_one_name_the_titles_tell_which(tmdb):
     tmdb.add(7, "Test Series", SEA)
     assert await _linked(tmdb, watch("alice", SEA)) == {7: {"alice": SEA}}
     assert await _linked(tmdb, watch("alice", remake)) == {8: {"alice": remake}}
-    # Each has titles for it: nobody can tell.
+    # Each has titles for it: nobody can tell. Nor when neither knows the one that differs.
     assert await _linked(tmdb, watch("alice", (*SEA[:9], WOOD[9]))) == {}
+    assert await _linked(tmdb, watch("alice", (*SEA[:7], WOOD[0]))) == {}
+
+
+async def test_of_two_series_of_the_same_titles_the_order_tells_which(tmdb):
+    tmdb.add(7, "Test Series", SEA)
+    tmdb.add(8, "Test Series", [SEA[1], SEA[0], *SEA[2:]])
+    assert await _linked(tmdb, watch("alice", SEA)) == {7: {"alice": SEA}}
+
+
+async def test_titles_both_bear_say_nothing_against_the_right_one(tmdb):
+    """Those that say nothing still go with the others."""
+    tmdb.add(7, "Test Series", SEA)
+    tmdb.add(8, "Test Series", [*SEA[:5], *WOOD[5:]])
+    seen = (*SEA[:8], "Episode 9", "Episode 10")
+    assert await _linked(tmdb, watch("alice", seen)) == {7: {"alice": seen}}
 
 
 async def test_two_series_of_one_name_go_each_to_who_saw_it(tmdb):

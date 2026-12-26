@@ -111,6 +111,19 @@ async def test_a_name_a_library_holds_is_not_looked_for(db_session, tmdb_of_seri
     assert tmdb_of_series.asked == []
 
 
+async def test_a_film_that_bears_the_name_is_not_the_series(db_session, tmdb_of_series):
+    """One in the library, and one that left with a number another series has."""
+    tmdb_of_series.add(7, "Test Series", SEA)
+    tmdb_of_series.add(8, "Other Series", SEA)
+    db_session.add_all([
+        EmbyTmdbIndex(emby_item_id="600", tmdb_id=6, media_type="movie", title="Test Series"),
+        RemovedTitle(emby_item_id="800", tmdb_id=8, media_type="movie", title="Test Series"),
+    ])
+    await _history(db_session, "Test Series")
+    await name_gone_series(db_session)
+    assert await _linked(db_session) == {"Test Series": "tmdb:7:testseries"}
+
+
 async def test_begun_it_goes_on_once_the_recalculation_is_done(db_session, tmdb_of_series, three_gone):
     """So does it for what is imported later."""
     tmdb_of_series.is_silent = lambda path, query: len(tmdb_of_series.asked) > 3

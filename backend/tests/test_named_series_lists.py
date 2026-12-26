@@ -84,6 +84,17 @@ async def test_who_proved_a_series_says_nothing_of_what_others_played(db_session
     assert (await _finished(db_session, ids["alice"]), await _finished(db_session, ids["bob"])) == (0, 0)
 
 
+async def test_an_episode_played_under_two_ids_is_one_episode(db_session, tmdb_of_series):
+    """Six out of ten, seen by both: nobody can have finished the season, and TMDB is not asked what it lists of it."""
+    tmdb_of_series.add(7, "Test Series", SEA)
+    db_session.add_all([_left_with_its_number(7, "Test Series"), *as_sessions(watch("bob", SEA[:6], days_ago=20), series_id="700"), *as_sessions(watch("alice", SEA[:6]))])
+    await db_session.commit()
+    await name_gone_series(db_session)
+    tmdb_of_series.asked.clear()
+    await outline_gone_series(db_session, 100)
+    assert tmdb_of_series.questions == {"series": 1}
+
+
 @needs_postgres
 async def test_a_scan_waits_for_the_plays_being_linked(db_session, tmdb_of_series):
     """Nothing was ever asked about this series: there is no list yet to wait for."""
