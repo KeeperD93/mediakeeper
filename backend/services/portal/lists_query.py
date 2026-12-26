@@ -64,7 +64,7 @@ async def get_user_lists(
     db: AsyncSession, user_id: int, *,
     include_contributed: bool = True, lang: str = "fr",
 ) -> list[dict]:
-    """Owner lists, plus collaborative lists the user is a contributor to."""
+    """Owner lists, plus those the user is a contributor to, but for one made private since."""
     owned = (await db.execute(
         select(UserList)
         .where(UserList.user_id == user_id, UserList.is_deleted.is_(False))
@@ -79,6 +79,7 @@ async def get_user_lists(
             .where(
                 UserListContributor.user_id == user_id,
                 UserList.is_deleted.is_(False),
+                UserList.privacy.in_((PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE)),
             )
             .order_by(UserList.updated_at.desc(), UserList.id.desc())
         )

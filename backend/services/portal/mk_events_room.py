@@ -1,5 +1,5 @@
 """Cinema-room entry — seat allocation under a row lock."""
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,10 +7,10 @@ from core.datetimes import assume_utc
 from models.portal.event import MKEvent, MKEventInvitation
 from services.portal.mk_events_utils import (
     MAX_PARTICIPANTS,
-    ROOM_OPEN_BEFORE_MIN,
     _count_seated,
     _serialize_event,
     closed_reason,
+    room_opens_at,
     room_refusal,
 )
 
@@ -70,7 +70,7 @@ async def enter_room(
         await db.rollback()
         return {"error": refusal}
 
-    open_at = assume_utc(event.scheduled_at) - timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
+    open_at = room_opens_at(event)
     if assume_utc(now) < open_at:
         await db.rollback()
         return {"error": "room_not_open", "open_at": open_at.isoformat()}
