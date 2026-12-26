@@ -5,7 +5,12 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import TICKS_PER_SECOND, WATCH_ITEM_TYPES
+from constants.playback import (
+    RESUME_WINDOW,
+    SILENCE_LIMIT,
+    TICKS_PER_SECOND,
+    WATCH_ITEM_TYPES,
+)
 from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackSession
 from services.emby import get_raw_sessions
@@ -20,8 +25,6 @@ from ._held_hours import HeldHours
 from ._measure import (
     FRESH_START_MAX_SECONDS,
     MAX_REOPEN_CREDIT_SECONDS,
-    RESUME_WINDOW,
-    SILENCE_LIMIT,
     client_is_alive,
     fresh_start_seconds,
     measure_progress,

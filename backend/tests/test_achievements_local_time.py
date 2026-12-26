@@ -74,6 +74,22 @@ def test_the_new_year_comes_while_a_title_is_playing(started, minutes, in_utc, i
     assert _values("secret_newyear", [a_play(started, ended_at=ended, completed_at=None)]) == (0, 0)
 
 
+@pytest.mark.parametrize(("completed", "ended", "earned"), [(-10, 15, 15), (0, 15, 0), (5, 15, 5)])
+def test_the_new_year_is_never_earned_on_the_day_before(completed, ended, earned):
+    """In minutes from midnight in Paris: watched to the end before it, during the last scene, or after."""
+    midnight, minute = _at(2025, 12, 31, 23, 0), timedelta(minutes=1)
+    play = a_play(midnight - 90 * minute, completed_at=midnight + completed * minute, ended_at=midnight + ended * minute)
+    assert RULES["secret_newyear"].read(player_of([play], PARIS)).steps == (midnight + earned * minute,)
+
+
+def test_the_new_year_is_dated_by_the_first_title_that_gives_it():
+    """One left on its last scene until the next day, another finished a little after midnight."""
+    midnight, minute = _at(2025, 12, 31, 23, 0), timedelta(minutes=1)
+    left = a_play(midnight - 90 * minute, completed_at=midnight - 10 * minute, ended_at=midnight + timedelta(days=1))
+    other = a_play(midnight - 60 * minute, item_id="item-2", completed_at=midnight + 5 * minute, ended_at=midnight + 9 * minute)
+    assert RULES["secret_newyear"].read(player_of([left, other], PARIS)).steps == (midnight + 5 * minute,)
+
+
 @pytest.mark.parametrize(
     ("moment", "genres", "in_utc", "in_paris"),
     [

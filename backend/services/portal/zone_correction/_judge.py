@@ -30,6 +30,12 @@ def hour_rule(ach: AchievementInfo) -> Rule | None:
     return RULES[key] if key and RULES[key].by_the_clock else None
 
 
+def run_days(player: Player, *, started: bool) -> set[date]:
+    """What a run of days was counted on: the days a play started, then the days watched."""
+    # Generous: in a zone off by half an hour, an hour across midnight never costs a day.
+    return set(player.days) if started else watch_days(player.plays, player.zone, generous=True)
+
+
 class Judge:
     """``native`` drops the imported history: a removal it changes rests on that history.
 
@@ -63,12 +69,7 @@ class Judge:
         """The day streak on the start days of the plays, or on the days watched."""
         key = (id(side), native, started)
         if key not in self._days:
-            player = self._player(side, native)
-            self._days[key] = (
-                set(player.days) if started
-                # Generous: in a zone off by half an hour, an hour across midnight never costs a day.
-                else watch_days(player.plays, side.zone, generous=True)
-            )
+            self._days[key] = run_days(self._player(side, native), started=started)
         days = self._days[key]
         paused = self._paused(side)
         today = to_local(datetime.now(UTC), side.zone).date()

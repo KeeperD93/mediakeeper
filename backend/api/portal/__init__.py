@@ -1,6 +1,7 @@
 """Portal API — all sub-routers assembled under /api/portal."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from api._recalculation import no_recalculation
 from api.portal.achievements import router as achievements_router
 from api.portal.activity import router as activity_router
 from api.portal.admin import router as admin_router
@@ -13,6 +14,7 @@ from api.portal.availability import router as availability_router
 from api.portal.catalog import router as discover_router
 from api.portal.chat import router as chat_router
 from api.portal.daily_digest import router as daily_digest_router
+from api.portal.deps import require_admin
 from api.portal.events import router as events_router
 from api.portal.featured import router as featured_router
 from api.portal.feedback import router as feedback_router
@@ -69,10 +71,8 @@ router.include_router(lists_router)
 router.include_router(lists_admin_router)
 router.include_router(events_router)
 router.include_router(admin_router)
-router.include_router(admin_debug_router)
-router.include_router(admin_debug_trophies_router)
-router.include_router(admin_debug_zone_router)
-router.include_router(admin_debug_watch_xp_router)
+for debug_router in (admin_debug_router, admin_debug_trophies_router, admin_debug_zone_router, admin_debug_watch_xp_router):
+    router.include_router(debug_router, dependencies=[Depends(require_admin), Depends(no_recalculation)])
 router.include_router(discover_router)
 router.include_router(available_router)
 router.include_router(activity_router)

@@ -15,6 +15,7 @@ const MESSAGES = vi.hoisted(() => ({
   'stats.recreated.done': '{rows} rows updated',
   'stats.repair.errNoSource': 'no media source',
   'stats.recreated.errLookup': 'server did not answer',
+  'common.apiError.recalculation_running': 'a recalculation is running',
 }))
 const render = (key, named = {}) =>
   (MESSAGES[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => named[name])
@@ -111,6 +112,20 @@ describe('useStatsRecreated', () => {
     await tool.look()
 
     expect(tool.status.value).toEqual({ type: TOAST_TYPE.ERR, text: 'server did not answer' })
+  })
+
+  it('tells to wait while everything is recalculated', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 2,
+      paired: 2,
+      applied: false,
+      error: 'recalculation_running',
+    })
+    const tool = useStatsRecreated()
+
+    await tool.relink()
+
+    expect(tool.status.value).toEqual({ type: TOAST_TYPE.ERR, text: 'a recalculation is running' })
   })
 
   it('stays quiet when the session ended mid-call', async () => {

@@ -5,6 +5,7 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user
 from constants.uploads import FORM_MARGIN_BYTES, MAX_STATS_IMPORT_BYTES
 from core.database import get_db
@@ -34,7 +35,11 @@ async def _read_limited_json_upload(file: UploadFile) -> bytes:
     return bytes(content)
 
 
-@router.post("/import/jellystats", max_body_size=MAX_STATS_IMPORT_BYTES + FORM_MARGIN_BYTES)
+@router.post(
+    "/import/jellystats",
+    dependencies=OUTSIDE_RECALCULATION,
+    max_body_size=MAX_STATS_IMPORT_BYTES + FORM_MARGIN_BYTES,
+)
 async def import_jellystats(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -70,10 +75,10 @@ async def import_jellystats(
         raise HTTPException(status_code=400, detail="import_failed") from exc
 
 
-@router.post("/import/jellystats/purge")
+@router.post("/import/jellystats/purge", dependencies=OUTSIDE_RECALCULATION)
 async def purge_jellystats(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     """Remove only the data imported from Jellystats."""
-    return await purge_jellystats_import(db)
+    return await purge_jellystats_import(db, admin_user_id=_.id)

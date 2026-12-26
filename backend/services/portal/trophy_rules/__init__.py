@@ -7,7 +7,8 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
   - ``_player``     the question: everything known of one player, and ``Rule``
   - ``_play``       one play of theirs, and the title it was of; ``_others`` those of the others
   - ``_works``      the titles the libraries hold, and which are one work; ``_proofs`` those a play proves
-  - ``_load``, ``_rows``, ``_inventory``, ``_counters``, ``_lists``   the database side of it, read only
+  - ``_load``, ``_rows``, ``_inventory``, ``_counters``, ``_lists``   the database side of it, read only;
+    ``_shared`` what of it is the same for everybody
   - ``_doubts``     what was lost since, that no date can be worked out without
   - ``_registry``   ``RULES``, and the order they are asked in
   - ``_viewing``    films, series and episodes watched to the end; ``_series`` whole seasons and series,
@@ -36,6 +37,7 @@ from ._progress import Progress
 from ._registry import RULES, rule_key
 from ._rows import finished_at, load_others, on_clock
 from ._series import FINISHED
+from ._shared import Shared
 from ._works import SETTLING, Inventory, Library, are_known
 
 __all__ = [
@@ -56,6 +58,7 @@ __all__ = [
     "Player",
     "Progress",
     "Rule",
+    "Shared",
     "Title",
     "are_known",
     "bears_its_series",
