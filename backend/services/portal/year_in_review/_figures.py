@@ -56,7 +56,7 @@ async def get_year_in_review(
     player = await _player_of(db, asked)
     titles = Titles(player)
     days = seconds_per_day(player, year)
-    hours = [_in_minutes(day) for day in seconds_per_hour(player)]
+    week = seconds_per_hour(player)
     roots = roots_of(player, titles)
     # Without the account: when no title says its genres, the whole history would answer for the year.
     genres = await compute_genre_stats(db, None, None, asked.plays, excluded)
@@ -71,7 +71,7 @@ async def get_year_in_review(
         "movies": _value(_FILMS_SEEN, player),
         "episodes": len({player.apart(play) for play in player.finished if play.item_type == EPISODE}),
         "days": _in_minutes(days),
-        "hours": hours,
+        "hours": [_in_minutes(day) for day in week],
         "months": months_of(player, days, year, titles),
         "genres": genres,
         "roots": roots.told(titles),
@@ -82,7 +82,7 @@ async def get_year_in_review(
         # Who it is, the page only asks once the member wants to know.
         "has_rival": await find_rival(db, user.id, months_ranked) is not None,
         "viewer": viewer_kind(Habits(
-            minutes=minutes, hours=hours, long_days=_value(_LONG_DAYS, player), roots=roots,
+            minutes=minutes, watched=sum(days), hours=week, long_days=_value(_LONG_DAYS, player), roots=roots,
             movie_minutes=ratio["movie_minutes"], series_minutes=ratio["series_minutes"],
             genres=[genre["percentage"] for genre in genres],
         )),

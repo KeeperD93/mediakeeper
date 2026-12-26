@@ -27,18 +27,20 @@ LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
 
 
 def _week(**at: int) -> list[list[int]]:
-    """Minutes by hour of a Monday: ``h23=20``."""
+    """Seconds by hour of a Monday: ``h23=20``."""
     monday = [at.get(f"h{hour}", 0) for hour in range(24)]
     return [monday, *[[0] * 24] * 6]
 
 
 def _roots(decades: dict[int, int] | None = None, languages: int = 1) -> Roots:
-    return Roots(Counter(decades or {2010: 9}), Counter({f"l{n}": 1 for n in range(languages)}), None)
+    told = Counter(decades or {2010: 9})
+    return Roots(told, Counter({f"l{n}": 1 for n in range(languages)}), None, told.total())
 
 
 # Afternoons, half movies and half series, of one kind: nothing to set them apart.
 NOBODY = Habits(
-    minutes=600, hours=_week(h14=600), long_days=0, movie_minutes=300, series_minutes=300, roots=_roots(), genres=[21, 20],
+    minutes=600, watched=600, hours=_week(h14=600), long_days=0, movie_minutes=300, series_minutes=300, roots=_roots(),
+    genres=[21, 20],
 )
 
 
@@ -72,7 +74,7 @@ def test_a_short_year_does_not_tell():
 
 
 def test_what_nobody_knows_makes_no_kind():
-    unknown = replace(NOBODY, hours=[], roots=Roots(Counter(), Counter(), None), movie_minutes=0, series_minutes=0, genres=[])
+    unknown = replace(NOBODY, hours=[], roots=Roots(Counter(), Counter(), None, 0), movie_minutes=0, series_minutes=0, genres=[])
     assert viewer_kind(unknown) is ViewerKind.OWN_PACE
 
 
@@ -103,6 +105,40 @@ async def test_imported_nights_make_no_night_owl(db_session, alice):
         imported(db_session, utc(2025, 2, day, 22), film=day, seconds=2 * HOUR)
 
     assert (await review_of(db_session, alice, 2025))["viewer"] == "movie_lover"
+
+
+async def test_an_import_counts_in_the_time_of_a_night_owl_and_never_in_their_nights(db_session, alice):
+    """A quarter of the year at night for certain, though near half of what has an hour."""
+    for day in range(1, 4):
+        play(db_session, utc(2025, 2, day, 22), film=day)  # eleven in the evening in Paris
+    for day in range(4, 8):
+        play(db_session, utc(2025, 2, day, 13), film=day)
+    for day in range(8, 13):
+        imported(db_session, utc(2025, 2, day, 22), film=day)
+
+    review = await review_of(db_session, alice, 2025)
+
+    assert review["hours"] and review["viewer"] == "movie_lover"
+
+
+async def test_a_third_of_the_time_is_told_to_the_second(db_session, alice):
+    """Half a minute past midnight, four nights of the week: none of them is a minute of its own."""
+    for day in range(1, 5):
+        play(db_session, utc(2025, 2, day, 22), film=day, seconds=HOUR + 30)
+    play(db_session, utc(2025, 2, 10, 13), film=9, seconds=8 * (HOUR + 30))
+
+    assert (await review_of(db_session, alice, 2025))["viewer"] == "night_owl"
+
+
+async def test_a_title_nobody_knows_the_year_of_is_no_proof_of_an_old_one(db_session, alice):
+    for day in range(1, 11):
+        play(db_session, utc(2025, 2, day, 13), film=day, seconds=2 * HOUR)
+    for film in (1, 2, 3):
+        in_index(db_session, f"film-{film}", 100 + film, f"Test Movie {film}", production_year=1960, enriched_at=utc(2020, 1, 1))
+    assert (await review_of(db_session, alice, 2025))["viewer"] == "movie_lover"
+
+    in_index(db_session, "film-4", 104, "Test Movie 4", production_year=1999, enriched_at=utc(2020, 1, 1))
+    assert (await review_of(db_session, alice, 2025))["viewer"] == "nostalgic"
 
 
 async def test_the_figures_of_the_year_reach_the_rules(db_session, alice):

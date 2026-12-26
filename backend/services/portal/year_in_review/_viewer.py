@@ -22,7 +22,8 @@ class Habits:
     """What the rules look at, all of it told elsewhere on the page."""
 
     minutes: int
-    # The hours of the week, empty when nobody knows them.
+    # In seconds: all that was watched, then each hour of the week, empty when most hours are not known.
+    watched: int
     hours: Sequence[Sequence[int]]
     # Days of eight hours or more, as the Marathoner trophy counts them.
     long_days: int
@@ -44,16 +45,17 @@ def _at_least(part: int, whole: int, share: Fraction) -> bool:
 
 
 def _mostly_at(moment: str) -> Callable[[Habits], bool]:
-    """A third of the time whose hour is known, at a moment of the day as the profile page cuts it."""
+    """A third of the time, at a moment of the day as the profile page cuts it. What was watched at an
+    hour nobody knows is no proof of it."""
     def holds(habits: Habits) -> bool:
-        known = sum(map(sum, habits.hours))
-        return _at_least(sum(day[hour] for day in habits.hours for hour in _HOUR_BUCKETS[moment]), known, Fraction(1, 3))
+        then = sum(day[hour] for day in habits.hours for hour in _HOUR_BUCKETS[moment])
+        return _at_least(then, habits.watched, Fraction(1, 3))
     return holds
 
 
 def _old_titles(habits: Habits) -> bool:
-    decades = habits.roots.decades
-    return _at_least(sum(count for decade, count in decades.items() if decade < _OLD_BEFORE), decades.total(), Fraction(1, 3))
+    old = sum(count for decade, count in habits.roots.decades.items() if decade < _OLD_BEFORE)
+    return _at_least(old, habits.roots.titles, Fraction(1, 3))
 
 
 def _in_movies(habits: Habits) -> bool:
