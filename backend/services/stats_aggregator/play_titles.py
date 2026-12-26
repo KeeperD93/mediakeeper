@@ -23,7 +23,17 @@ import logging
 from collections import defaultdict
 from collections.abc import Collection, Mapping
 
-from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    and_,
+    bindparam,
+    case,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import (
@@ -35,6 +45,7 @@ from core.database import release_connection
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from services.portal.named_ids import is_named
 from services.settings import get_active_media_source
 from services.title_evidence import Clues, plain, same_runtime, same_title
 
@@ -54,10 +65,14 @@ _TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
 # Titles written between two commits, so nobody waits long for a row.
 _WRITTEN_AT_ONCE = 200
 
-_WITHOUT_SERIES = and_(PlaybackSession.item_type == _EPISODE, PlaybackSession.series_id.is_(None))
-# A play of no time at all says nothing about its title: its length would only mislead.
+# Nor one its name alone gave: what the media server says of an episode is worth more, once it is back.
+_WITHOUT_SERIES = and_(
+    PlaybackSession.item_type == _EPISODE, or_(PlaybackSession.series_id.is_(None), is_named(PlaybackSession.series_id)),
+)
+# A play of no time at all says nothing about its title: its length would only mislead. That of a series found by its
+# name comes from TMDB, and is worth no more than its id.
 _WITHOUT_LENGTH = and_(
-    PlaybackSession.runtime_ticks.is_(None),
+    or_(PlaybackSession.runtime_ticks.is_(None), is_named(PlaybackSession.series_id)),
     # Not an IN: the updates sent together cannot carry its list.
     or_(*(PlaybackSession.item_type == kind for kind in sorted(WATCH_ITEM_TYPES))),
     PlaybackSession.watched_seconds > 0,
@@ -167,8 +182,8 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
     return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
 
-async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]]) -> None:
-    """Write ``column`` on the plays that say the same of their title and still miss it."""
+async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]], **also: ColumnElement) -> None:
+    """Write ``column`` on the plays that say the same of their title and still miss it, and ``also`` with it."""
     def is_said(said) -> ColumnElement[bool]:
         value = bindparam(f"said_{said.key}", type_=said.type)
         # Only a plain equality can use an index, and it would miss the columns left empty.
@@ -177,7 +192,7 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
     stmt = (
         update(PlaybackSession.__table__)
         .where(missing, *map(is_said, _SAID))
-        .values({column.key: bindparam("found", type_=column.type)})
+        .values({column.key: bindparam("found", type_=column.type), **also})
     )
     for start in range(0, len(found), _WRITTEN_AT_ONCE):
         await db.execute(stmt, [
@@ -215,7 +230,11 @@ async def _align_completions(db: AsyncSession) -> None:
     await db.execute(
         update(PlaybackCompletion)
         .where(
-            PlaybackCompletion.item_type == _EPISODE, PlaybackCompletion.series_id.is_(None), series_id.is_not(None),
+            PlaybackCompletion.item_type == _EPISODE, series_id.is_not(None),
+            or_(
+                PlaybackCompletion.series_id.is_(None),
+                and_(is_named(PlaybackCompletion.series_id), series_id != PlaybackCompletion.series_id),
+            ),
         )
         .values(series_id=series_id)
         .execution_options(synchronize_session=False)
@@ -257,7 +276,11 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             lengths.append((play, length)) if length else still_missing.add(play.item_id)
     for item_id in titles:
         space_out(_TASK, item_id, settled=item_id not in still_missing)
-    await _fill(db, PlaybackSession.series_id, _WITHOUT_SERIES, series)
+    # The length that came with an id of ours goes with it, even when the media server does not know that of the file yet.
+    await _fill(
+        db, PlaybackSession.series_id, _WITHOUT_SERIES, series,
+        runtime_ticks=case((is_named(PlaybackSession.series_id), null()), else_=PlaybackSession.runtime_ticks),
+    )
     await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, lengths)
     await _align_completions(db)
     result = {

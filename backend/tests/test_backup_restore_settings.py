@@ -12,7 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import notifications as notification_constants
 from constants.db_locks import LOCK_PUSH_KEYS
-from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
+from constants.full_recalc import (
+    NAMED_SERIES_ASKED_KEY,
+    RECALC_AWAITED_KEY,
+    XP_HISTORY_START_KEY,
+)
 from constants.push import (
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
@@ -201,8 +205,9 @@ def test_the_languages_of_the_libraries_are_read_of_those_there_are_now():
 
 
 def test_the_pause_days_stay_with_the_watch_history():
-    """A ZIP brings no plays back: older pauses would break runs, an older beat pause played days."""
-    assert {STREAK_PAUSES_KEY, LAST_ALIVE_KEY} <= SETTINGS_KEPT_ON_RESTORE
+    """A ZIP brings no plays back: older pauses would break runs, an older beat pause played days. And the series looked
+    for by name are those of the plays there are: without their mark, the search begun would stop."""
+    assert {STREAK_PAUSES_KEY, LAST_ALIVE_KEY, NAMED_SERIES_ASKED_KEY} <= SETTINGS_KEPT_ON_RESTORE
 
 
 def test_what_the_recalculation_starts_from_stays_with_the_xp():

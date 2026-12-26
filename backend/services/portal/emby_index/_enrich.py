@@ -21,15 +21,13 @@ from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from services.portal.played_ids import played_ids
-from services.tmdb import TMDB_BASE, _tmdb_headers_sync
+from services.tmdb import TMDB_BASE, _tmdb_headers_sync, seconds_to_wait
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 MAX_TMDB_FETCHES_PER_SYNC = 250
 # Short: a slow TMDB must not stall the whole sync.
 _TMDB_TIMEOUT_SECONDS = 5.0
-# TMDB says how long to wait once too many questions came at once, a second as a rule.
-_LONGEST_WAIT_SECONDS = 10
 # As many in a row without an answer and TMDB is down: the next scan asks again.
 _SILENCES_BEFORE_STOPPING = 5
 
@@ -55,8 +53,7 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
             )
             if res.status_code != 429 or not again:
                 break
-            wait = res.headers.get("Retry-After") or ""
-            await asyncio.sleep(min(int(wait) if wait.isdigit() else 1, _LONGEST_WAIT_SECONDS))
+            await asyncio.sleep(seconds_to_wait(res))
         if res.status_code == 200:
             return res.json() or {}
         if res.status_code == 404:

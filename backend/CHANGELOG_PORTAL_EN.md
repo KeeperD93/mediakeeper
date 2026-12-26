@@ -76,6 +76,7 @@ This section intentionally has no date so it is not shown to users.
 - "Season Binge" trophy — every episode of a season (at least 3) within 24 hours, after the same two weeks.
 - "Completionist" and "Season Binge" trophies — on hold for two weeks after the update, then a week for each new series library; your tiers stay.
 - "Completionist" and "Season Binge" trophies — what you finished counts for good, even removed or followed by one more season.
+- "Completionist" and "Season Binge" trophies — they find a series removed before the update again when its episodes confirm it.
 - "Collector" trophy — last tier at 150 trophies instead of 200: there are not that many.
 - "Requester" and "Ambassador" trophies — higher tiers, up to 500 requests; updating takes none back.
 - "Weekend Warrior" trophy — 10, 20 then 30 titles finished in the same weekend.

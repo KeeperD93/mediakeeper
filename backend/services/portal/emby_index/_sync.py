@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import RECALC_AWAITED_KEY
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
+from services.portal.named_series import name_gone_series
 from services.settings import get_active_media_source, get_setting
 from services.tmdb import _get_tmdb_key
 
@@ -115,13 +116,16 @@ async def _fetch_items(
 
 
 async def ask_about_all_watched(db: AsyncSession) -> None:
-    """Ask TMDB about every title somebody watched, then about every series that left, while a full recalculation is
-    awaited: it reads them all, and none waits for a library nobody has watched.
+    """Ask TMDB about every title somebody watched, then about every series that left, by its name when nothing else is
+    left of it, while a full recalculation is awaited: it reads them all, and none waits for a library nobody has watched.
 
     It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
     runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
-    if await get_setting(db, RECALC_AWAITED_KEY) and (tmdb_key := await _get_tmdb_key(db)):
+    awaited, tmdb_key = await get_setting(db, RECALC_AWAITED_KEY), await _get_tmdb_key(db)
+    if awaited and tmdb_key:
         await enrich_index(db, tmdb_key, all_watched=True)
+    await name_gone_series(db)
+    if awaited and tmdb_key:
         await outline_gone_series(db, inf)
 
 
