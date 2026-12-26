@@ -39,7 +39,14 @@ async def two_players(db) -> dict[str, int]:
     await seed_achievements(db)
     ids = {name: (await make_portal_user(db, username=name))[0].id for name in ("alice", "bob")}
     await updated(db)
+    await there_since(db)
     return ids
+
+
+async def there_since(db, at: datetime = LONG_BEFORE) -> None:
+    """Every account so far was there by then: a plan leaves out whoever came after the moment it is about."""
+    await db.execute(update(User).values(created_at=at))
+    await db.commit()
 
 
 async def user_of(db, name: str) -> User:

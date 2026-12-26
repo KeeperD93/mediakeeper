@@ -13,6 +13,8 @@ from models.playback_stats import (
 )
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
+from models.user import User
+from services.portal.achievements_required import asked_by, required_trophies
 from services.portal.full_recalc import Given, plan_all
 from services.portal.xp import level_floor_xp
 from tests._full_recalc_helpers import (
@@ -27,6 +29,7 @@ from tests._full_recalc_helpers import (
     two_players,
     user_of,
 )
+from tests._portal_profile_helpers import make_portal_user
 from tests._trophy_loss_helpers import NOON, watch
 from tests._watch_measurement_helpers import emby_session, poll
 
@@ -112,6 +115,35 @@ async def test_somebody_who_comes_after_makes_nobody_alone(db_session, players):
     db_session.add(_play("bob", NOW + MINUTE, NOW + HOUR, seconds=3600, over=False))
     await db_session.commit()
     assert await plan_all(db_session, NOW) == known
+
+
+@pytest.mark.parametrize("who", ["a newcomer", "a member of long ago", "a member who finishes a first film"])
+async def test_somebody_who_first_watches_after_changes_nothing_of_it(db_session, players, who):
+    """An account is made for whoever plays, and the ranking has one more to show: a Master then asks for more."""
+    alice, there_by_then = players["alice"], NOW - DAY
+    for trophy_id in asked_by("meta_master_community", required_trophies(True)):
+        await hold(db_session, alice, trophy_id, there_by_then)
+    known = await plan_all(db_session, NOW)
+    assert "meta_master_community" in {one.achievement_id for one in known.players[0].given}
+
+    bob, name = players["bob"], "bob"
+    if who == "a newcomer":
+        name = "dana"
+        bob = (await make_portal_user(db_session, username=name))[0].id
+        await db_session.execute(update(User).where(User.id == bob).values(created_at=NOW + 5 * MINUTE))
+    if "film" in who:
+        await watch(db_session, await user_of(db_session, name), 98)  # the day after
+        await db_session.execute(update(PlaybackCompletion).values(exclusive_seconds=3600))
+    else:
+        db_session.add(_play(name, NOW + 5 * MINUTE, NOW + HOUR, seconds=3000, over=True))
+        await earn(db_session, bob, "daily_login", "2026-06-15", 10, NOW + 5 * MINUTE)
+    await db_session.commit()
+
+    again = await plan_all(db_session, NOW)
+    assert (again.fingerprint, again.players[0]) == (known.fingerprint, known.players[0])
+    later = await plan_all(db_session, NOW + 2 * DAY)
+    assert len(later.players) == len(known.players) + (who == "a newcomer")
+    assert "meta_master_community" not in {one.achievement_id for one in later.players[0].given}
 
 
 async def test_a_play_nothing_will_close_counts_for_what_it_is(db_session, players):

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import RECALC_AWAITED_KEY
@@ -13,6 +13,7 @@ from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent
 from models.portal.achievement import Achievement
 from models.portal.profile import UserProfile
+from models.user import User
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal import watch_xp_recalc
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
@@ -73,15 +74,18 @@ async def one_state(db: AsyncSession) -> AsyncIterator[None]:
 
 async def build_context(db: AsyncSession, as_of: datetime, keep: Collection[tuple[int, str]] = ()) -> Context:
     watched_by = await watch_xp_recalc.build_context(db, as_of)
-    deleted = frozenset(await db.scalars(select(UserProfile.user_id).where(UserProfile.deleted_at.is_not(None))))
-    watched_by = replace(watched_by, scope={user_id: emby_id for user_id, emby_id in watched_by.scope.items() if user_id not in deleted})
+    # Whoever watches for the first time gets an account at once: nothing of theirs is to be made again.
+    aside = frozenset(await db.scalars(
+        select(User.id).join(UserProfile, UserProfile.user_id == User.id).where(or_(UserProfile.deleted_at.is_not(None), User.created_at > as_of))
+    ))
+    watched_by = replace(watched_by, scope={user_id: emby_id for user_id, emby_id in watched_by.scope.items() if user_id not in aside})
     watch_xp = await watch_xp_recalc.plan_all(db, watched_by)
     _, months = await watch_xp_recalc.months_twice(db, watched_by, watch_xp)
     direct, standing = await _trophies(db)
     erased = await load_erasures(db)
     return Context(
         as_of=as_of, shared=Shared(db), past=await _load_past(db, as_of, max(erased.values(), default=None)), direct=direct, standing=standing,
-        watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp),
+        watch_xp=watch_xp, watched_by=watched_by, months=months, ranked=await _ranked_after(db, watch_xp, as_of),
         lacking=await load_lacking(db), left_out=await _left_out(db, watched_by.exclusions), gifts=await load_admin_gifts(db) | frozenset(keep), erased=erased,
         paused_once=await load_days_paused_once(db),
     )
@@ -121,8 +125,8 @@ async def _load_past(db: AsyncSession, as_of: datetime, erased_at: datetime | No
     )
 
 
-async def _ranked_after(db: AsyncSession, watch_xp: watch_xp_recalc.Plan) -> frozenset[int]:
-    """Whom the ranking shows on the XP made again: a title paid by mistake ranks nobody any more."""
+async def _ranked_after(db: AsyncSession, watch_xp: watch_xp_recalc.Plan, as_of: datetime) -> frozenset[int]:
+    """Whom the ranking showed on the XP made again: a title paid by mistake ranks nobody any more."""
     others = [action for action in ACTIVITY_XP_ACTIONS if action not in WATCH_XP_ACTIONS.values()]
-    paid = {player.user_id for player in watch_xp.players if player.kept or player.inserted}
-    return await load_ranked_players(db, others) | (await load_ranked_players(db, None) & paid)
+    paid = {player.user_id for player in watch_xp.players if any(row.at <= as_of for row in (*player.kept, *player.inserted))}
+    return await load_ranked_players(db, others, until=as_of) | (await load_ranked_players(db, None) & paid)

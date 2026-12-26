@@ -7,6 +7,7 @@ then left without any trophy to ask for, and the tiers of Collector above all th
 """
 import json
 from collections.abc import Collection, Set
+from datetime import datetime
 
 from sqlalchemy import exists, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,14 +83,15 @@ def threshold_of(trophy, thresholds: dict[str, int]) -> int:
 
 
 async def load_ranked_players(
-    db: AsyncSession, doing: Collection[str] | None = ACTIVITY_XP_ACTIONS,
+    db: AsyncSession, doing: Collection[str] | None = ACTIVITY_XP_ACTIONS, until: datetime | None = None,
 ) -> frozenset[int]:
     """Whom the ranking shows. Somebody seen on the media server and never let in, whose profile is
     private, or who never did anything it counts, gives nobody a rank. ``doing``: what they have to have
-    earned XP by, ``None`` for whom it would show if they had."""
+    earned XP by, ``None`` for whom it would show if they had; ``until``: before what moment, any by default."""
     could = select(User.id).join(UserProfile, UserProfile.user_id == User.id).where(EARNING_ACCOUNT, not_(LEFT_OUT_OF_RANKING))
     if doing is not None:
-        could = could.where(exists().where(XpLedger.user_id == User.id, XpLedger.action.in_(doing)))
+        by_then = [XpLedger.created_at <= until] if until else []
+        could = could.where(exists().where(XpLedger.user_id == User.id, XpLedger.action.in_(doing), *by_then))
     return frozenset(await db.scalars(could))
 
 

@@ -9,12 +9,12 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import engine_apart
 from services.portal import full_recalc
 from services.portal.achievements import seed_achievements
 from services.portal.full_recalc import plan_all, plan_apart
-from tests._full_recalc_helpers import hold, updated
+from tests._full_recalc_helpers import hold, there_since, updated
 from tests._other_program import BACKEND
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
@@ -27,6 +27,7 @@ async def _alice(db) -> int:
     await seed_achievements(db)
     alice = (await make_portal_user(db, username="alice"))[0].id
     await updated(db)
+    await there_since(db)
     await hold(db, alice, "movie_buff_1")
     return alice
 
@@ -71,13 +72,14 @@ async def test_a_database_lost_on_the_way_makes_no_plan(db_session, monkeypatch)
     await _alice(db_session)
     for name in ("bob", "carol"):
         await make_portal_user(db_session, username=name)
+    await there_since(db_session)
     real, asked = full_recalc._plan.plan_player, []
 
     async def cut_at_the_second(db, ctx, user_id):
         asked.append(user_id)
         if len(asked) == 2:
             theirs = await db.scalar(text("SELECT pg_backend_pid()"))
-            async with AsyncSession(db_session.bind) as other:
+            async with engine_apart.connect() as other:  # a connection of this thread: those of the test have a loop of their own
                 await other.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": theirs})
         return await real(db, ctx, user_id)
 
