@@ -121,6 +121,14 @@ async def test_a_media_server_that_refuses_is_announced(db_session, services, to
     assert [alert["step"] for alert in told] == ["read_libraries"]
 
 
+async def test_one_that_says_nothing_of_any_library_is_announced(db_session, services, told):  # noqa: F811
+    """It lists them, then refuses the rest: each kept what was known of it, and the step passed for a success."""
+    services.gives["/Library/VirtualFolders"] = [{"ItemId": "films", "Name": "Films", "CollectionType": "movies"}]
+    services.gives["/Items"] = 500
+    await _hours(db_session, 3)
+    assert [alert["step"] for alert in told] == ["read_libraries"]
+
+
 async def test_a_step_that_works_again_then_fails_is_announced_again(db_session, told, steps):
     steps[STEPS[3]].side_effect = [ValueError, ValueError, None, ValueError]
     await _hours(db_session, 4)

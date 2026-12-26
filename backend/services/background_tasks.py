@@ -144,21 +144,32 @@ class BackgroundTaskManager:
         nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next ones can read those titles from it. When it fails, those
-        of the films that left wait for the next pass: a recreated film would pass
-        for one of them, and what they write stays."""
+        knows, the next ones can read those titles from it. When it fails, or for a
+        title the server did not answer about, those of the films that left wait for
+        the next pass: a recreated film would pass for one of them, and what they
+        write stays."""
         failed: dict[str, str] = {}
+        relinked, unsure = False, ()
+
+        async def relink(session: AsyncSession) -> dict:
+            nonlocal relinked, unsure
+            said = await repair_recreated_items(session, apply=True)
+            if isinstance(said, dict):
+                unsure = said.get("unanswered", ())
+            relinked = not (isinstance(said, dict) and said.get("error"))
+            return said
+
         for name, step in (
             ("read_libraries", read_libraries),
             ("note_what_is_lacking", note_what_is_lacking),
-            ("repair_recreated_items", lambda session: repair_recreated_items(session, apply=True)),
+            ("repair_recreated_items", relink),
             ("repair_play_titles", repair_play_titles),
-            ("give_lengths_of_gone_films", give_lengths_of_gone_films),
+            ("give_lengths_of_gone_films", lambda session: give_lengths_of_gone_films(session, unsure=unsure)),
             ("repair_episode_genres", repair_episode_genres),
-            ("repair_film_genres", repair_film_genres),
+            ("repair_film_genres", lambda session: repair_film_genres(session, unsure=unsure)),
             ("settle_certain_languages", settle_certain_languages),
         ):
-            if name in OF_GONE_FILMS and "repair_recreated_items" in failed:
+            if name in OF_GONE_FILMS and not relinked:
                 continue
             if error := await self._library_step(name, step):
                 failed[name] = error
