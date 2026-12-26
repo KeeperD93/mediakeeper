@@ -245,6 +245,7 @@ async def delete_message(
     if "error" in result:
         code = 404 if result["error"] == "not_found" else 403
         raise HTTPException(status_code=code, detail=result["error"])
+    await tell_message_deleted(result.pop("room_id"), message_id)
     return result
 
 
@@ -444,10 +445,15 @@ async def _ws_watchdog(websocket: WebSocket, room_id: int, session: dict) -> Non
         pass
 
 
-async def _broadcast(room_id: int, message: dict):
-    """Broadcast message to all connected WebSocket clients in a room."""
+async def tell_message_deleted(room_id: int, message_id: int) -> None:
+    """The message leaves the screens it is still read on, whoever deleted it."""
+    await _broadcast(room_id, {"id": message_id}, kind="deleted")
+
+
+async def _broadcast(room_id: int, data: dict, *, kind: str = "message"):
+    """Send ``data`` to all connected WebSocket clients in a room."""
     room = _ws_rooms.get(room_id, {})
-    payload = json.dumps({"type": "message", "data": message})
+    payload = json.dumps({"type": kind, "data": data})
     # All peers at once, each within a deadline: a client that stops reading
     # must not hold up the room. Works on a snapshot, as peers come and go.
     await asyncio.gather(*(_send_or_drop(room, ws, payload) for ws in list(room)))

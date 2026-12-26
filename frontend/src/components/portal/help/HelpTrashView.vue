@@ -66,6 +66,7 @@ import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import { usePortalHelpAdmin } from '@/composables/portal/usePortalHelpAdmin'
 import { localizedDate } from '@/utils/datetime'
+import { useConfirm } from '@/composables/useConfirm'
 
 const props = defineProps({
   lang: { type: String, default: 'fr' },
@@ -73,6 +74,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'restored', 'purged'])
 
 const { t } = useI18n()
+const confirm = useConfirm()
 const { listTrash, restore, hardDelete } = usePortalHelpAdmin()
 
 const items = ref([])
@@ -97,8 +99,13 @@ async function onRestore(id) {
 }
 
 async function onHardDelete(id) {
-  // eslint-disable-next-line no-alert
-  if (!window.confirm(t('portal.help.admin.confirmHardDelete'))) return
+  const ok = await confirm({
+    title: t('common.confirmTitle.delete'),
+    message: t('portal.help.admin.confirmHardDelete'),
+    variant: 'danger',
+    confirmLabel: t('common.delete'),
+  })
+  if (!ok) return
   await hardDelete(id)
   items.value = items.value.filter(a => a.id !== id)
   emit('purged', id)

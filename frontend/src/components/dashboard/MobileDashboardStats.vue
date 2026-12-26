@@ -22,7 +22,7 @@
       route="/duplicates"
       :icon="Copy"
       :accent="STAT_CARD_ACCENT.duplicates"
-      :color="duplicatesCount !== '0' && duplicatesCount !== '—' ? STAT_CARD_ACCENT.duplicates : ''"
+      :color="Number(duplicatesCount) > 0 ? STAT_CARD_ACCENT.duplicates : ''"
     />
     <StatCard
       v-if="!hidden.includes(WIDGET_ID.STAT_STORAGE)"
@@ -42,10 +42,10 @@ import { STAT_CARD_ACCENT } from '@/constants/dashboardStatColors'
 
 defineProps({
   hidden: { type: Array, default: () => [] },
-  duplicatesCount: { type: [String, Number], default: '—' },
+  duplicatesCount: { type: [String, Number], default: null },
   mediaStats: {
     type: Object,
-    default: () => ({ plays: '—', duration: '—', storage: '—' }),
+    default: () => ({ plays: null, duration: null, storage: null }),
   },
 })
 </script>

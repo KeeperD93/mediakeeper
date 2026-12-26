@@ -102,6 +102,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — supprimer, déplacer, extraire ou renommer ne touche que ce qui a été choisi, même si la liste change.
 - Gestionnaire — tant que des noms sont proposés, Suppr ne supprime aucun fichier et Retour arrière garde le dossier.
 - Gestionnaire — les noms proposés à des fichiers partent avec leur dossier, et ceux montrés sont ceux envoyés.
+- Gestionnaire — « Générer les noms » donne le bon épisode au-delà du centième.
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — un onglet peut porter un nom dans tous les alphabets.
@@ -110,6 +111,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — la question de suppression nomme ce qui part et compte les fichiers des dossiers.
 - Gestionnaire — annuler un déplacement ou un renommage ne touche plus un fichier arrivé depuis à sa place.
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
+- Gestionnaire — « Informations » reconnaît le Dolby Vision.
 - Apparence — l'enregistrer n'efface plus vos choix du portail (résumé déjà vu) ni votre langue.
 - Planificateur — une tâche coupée par un arrêt ne reste plus « en cours » : elle peut être relancée.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
@@ -129,11 +131,14 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la recherche.
 - Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
 - Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
+- Sous-titres — un épisode gardé en deux fichiers compte une fois sur la carte de sa série.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
+- Santé — l'analyse que vous lancez est suivie jusqu'au bout, et son échec est dit.
 - Planificateur — une tâche en échec réessaie après quelques minutes, base injoignable comprise ; sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
-- Planificateur — la barre d'avancement d'une tâche longue s'affiche.
+- Planificateur — la barre d'avancement d'une tâche longue s'affiche, dès « Lancer ».
+- Planificateur — plus rien ne dépasse sur un petit téléphone.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.
 - Bonus d'XP — seules les actions qui rapportent sont proposées.
@@ -147,17 +152,20 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Tableau de bord — le fil d'activité nomme les titres, quelle que soit la langue d'Emby.
 - Recherches, exclusions et tris — une majuscule accentuée, grecque ou cyrillique ne gêne plus.
 - Utilisateurs — filtrer par une étiquette accentuée trouve ses membres.
+- Utilisateurs, actualités et bonus d'XP — rôle « Administrateur », onglet choisi et étiquettes redeviennent lisibles.
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
 - Portail — un titre accentué venu d'un Mac est reconnu, et ne manque plus au catalogue.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Suivi — un épisode annoncé sans date est « à venir », et non plus « manquant ».
 - Suivi — une longue analyse ne finit plus en erreur : la page la suit, puis se met à jour seule.
+- Suivi — la page ne dit plus « Aucun scan disponible » pendant qu'elle s'ouvre.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
 - Aide — un article de départ jamais modifié se met à jour tout seul à chaque version, même rouvert dans l'éditeur.
 - Aide — un article de départ supprimé définitivement ne revient plus au redémarrage.
+- Aide — supprimer un article se confirme dans l'application, plus dans une fenêtre du navigateur.
 - Portail — ouverture immédiate pour un administrateur, sans la pause d'un tiers de seconde.
 - Actualités — un enregistrement refusé dit pourquoi, la fenêtre reste ouverte pour corriger.
 - Actualités — une suppression qui échoue le dit, au lieu d'annoncer une réussite.
@@ -171,7 +179,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Paramètres — une espace ou un retour à la ligne collé avec une clé d'API est retiré.
 - Statistiques — Outils : supprimer une exclusion retire bien celle affichée.
 - Statistiques — un chargement raté est signalé, les cartes de lecture proposent de réessayer.
-- Tableau de bord — les cartes du portail et « Doublons » n'affichent plus 0 quand leur chargement échoue.
+- Tableau de bord — un chiffre qui ne se charge pas est un tiret, plus un 0 ni une carte grise.
 - Outils de debug — « Lancer la vérification » compte aussi les trophées accordés avant une erreur.
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
@@ -192,6 +200,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Statistiques — une médiathèque nommée en japonais, en russe ou en grec garde ses propres lectures.
 - Cloche des notifications — message de chat signalé traduit, pastille comprise.
 - Cloche — supprimer un message signalé depuis le chat du portail règle aussi son signalement.
+- Cloche — les lecteurs d'écran disent son nom et combien de notifications attendent.
 - Utilisateurs — « Envoyer une notification » : message entier dans la cloche, titre sur les appareils du membre.
 - À propos — le point suit directement chaque lien.
 - Portail — âge conseillé, « Où le voir en streaming » et plateformes du pays choisi, plus ceux de la France ou d'un autre.

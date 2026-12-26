@@ -59,6 +59,10 @@ export function useSubLibrary(emit) {
   let _resizeTimer = null
   let _lastAsked = 0
 
+  // One episode kept in two files is one episode.
+  const episodeOf = item =>
+    item.season == null || item.episode == null ? item.item_id : `${item.season}x${item.episode}`
+
   const displayItems = computed(() => {
     const items = libraryItems.value
     const groups = new Map()
@@ -83,6 +87,7 @@ export function useSubLibrary(emit) {
             tmdb_id: item.tmdb_id,
             file_path: item.file_path,
             existing_count: item.existing_count,
+            _numbers: new Set([episodeOf(item)]),
             _episodeCount: 1,
             _hasMissing: hasMissing,
           }
@@ -91,7 +96,7 @@ export function useSubLibrary(emit) {
         } else {
           const group = groups.get(key)
           group._episodes.push(item)
-          group._episodeCount++
+          group._episodeCount = group._numbers.add(episodeOf(item)).size
           for (const [lang, has] of Object.entries(item.subtitle_status)) {
             if (!has) group._hasMissing = true
             if (!has && group.subtitle_status[lang]) group.subtitle_status[lang] = false

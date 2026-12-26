@@ -125,11 +125,13 @@ utilisateurs.
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
 - Problèmes — dates : deux-points à la bonne place en français et en anglais.
+- Problèmes et trophées — boutons et textes en couleur plus lisibles.
 - Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
 - Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
 - Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
+- Quoi de neuf aujourd'hui ? — le défilement s'arrête à la fin de la fenêtre.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
@@ -148,6 +150,8 @@ utilisateurs.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
 - Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
 - Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton « + ».
+- Paramètres — Compte affiche ton identifiant de connexion, plus ton pseudo.
+- Paramètres — sur téléphone, le texte qui défile ne se lit plus à travers les onglets ni « Enregistrer ».
 - Bouton « + » et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
@@ -217,11 +221,13 @@ utilisateurs.
 - Soirées ciné — un marathon reste ouvert six heures par film, au calendrier comme dans la salle.
 - Soirées ciné — portail dans une autre langue qu'Emby : toutes les bandes-annonces défilent, plus une seule.
 - Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
+- Soirées ciné — marathon : l'étiquette « En retard » se lit en entier.
 - Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
 - Soirées ciné — les invités se cherchent par pseudo.
 - Chat — un signalement donne au modérateur le pseudo de son auteur.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
 - Chat — le signalement d'un message ne prévient pas son auteur, même modérateur.
+- Chat — un message supprimé disparaît aussitôt des autres écrans.
 - Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
 - Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
 - Trophées et calendrier — leur fenêtre s'utilise au clavier, et Échap la ferme.

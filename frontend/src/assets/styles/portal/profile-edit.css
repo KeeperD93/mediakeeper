@@ -29,7 +29,7 @@
 }
 .pt-profile .pt-profile-level {
   font-size: var(--portal-text-sm);
-  color: var(--accent);
+  color: var(--portal-accent-400);
 }
 .pt-profile .pt-profile-bio {
   font-size: var(--portal-text-sm);

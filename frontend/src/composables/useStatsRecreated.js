@@ -70,7 +70,8 @@ export function useStatsRecreated() {
   /** Read-only pass: what would move, and what the server refuses to guess. */
   async function look() {
     const answer = await call(false)
-    if (!answer) return
+    // Titles left aside speak for themselves: "up to date" would deny them.
+    if (!answer || (!answer.paired && skipped.value.length)) return
     status.value = {
       type: answer.paired ? TOAST_TYPE.INFO : TOAST_TYPE.OK,
       text: answer.paired

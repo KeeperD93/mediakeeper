@@ -200,7 +200,7 @@ onMounted(() => fetchNews(true, { admin: true }))
 }
 .pt-badge--announcement {
   background: rgb(var(--accent-rgb), 0.2);
-  color: var(--accent);
+  color: var(--accent-300);
 }
 .pt-badge--additions {
   background: rgb(var(--color-success-rgb), 0.2);
@@ -266,7 +266,7 @@ onMounted(() => fetchNews(true, { admin: true }))
 }
 @media (hover: hover) {
   .pt-icon-btn--edit:hover {
-    color: var(--accent);
+    color: var(--accent-300);
   }
   .pt-icon-btn--danger:hover {
     color: var(--color-error);

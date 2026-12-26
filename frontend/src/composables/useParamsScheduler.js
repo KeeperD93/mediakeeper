@@ -13,6 +13,7 @@ const schedLoading = ref(false)
 const schedCachesLoading = ref(false)
 const schedEditValues = reactive({})
 let pollTimer = null
+let idleTurns = 0
 let cachesPollTimer = null
 let tabShown = false
 
@@ -21,6 +22,8 @@ let tabShown = false
 // to spam the API for a panel that's mostly observational.
 const CACHES_POLL_MS = 5000
 const TASKS_POLL_MS = 2000
+// In a row: between the turn that takes a click and the first step, a task looks idle.
+const IDLE_TURNS_BEFORE_STOP = 2
 const LAUNCH_RELOAD_DELAY_MS = 1500
 const RUN_BUTTON_BUSY_MS = 4000
 const MIN_INTERVAL_SEC = 10
@@ -54,6 +57,9 @@ function schedStatusDot(task) {
   if (task.last_status === TASK_STATUS.OK) return 'dot-ok'
   return 'dot-idle'
 }
+// Asked for, a task waits for the next turn of the scheduler: it is followed from there.
+const isUnderWay = task =>
+  task.run_requested || task.last_status === TASK_STATUS.RUNNING || Boolean(task.progress)
 function schedIsDirty(task) {
   const ev = schedEditValues[task.key]
   if (!ev) return false
@@ -80,7 +86,7 @@ export function useParamsScheduler() {
           ...task,
           // On a test instance the schedule of a held back task counts for nothing.
           enabled: task.enabled && !task.held_back,
-          _running: task.last_status === TASK_STATUS.RUNNING,
+          _running: isUnderWay(task),
         }))
         schedTasks.value.forEach(task => {
           const ev = schedEditValues[task.key]
@@ -93,10 +99,7 @@ export function useParamsScheduler() {
             savedSec: task.interval_sec,
           }
         })
-        if (
-          schedTasks.value.some(task => task.last_status === TASK_STATUS.RUNNING || task.progress)
-        )
-          startPolling()
+        if (schedTasks.value.some(isUnderWay)) startPolling()
       }
     } catch {
       /* silent: scheduler poll, retries on next tick */
@@ -107,12 +110,11 @@ export function useParamsScheduler() {
   function startPolling() {
     // A load answered, or a launch timer firing, after the tab was left must not wake it up.
     if (pollTimer || !tabShown) return
+    idleTurns = 0
     pollTimer = setInterval(async () => {
       await loadSched()
-      const anyRunning = schedTasks.value.some(
-        task => task.last_status === TASK_STATUS.RUNNING || task.progress,
-      )
-      if (!anyRunning) stopTaskPolling()
+      idleTurns = schedTasks.value.some(isUnderWay) ? 0 : idleTurns + 1
+      if (idleTurns >= IDLE_TURNS_BEFORE_STOP) stopTaskPolling()
     }, TASKS_POLL_MS)
   }
   function stopTaskPolling() {

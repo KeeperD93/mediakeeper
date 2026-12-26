@@ -32,10 +32,11 @@ describe('the duplicates of the dashboard', () => {
   ])('stay unknown when the server %s, then are asked again', async (_, failure) => {
     apiGet.mockImplementationOnce(failure).mockResolvedValue({ count: 3 })
     const { duplicatesCount, loadDuplicates } = await dashboard()
+    expect(duplicatesCount.value).toBeNull()
 
     await loadDuplicates()
     expect(duplicatesCount.value).toBe('—')
-    expect((await dashboard()).duplicatesCount.value).toBe('—')
+    expect((await dashboard()).duplicatesCount.value).toBeNull()
 
     await loadDuplicates()
     expect(duplicatesCount.value).toBe('3')
@@ -64,6 +65,33 @@ it('the 0 an earlier version kept in the tab is not trusted', async () => {
   await loadDuplicates()
 
   expect(duplicatesCount.value).toBe('12')
+})
+
+it.each([
+  ['fails', () => Promise.reject(new Error('500'))],
+  ['has nothing to say', () => Promise.resolve(null)],
+])('the other figures are waited for, then unknown when the server %s', async (_, failure) => {
+  apiGet.mockImplementation(failure)
+  const { mediaStats, watchlistLabel, loadMediaStats, loadWatchlist } = await dashboard()
+  const shown = () => [
+    mediaStats.plays,
+    mediaStats.duration,
+    mediaStats.storage,
+    watchlistLabel.value,
+  ]
+  expect(shown()).toEqual([null, null, null, null])
+
+  await Promise.all([loadMediaStats(), loadWatchlist()])
+  expect(shown()).toEqual(['—', '—', '—', '—'])
+})
+
+it('a figure already shown survives a turn without an answer', async () => {
+  apiGet.mockResolvedValueOnce({ total_plays: 7 })
+  const { mediaStats, loadMediaStats } = await dashboard()
+  await loadMediaStats()
+  apiGet.mockRejectedValue(new Error('500'))
+  await loadMediaStats()
+  expect(mediaStats.plays).toBe('7')
 })
 
 describe('the last scan of the watchlist', () => {

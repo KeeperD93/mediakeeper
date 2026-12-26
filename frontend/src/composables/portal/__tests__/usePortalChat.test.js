@@ -199,6 +199,21 @@ describe('usePortalChat', () => {
       expect(ids(chat)).toEqual([120])
     })
 
+    it('marks at once the row somebody else deleted, and no other', async () => {
+      const chat = await bootChat()
+      lastSocket().open()
+      lastSocket().receive(message(150))
+      lastSocket().receive(message(151))
+
+      lastSocket().receive({ id: 150 }, 'deleted')
+      lastSocket().receive({ id: 999 }, 'deleted') // not listed here
+
+      expect(chat.messages.value.map(m => [m.id, Boolean(m.deleted)])).toEqual([
+        [150, true],
+        [151, false],
+      ])
+    })
+
     it('drops a row deleted on the server when the panel reloads', async () => {
       const chat = await bootChat()
       lastSocket().open()

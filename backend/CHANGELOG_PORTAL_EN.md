@@ -123,11 +123,13 @@ This section intentionally has no date so it is not shown to users.
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
 - Issues — dates: colons placed right in English and French.
+- Issues and trophies — coloured buttons and texts easier to read.
 - Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
 - Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
 - Today's digest — streak and open issues shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
+- Today's digest — scrolling stops at the end of the window.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
@@ -146,6 +148,8 @@ This section intentionally has no date so it is not shown to users.
 - "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
 - Settings — "Save" is no longer hidden by the tabs of a phone, nor by the "+" button.
+- Settings — Account shows the name you sign in with, no longer your username.
+- Settings — on a phone, the text that scrolls no longer shows through the tabs or "Save".
 - "+" button and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
@@ -215,11 +219,13 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — a marathon stays open six hours per film, in the calendar as in the room.
 - Movie nights — portal in another language than Emby: every trailer plays in turn, not just one.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
+- Movie nights — marathon: the "Behind" tag can be read in full.
 - Movie nights — a public event under way stays in the calendar: you can still join it.
 - Movie nights — guests are searched by username.
 - Chat — a report gives the moderator the username of its author.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.
 - Chat — reporting a message does not tell its author, even a moderator.
+- Chat — a deleted message leaves the other screens at once.
 - Stacked windows — Escape only closes the top one (list creation, trailer).
 - Confirmations — Tab stays inside, then the keyboard returns to its place.
 - Trophies and calendar — their window works from the keyboard, and Escape closes it.

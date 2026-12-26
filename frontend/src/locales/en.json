@@ -4994,7 +4994,7 @@
         "passwordDevicesHint": "Changing it in Emby does not sign out the devices already signed in to the portal. To sign them out, ask your administrator.",
         "passwordEmbyCta": "Open Emby",
         "infoSection": "Information",
-        "embyUsername": "Emby username",
+        "signInName": "Sign-in name",
         "memberSince": "Member since",
         "accessExpires": "Account expiry",
         "accessExpiresNever": "No limit",

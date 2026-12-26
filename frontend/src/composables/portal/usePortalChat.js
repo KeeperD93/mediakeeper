@@ -115,11 +115,14 @@ export function usePortalChat() {
 
   async function deleteMessage(messageId) {
     const res = await apiDelete(`/api/portal/chat/messages/${messageId}`)
-    if (res?.success) {
-      const idx = messages.value.findIndex(m => m.id === messageId)
-      if (idx >= 0) messages.value[idx].deleted = true
-    }
+    if (res?.success) _onDeleted(messageId)
     return res
+  }
+
+  // Deleted here, or by whoever may delete it.
+  function _onDeleted(messageId) {
+    const row = messages.value.find(m => m.id === messageId)
+    if (row) row.deleted = true
   }
 
   async function reportMessage(messageId, reason = null) {
@@ -247,6 +250,7 @@ export function usePortalChat() {
     if (gen !== generation) return
     openChatSocket(roomId, {
       message: _onMessage,
+      deleted: _onDeleted,
       reopened: _catchUp,
       checkSession: () => apiGet(UNREAD_URL),
       accessRemoved: shutdownGlobalChat,

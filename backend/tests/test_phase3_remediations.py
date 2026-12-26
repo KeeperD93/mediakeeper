@@ -76,6 +76,8 @@ async def test_healthcheck_and_watchlist_refuse_duplicate_manual_runs(raw_client
     healthcheck_api._scan_task = sleep_task
     try:
         health_resp = await client.post("/api/healthcheck/scan", headers=_csrf_headers(client))
+        # Asked for, not begun: the page that asks at once must find something to follow.
+        shown = (await client.get("/api/healthcheck/status")).json()
     finally:
         healthcheck_api._scan_task = previous_task
         sleep_task.cancel()
@@ -83,6 +85,7 @@ async def test_healthcheck_and_watchlist_refuse_duplicate_manual_runs(raw_client
             await sleep_task
 
     assert health_resp.status_code == 409
+    assert shown["running"] is True
     assert health_resp.json()["detail"] == "scan_already_running"
 
     with patch("api.watchlist.is_scanning", return_value=True):

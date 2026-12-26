@@ -105,7 +105,7 @@ const eventLibraries = computed(() =>
 .pt-xp-mult {
   font-weight: var(--font-extrabold);
   font-size: var(--text-base);
-  color: var(--accent);
+  color: var(--accent-300);
   font-family: var(--font-system);
   min-width: 40px;
 }
@@ -134,7 +134,7 @@ const eventLibraries = computed(() =>
 }
 .pt-xp-filter {
   background: rgb(var(--accent-rgb), 0.12);
-  color: var(--accent);
+  color: var(--accent-300);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   font-size: var(--text-2xs);
