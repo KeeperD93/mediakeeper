@@ -18,16 +18,20 @@ class TitleKey(NamedTuple):
     known_as: Hashable
 
 
+def _named(play: Play) -> tuple[str, str | None]:
+    return play.item_type, play.series_name if play.item_type == EPISODE else play.item_name
+
+
 class Titles:
     """Hands out one line per title: the scenes that name the same one share it, and ``name`` asks for it once."""
 
     def __init__(self, player: Player) -> None:
         self._player = player
-        # The number each name of a series goes by, when it is that of a single one.
-        numbers: dict[str, set[int]] = defaultdict(set)
+        # The number each name goes by, when it is that of a single film, or of a single series.
+        numbers: dict[tuple[str, str | None], set[int]] = defaultdict(set)
         for play in player.plays:
-            if play.item_type == EPISODE and play.series_name is not None and (number := self._number(play)):
-                numbers[play.series_name].add(number)
+            if number := self._number(play):
+                numbers[_named(play)].add(number)
         self._only = {name: next(iter(found)) for name, found in numbers.items() if len(found) == 1}
         self._plays: dict[TitleKey, list[Play]] = defaultdict(list)
         for play in player.plays:
@@ -41,9 +45,9 @@ class Titles:
 
     def key_of(self, play: Play) -> TitleKey | None:
         if play.item_type == MOVIE:
-            return TitleKey(TMDB_MEDIA_MOVIE, self._number(play) or (play.item_name, play.item_id))
+            return TitleKey(TMDB_MEDIA_MOVIE, self._number(play) or self._only.get(_named(play)) or (play.item_name, play.item_id))
         if play.item_type == EPISODE and play.series_name is not None:
-            return TitleKey(TMDB_MEDIA_TV, self._number(play) or self._only.get(play.series_name) or play.series_name)
+            return TitleKey(TMDB_MEDIA_TV, self._number(play) or self._only.get(_named(play)) or play.series_name)
         return None
 
     def called(self, key: TitleKey) -> str:

@@ -91,6 +91,22 @@ async def test_a_play_nobody_knows_the_number_of_goes_to_the_one_series_of_its_n
     assert {show["tmdb_id"]: show["minutes"] for show in shows} == {None: 120, 201: 60, 202: 60}
 
 
+async def test_a_film_whose_first_copy_is_forgotten_is_the_only_film_of_its_name(db_session, alice):
+    """Its file was replaced before the library kept what leaves it. With two of that name, nobody can tell which."""
+    imported(db_session, utc(2025, 1, 2), film=9, item_name="Test Movie", seconds=2 * HOUR, runtime_ticks=2 * HOUR * 10_000_000)
+    play(db_session, utc(2025, 3, 1), film=1, item_name="Test Movie")
+    in_index(db_session, "film-1", 101, "Test Movie")
+
+    review = await review_of(db_session, alice, 2025)
+    assert [(_told(film), film["minutes"], film["seen"]) for film in review["top_movies"]] == [(("Test Movie", 101, "film-1"), 180, 2)]
+    assert review["records"]["rewatched"]["times"] == 2
+
+    play(db_session, utc(2025, 4, 1), film=2, item_name="Test Movie")
+    in_index(db_session, "film-2", 102, "Test Movie")
+    films = (await review_of(db_session, alice, 2025))["top_movies"]
+    assert {film["tmdb_id"]: film["minutes"] for film in films} == {None: 120, 101: 60, 102: 60}
+
+
 async def test_titles_nobody_knows_are_told_by_their_name(db_session, alice):
     for film, hours in ((1, 1), (2, 3), (3, 1), (4, 1), (5, 1), (6, 1)):
         play(db_session, utc(2025, 3, film), film=film, seconds=hours * HOUR)
