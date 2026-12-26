@@ -16,7 +16,11 @@ vi.mock('@/composables/useApi', () => ({
 }))
 
 vi.mock('@/composables/useAuth', () => ({
-  useAuth: () => ({ isAuthenticated: ref(false), logout: vi.fn().mockResolvedValue(undefined) }),
+  useAuth: () => ({
+    isAuthenticated: ref(false),
+    sessionRenewals: ref(0),
+    logout: vi.fn().mockResolvedValue(undefined),
+  }),
 }))
 vi.mock('@/composables/portal/usePortalAuth', () => ({
   usePortalAuth: () => ({ isPortalAuth: ref(false) }),

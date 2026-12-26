@@ -57,7 +57,8 @@ async def report_message(
             UserProfile.account_active.is_(True),
         )
     )
-    mod_ids = [uid for (uid,) in mod_ids_q.all() if uid != reporter_id]
+    # Nor whoever wrote it: who reported them is not theirs to know.
+    mod_ids = [uid for (uid,) in mod_ids_q.all() if uid not in (reporter_id, msg.user_id)]
     # The name in storage may still be the reporter's sign-in name: never that one.
     for reporter_name, readers in (await readers_by_name(db, reporter_id, mod_ids)).items():
         await notifs.create_many(

@@ -148,6 +148,8 @@ This section intentionally has no date so it is not shown to users.
 - Events — the display name replaces the sign-in name (guests, host, notifications).
 - Events — replying to an invitation from a deleted host no longer fails.
 - Public lists and events — those of a closed account no longer show, except to who takes part.
+- My lists — a list set back to "Private" leaves the pages of those who filled it.
+- Search — recent searches are kept by account.
 - Texts — "<3" no longer makes the rest of a message disappear.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
@@ -188,6 +190,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — the windows (creation, detail) work entirely from the keyboard.
 - Movie nights — a guest removed, an evening over or full: the message shows, no more blank page.
 - Movie nights — cancelled while you are seated: the room says so and closes.
+- Movie nights — the bar of a participant starts with the room, or where they resume the movie.
 - Movie nights — a full room tells you so, then seats you once a place frees up.
 - Movie nights — room chat: your message carries your username at once.
 - Movie nights — room chat: messages keep showing past the 200th.

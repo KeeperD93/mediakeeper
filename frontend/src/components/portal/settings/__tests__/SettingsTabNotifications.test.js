@@ -29,6 +29,7 @@ const push = {
   loadDevices: vi.fn(async () => push.devices.value),
   forget: vi.fn(async () => undefined),
   sendTest: vi.fn(async () => ({ reached: 1, gone: 0 })),
+  resumeUnderWay: vi.fn(() => null),
 }
 vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
 // The list and the hours have their own tests: here, that the tab shows them.
@@ -66,6 +67,26 @@ describe('what the tab offers', () => {
 
     expect(push.refresh).toHaveBeenCalledTimes(1)
     expect(push.loadDevices).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['is over', resolve => resolve()],
+    ['fails', (_resolve, reject) => reject(new Error('http_502'))],
+  ])('reads them again once the resume under way %s', async (_label, end) => {
+    let finish
+    push.resumeUnderWay.mockReturnValueOnce(
+      new Promise((resolve, reject) => (finish = () => end(resolve, reject))),
+    )
+    const wrapper = await tab({ state: 'granted' })
+    expect(wrapper.text()).toContain('portal.settings.notifications.off')
+    push.refresh.mockImplementationOnce(async () => (push.registered.value = true))
+    push.loadDevices.mockImplementationOnce(async () => (push.devices.value = [{ id: 7 }]))
+
+    finish()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('portal.settings.notifications.on')
+    expect(wrapper.findAll('.pn-device')).toHaveLength(1)
   })
 
   it('says so, and offers nothing, when the instance itself cannot send', async () => {
