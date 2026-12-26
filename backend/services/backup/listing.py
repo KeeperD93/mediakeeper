@@ -80,6 +80,8 @@ def list_backups(backup_dir: Path) -> list[dict]:
     backups = []
     with _FILES_LOCK:
         for f in sorted(backup_dir.glob("mediakeeper_backup_*.zip"), reverse=True):
+            if f.is_symlink():  # not a backup: deleted from the screen, it would take the real one with it
+                continue
             try:
                 stat = f.stat()
             except FileNotFoundError:  # removed meanwhile by the other process (web / worker)
@@ -132,14 +134,19 @@ def _delete_backups(
     Returns the number removed.
 
     Three never go: one that cannot be read, the last one that holds the database, and the one
-    ``just_made``, the newest whatever the dates of the files say. A link is not a backup.
+    ``just_made``. What is dated after that one bears a wrong date, or is of the other process (web /
+    worker), which can be cleaning up too and take ours for older: it stays, and does not count. A
+    link is not a backup.
     """
     removed = 0
     last_with_database: Path | None = None
     with _FILES_LOCK:
         # Not glob: it takes a folder it cannot read for an empty one, and nobody would know.
         archives = [f for f in backup_dir.iterdir() if f.match("mediakeeper_backup_*.zip") and not f.is_symlink()]
-        dated = [(f == just_made, m, f) for f in archives if (m := _mtime(f)) is not None]
+        dates = {f: m for f in archives if (m := _mtime(f)) is not None}
+        if just_made and just_made not in dates:
+            return 0  # The other process has just cleaned up, or the folder was changed meanwhile.
+        dated = [(f == just_made, m, f) for f, m in dates.items() if not just_made or f == just_made or m < dates[just_made]]
         for is_newest, mtime, f in sorted(dated, reverse=True):
             archive = _read_archive(f)
             if archive is None:
@@ -193,7 +200,7 @@ def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
     """Delete the incomplete backups so named, but never the last one that holds the
     database. Returns the number removed."""
     return _delete_backups(
-        backup_dir, lambda f, _, archive: f.name in names and not archive.complete, why="Earlier try replaced",
+        backup_dir, lambda f, _, archive: f.name in names and not archive.complete, why="Earlier tries",
     )
 
 

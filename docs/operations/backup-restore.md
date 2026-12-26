@@ -120,7 +120,9 @@ Whatever the setting, three kinds of backups are never deleted
 automatically: the one just made, the last one that holds `pg_dump.sql`,
 even once the database part is no longer ticked, and any archive that
 cannot be read. Delete those yourself from the list once you have
-checked them. A symbolic link in the folder is left alone.
+checked them. An archive dated after the backup just made is neither
+deleted nor counted: its date is wrong, or another backup ended at the
+same moment. A symbolic link in the folder is neither listed nor deleted.
 
 An automatic backup that ends incomplete is tried again after 5, 15,
 then every 30 minutes. Each new archive replaces the incomplete one of

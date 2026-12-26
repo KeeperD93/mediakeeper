@@ -5,6 +5,7 @@ The task and the archives are the real ones; only the database dump and the cloc
 """
 import errno
 import json
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -12,6 +13,8 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import text
 
+from api.backup._crud import create_backup_endpoint
+from api.backup._schemas import BackupRequest
 from services.backup import attempts, create_backup, restore_backup
 from services.backup import create as backup_create
 from services.backup.attempts import INCOMPLETE_ATTEMPTS_KEY
@@ -93,8 +96,34 @@ async def test_a_part_the_database_refuses_costs_neither_the_others_nor_the_note
     for _ in range(3):
         last = await bench(broken=second)
         assert remaining(backup_dir) == {"good", last}
-    assert "Earlier try replaced: removed" in caplog.text
-    assert "written without: preferences" in caplog.text
+    assert "Earlier tries: removed" in caplog.text
+    with zipfile.ZipFile(backup_dir / f"mediakeeper_backup_{last}.zip") as archive:
+        assert json.loads(archive.read("manifest.json"))["failed"] == ["preferences"]
+
+
+async def test_the_dump_holds_no_connection(db_session, backup_dir, monkeypatch):
+    """It can take minutes: the database restarting meanwhile would take the session with it."""
+    held = []
+
+    async def dump() -> str:
+        held.append(db_session.in_transaction())
+        return DATABASE_DUMP
+
+    monkeypatch.setattr(backup_create, "dump_database", dump)
+    await create_backup(db_session)
+
+    assert held == [False]
+
+
+async def test_both_ways_of_making_a_backup_say_which_one_they_made(db_session, backup_dir, bench):
+    """Whatever the dates of the others say, that one stays."""
+    await set_setting(db_session, "backup.retention_days", "-1")
+    write_archive(backup_dir, "ahead", age_days=-400)
+
+    scheduled = await bench()
+    assert scheduled in remaining(backup_dir)
+    by_hand = await create_backup_endpoint(BackupRequest(label="by_hand"), db_session, None)
+    assert (backup_dir / by_hand["filename"]).exists()
 
 
 async def test_the_note_of_the_tries_does_not_come_back_with_a_restore(db_session, backup_dir, bench):
@@ -108,7 +137,9 @@ async def test_the_note_of_the_tries_does_not_come_back_with_a_restore(db_sessio
     assert json.loads(await get_setting(db_session, INCOMPLETE_ATTEMPTS_KEY)) == []
 
 
-@pytest.mark.parametrize(("code", "is_made"), [(errno.EINVAL, True), (errno.ENOTSUP, True), (errno.ENOSPC, False)])
+@pytest.mark.parametrize(("code", "is_made"), [
+    (errno.EINVAL, True), (errno.ENOTSUP, True), (getattr(errno, "EREMOTEIO", 121), True), (errno.ENOSPC, False),
+])
 async def test_an_archive_is_on_the_disk_before_older_ones_go(db_session, backup_dir, bench, monkeypatch, code, is_made):
     """A full disk may only say so then. A share that cannot do it is no reason to have no backup."""
     await set_setting(db_session, "backup.retention_days", "-1")

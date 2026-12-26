@@ -37,7 +37,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # short (crash, restart); a younger one may belong to a backup still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
 # What some network shares answer when asked to write to the disk at once: they do not know how.
-_NO_SUCH_ORDER = frozenset({errno.EINVAL, errno.ENOSYS, errno.ENOTSUP})
+# The last one comes from a USB drive whose controller refuses the order; Windows has no such code.
+_NO_SUCH_ORDER = frozenset({errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, getattr(errno, "EREMOTEIO", 121)})
 
 _INCLUDED_KEY_WARNING = (
     "This archive embeds the active Fernet key under "
@@ -129,7 +130,8 @@ async def create_backup(
 
     The parts are gathered on the event loop (database, pg_dump); the archive is
     compressed and written in a worker thread. Temporary files left by an
-    earlier write cut short are removed first.
+    earlier write cut short are removed first. What the caller had written in
+    its session is committed, or goes with the part that fails.
     """
     opts = {**DEFAULT_COMPONENTS, **(components or {})}
     backup_dir = await resolve_backup_dir(db)

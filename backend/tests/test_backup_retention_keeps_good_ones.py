@@ -43,6 +43,36 @@ def test_the_one_just_made_is_the_newest_whatever_the_dates_say(tmp_path, settin
     assert "made" in remaining(tmp_path)
 
 
+def test_the_backup_another_program_makes_meanwhile_is_left_to_it(tmp_path):
+    """The screen and the scheduler can end one together: each took the other's for an older one, and
+    neither was left."""
+    ours = write_archive(tmp_path, "by_hand", age_days=1 / 86400)
+    write_archive(tmp_path, "scheduled")
+
+    apply_retention_for_setting(-1, tmp_path, ours)
+
+    assert remaining(tmp_path) == {"by_hand", "scheduled"}
+
+
+def test_nothing_goes_once_the_other_program_took_ours(tmp_path):
+    write_archive(tmp_path, "ahead", age_days=-400)
+    write_archive(tmp_path, "scheduled")
+
+    assert apply_retention_for_setting(-1, tmp_path, tmp_path / "mediakeeper_backup_by_hand.zip") == 0
+
+
+def test_files_dated_in_the_future_push_no_good_backup_out(tmp_path):
+    for days in (400, 401, 402):
+        write_archive(tmp_path, f"ahead{days}", age_days=-days)
+    for day in (3, 2, 1):
+        write_archive(tmp_path, f"good{day}", age_days=day)
+    made = write_archive(tmp_path, "made")
+
+    apply_retention_for_setting(KEEP_3, tmp_path, made)
+
+    assert {n for n in remaining(tmp_path) if not n.startswith("ahead")} == {"made", "good1", "good2"}
+
+
 @pytest.mark.parametrize("setting", [-1, THIRTY_DAYS])
 def test_a_link_to_the_last_backup_is_not_a_backup(tmp_path, setting):
     last = write_archive(tmp_path, "20260101_120000", age_days=40)
@@ -54,6 +84,8 @@ def test_a_link_to_the_last_backup_is_not_a_backup(tmp_path, setting):
     apply_retention_for_setting(setting, tmp_path)
 
     assert last.exists()
+    # Deleted from the screen, a link would take the real one with it.
+    assert [one["filename"] for one in listing.list_backups(tmp_path)] == [last.name]
 
 
 def test_a_folder_that_cannot_be_read_is_not_taken_for_an_empty_one(tmp_path):
