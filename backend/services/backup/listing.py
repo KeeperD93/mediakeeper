@@ -7,12 +7,19 @@ import re
 import threading
 import time
 import zipfile
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ._state import get_retention_days, resolve_backup_dir
+from ._state import (
+    DATABASE_ENTRY,
+    get_retention_days,
+    is_complete_without,
+    resolve_backup_dir,
+)
 
 logger = logging.getLogger("mediakeeper.backup")
 
@@ -33,14 +40,34 @@ def _mtime(f: Path) -> float | None:
         return None
 
 
-def _read_manifest(zip_path: Path) -> dict:
+@dataclass(frozen=True)
+class _Archive:
+    """What a backup says of itself, and whether it does hold the database."""
+
+    manifest: dict
+    failed: list[str] | None
+    has_database: bool
+
+    @property
+    def complete(self) -> bool:
+        # Before the manifest listed the failures, it said a part was in as soon as it
+        # was asked for: the database the archive holds, or not, tells better.
+        return self.has_database if self.failed is None else is_complete_without(self.failed)
+
+
+def _read_archive(zip_path: Path) -> _Archive | None:
+    """None when nothing sure can be read: a damaged file, or a disk that does not answer."""
     try:
         with zipfile.ZipFile(zip_path) as zf:
-            if "manifest.json" in zf.namelist():
-                return json.loads(zf.read("manifest.json"))
-    except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
-        pass
-    return {}
+            manifest = json.loads(zf.read("manifest.json"))
+            has_database = any(e.filename == DATABASE_ENTRY and e.file_size for e in zf.infolist())
+        failed = manifest.get("failed")
+        if failed is not None and not (isinstance(failed, list) and all(isinstance(p, str) for p in failed)):
+            raise ValueError("the list of failures is not one")
+    except Exception as e:
+        logger.debug("[backup] %s cannot be read: %r", zip_path.name, e)
+        return None
+    return _Archive(manifest, failed, has_database)
 
 
 def list_backups(backup_dir: Path) -> list[dict]:
@@ -53,11 +80,14 @@ def list_backups(backup_dir: Path) -> list[dict]:
     backups = []
     with _FILES_LOCK:
         for f in sorted(backup_dir.glob("mediakeeper_backup_*.zip"), reverse=True):
+            if f.is_symlink():  # not a backup: deleted from the screen, it would take the real one with it
+                continue
             try:
                 stat = f.stat()
             except FileNotFoundError:  # removed meanwhile by the other process (web / worker)
                 continue
-            manifest = _read_manifest(f)
+            archive = _read_archive(f)
+            manifest = archive.manifest if archive else {}
             backups.append({
                 "filename":   f.name,
                 "size_bytes": stat.st_size,
@@ -93,53 +123,101 @@ def delete_backup(filename: str, backup_dir: Path) -> bool:
         return True
 
 
-def apply_retention(retention_days: int, backup_dir: Path) -> int:
-    """Delete backups older than retention_days. Returns the number removed."""
+def _delete_backups(
+    backup_dir: Path,
+    expired: Callable[[Path, float, _Archive], bool],
+    *,
+    just_made: Path | None = None,
+    why: str = "Retention",
+) -> int:
+    """Delete the backups for which ``expired``, asked from the newest to the oldest, is true.
+    Returns the number removed.
+
+    Three never go: one that cannot be read, the last one that holds the database, and the one
+    ``just_made``. What is dated after that one bears a wrong date, or is of the other process (web /
+    worker), which can be cleaning up too and take ours for older: it stays, and does not count. A
+    link is not a backup.
+    """
+    removed = 0
+    last_with_database: Path | None = None
+    with _FILES_LOCK:
+        # Not glob: it takes a folder it cannot read for an empty one, and nobody would know.
+        archives = [f for f in backup_dir.iterdir() if f.match("mediakeeper_backup_*.zip") and not f.is_symlink()]
+        dates = {f: m for f in archives if (m := _mtime(f)) is not None}
+        if just_made and just_made not in dates:
+            return 0  # The other process has just cleaned up, or the folder was changed meanwhile.
+        dated = [(f == just_made, m, f) for f, m in dates.items() if not just_made or f == just_made or m < dates[just_made]]
+        for is_newest, mtime, f in sorted(dated, reverse=True):
+            archive = _read_archive(f)
+            if archive is None:
+                logger.warning("[backup] %s: %s kept, it cannot be read", why, f.name)
+                continue
+            goes = expired(f, mtime, archive) and not is_newest
+            # Looked for again each time: the other process (web / worker) may have deleted it.
+            if archive.has_database and not (last_with_database and last_with_database.exists()):
+                last_with_database = f
+                continue
+            if not goes:
+                continue
+            try:
+                f.unlink(missing_ok=True)
+            except OSError as e:
+                logger.warning("[backup] %s: %s could not be removed: %r", why, f.name, e)
+                continue
+            removed += 1
+            logger.info("[backup] %s: removed %s", why, f.name)
+    return removed
+
+
+def apply_retention(retention_days: int, backup_dir: Path, just_made: Path | None = None) -> int:
+    """Delete backups older than retention_days, but never the last one that holds
+    the database. Returns the number removed."""
     if retention_days <= 0:
         return 0
     # Plain timestamps: an absurd number of days cannot overflow a date.
     cutoff = time.time() - retention_days * 86400
-    removed = 0
-    with _FILES_LOCK:
-        for f in backup_dir.glob("mediakeeper_backup_*.zip"):
-            mtime = _mtime(f)
-            if mtime is None or mtime >= cutoff:
-                continue
-            f.unlink(missing_ok=True)
-            removed += 1
-            logger.info("[backup] Retention: removed %s", f.name)
-    return removed
+    return _delete_backups(backup_dir, lambda _, mtime, __: mtime < cutoff, just_made=just_made)
 
 
-def apply_retention_by_count(max_count: int, backup_dir: Path) -> int:
-    """Keep only the N most recent backups. Returns the number removed."""
+def apply_retention_by_count(max_count: int, backup_dir: Path, just_made: Path | None = None) -> int:
+    """Keep the N most recent complete backups, and delete what is older than them, but
+    never the last one that holds the database. Returns the number removed."""
     if max_count <= 0:
         return 0
-    removed = 0
-    with _FILES_LOCK:
-        dated = [(m, f) for f in backup_dir.glob("mediakeeper_backup_*.zip") if (m := _mtime(f)) is not None]
-        dated.sort(key=lambda pair: pair[0], reverse=True)
-        for _, f in dated[max_count:]:
-            f.unlink(missing_ok=True)
-            removed += 1
-            logger.info("[backup] Count retention: removed %s", f.name)
-    return removed
+    complete = 0
+
+    def older_than_the_kept(_: Path, __: float, archive: _Archive) -> bool:
+        nonlocal complete
+        if complete >= max_count:
+            return True
+        complete += archive.complete
+        return False
+
+    return _delete_backups(backup_dir, older_than_the_kept, just_made=just_made)
 
 
-def apply_retention_for_setting(retention: int, backup_dir: Path) -> int:
+def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
+    """Delete the incomplete backups so named, but never the last one that holds the
+    database. Returns the number removed."""
+    return _delete_backups(
+        backup_dir, lambda f, _, archive: f.name in names and not archive.complete, why="Earlier tries",
+    )
+
+
+def apply_retention_for_setting(retention: int, backup_dir: Path, just_made: Path | None = None) -> int:
     """Apply the ``backup.retention_days`` policy. A negative value means "keep
-    the N most recent" (count-based); a positive value means "delete older
-    than N days"."""
+    the N most recent complete ones" (count-based); a positive value means
+    "delete older than N days"."""
     if retention < 0:
-        return apply_retention_by_count(abs(retention), backup_dir)
-    return apply_retention(retention, backup_dir)
+        return apply_retention_by_count(abs(retention), backup_dir, just_made)
+    return apply_retention(retention, backup_dir, just_made)
 
 
-async def apply_configured_retention(db: AsyncSession) -> int:
+async def apply_configured_retention(db: AsyncSession, just_made: Path | None = None) -> int:
     """Apply the configured policy to the backup directory, off the event loop
     (globbing and deleting archives can stall on a slow NAS). Every caller
     (manual backup, "apply now", scheduled backup) goes through here so the
     paths can't diverge. Returns the number of backups removed."""
     retention = await get_retention_days(db)
     backup_dir = await resolve_backup_dir(db)
-    return await asyncio.to_thread(apply_retention_for_setting, retention, backup_dir)
+    return await asyncio.to_thread(apply_retention_for_setting, retention, backup_dir, just_made)

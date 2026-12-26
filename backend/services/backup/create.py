@@ -1,5 +1,6 @@
 """Build a backup ZIP (settings, preferences, scheduler, watchlist, logs, pg_dump)."""
 import asyncio
+import errno
 import json
 import logging
 import os
@@ -14,24 +15,30 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.backup import BACKUP_LABEL_MAX_LENGTH
+from core.database import release_connection
 from core.encryption import get_persistent_fernet_key
 from models.scheduler_task import SchedulerTask
 from models.user_preferences import UserPreference
 from services.logs import LOG_DIR
 from services.settings import get_all_settings
 
-from ._state import DEFAULT_COMPONENTS, resolve_backup_dir
+from ._state import (
+    DATABASE_ENTRY,
+    DEFAULT_COMPONENTS,
+    is_complete_without,
+    resolve_backup_dir,
+)
 from .pg_dump import dump_database
 
 logger = logging.getLogger("mediakeeper.backup")
 
 ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
-# Optional and never restored: a backup missing only its log files still counts
-# as complete, so it cannot hold retention up.
-OPTIONAL_PARTS = frozenset({"logs"})
 # A temporary archive older than any write can take was left by a write cut
 # short (crash, restart); a younger one may belong to a backup still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
+# What some network shares answer when asked to write to the disk at once: they do not know how.
+# The last one comes from a USB drive whose controller refuses the order; Windows has no such code.
+_NO_SUCH_ORDER = frozenset({errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, getattr(errno, "EREMOTEIO", 121)})
 
 _INCLUDED_KEY_WARNING = (
     "This archive embeds the active Fernet key under "
@@ -58,7 +65,7 @@ class BackupResult:
     @property
     def complete(self) -> bool:
         """Only optional parts (the log files) may be missing: retention can run."""
-        return not set(self.failed) - OPTIONAL_PARTS
+        return is_complete_without(self.failed)
 
 
 def _to_json(data) -> str:
@@ -123,7 +130,8 @@ async def create_backup(
 
     The parts are gathered on the event loop (database, pg_dump); the archive is
     compressed and written in a worker thread. Temporary files left by an
-    earlier write cut short are removed first.
+    earlier write cut short are removed first. What the caller had written in
+    its session is committed, or goes with the part that fails.
     """
     opts = {**DEFAULT_COMPONENTS, **(components or {})}
     backup_dir = await resolve_backup_dir(db)
@@ -160,6 +168,11 @@ async def create_backup(
         except Exception as e:
             logger.error("[backup] %s: %r", part, e)
             failed.append(part)
+            # PostgreSQL refuses every query after one that failed: those of the next parts, then
+            # the note of this try.
+            await db.rollback()
+    # The dump and the archive can take minutes, and the database restart meanwhile.
+    await release_connection(db)
 
     if opts.get("pg_dump"):
         next_step("Database")
@@ -167,7 +180,7 @@ async def create_backup(
             sql = await dump_database()
             if not sql:  # dump_database logged why
                 raise RuntimeError("no SQL produced")
-            entries.append(("pg_dump.sql", sql))
+            entries.append((DATABASE_ENTRY, sql))
         except Exception as e:
             logger.error("[backup] pg_dump: %r", e)  # %r: a timeout carries no message
             failed.append("pg_dump")
@@ -217,11 +230,22 @@ def _write_archive(
                 "encryption_key": _embed_encryption_key(zf),
             }
             zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        _flush(tmp)
         os.replace(tmp, dest)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
     return failed, dest.stat().st_size
+
+
+def _flush(archive: Path) -> None:
+    """Older archives go on the strength of this one: a full disk may only say so here."""
+    with archive.open("rb+") as written:
+        try:
+            os.fsync(written.fileno())
+        except OSError as e:
+            if e.errno not in _NO_SUCH_ORDER:
+                raise
 
 
 def _remove_stale_temp_archives(backup_dir: Path) -> None:

@@ -88,6 +88,22 @@ async def test_closing_the_accesses_waits_for_no_more_than_a_usual_scan(workspac
     await engine.dispose()
 
 
+async def test_the_series_without_a_number_are_looked_for_before_the_lists(db_session, asked, monkeypatch):
+    """A list is asked for by number. Once begun, the search goes on after the recalculation: it says so itself."""
+    monkeypatch.setattr(_sync, "name_gone_series", AsyncMock(side_effect=lambda _db: asked.append("names")))
+    monkeypatch.setattr(_sync, "outline_gone_series", AsyncMock(side_effect=lambda _db, calls: asked.append(f"lists, {calls}")))
+    db_session.add_all([_film(1), PlaybackSession(
+        session_key="play-1", user_id="u1", user_name="alice", item_id="film-1", item_name="Test Movie", item_type="Movie",
+    )])
+    await db_session.commit()
+    await ask_about_all_watched(db_session)
+    assert asked == ["names"]
+
+    await set_setting(db_session, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
+    await ask_about_all_watched(db_session)
+    assert asked[1:] == ["movie/1", "names", "lists, inf"]
+
+
 @needs_postgres
 async def test_a_scan_that_writes_the_same_titles_in_another_order_stops_nobody(db_session, asked):
     """The loop and a scan run at the same time. Each held a title the other wanted, and the database killed one of them."""
