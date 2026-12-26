@@ -34,6 +34,7 @@ REQUESTS = "requests_created"
 ACCEPTED_REQUESTS = "requests_approved"
 EVENINGS = "events_created"
 SHARED_LISTS = "lists_public_created"
+POLLS_ANSWERED = "polls_answered"
 FULLEST_LIST = "lists_max_items"
 _ROOM_OPENS_BEFORE = timedelta(minutes=ROOM_OPEN_BEFORE_MIN)
 
@@ -75,7 +76,7 @@ _STEPS: dict[str, Callable[[int], Select]] = {
     ),
     # What the polls paid, and not the answers: an anonymous poll forgets who gave them, and one that
     # does not ask everyone pays nothing.
-    "polls_answered": lambda user_id: select(XpLedger.created_at).where(
+    POLLS_ANSWERED: lambda user_id: select(XpLedger.created_at).where(
         XpLedger.user_id == user_id, XpLedger.action == POLL_ANSWERED_XP_ACTION,
     ),
     SHARED_LISTS: lambda user_id: select(UserList.id).where(

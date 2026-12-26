@@ -18,6 +18,7 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
   - ``_account``    everything beside watching; ``_held`` trophies earned by holding others
 """
 from ._account import COMPETITOR_POSITIONS
+from ._counters import POLLS_ANSWERED
 from ._finished import Finished, Kept, Known, still_finished
 from ._inventory import goes_beyond, load_libraries
 from ._load import load_player, load_titles
@@ -43,6 +44,7 @@ __all__ = [
     "EPISODE",
     "FINISHED",
     "MOVIE",
+    "POLLS_ANSWERED",
     "RULES",
     "SETTLING",
     "Finished",
