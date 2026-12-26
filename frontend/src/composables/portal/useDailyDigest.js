@@ -41,7 +41,7 @@ export function useDailyDigest() {
       if (viewRequest === viewRequestAtStart) compact.value = !!data?.compact
       digest.value = data?.digest || null
       // They live on their own from here: read again while the window is open, and after an answer.
-      adoptPolls(digest.value?.polls ?? [])
+      adoptPolls(digest.value?.polls ?? [], data?.member)
       seenNews.clear()
       return true
     } catch {

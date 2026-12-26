@@ -115,9 +115,9 @@ export function usePolls() {
   }
 
   /** The polls the digest came with. */
-  function adopt(list) {
+  function adopt(list, member = profile.value?.user_id ?? null) {
     latest++
-    return take(list, profile.value?.user_id ?? null)
+    return take(list, member)
   }
 
   /** Read again. What is on screen stays when the server does not answer. */

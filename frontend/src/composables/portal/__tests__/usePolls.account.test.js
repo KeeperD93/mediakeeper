@@ -15,7 +15,7 @@ vi.mock('@/composables/portal/usePortalAuth', () => ({ usePortalAuth: () => ({ p
 
 import { usePolls } from '../usePolls'
 
-const { polls, adopt, refresh, ownAnswer, choiceOf, edit } = usePolls()
+const { polls, adopt, refresh, ownAnswer, choiceOf, edit, send } = usePolls()
 let member = 0
 const signIn = () => {
   profile.value = { user_id: ++member }
@@ -54,4 +54,22 @@ it('drops what an account was writing when another one signed in from another ta
   await refresh()
   await flushPromises()
   expect(choiceOf(polls.value[0])).toEqual({ picks: [], text: '' })
+})
+
+it('opens again for the account the server answered, before the page knows it', async () => {
+  const poll = aPoll({ answered: false, answer: null })
+  await adopt([poll])
+  edit(poll, { picks: [1] })
+  await adopt([poll], member + 1)
+  expect(choiceOf(polls.value[0])).toEqual({ picks: [], text: '' })
+
+  apiPost.mockResolvedValue({ ok: true, xp: 0 })
+  apiGet.mockResolvedValue({ items: [poll], member: member + 1 })
+  edit(poll, { picks: [0] })
+  await send(poll)
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/answer$/), {
+    member: member + 1,
+    picks: [0],
+    revision: poll.revision,
+  })
 })

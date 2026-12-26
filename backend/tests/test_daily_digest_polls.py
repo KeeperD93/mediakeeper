@@ -47,3 +47,9 @@ async def test_an_answer_and_a_result_stay_in_the_window(client, db_session):
         (True, True, [0, 1]), (False, False, [0, 0]),
     ]
     assert shown["empty"] is False
+
+
+async def test_it_says_whose_it_is(client, db_session):
+    """A page left open may not know yet that somebody else signed in from another tab."""
+    ids = {name: (await make_portal_user(db_session, username=name))[0].id for name in ("alice", "bob")}
+    assert {name: (await signed_in(client, name).get(URL)).json()["member"] for name in ids} == ids

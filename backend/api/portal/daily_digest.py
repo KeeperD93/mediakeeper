@@ -56,6 +56,7 @@ async def get_daily_digest(
         polls=await polls.list_polls(db, user.id, profile.role),
     )
     return {
+        "member": user.id,
         "dismissed": dismissed,
         "compact": compact,
         "digest": digest,
