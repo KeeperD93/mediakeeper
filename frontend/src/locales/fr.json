@@ -4507,6 +4507,7 @@
         "poll_text_missing": "Écrivez votre réponse.",
         "poll_text_not_found": "Cette réponse a changé ou n'est plus là.",
         "poll_answered_elsewhere": "Votre réponse se change seulement là où vous l'avez donnée : même appareil, même navigateur.",
+        "poll_another_account": "Un autre compte s'est connecté dans ce navigateur : rien n'a été envoyé.",
         "poll_answer_failed": "L'enregistrement a échoué. Réessayez : votre réponse ne comptera qu'une fois."
       }
     },

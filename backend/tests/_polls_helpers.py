@@ -68,8 +68,9 @@ _OWN_KEY = object()
 
 async def answered(client, name: str, poll_id: int, picks: list[int], *, revision: int = 1, key=_OWN_KEY, **more) -> tuple[int, dict]:
     """What the server says to ``name`` answering from their own browser. ``key=None``: a poll with names."""
-    sent = {"revision": revision, "picks": picks, "key": key_of(name) if key is _OWN_KEY else key} | more
-    answer = await signed_in(client, name).post(f"{POLLS}/{poll_id}/answer", json=sent)
+    member = (await signed_in(client, name).get(POLLS)).json()["member"]
+    sent = {"member": member, "revision": revision, "picks": picks, "key": key_of(name) if key is _OWN_KEY else key} | more
+    answer = await client.post(f"{POLLS}/{poll_id}/answer", json=sent)
     return answer.status_code, answer.json()
 
 

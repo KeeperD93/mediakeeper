@@ -49,9 +49,9 @@ it('drops what an account was writing when another one signed in from another ta
   const poll = aPoll({ options: [], free_text: true, votes: [0], answered: false, answer: null })
   await adopt([poll])
   edit(poll, { picks: [0], text: 'A secret' })
-  signIn()
-  apiGet.mockResolvedValue({ items: [poll] })
-  await refresh() // the window stayed open
+  // The window stayed open, and the page still shows the first account.
+  apiGet.mockResolvedValue({ items: [poll], member: member + 1 })
+  await refresh()
   await flushPromises()
   expect(choiceOf(polls.value[0])).toEqual({ picks: [], text: '' })
 })

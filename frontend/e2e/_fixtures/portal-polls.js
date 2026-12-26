@@ -143,7 +143,7 @@ export async function openDigestWithPoll(
               : [{ text: 'A western' }]
             return jsonResponse({ total: items.length, items })(route)
           }
-          return jsonResponse({ items: [shown()] })(route)
+          return jsonResponse({ items: [shown()], member: DEFAULT_VIEWER_PROFILE.user_id })(route)
         },
       },
     ],

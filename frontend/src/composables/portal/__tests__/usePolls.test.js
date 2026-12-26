@@ -26,7 +26,7 @@ const anonymous = changes =>
   open({ anonymous: true, names_visible: false, shows_names: false, ...changes })
 const { polls, pointed, pointAt, adopt, refresh, ownAnswer, choiceOf, edit, send } = usePolls()
 /** What the server says of the polls from now on. */
-const nowSays = list => apiGet.mockResolvedValue({ items: list })
+const nowSays = list => apiGet.mockResolvedValue({ items: list, member })
 const posted = path =>
   apiPost.mock.calls.filter(([url]) => url.endsWith(path)).map(([, body]) => body)
 
@@ -48,6 +48,7 @@ describe('an answer that goes through', () => {
 
     expect(await send(poll)).toEqual({ outcome: 'saved', xp: 100 })
     expect(apiPost).toHaveBeenCalledExactlyOnceWith('/api/portal/polls/7/answer', {
+      member,
       revision: 3,
       picks: [0, 1],
     })
@@ -76,8 +77,8 @@ describe('an answer that goes through', () => {
     edit(poll, { picks: [0], text: 'A western' })
     await send(poll)
     expect(posted('/answer')).toEqual([
-      { revision: 1, picks: [2], text: 'A western' },
-      { revision: 1, picks: [0] },
+      { member, revision: 1, picks: [2], text: 'A western' },
+      { member, revision: 1, picks: [0] },
     ])
   })
 })
@@ -329,7 +330,7 @@ it('keeps the latest reading when an older one comes back after it', async () =>
   const slow = refresh()
   nowSays([open({ voters: 9 })])
   await refresh()
-  late({ items: [open({ voters: 4 })] })
+  late({ items: [open({ voters: 4 })], member })
   await slow
   expect(polls.value[0].voters).toBe(9)
 })

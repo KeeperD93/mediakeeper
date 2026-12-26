@@ -82,6 +82,15 @@ async def test_an_answer_that_does_not_fit_changes_nothing(client, db_session, m
     assert (await db_session.scalars(select(PollAnswer.id))).all() == []
 
 
+async def test_a_page_left_open_answers_for_nobody_else(client, db_session, members):
+    """Bob signed in from another tab: what Alice was writing is not sent under his name."""
+    poll_id = await add_poll(db_session, options=[], free_text=True, **NAMED)
+    assert (await signed_in(client, "bob").get(POLLS)).json()["member"] == members["bob"]
+    said = await answered(client, "bob", poll_id, [0], key=None, text="Of Alice", member=members["alice"])
+    assert said == (409, {"detail": "poll_another_account"})
+    assert (await db_session.scalars(select(PollAnswer.id))).all() == []
+
+
 @pytest.mark.parametrize("sent", [
     {"picks": []}, {"picks": [0], "key": "A" * 32}, {"picks": [0], "key": "a" * 31}, {"picks": [0], "previous": [1]},
     {"picks": [0], "text": "a" * 501},
@@ -118,7 +127,7 @@ async def test_a_removed_answer_can_be_given_again_without_being_paid_again(clie
 ])
 async def test_only_those_a_poll_asks_can_answer_it(client, db_session, audience, answering):
     poll_id = await add_poll(db_session, audience=audience, **NAMED)
-    assert (await client.post(f"{POLLS}/{poll_id}/answer", json={"revision": 1, "picks": [0]})).status_code == 401
+    assert (await client.post(f"{POLLS}/{poll_id}/answer", json={"member": 1, "revision": 1, "picks": [0]})).status_code == 401
     given = {}
     for role in ("viewer", "moderator", "admin"):
         await make_portal_user(db_session, username=role, role=role)
@@ -153,7 +162,7 @@ async def test_a_text_is_kept_as_plain_text(client, db_session, members, sent, k
 
 async def test_half_a_character_is_refused(client, db_session, members):
     poll_id = await add_poll(db_session, options=[], free_text=True)
-    body = json.dumps({"revision": 1, "picks": [0], "key": key_of("alice"), "text": "a\ud800"})
+    body = json.dumps({"member": members["alice"], "revision": 1, "picks": [0], "key": key_of("alice"), "text": "a\ud800"})
     answer = await signed_in(client, "alice").post(
         f"{POLLS}/{poll_id}/answer", content=body, headers={"content-type": "application/json"},
     )

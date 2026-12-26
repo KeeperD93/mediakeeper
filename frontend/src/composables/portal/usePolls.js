@@ -21,6 +21,7 @@ const drafts = reactive({})
 const ownAnswers = reactive({})
 /** The poll a notification is about: its card takes the focus as it shows. */
 const pointed = ref(null)
+/** Whose polls they are. The server knows it first: somebody else can sign in from another tab. */
 let account = null
 let latest = 0
 /** The latest reading of what this browser answered. A vote does not wait for it. */
@@ -81,8 +82,7 @@ export function usePolls() {
   }
 
   /** What another account left here is not theirs to see, nor to send. */
-  function forgetOthers() {
-    const reader = profile.value?.user_id ?? null
+  function forgetOthers(reader) {
     if (reader === account) return
     for (const kept of [drafts, ownAnswers]) for (const id of Object.keys(kept)) delete kept[id]
     account = reader
@@ -95,8 +95,8 @@ export function usePolls() {
     return wasWriting && poll.free_text ? [placeToWrite(poll)] : []
   }
 
-  function take(list) {
-    forgetOthers()
+  function take(list, reader) {
+    forgetOthers(reader)
     for (const poll of list) {
       const draft = drafts[poll.id]
       if (draft && draft.revision !== poll.revision) edit(poll, { picks: picksLeft(draft, poll) })
@@ -117,15 +117,15 @@ export function usePolls() {
   /** The polls the digest came with. */
   function adopt(list) {
     latest++
-    return take(list)
+    return take(list, profile.value?.user_id ?? null)
   }
 
   /** Read again. What is on screen stays when the server does not answer. */
   async function refresh() {
     const request = ++latest
     try {
-      const { items } = await apiGet(POLLS_URL)
-      if (request === latest) take(items)
+      const { items, member } = await apiGet(POLLS_URL)
+      if (request === latest) take(items, member)
       return true
     } catch {
       return false
@@ -158,7 +158,7 @@ export function usePolls() {
     const former = ownAnswer(poll)
     const answer = { picks: inOrder(picks) }
     if (picks.includes(placeToWrite(poll))) answer.text = text.trim()
-    const body = { ...answer, revision: poll.revision }
+    const body = { ...answer, member: account, revision: poll.revision }
     if (poll.anonymous) body.key = ensurePollKey(account)
     try {
       const { xp } = await apiPost(`${POLLS_URL}/${poll.id}/answer`, body)

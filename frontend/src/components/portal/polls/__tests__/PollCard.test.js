@@ -28,7 +28,7 @@ const AT_ONCE = { xp: 100, at_end: false }
 const AT_END = { xp: 100, at_end: true }
 const NAMELESS = { anonymous: true, names_visible: false, shows_names: false, reward: AT_END }
 const open = changes => aPoll({ answered: false, answer: null, reward: AT_ONCE, ...changes })
-const nowSays = list => apiGet.mockResolvedValue({ items: list })
+const nowSays = list => apiGet.mockResolvedValue({ items: list, member })
 
 // The card as the digest holds it: the poll it shows follows what is read again.
 const Held = defineComponent({

@@ -33,6 +33,7 @@ export const POLL_REFUSAL = Object.freeze({
   OVER: 'poll_over',
   CHANGED: 'poll_changed',
   ANSWERED_ELSEWHERE: 'poll_answered_elsewhere',
+  ANOTHER_ACCOUNT: 'poll_another_account',
   INVALID_CHOICE: 'poll_invalid_choice',
   INVALID_KEY: 'poll_invalid_key',
   TEXT_MISSING: 'poll_text_missing',

@@ -4507,6 +4507,7 @@
         "poll_text_missing": "Please write your answer.",
         "poll_text_not_found": "This answer changed or is no longer there.",
         "poll_answered_elsewhere": "Your answer can only be changed where you gave it: same device, same browser.",
+        "poll_another_account": "Another account signed in on this browser: nothing was sent.",
         "poll_answer_failed": "Saving failed. Try again: your answer will only count once."
       }
     },

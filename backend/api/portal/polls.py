@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.portal._poll_refusals import nothing_of_it_logged, told_to_the_client
 from api.portal.deps import get_current_profile, get_request_lang
 from constants.db_limits import MAX_DB_INT
-from constants.polls import ANSWER_MAX_CHARS, MAX_OPTIONS
+from constants.polls import ANSWER_MAX_CHARS, MAX_OPTIONS, POLL_ANOTHER_ACCOUNT
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
@@ -30,6 +30,8 @@ DeviceKey = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 class PollAnswerBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # Whose page it was written on: a page left open does not know that somebody else signed in from another tab.
+    member: int
     revision: int
     # Places in the options; the answer to write comes right after the last of them.
     picks: list[int] = Field(min_length=1, max_length=MAX_OPTIONS + 1)
@@ -49,7 +51,7 @@ class OwnAnswerBody(BaseModel):
 @limiter.limit("60/minute", key_func=portal_user_or_ip_key)
 async def list_polls(request: Request, up: Member, db: Db):
     user, profile = up
-    return {"items": await polls.list_polls(db, user.id, profile.role)}
+    return {"items": await polls.list_polls(db, user.id, profile.role), "member": user.id}
 
 
 @router.get("/{poll_id}/answers")
@@ -71,6 +73,8 @@ async def answer_poll(
 ):
     user_id = up[0].id
     async with told_to_the_client(db), nothing_of_it_logged():
+        if body.member != user_id:
+            raise polls.PollRefused(POLL_ANOTHER_ACCOUNT)
         xp = await polls.answer_poll(
             db, user_id, poll_id, revision=body.revision, picks=body.picks, text=body.text, key=body.key,
         )
