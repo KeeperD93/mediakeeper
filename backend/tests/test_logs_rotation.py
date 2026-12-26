@@ -1,10 +1,14 @@
 """The logs of the application and those of the media server: a file a week, and the last ones kept."""
+import logging
 import os
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
+from core import app_startup
 from services.logs import _config, _files, _rotation, rotate_logs_if_needed
 
 NOW = datetime(2026, 5, 20, 12, tzinfo=UTC)
@@ -47,7 +51,7 @@ def test_a_week_old_file_is_put_away_and_another_begins(folder):
     _write(folder, EMBY, "of the server\n", begun=timedelta(days=6, hours=23))
     for _ in range(2):  # the new one is not a week old
         rotate_logs_if_needed()
-        assert _held(folder) == {"mediakeeper_2026-05-13_2026-05-19.txt": "of the week\n", OURS: "", EMBY: "of the server\n"}
+        assert _held(folder) == {"mediakeeper_2026-05-13_2026-05-20.txt": "of the week\n", OURS: "", EMBY: "of the server\n"}
 
 
 def test_both_files_are_put_away_when_it_is_time(folder):
@@ -55,7 +59,7 @@ def test_both_files_are_put_away_when_it_is_time(folder):
         _write(folder, name, f"{name}\n", begun=timedelta(days=30))
     rotate_logs_if_needed()
     assert _held(folder) == {
-        "mediakeeper_2026-04-20_2026-05-19.txt": f"{OURS}\n", "emby_2026-04-20_2026-05-19.txt": f"{EMBY}\n", OURS: "", EMBY: "",
+        "mediakeeper_2026-04-20_2026-05-20.txt": f"{OURS}\n", "emby_2026-04-20_2026-05-20.txt": f"{EMBY}\n", OURS: "", EMBY: "",
     }
 
 
@@ -69,12 +73,27 @@ def test_a_file_too_long_does_not_wait_for_the_end_of_the_week(folder, monkeypat
     assert len(_files.get_log_files()) == 1 + put_away
 
 
+@pytest.mark.parametrize(("size", "put_away"), [(99, False), (100, True)])
+def test_a_file_too_big_does_not_wait_either(folder, monkeypatch, size, put_away):
+    """Whatever the number of its lines, that are not even counted: that would read it all."""
+    monkeypatch.setattr(_rotation, "MAX_LOG_BYTES", 100)
+    counted = Mock(side_effect=open)
+    monkeypatch.setattr(_rotation, "open", counted, raising=False)
+    for name in (OURS, EMBY):
+        _write(folder, name, "x" * size, begun=timedelta(days=3))
+    rotate_logs_if_needed()
+    assert [(folder / name).stat().st_size for name in (OURS, EMBY)] == [0 if put_away else size] * 2
+    assert counted.call_count == (0 if put_away else 2)
+    if put_away:
+        assert _held(folder)["mediakeeper_2026-05-17_2026-05-20.txt"] == "x" * size
+
+
 def test_a_file_nobody_dated_counts_from_its_last_line(folder):
     """As the first time the application starts with it. From then on its beginning is written down."""
     _write(folder, OURS, changed=timedelta(days=2))
     _write(folder, EMBY, changed=timedelta(days=9))
     rotate_logs_if_needed()
-    assert _held(folder) == {OURS: "one line\n", "emby_2026-05-11_2026-05-19.txt": "one line\n", EMBY: ""}
+    assert _held(folder) == {OURS: "one line\n", "emby_2026-05-11_2026-05-20.txt": "one line\n", EMBY: ""}
     assert (folder / f".{OURS}.start").read_text() == (NOW - timedelta(days=2)).isoformat()
 
 
@@ -83,6 +102,66 @@ def test_a_beginning_without_its_zone_or_that_nobody_can_read(folder, begun, put
     _write(folder, OURS, begun=begun)
     rotate_logs_if_needed()
     assert (_held(folder)[OURS] == "") is put_away
+
+
+def test_a_file_filled_the_day_it_began_bears_that_day(folder, monkeypatch):
+    monkeypatch.setattr(_rotation, "MAX_LOG_LINES", 1)
+    _write(folder, OURS, begun=timedelta(hours=1))
+    rotate_logs_if_needed()
+    assert _held(folder) == {"mediakeeper_2026-05-20_2026-05-20.txt": "one line\n", OURS: ""}
+
+
+@pytest.fixture
+def two_processes(folder, monkeypatch):
+    """That of the pages and that of the tasks, writing in one file as they do."""
+    monkeypatch.setattr(app_startup, "LOG_DIR", folder)
+    monkeypatch.setattr(app_startup, "_file_handler", None)
+    folder.mkdir()
+    root, writers = logging.getLogger(), []
+    others, level = list(root.handlers), root.level
+    for _ in range(2):
+        app_startup.setup_logging()
+        writers.append(app_startup._file_handler)
+    yield writers
+    root.setLevel(level)
+    for handler in writers:
+        handler.close()
+        if handler not in others:
+            root.removeHandler(handler)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does not move a file a program holds open")
+def test_what_is_written_after_a_rotation_is_in_the_new_file(folder, two_processes):
+    """Not under the name of the one put away, by whichever process it was."""
+    def say(text: str) -> None:
+        for handler in two_processes:
+            handler.handle(logging.LogRecord("mediakeeper", logging.INFO, "", 0, text, None, None))
+
+    def lines(name: str) -> int:
+        return (folder / name).read_text(encoding="utf-8").count("\n")
+
+    (folder / f".{OURS}.start").write_text((NOW - timedelta(days=7)).isoformat())
+    say("before")
+    rotate_logs_if_needed()
+    away = "mediakeeper_2026-05-13_2026-05-20.txt"
+    put_away = lines(away)
+    say("after")
+    assert lines(away) == put_away
+    assert (folder / OURS).read_text(encoding="utf-8").count('"after"') == 2
+
+
+def test_a_new_file_that_cannot_be_opened_stops_nobody(folder, two_processes, monkeypatch, capsys):
+    """The page that was writing a line goes on, and the next lines are written once it can be."""
+    log = logging.getLogger("mediakeeper")
+    with monkeypatch.context() as meanwhile:
+        for handler in two_processes:
+            handler.dev = None  # as after a rotation
+            meanwhile.setattr(handler, "_open", Mock(side_effect=PermissionError("read only")))
+        log.warning("lost")
+    log.warning("written")
+    assert "read only" in capsys.readouterr().err
+    text = (folder / OURS).read_text(encoding="utf-8")
+    assert (text.count('"lost"'), text.count('"written"')) == (0, 2)
 
 
 def test_what_was_put_away_the_same_day_is_not_written_over(folder, monkeypatch):
@@ -106,7 +185,7 @@ def test_the_oldest_files_are_let_go_of(folder):
 
     rotate_logs_if_needed()
     ours = sorted(name for name in _held(folder) if name.startswith("mediakeeper"))
-    assert ours == [OURS, *(f"mediakeeper_{days:02}.txt" for days in range(1, 9)), "mediakeeper_2026-05-13_2026-05-19.txt"]
+    assert ours == [OURS, *(f"mediakeeper_{days:02}.txt" for days in range(1, 9)), "mediakeeper_2026-05-13_2026-05-20.txt"]
     assert len([name for name in _held(folder) if name.startswith("emby")]) == 12
     assert all((folder / name).read_text() == text for name, text in kept_apart.items())
 
@@ -125,7 +204,7 @@ def test_a_file_that_cannot_be_moved_loses_nothing(folder, monkeypatch, caplog):
     with monkeypatch.context() as meanwhile:
         meanwhile.setattr(Path, "rename", held)
         rotate_logs_if_needed()
-    assert _held(folder) == {OURS: f"{OURS}\n", "emby_2026-05-13_2026-05-19.txt": f"{EMBY}\n", EMBY: ""}
+    assert _held(folder) == {OURS: f"{OURS}\n", "emby_2026-05-13_2026-05-20.txt": f"{EMBY}\n", EMBY: ""}
     assert "held by another program" in caplog.text
 
     rotate_logs_if_needed()  # its beginning was not forgotten: it goes as soon as it can
@@ -159,6 +238,6 @@ async def test_the_page_offers_the_files_put_away_and_reads_them(folder, authed_
     _write(folder, OURS, "older\nnewer\n", begun=timedelta(days=7), changed=timedelta(hours=1))
     rotate_logs_if_needed()
     files = (await authed_client.get("/api/logs/files")).json()["files"]
-    assert [one["filename"] for one in files] == [OURS, "mediakeeper_2026-05-13_2026-05-19.txt"]
+    assert [one["filename"] for one in files] == [OURS, "mediakeeper_2026-05-13_2026-05-20.txt"]
     away = (await authed_client.get(f"/api/logs/read/{files[1]['filename']}")).json()
     assert (away["lines"], away["total_lines"]) == (["newer", "older"], 2)
