@@ -15,6 +15,7 @@ from pathlib import Path  # re-exported (accessed via opensubtitles.Path in test
 
 from ._constants import logger, OS_API_BASE, OS_USER_AGENT, _SUBTITLE_FILE_EXTENSIONS
 from ._lang import _normalize_lang, _LANG_ALIASES, short_lang
+from ._readable import is_image_subtitle, readable_languages
 from .auth import (
     _get_os_config,
     _get_headers,
@@ -68,6 +69,8 @@ __all__ = [
     "get_quota",
     "get_series_matrix",
     "is_configured",
+    "is_image_subtitle",
+    "readable_languages",
     "remove_streams",
     "scan_missing_subtitles",
     "search_streams_in_library",

@@ -19,7 +19,8 @@ export function useHealthCheckPoster() {
       return
     }
     const kind = item.is_series ? 'series' : 'movie'
-    const key = encodeURIComponent(item.is_series ? item.item_id || item.title : item.item_id)
+    // That of the group, after "s:" or "m:": the image may be that of an episode.
+    const key = encodeURIComponent(item.key.slice(2))
     let rows = []
     try {
       const d = await apiGet(`/api/healthcheck/poster/${kind}/${key}`)

@@ -66,7 +66,8 @@ Emby names each file by that path, and MediaKeeper looks for it there.
 - **Emby reads them under `/data`**, which MediaKeeper keeps for itself:
   mount the folder of each library on its own
   (`/srv/media/movies:/data/movies`), never the whole on `/data`. The
-  names `avatars`, `backups`, `cache`, `logs` and `pg` are taken there.
+  names `avatars`, `backups`, `cache`, `logs`, `media-copies` and `pg` are
+  taken there.
 - **Emby runs on Windows, or reads a share** (`D:\Movies`,
   `\\nas\movies`): no folder can bear that path here. Subtitles work as
   under another path; delete the duplicates in Emby or in the Media

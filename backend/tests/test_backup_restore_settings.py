@@ -1,4 +1,5 @@
 """A ZIP puts the settings back as they were; what belongs to the installation stays."""
+import asyncio
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -7,13 +8,23 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import notifications as notification_constants
+from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import (
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
     XP_HISTORY_START_KEY,
 )
+from constants.push import (
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
+    VAPID_SUBJECT_SETTING,
+)
+from core.database import lock_until_commit
+from core.encryption import ENCRYPTED_PREFIX
+from models.settings import Setting
 from models.user import User
 from services import tmdb
 from services.backup import restore as restore_module
@@ -22,16 +33,19 @@ from services.backup.restore import SETTINGS_KEPT_ON_RESTORE, BackupRestoreError
 from services.emby import config as emby_config
 from services.feedback import KEY_RETENTION
 from services.heartbeat import LAST_ALIVE_KEY
-from services.portal import dns_cache
+from services.library_languages import LIBRARY_LANGUAGES_SETTING
+from services.portal import dns_cache, push
 from services.portal.gdpr import purge_pending_deletions
 from services.portal.streak_pauses import STREAK_PAUSES_KEY
 from services.settings import (
+    get_all_settings,
     get_setting,
     get_user_preferences,
     get_watchlist_data,
     set_setting,
 )
 from services.watchlist_scanner import _state as watchlist_state
+from tests._postgres_database import needs_postgres, somebody_waits
 
 ARCHIVE_SETTINGS = {"restore.key": "after"}
 GDPR_ON = {"gdpr.enabled": "true", "gdpr.account_purge_delay_days": "30"}
@@ -90,6 +104,88 @@ async def test_what_belongs_to_the_installation_stays(db_session, workspace_tmp_
 
 
 @pytest.mark.asyncio
+async def test_the_phones_are_still_notified_with_the_keys_they_know(db_session, workspace_tmp_path, monkeypatch):
+    """The archive was made before anybody turned notifications on, or holds the keys of another server."""
+    monkeypatch.delenv("FRONTEND_ORIGIN", raising=False)
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    before = await push.ensure_keys(db_session)
+    stranger = {"portal.push.vapid_public": "other", "portal.push.vapid_private.secret": "other"}
+
+    for settings in (ARCHIVE_SETTINGS, ARCHIVE_SETTINGS | stranger):
+        await _restore(db_session, _archive(workspace_tmp_path, settings))
+        assert await push.ready_keys(db_session) == before
+
+
+UNREADABLE = f"{ENCRYPTED_PREFIX}written-with-another-key"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lost", ["gone", "unreadable"])
+async def test_a_server_with_no_pair_it_can_read_takes_the_one_of_the_archive(db_session, workspace_tmp_path, lost):
+    before = await push.ensure_keys(db_session)
+    archive = _archive(workspace_tmp_path, await get_all_settings(db_session))
+    private = await db_session.scalar(select(Setting).where(Setting.key == VAPID_PRIVATE_SETTING))
+    if lost == "gone":
+        await db_session.delete(private)
+    else:
+        private.value = UNREADABLE
+    await db_session.commit()
+
+    await _restore(db_session, archive)
+
+    after = await push.read_keys(db_session)
+    assert (after.private_pem, after.public_raw) == (before.private_pem, before.public_raw)
+
+
+@needs_postgres
+@pytest.mark.asyncio
+async def test_a_pair_a_phone_is_making_is_waited_for(db_session, workspace_tmp_path):
+    archive = _archive(workspace_tmp_path, await get_all_settings(db_session) | ARCHIVE_SETTINGS | {
+        VAPID_PUBLIC_SETTING: "other", VAPID_PRIVATE_SETTING: "other",
+    })
+    async with asyncio.timeout(20), AsyncSession(db_session.bind, expire_on_commit=False) as phone:
+        await lock_until_commit(phone, LOCK_PUSH_KEYS)
+        restored = asyncio.create_task(_restore(db_session, archive))
+        await somebody_waits(db_session.bind)
+        made = await push.ensure_keys(phone)
+        assert (await restored)["settings"] == "ok"
+
+    assert (await push.read_keys(db_session)).public_raw == made.public_raw
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("half", [
+    {VAPID_PUBLIC_SETTING: "other"},
+    {VAPID_PUBLIC_SETTING: "other", VAPID_PRIVATE_SETTING: UNREADABLE},
+])
+async def test_half_a_pair_is_not_taken(db_session, workspace_tmp_path, half):
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | half))
+    assert await get_setting(db_session, VAPID_PUBLIC_SETTING) == ""
+
+
+@pytest.mark.asyncio
+async def test_the_key_of_the_phones_alone_does_not_refuse_an_archive(db_session, workspace_tmp_path):
+    results = await _restore(
+        db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_PRIVATE_SETTING: UNREADABLE}),
+    )
+    assert (results["settings"], await get_setting(db_session, "restore.key")) == ("ok", "after")
+
+
+@pytest.mark.asyncio
+async def test_an_archive_with_an_empty_contact_leaves_the_one_there_is(db_session, workspace_tmp_path):
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_SUBJECT_SETTING: ""}))
+    assert await get_setting(db_session, VAPID_SUBJECT_SETTING) == "mailto:alice@example.com"
+
+
+@pytest.mark.asyncio
+async def test_the_contact_of_the_archive_replaces_the_one_there_is(db_session, workspace_tmp_path):
+    await set_setting(db_session, VAPID_SUBJECT_SETTING, "mailto:alice@example.com")
+    await _restore(db_session, _archive(workspace_tmp_path, ARCHIVE_SETTINGS | {VAPID_SUBJECT_SETTING: "mailto:bob@example.com"}))
+    assert await get_setting(db_session, VAPID_SUBJECT_SETTING) == "mailto:bob@example.com"
+
+
+@pytest.mark.asyncio
 async def test_a_single_json_file_leaves_what_belongs_to_the_installation(db_session):
     await set_setting(db_session, "notifications.last_emby_date", "now")
 
@@ -102,6 +198,10 @@ async def test_a_single_json_file_leaves_what_belongs_to_the_installation(db_ses
 
 def test_how_long_things_are_kept_stays_out_of_a_restore():
     assert {RETENTION_DAYS_KEY, KEY_RETENTION, "chat.retention_days"} <= SETTINGS_KEPT_ON_RESTORE
+
+
+def test_the_languages_of_the_libraries_are_read_of_those_there_are_now():
+    assert LIBRARY_LANGUAGES_SETTING in SETTINGS_KEPT_ON_RESTORE
 
 
 def test_the_pause_days_stay_with_the_watch_history():

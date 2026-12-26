@@ -20,12 +20,26 @@ const busy = ref(false)
 // notifications off, and an instance behind no configured address has nothing
 // to sign with. `null` until the portal has been asked.
 const instanceReady = ref(null)
+// What this browser would remember whoever is signed in by, once the portal has said it.
+let ownMark = null
 
 /** The application server key travels as base64url; subscribe() wants bytes. */
 function keyToBytes(raw) {
   const padded = raw.replace(/-/g, '+').replace(/_/g, '/')
   const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))
   return Uint8Array.from(binary, character => character.charCodeAt(0))
+}
+
+/**
+ * Whether this box was opened with the key the portal signs with today: a push service refuses
+ * any other. A browser that does not say which key it used is taken to be right.
+ */
+function isOpenedWith(subscription, key) {
+  const used = subscription.options?.applicationServerKey
+  if (!used) return true
+  const bytes = new Uint8Array(used)
+  const wanted = keyToBytes(key)
+  return bytes.length === wanted.length && bytes.every((byte, index) => byte === wanted[index])
 }
 
 /**
@@ -52,6 +66,7 @@ export function usePushDevice() {
     const res = await apiFetch('/api/portal/push/key', { redirectOn401: false })
     const answer = await res.json()
     instanceReady.value = Boolean(answer.ready)
+    ownMark = answer.mark
     return answer
   }
 
@@ -83,12 +98,17 @@ export function usePushDevice() {
 
       // A worker that was only just installed cannot subscribe yet.
       await navigator.serviceWorker.ready
-      const subscription =
-        (await manager.getSubscription()) ||
-        (await manager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyToBytes(key),
-        }))
+      let subscription = await manager.getSubscription()
+      if (subscription && !isOpenedWith(subscription, key)) {
+        // Kept until the new box is held: cut short, this starts again at the next opening.
+        addPausedMark(mark)
+        await giveUp(subscription)
+        subscription = null
+      }
+      subscription ??= await manager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyToBytes(key),
+      })
 
       const box = subscription.toJSON()
       await apiPost('/api/portal/push/subscribe', {
@@ -113,20 +133,26 @@ export function usePushDevice() {
     return registerCurrentDevice()
   }
 
+  async function giveUp(subscription) {
+    try {
+      await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
+    } catch {
+      // Already gone on the portal's side: the browser still has to let go.
+    }
+    // After the answer: one to `refresh`, asked just before, would say it is still held.
+    registered.value = false
+    await subscription.unsubscribe()
+  }
+
   /** Take this browser's box back, on the portal's side and its own. */
   async function disable() {
     busy.value = true
     try {
       const subscription = await currentSubscription()
-      if (subscription) {
-        try {
-          await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
-        } catch {
-          // Already gone on the portal's side: the browser still has to let go.
-        }
-        await subscription.unsubscribe()
-      }
+      if (subscription) await giveUp(subscription)
       registered.value = false
+      // Turned off by hand: a repair cut short earlier must not turn it on again.
+      dropPausedMark(ownMark)
     } finally {
       busy.value = false
     }
@@ -149,14 +175,47 @@ export function usePushDevice() {
 
   /**
    * Somebody is signed in: what this browser still got for another account stops, and
-   * their own notifications start again where they had been stopped.
+   * their own notifications start again where they had been stopped, or where the portal
+   * changed keys since: a database put back from elsewhere brings others.
    */
   async function resume() {
-    await sendAwayTheOneBefore()
+    if (!navigator.locks) return resumeAlone()
+    // Tabs opened together would each give up the box another just got: one at a time. The
+    // others wait their turn: it may be closed in the middle, or somebody else sign in meanwhile.
+    const start = async lock => {
+      if (lock) await resumeAlone()
+      return Boolean(lock)
+    }
+    const isDone = await navigator.locks.request('mk-push-resume', { ifAvailable: true }, start)
+    if (isDone) return
+    await navigator.locks.request('mk-push-resume', async () => {
+      await resumeAlone()
+      // What this page read meanwhile was about the box the other tab gave up.
+      if ((await refresh()) || devices.value.length) await loadDevices()
+    })
+  }
+
+  async function resumeAlone() {
+    const key = await sendAwayTheOneBefore()
+    if (state.value !== NOTIFY_STATE.GRANTED) return
+    const subscription = await currentSubscription()
+    const isDeaf = subscription && !(key && isOpenedWith(subscription, key))
+    // Held for nobody, somebody took this browser off their list: it stays off.
+    if (!(isDeaf && (await refresh())) && !(await isPausedHere())) return
+    try {
+      await registerCurrentDevice()
+    } finally {
+      // A list on screen still shows the box given up, and could no longer take it off.
+      if (isDeaf) await loadDevices()
+    }
+  }
+
+  // Makes no pair: a new one matches none of these marks, and the good one may be back later.
+  async function isPausedHere() {
     const marks = pausedMarks()
-    if (!marks.length || state.value !== NOTIFY_STATE.GRANTED) return
-    const { mark } = await readKey()
-    if (marks.includes(mark)) await registerCurrentDevice()
+    if (!marks.length) return false
+    const res = await apiFetch('/api/portal/push/key?make=false', { redirectOn401: false })
+    return marks.includes((await res.json()).mark)
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.
@@ -168,8 +227,9 @@ export function usePushDevice() {
       body: JSON.stringify({ endpoint }),
       redirectOn401: false,
     })
-    const { mark } = await res.json()
+    const { mark, key } = await res.json()
     if (mark) await letGo(mark)
+    return key
   }
 
   async function loadDevices() {

@@ -9,6 +9,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import LACKING_KEY
+from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
+from constants.db_locks import LOCK_PUSH_KEYS
 from constants.full_recalc import (
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
@@ -17,9 +19,16 @@ from constants.full_recalc import (
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from constants.notifications import ANNOUNCEMENT_MARKS
 from constants.portal_content import HELP_STARTERS_GIVEN_SETTING
+from constants.push import (
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
+    VAPID_SUBJECT_SETTING,
+)
+from core.database import lock_until_commit
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
+from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
@@ -32,9 +41,11 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # what the members were told, would announce it all again; an old retention would delete
 # what today's one keeps.
 # The pause days, the last sign of life and the series looked for by name go with the watch
-# history, which stays, and the starter articles given go with the help articles, which stay
-# too. What the trophies lack is read of the libraries there are now. What the full
-# recalculation starts from goes with the XP and the trophies, which stay as well.
+# history, which stays, and the starter articles given with the help articles, which stay
+# too. What the trophies lack and the languages of the libraries are read of those there
+# are now. What the full recalculation starts from goes with the XP and the trophies, which
+# stay as well. Every phone subscribed with the pair of keys there is: with another one,
+# none hears anything. How the last health scan ended goes with its results.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -45,13 +56,20 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "setup.onboarding_done",
     "subtitle_auto.last_check",
     "system.last_alive_at",
+    HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
     LACKING_KEY,
+    LIBRARY_LANGUAGES_SETTING,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
     XP_HISTORY_START_KEY,
     *ANNOUNCEMENT_MARKS,
 })
+_PUSH_KEYS = frozenset({VAPID_PRIVATE_SETTING, VAPID_PUBLIC_SETTING})
+# The archive replaces it but never takes it away: without a contact, no notification leaves.
+_NEVER_REMOVED = frozenset({VAPID_SUBJECT_SETTING})
 
 # Restore never writes the Fernet key automatically: an operator must extract
 # it consciously and place it where the next process will pick it up. The
@@ -86,13 +104,19 @@ class BackupRestoreError(Exception):
 
 
 async def _restore_settings(db: AsyncSession, data: dict) -> str:
-    from services.portal import gdpr
+    from services.portal import gdpr, push
     from services.settings import set_settings_map
 
     gdpr_was_off = not await gdpr.is_gdpr_enabled(db)
-    restored = {
-        k: v for k, v in data.items() if k not in SETTINGS_KEPT_ON_RESTORE and not is_unreadable_secret(v)
-    }
+    readable = {k: v for k, v in data.items() if not is_unreadable_secret(v)}
+    kept = SETTINGS_KEPT_ON_RESTORE
+    # A server with no pair it can read takes the one of the archive, whole or not at all.
+    if all(readable.get(k) for k in _PUSH_KEYS):
+        # A phone asking for the key meanwhile would make another one, over it.
+        await lock_until_commit(db, LOCK_PUSH_KEYS)
+        if await push.read_keys(db) is None:
+            kept -= _PUSH_KEYS
+    restored = {k: v for k, v in readable.items() if k not in kept and (v or k not in _NEVER_REMOVED)}
     await set_settings_map(db, restored, commit=False)
     # As on the GDPR screen: a deletion frozen while GDPR was off gets a fresh delay.
     if gdpr_was_off and await gdpr.is_gdpr_enabled(db):
@@ -102,13 +126,14 @@ async def _restore_settings(db: AsyncSession, data: dict) -> str:
 
 async def _replace_settings(db: AsyncSession, data: dict) -> str:
     """A ZIP holds the whole configuration of its moment: a setting it lacks was still
-    at its default, so it goes back there. An empty file says nothing and removes nothing.
+    at its default, so it goes back there, but for ``_NEVER_REMOVED``. An empty file says
+    nothing and removes nothing.
     People erased since the archive stay remembered."""
     await _restore_settings(db, data)
     if data:
         await db.execute(
             delete(Setting)
-            .where(Setting.key.not_in([*data, *SETTINGS_KEPT_ON_RESTORE]))
+            .where(Setting.key.not_in([*data, *SETTINGS_KEPT_ON_RESTORE, *_NEVER_REMOVED]))
             .where(Setting.key.not_like(f"{GDPR_ERASED_KEY_PREFIX}%"))
             .execution_options(synchronize_session="fetch")
         )

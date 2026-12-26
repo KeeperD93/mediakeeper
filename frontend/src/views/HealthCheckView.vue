@@ -23,6 +23,11 @@
         </button>
       </div>
 
+      <p v-if="scanError" class="hc-scan-error" role="alert">
+        <TriangleAlert class="hc-scan-error-icon" :size="16" />
+        {{ $t('healthCheck.scanErrors.' + scanError) }}
+      </p>
+
       <!-- Score + Severity -->
       <div v-if="summary" class="hc-hero-row">
         <div class="hc-score-card glass-card">
@@ -246,7 +251,7 @@ import { useTabSync } from '@/composables/useTabSync'
 import { SIDEBAR_SUB_TABS } from '@/constants/sidebarSubTabs'
 import HealthCheckConfig from '@/components/healthcheck/HealthCheckConfig.vue'
 import HealthCheckIssueOverlay from '@/components/healthcheck/HealthCheckIssueOverlay.vue'
-import { ChevronUp, RefreshCw, Search, ShieldCheck } from 'lucide-vue-next'
+import { ChevronUp, RefreshCw, Search, ShieldCheck, TriangleAlert } from 'lucide-vue-next'
 import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import '@/assets/styles/healthcheck-view.css'
 
@@ -255,6 +260,7 @@ const {
   issues,
   groupedPosters,
   scanStatus,
+  scanError,
   loading,
   loadingMore,
   filterSev,
