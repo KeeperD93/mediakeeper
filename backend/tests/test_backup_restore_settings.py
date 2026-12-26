@@ -10,7 +10,11 @@ from sqlalchemy import select
 
 from constants import notifications as notification_constants
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
-from constants.push import VAPID_PRIVATE_SETTING, VAPID_PUBLIC_SETTING, VAPID_SUBJECT_SETTING
+from constants.push import (
+    VAPID_PRIVATE_SETTING,
+    VAPID_PUBLIC_SETTING,
+    VAPID_SUBJECT_SETTING,
+)
 from core.encryption import ENCRYPTED_PREFIX
 from models.settings import Setting
 from models.user import User
