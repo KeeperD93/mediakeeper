@@ -1,4 +1,4 @@
-"""What the full recalculation of trophies and XP is known by: its settings, that migration 107 sets once, and its refusals."""
+"""What the full recalculation of trophies and XP is known by: its settings, the first two set once by migration 107, and its refusals."""
 from enum import StrEnum
 from typing import Final
 
@@ -6,6 +6,9 @@ from typing import Final
 RECALC_AWAITED_KEY: Final[str] = "portal.recalc_awaited_since"
 # The first moment the XP ledger kept: what was watched before it had been paid already.
 XP_HISTORY_START_KEY: Final[str] = "portal.xp_history_start"
+# When each series that left before its number was kept was last looked for, by name, and how many plays that left without
+# one. There as soon as the search is begun, which goes on to its end.
+NAMED_SERIES_ASKED_KEY: Final[str] = "portal.named_series_asked"
 
 # What is refused while everything is recalculated, and a recalculation while something of that is not over.
 RECALCULATION_RUNNING: Final[str] = "recalculation_running"

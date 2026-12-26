@@ -46,8 +46,8 @@ def tmdb(monkeypatch):
     answers: dict[str, object] = {}
     asked: list[str] = []
 
-    async def ask(db, path, *, strict):
-        assert strict and not db.in_transaction()  # No connection waits for TMDB.
+    async def ask(db, path, *, strict, patient):
+        assert strict and patient and not db.in_transaction()  # No connection waits for TMDB.
         asked.append(path)
         answer = answers.get(path)
         if isinstance(answer, Exception):

@@ -170,6 +170,18 @@ def classic(player: Player) -> Progress:
   whole of it. The full scan of the media server asks TMDB, with the questions
   the titles leave it. While a recalculation is awaited, a loop of its own asks
   about all of them, after every title somebody watched.
+- A series that left before anything kept its TMDB id is looked for by its name
+  in that loop (`named_series/`), once a recalculation is awaited and then to
+  the end. The name is only where to look: the titles of the episodes played
+  have to be those TMDB lists at the same places, three of them at least over
+  the whole history and two thirds of those that compare, there and for each
+  member, who needs one title of their own. Its plays then
+  take an id of ours (`named_ids.py`), and the rules read them like any other.
+  An episode played beyond the list is then one more of a series that is
+  proved: only who saw it as well has finished it. Its imported episodes get
+  a length: the one TMDB says, or a longer one when the media server said so of
+  the file or, when it said nothing, when half of those who saw it to its end
+  played that long. It goes with the id of ours once the series is back.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.

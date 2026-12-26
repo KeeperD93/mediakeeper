@@ -31,6 +31,7 @@ from models.playback_stats import (
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from services.portal.named_ids import is_named
 from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
@@ -101,12 +102,15 @@ async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
 
 async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
     for move in moves:
+        # The length that came with an id of ours goes with it: the server is asked how long the file lasts.
+        also = {"runtime_ticks": None} if is_named(move["from"] or "") else {}
         for start in range(0, len(move["plays"]), CHUNK):
             plays = move["plays"][start:start + CHUNK]
-            for model, play_id in (
-                (PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id),
+            for model, play_id, given in (
+                (PlaybackSession, PlaybackSession.id, {"series_id": move["to"], **also}),
+                (PlaybackCompletion, PlaybackCompletion.session_id, {"series_id": move["to"]}),
             ):
-                await db.execute(update(model).where(play_id.in_(plays)).values(series_id=move["to"]))
+                await db.execute(update(model).where(play_id.in_(plays)).values(given))
 
 
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
