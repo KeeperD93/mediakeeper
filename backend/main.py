@@ -62,9 +62,11 @@ from api.stats import router as stats_router
 from api.subtitles import router as subtitles_router
 from api.system import router as system_router
 from api.watchlist import router as watchlist_router
+from constants.uploads import MAX_BODY_BYTES
 from core.app_spa import register_spa
 from core.app_startup import is_db_ready, lifespan, setup_logging
 from core.csrf_middleware import CsrfMiddleware
+from core.large_uploads import LargeUploadMiddleware
 from core.log_redaction import safe_request_url
 from core.proxy import ProxyHeadersMiddleware
 from core.rate_limit import (
@@ -95,7 +97,12 @@ app = FastAPI(
     docs_url="/docs" if MK_DEBUG else None,
     redoc_url="/redoc" if MK_DEBUG else None,
     openapi_url="/openapi.json" if MK_DEBUG else None,
+    # Read whole before the route knows who sends it. The routes that take a file say their own.
+    max_body_size=MAX_BODY_BYTES,
 )
+# The routes keep that limit. Around the middlewares as well, it would answer "too large" in place
+# of the reason they refuse a large file for: no session, too many calls, a server that starts.
+app.max_body_size = None
 
 
 class _StartupMiddleware(BaseHTTPMiddleware):
@@ -109,6 +116,7 @@ class _StartupMiddleware(BaseHTTPMiddleware):
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
+app.add_middleware(LargeUploadMiddleware)
 app.add_middleware(_StartupMiddleware)
 app.add_middleware(CsrfMiddleware)
 # The rate limit sits between CSRF and SecurityHeaders so 429 responses still
@@ -178,12 +186,16 @@ app.include_router(core_router)
 register_health_route(app, APP_VERSION, is_db_ready)
 
 
+# Enough to put a body right, and the answer stays short whatever was sent.
+_MAX_REASONS = 20
+
+
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(_request: Request, exc: RequestValidationError) -> Response:
     """Refuse a request without repeating what it sent: that may be a password, and
     a value that cannot be encoded would turn the refusal into a 500 and a logged
     trace, on routes whose rate limit only runs once the request is valid."""
-    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_REASONS]]
     # json.dumps escapes a lone surrogate, which a field name in ``loc`` can still carry.
     return Response(json.dumps({"detail": errors}), status_code=422, media_type="application/json")
 

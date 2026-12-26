@@ -13,6 +13,7 @@ from constants.security import (
     LOGIN_RATE_LIMITED,
     UNKNOWN_CLIENT_IP,
 )
+from constants.uploads import OPEN_ROUTE_BODY_BYTES
 from core.account_names import fold_account_name
 from core.database import get_db
 from core.proxy import get_client_ip
@@ -66,7 +67,7 @@ def _local_password_ok(password: str, user: User | None) -> bool:
     return verify_password(password, user.hashed_password) and password != EXTERNAL_AUTH_PASSWORD_SENTINEL
 
 
-@router.post("/login")
+@router.post("/login", max_body_size=OPEN_ROUTE_BODY_BYTES)
 @limiter.limit("5/minute", key_func=ip_key, error_message=LOGIN_RATE_LIMITED)
 async def login(req: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     """Authenticate and place the admin JWT in an httpOnly cookie."""
@@ -163,7 +164,7 @@ async def _admin_signed_in(
     }
 
 
-@router.post("/portal-login")
+@router.post("/portal-login", max_body_size=OPEN_ROUTE_BODY_BYTES)
 @limiter.limit("5/minute", key_func=ip_key, error_message=LOGIN_RATE_LIMITED)
 async def portal_login(
     req: LoginRequest,

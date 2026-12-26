@@ -12,12 +12,13 @@ from pydantic import ValidationError
 
 import api.portal.availability as availability
 from api.media._move import BatchDeleteRequest
-from api.portal.availability import AvailabilityQuery
 from api.portal._events_rooms import CreateMKEvent, MKEventMedia
+from api.portal.availability import AvailabilityQuery
 from api.portal.lists import ItemsMove, ItemsRemove
+from api.portal.onboarding import OnboardingChoices
+from api.portal.profiles import ProfileUpdate
 from api.portal.requests import CreateRequest
 from api.portal.tickets import CreateTicket
-
 
 # --- Pydantic list-length bounds (no auth needed) ---
 
@@ -64,8 +65,59 @@ def test_create_ticket_caps_selected_seasons():
         CreateTicket(
             media_title="t", media_type="series", series_emby_id="s1",
             issue_type="other", description="d",
-            selected_seasons=[{} for _ in range(101)],
+            selected_seasons=[{"season_number": n} for n in range(101)],
         )
+
+
+def _request(season, episodes="all") -> dict:
+    return {"season": season, "episodes": episodes}
+
+
+def _ticket(season, episodes=None) -> dict:
+    return {"season_number": season} | ({} if episodes is None else {"episodes": episodes})
+
+
+def _read(entry, picked: list) -> list:
+    """What is kept of these seasons, sent as the request window or the ticket window does."""
+    if entry is _request:
+        return CreateRequest(tmdb_id=1, media_type="tv", title="t", requested_seasons=picked).requested_seasons
+    return CreateTicket(
+        media_title="t", media_type="series", series_emby_id="s1", issue_type="other", description="d",
+        selected_seasons=picked,
+    ).selected_seasons
+
+
+_NESTED: list = []
+for _ in range(2_000):
+    _NESTED = [_NESTED]
+
+
+@pytest.mark.parametrize("entry", [_request, _ticket])
+def test_the_seasons_of_a_request_or_a_ticket_have_one_shape_and_one_size(entry):
+    """Every page that lists it gives them back."""
+    # A long series, one episode of each season already there; the last one is asked whole.
+    picked = [entry(n, list(range(2, 402))) for n in range(1, 16)] + [entry(16)]
+    assert _read(entry, picked) == picked
+
+    for forged in (
+        entry(1, "x" * 400_000), entry(1, list(range(400_000))), entry(1, _NESTED), entry("x" * 400_000),
+        entry(1) | {"note": "x"}, {}, _NESTED, "x" * 400_000,
+    ):
+        with pytest.raises(ValidationError):
+            _read(entry, [forged])
+
+
+def test_a_bare_season_number_is_still_a_request():
+    assert _read(_request, [1, 2]) == [1, 2]
+
+
+def test_the_favourite_genres_have_one_limit_wherever_they_are_picked():
+    """The first sign-in and the settings save the same list, which the public profile gives back."""
+    choices = {"display_name": "Alice", "is_public": True}
+    for schema, rest in ((OnboardingChoices, choices), (ProfileUpdate, {})):
+        assert len(schema(**rest, favorite_genres=list(range(1, 31))).favorite_genres) == 30
+        with pytest.raises(ValidationError):
+            schema(**rest, favorite_genres=list(range(1, 32)))
 
 
 # --- Availability fan-out concurrency cap (the DoS guard) ---

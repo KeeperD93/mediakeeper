@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
+from constants.uploads import FORM_MARGIN_BYTES, MAX_STATS_IMPORT_BYTES
 from core.database import get_db
 from models.user import User
 from services.stats import (
@@ -17,7 +18,6 @@ from services.stats import (
 logger = logging.getLogger("mediakeeper.api.stats")
 router = APIRouter()
 
-_MAX_IMPORT_SIZE = 200 * 1024 * 1024  # 200 MB
 _IMPORT_CHUNK_SIZE = 1024 * 1024
 
 
@@ -28,13 +28,13 @@ async def _read_limited_json_upload(file: UploadFile) -> bytes:
         if not chunk:
             break
         content.extend(chunk)
-        if len(content) > _MAX_IMPORT_SIZE:
+        if len(content) > MAX_STATS_IMPORT_BYTES:
             size_mb = len(content) // (1024 * 1024)
             raise ValueError(f"File too large ({size_mb} MB). Maximum: 200 MB")
     return bytes(content)
 
 
-@router.post("/import/jellystats")
+@router.post("/import/jellystats", max_body_size=MAX_STATS_IMPORT_BYTES + FORM_MARGIN_BYTES)
 async def import_jellystats(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -52,7 +52,7 @@ async def import_jellystats(
         content = await _read_limited_json_upload(file)
     except ValueError as exc:
         # _read_limited_json_upload raises ValueError when the upload
-        # exceeds _MAX_IMPORT_SIZE — surfaced as a distinct user-actionable
+        # exceeds MAX_STATS_IMPORT_BYTES — surfaced as a distinct user-actionable
         # code so the frontend can suggest splitting / compressing.
         logger.warning("[stats] jellystats upload exceeds size limit")
         raise HTTPException(status_code=413, detail="import_file_too_large") from exc

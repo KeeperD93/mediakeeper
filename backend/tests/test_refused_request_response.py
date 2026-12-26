@@ -44,6 +44,15 @@ async def test_a_refusal_never_repeats_what_was_sent(client, payload):
 
 
 @pytest.mark.asyncio
+async def test_a_body_wrong_throughout_is_refused_in_few_words(client):
+    payload = {"username": "alice", "password": "x"} | {f"k{n}": 1 for n in range(5_000)}
+    resp = await client.post("/api/auth/login", json=payload)
+
+    assert resp.status_code == 422
+    assert len(resp.json()["detail"]) == 20
+
+
+@pytest.mark.asyncio
 async def test_broken_json_keeps_its_refusal_code(client):
     resp = await client.post("/api/auth/login", content=b'{"username":', headers=JSON_HEADERS)
 

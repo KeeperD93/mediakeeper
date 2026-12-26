@@ -153,6 +153,7 @@ import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { DISPLAY_NAME_FLAGS, SIGN_IN_NAME_WARNING } from '@/constants/displayName'
+import { AVATAR_MAX_BYTES } from '@/constants/portalOnboarding'
 import { TOAST_TYPE } from '@/constants/toast'
 
 const props = defineProps({
@@ -260,6 +261,8 @@ async function onFile(e) {
   if (!file) return
   uploading.value = true
   try {
+    // Sent, it would come back as a bare 413, which does not say the size allowed.
+    if (file.size > AVATAR_MAX_BYTES) throw new Error('avatar_too_large')
     const res = await props.uploadAvatar(file)
     if (res?.avatar_url) {
       lastUploadedUrl.value = res.avatar_url

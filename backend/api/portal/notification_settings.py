@@ -5,7 +5,7 @@ from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, BeforeValidator, ConfigDict, FailFast, Field, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
@@ -44,7 +44,8 @@ class Choices(BaseModel):
     """The lines a member is setting, each to on or off."""
 
     model_config = ConfigDict(extra="forbid")
-    situations: dict[str, bool] = Field(..., max_length=_MAX_SITUATIONS)
+    # The first wrong line is reason enough.
+    situations: Annotated[dict[str, bool], FailFast()] = Field(..., max_length=_MAX_SITUATIONS)
 
 
 class Hours(BaseModel):
