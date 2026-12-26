@@ -21,10 +21,16 @@ pytestmark = needs_postgres
 # Starting a program takes a few seconds, more on a busy machine.
 IN_TIME = 100
 
+# Those of this database: other suites run beside this one on the same server, each in its own.
+_LOCKS_HERE = """
+    pg_locks JOIN pg_database ON pg_database.oid = pg_locks.database
+    WHERE datname = current_database() AND locktype = 'advisory'
+"""
+
 
 async def _held(db) -> int:
     """The connections that hold the lock, or wait for it."""
-    return await db.scalar(text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"))
+    return await db.scalar(text(f"SELECT count(*) FROM {_LOCKS_HERE}"))
 
 
 async def _is_free(db) -> bool:
@@ -136,7 +142,7 @@ async def test_somebody_cut_while_asking_leaves_the_others_their_share(db_sessio
 
 async def _cut(db) -> None:
     """The connection that holds the lock is lost."""
-    await db.execute(text("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'"))
+    await db.execute(text(f"SELECT pg_terminate_backend(pid) FROM {_LOCKS_HERE}"))
     await db.commit()
 
 
