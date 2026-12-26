@@ -137,6 +137,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
+- Suivi — une longue analyse ne finit plus en erreur : la page la suit, puis se met à jour seule.
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.
 - Actualités — type de chaque ligne traduit dans la liste.
 - Aide — un article de départ modifié n'est plus recréé ; un double que personne n'a modifié va à la corbeille.
@@ -218,6 +219,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — s'ouvre même quand l'heure de la visite ne peut pas être enregistrée.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
+- Mises à jour — une longue mise à jour de la base ne fait plus dire à Docker que le conteneur est malade.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
