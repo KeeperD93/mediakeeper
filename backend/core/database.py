@@ -4,6 +4,7 @@ from urllib.parse import urlparse, quote
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 # Connection URL construction.
 # Priority:
@@ -47,6 +48,10 @@ else:
     })
 
 engine = create_async_engine(DATABASE_URL, **_engine_kwargs)
+# For a connection held as long as something lasts: one of its own, taken from no page.
+engine_apart = create_async_engine(
+    DATABASE_URL, poolclass=NullPool, isolation_level="AUTOCOMMIT", connect_args=_engine_kwargs.get("connect_args", {}),
+)
 
 AsyncSessionLocal = async_sessionmaker(
     engine,

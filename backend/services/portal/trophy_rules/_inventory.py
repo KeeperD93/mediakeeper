@@ -22,6 +22,7 @@ from services.watchlist_scanner import get_scan_results
 from ._finished import Kept
 from ._play import EPISODE, plain_name
 from ._player import Player
+from ._shared import Shared
 from ._works import SETTLING, Inventory, Library
 
 _TITLE_COLUMNS = (
@@ -49,26 +50,31 @@ async def load_libraries(db: AsyncSession) -> list[Library]:
 
 
 async def with_inventory(
-    db: AsyncSession, user_id: int, player: Player, excluded: list[dict], *, whole_libraries: bool,
+    shared: Shared, user_id: int, player: Player, excluded: list[dict], *, whole_libraries: bool,
 ) -> Player:
     """What the admin left out of the statistics is not asked for: its plays are not counted either."""
-    libraries = await load_libraries(db)
+    db = shared.db
+    libraries = await shared.once(load_libraries)
     kept = title_filters(LibraryTitle.name, excluded)
     watched = _numbers_watched(player)
     titles = await _series_watched(db, player, watched, kept)
     player = replace(player, inventory=Inventory(
         libraries=libraries,
         titles=titles,
-        has_aged=bool(await db.scalar(select(exists().where(
-            LibraryTitle.item_type == EPISODE, LibraryTitle.arrived_at <= player.now - SETTLING,
-        )))),
+        has_aged=await shared.once(_has_aged, player.now),
         index=await _index_of(db, {title.series_id for title in titles if title.tmdb_id}),
-        awaited=await _awaited(db, [title for title in titles if title.tmdb_id], player.now),
+        awaited=await _awaited(shared, [title for title in titles if title.tmdb_id], player.now),
         outlines=await _outlines(db, watched, titles),
         kept=await _kept(db, user_id),
     ))
     judged = {library.lib_id for library in libraries if whole_libraries and library.is_all_there(player.now)}
     return await _with_libraries(db, player, judged, kept) if judged else player
+
+
+async def _has_aged(db: AsyncSession, now: datetime) -> bool:
+    return bool(await db.scalar(select(exists().where(
+        LibraryTitle.item_type == EPISODE, LibraryTitle.arrived_at <= now - SETTLING,
+    ))))
 
 
 def _numbers_watched(player: Player) -> dict[int, set[str]]:
@@ -162,7 +168,7 @@ async def _index_of(db: AsyncSession, series_ids: Collection[str]) -> dict[str, 
     return {item_id: (tmdb_id, plain(name) or None) for item_id, tmdb_id, name in rows}
 
 
-async def _awaited(db: AsyncSession, titles: Collection[Row], now: datetime) -> set[tuple[int, int]] | None:
+async def _awaited(shared: Shared, titles: Collection[Row], now: datetime) -> set[tuple[int, int]] | None:
     """From the daily scan of the series: the seasons with an episode the library lacks, to come or out for
     less than two weeks. The media server may have stopped listing one, its disk off, that is still asked for.
     And all those of a series TMDB never told about.
@@ -172,7 +178,7 @@ async def _awaited(db: AsyncSession, titles: Collection[Row], now: datetime) -> 
     """
     if not titles:
         return set()
-    numbers, scan = {title.tmdb_id for title in titles}, await get_scan_results(db)
+    numbers, scan = {title.tmdb_id for title in titles}, await shared.once(get_scan_results)
     if abs(now.timestamp() - (scan.get("told_at") or 0)) > _SCAN_STANDS_FOR.total_seconds():
         return None
     day, untold = (now - SETTLING).date().isoformat(), numbers.difference(scan.get("told", ()))

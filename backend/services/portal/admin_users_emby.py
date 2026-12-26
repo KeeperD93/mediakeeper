@@ -33,7 +33,9 @@ from services.account_lookup import names_taken
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.account_state import opens_by_link
+from services.portal.erased_plays import note_plays_left
 from services.portal.gdpr_erased import is_erased, load_erased_identities
+from services.portal.playback_owner import load_bearers
 from services.portal.profiles import resolve_unique_display_name
 
 from .admin_users_audit import record_audit
@@ -195,6 +197,7 @@ async def import_selected_emby_users(
     accounts = await load_accounts(db)
     linked = _emby_ids_with_an_account(accounts)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
+    borne = await load_bearers(db)
     for eu in selected:
         emby_id = eu.get("Id") or ""
         emby_name = (eu.get("Name") or "").strip()
@@ -262,6 +265,7 @@ async def import_selected_emby_users(
         created += 1
         held.add(fold_account_name(emby_name))
 
+    await note_plays_left(db, borne, admin_user_id=admin_user_id)
     await db.commit()
     return {
         "ok": True,

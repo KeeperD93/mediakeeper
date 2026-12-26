@@ -80,17 +80,30 @@ class Context:
         return getattr(self.zone, "key", "UTC")
 
 
-async def _zone_saved_at(db: AsyncSession) -> datetime | None:
-    """When the first zone was saved: the end of the UTC period."""
-    rows = (await db.execute(
+async def _zone_changes(db: AsyncSession) -> list[tuple[datetime | None, str | None, str | None]]:
+    """When the zone changed, the one it left and the one it went to, oldest first."""
+    rows = await db.execute(
         select(AdminAuditLog.created_at, AdminAuditLog.payload)
         .where(AdminAuditLog.action == ACTION_SYSTEM_TIMEZONE_CHANGED)
         .order_by(AdminAuditLog.id)
-    )).all()
-    for created_at, payload in rows:
-        if (payload or {}).get("from") is None:
-            return to_utc(created_at)
-    return None
+    )
+    return [(to_utc(created_at), (payload or {}).get("from"), (payload or {}).get("to")) for created_at, payload in rows]
+
+
+async def load_zone_saved_at(db: AsyncSession) -> datetime | None:
+    """When the first zone was saved: the end of the UTC period."""
+    return next((moment for moment, left, _ in await _zone_changes(db) if left is None), None)
+
+
+async def load_zones_left(db: AsyncSession, zone: str | None, now: datetime) -> tuple[tuple[datetime, str], ...]:
+    """The zones the instance was in, down to ``zone`` it is in ``now``, each with the moment it was left or, for that
+    one, asked about: oldest first. A restored backup brings one the journal never hears of. The next change then
+    leaves another than the last it told of: both are given, as nothing says when one followed the other."""
+    left, told = [], None
+    for moment, former, chosen in [*await _zone_changes(db), (now, zone, None)]:
+        left += [(moment, one) for one in dict.fromkeys((told, former)) if moment and one]
+        told = chosen
+    return tuple(left)
 
 
 async def load_admin_gifts(db: AsyncSession, user_id: int | None = None) -> frozenset[tuple[int, str]]:
@@ -144,7 +157,7 @@ async def build_context(db: AsyncSession) -> Context:
     zone = await get_instance_zone(db)
     if not zone_is_chosen(zone):
         raise ZoneCorrectionRefused(ZONE_NOT_CHOSEN)
-    zone_saved_at = await _zone_saved_at(db)
+    zone_saved_at = await load_zone_saved_at(db)
     if zone_saved_at is None:
         raise ZoneCorrectionRefused(ZONE_SAVED_AT_UNKNOWN)
 
