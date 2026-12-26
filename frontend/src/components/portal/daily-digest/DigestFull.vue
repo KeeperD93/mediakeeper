@@ -14,13 +14,16 @@
       @open-release="$emit('open-release')"
     />
     <template v-else>
-      <DigestRelease
+      <component
+        :is="polls.length ? DigestReleaseLine : DigestRelease"
         v-if="digest.release"
         :release="digest.release"
         @open="$emit('open-release')"
       />
       <DigestBoosts v-if="digest.xp_boosts?.length" :boosts="digest.xp_boosts" />
     </template>
+
+    <DigestPolls v-if="polls.length" />
 
     <DigestStats v-if="statCards.length" :cards="statCards" />
 
@@ -60,6 +63,7 @@
 <script setup>
 import { computed, toRef } from 'vue'
 import { useDailyDigestPresenters } from '@/composables/portal/useDailyDigestPresenters'
+import { usePolls } from '@/composables/portal/usePolls'
 import DigestBoosts from './DigestBoosts.vue'
 import DigestEvents from './DigestEvents.vue'
 import DigestExpiry from './DigestExpiry.vue'
@@ -67,9 +71,11 @@ import DigestForYou from './DigestForYou.vue'
 import DigestHero from './DigestHero.vue'
 import DigestNews from './DigestNews.vue'
 import DigestPodium from './DigestPodium.vue'
+import DigestPolls from './DigestPolls.vue'
 import DigestPosters from './DigestPosters.vue'
 import DigestProgress from './DigestProgress.vue'
 import DigestRelease from './DigestRelease.vue'
+import DigestReleaseLine from './DigestReleaseLine.vue'
 import DigestStats from './DigestStats.vue'
 import '@/assets/styles/portal/daily-digest-full.css'
 import '@/assets/styles/portal/daily-digest-progress.css'
@@ -81,6 +87,8 @@ defineEmits(['close', 'leave', 'read-news', 'seen-news', 'open-release'])
 
 const { formattedDate, greeting, statCards, level, achievement, expiry, forYou, events } =
   useDailyDigestPresenters(toRef(props, 'digest'))
+// Without news, the new version makes way for them on a line.
+const { polls } = usePolls()
 
 // The ranking brings the first three, then the viewer when they are further down.
 const podiumEntries = computed(() => props.digest.ranking?.top3 || [])

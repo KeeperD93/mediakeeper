@@ -17,10 +17,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — `JWT_EXPIRE_MINUTES` ne règle plus que la case décochée : remettez 60 si vous l'aviez augmenté.
 - Portail — pays à choisir dans ses paramètres, sauf si sa langue est le français (France d'office).
 - Trophées et XP — à lancer une fois, portail en maintenance : Configuration › Debug › Maintenance › Recalcul complet.
+- Confidentialité — votre texte ne parle pas des sondages : ajoutez-y les réponses des membres.
 
 ### Added
 - Actualités — épingler une actualité, repérée dans la liste.
 - Actualités — donner une image à une actualité en collant son adresse, avec aperçu.
+- Actualités — sondages : réponses à choisir ou à écrire, anonymes ou non, public, durée, résultats, historique.
+- Planificateur — tâche « XP des sondages » : verse à la fin l'XP des sondages aux noms cachés.
 - Statistiques — l'historique d'un titre recréé après un renommage est rattaché, seul ou à la demande.
 - Outils de debug — recalcul complet des trophées et de l'XP : simulation, sauvegarde, annulation pendant 30 jours.
 - Outils de debug — catalogue des trophées : comment obtenir chacun, qui l'a, progression d'un membre.

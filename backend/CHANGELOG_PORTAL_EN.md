@@ -20,10 +20,13 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — library arrivals: a requested season, your lists, your genres, followed series, awaited movies.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
-- Notifications — the server: maintenance, a news item coming out, a new portal version.
+- Notifications — the server: maintenance, a news item coming out, a new portal version, polls.
+- Polls — answer in "Today's digest", see the votes as they come, earn 100 XP.
+- Polls — before you answer, you know what the others will see; anonymous, nobody sees your name.
+- Trophies — "Model Citizen": answer the polls open to everyone.
 - Notifications — someone writes your name in the chat; one of your reports was handled.
 - Help — starter articles also in English.
-- Help — two new articles: create and share a list; follow a series, wait for a movie.
+- Help — three new articles: create and share a list; follow a series, wait for a movie; answer a poll.
 - First sign-in — step-by-step guide (username, profile, progress, notifications, animated help).
 - Today's digest — running XP boosts: multiplier, end, actions and libraries that count.
 - Install the app — offered by the first sign-in guide and the avatar menu.
@@ -35,7 +38,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — locked screen: never the title of a public movie night nor an adult title.
 - Notifications — coming one after the other, they reach your phone as one.
 - Notifications — "Do not disturb" and "One summary a day", to set in Settings.
-- Personal data — the export includes your notification choices, your followed series and those you finished.
+- Personal data — the export includes your notification choices, your followed or finished series, your poll answers.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - My profile — "Year in review": your year in animated scenes (days, months, favorites, records, rival), for your eyes only.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.

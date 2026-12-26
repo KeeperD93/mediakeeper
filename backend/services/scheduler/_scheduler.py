@@ -36,7 +36,7 @@ class Scheduler:
     # blocked on Emby would keep their pages open until its end.
     _LIGHTWEIGHT_TASKS = {
         "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
-        "notification_summary", "emby_accounts_check",
+        "notification_summary", "emby_accounts_check", "poll_xp",
     }
 
     # Retry delays after a failed run: one step per consecutive failure,

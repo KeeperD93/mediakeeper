@@ -3,6 +3,8 @@ from typing import Final
 
 # The first visit of a day to the portal: one row a day, so also the days a member came.
 DAILY_VISIT_XP_ACTION: Final[str] = "daily_login"
+# The first answer to a poll that asks everyone.
+POLL_ANSWERED_XP_ACTION: Final[str] = "poll_answered"
 
 # What ranks a player on the monthly leaderboard: what they did, not what they
 # were rewarded. Listed by hand so a future reward never joins the ranking by

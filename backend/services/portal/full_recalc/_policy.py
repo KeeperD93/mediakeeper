@@ -75,4 +75,5 @@ NEVER_TAKEN: dict[str, KeptBecause] = {
     "member_years": KeptBecause.NEVER_WRONG,
     "tickets_created": KeptBecause.NEVER_WRONG,
     "surprise_used": KeptBecause.NEVER_WRONG,
+    "polls_answered": KeptBecause.NEVER_WRONG,
 }

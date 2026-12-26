@@ -5,15 +5,15 @@ before it and what it wrote: an administrator can take it back for thirty days. 
 
 Nothing to fill in: only a recalculation writes there.
 
-Revision ID: 108_a_recalculation_can_be_undone
-Revises: 107_the_past_waits_to_be_recalculated
+Revision ID: 109_a_recalculation_can_be_undone
+Revises: 108_members_answer_polls
 Create Date: 2026-12-26
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "108_a_recalculation_can_be_undone"
-down_revision = "107_the_past_waits_to_be_recalculated"
+revision = "109_a_recalculation_can_be_undone"
+down_revision = "108_members_answer_polls"
 branch_labels = None
 depends_on = None
 

@@ -1,4 +1,4 @@
-"""Migration 108: what everybody had before a recalculation is kept, and leaves with them.
+"""Migration 109: what everybody had before a recalculation is kept, and leaves with them.
 
 The database is built from the current models, which already hold the table: the round trip downgrade → upgrade
 is what proves the migration adds it back. On SQLite, then on PostgreSQL.
@@ -14,8 +14,8 @@ from models.portal.full_recalc_undo import FullRecalcUndo
 from tests._migration_helpers import alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
-REVISION = "108_a_recalculation_can_be_undone"
-PREVIOUS = "107_the_past_waits_to_be_recalculated"
+REVISION = "109_a_recalculation_can_be_undone"
+PREVIOUS = "108_members_answer_polls"
 TABLE = "full_recalc_undo"
 
 

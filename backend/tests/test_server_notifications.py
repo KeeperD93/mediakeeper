@@ -266,4 +266,4 @@ async def test_the_task_looks_for_all_that_falls_due(db_session, people):
 
     result = await _handler_portal_announcements(db_session)
 
-    assert result == {"news": 1, "version": True, "endings": 0, "releases": 0}
+    assert result == {"news": 1, "version": True, "endings": 0, "releases": 0, "polls": 0}

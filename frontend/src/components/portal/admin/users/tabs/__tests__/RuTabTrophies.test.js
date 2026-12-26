@@ -90,6 +90,22 @@ describe('RuTabTrophies — XP ledger label', () => {
   })
 })
 
+describe('RuTabTrophies — XP history dates', () => {
+  it('gives the day alone when no hour was kept, the same in every time zone', async () => {
+    const items = ['2026-07-14', '2026-07-14T10:30:00+00:00'].map((created_at, id) => ({
+      ...xpPage(id, 1)[0],
+      created_at,
+    }))
+    fetchXpHistory.mockResolvedValue({ items })
+    const w = mountTab()
+    await flushPromises()
+
+    const [day, moment] = w.findAll('.ru-feed-date').map(r => r.text())
+    expect(day).toBe('14/07/2026')
+    expect(moment).toMatch(/^\d{2}\/07\/2026 \d{2}:30:00$/)
+  })
+})
+
 describe('RuTabTrophies — XP history amounts', () => {
   it('signs each change by its value', async () => {
     const items = [20, -20, 0, 1500].map((xp, id) => ({ ...xpPage(id, 1)[0], xp }))

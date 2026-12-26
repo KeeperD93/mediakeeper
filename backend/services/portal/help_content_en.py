@@ -11,7 +11,8 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p><strong>Choosing what notifies you:</strong> under <strong>Settings → Notifications</strong>, the <strong>“What notifies you”</strong> part sorts everything by family: your requests, your issues, movie nights, your lists, the chat, the library, your progress, your account, the server. Tap a family to open it, then uncheck what you do not want to hear about. It is saved at once, for the bell and for all your devices.</p>
 <ul>
   <li>What you uncheck no longer shows <strong>at all</strong>, not even in the bell. Nothing is lost: your requests stay on “My profile”, your issues under “Issues”, movie nights in the calendar.</li>
-  <li>The lines marked <strong>“Always on”</strong> cannot be unchecked: the security of your account and the end of your access, maintenance, the news and the messages from the administration.</li>
+  <li>The lines marked <strong>“Always on”</strong> cannot be unchecked: the security of your account and the end of your access, maintenance, the news, the new polls and the messages from the administration.</li>
+  <li>A poll open for 7 days or more is recalled to you <strong>once a day</strong> as long as you have not answered. That reminder can be unchecked, in the server family: the poll is still announced when it opens.</li>
   <li>Two lines start unchecked: new titles in your favorite genres, and your run of days ending tonight.</li>
 </ul>
 <p><strong>Choosing when:</strong> right below, the <strong>“When to notify you”</strong> part settles what reaches your devices. The bell always keeps everything.</p>
@@ -29,6 +30,23 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>When you <strong>sign out</strong>, this device gets nothing any more. Your notifications start again on it by themselves when you sign back in there.</li>
   <li>One thing only stays in the bell: somebody copied one of your lists.</li>
 </ul>
+""".strip(),
+    },
+    "repondre-a-un-sondage": {
+        "title": "Answering a poll",
+        "body_html": """
+<p>The administrator can ask you a question. It shows in <strong>“Today's digest”</strong> for as long as the poll is open. That window opens by itself once a day, and opens again from the menu of your avatar.</p>
+<p><strong>Answering:</strong> choose an answer, or several when that is allowed, or write your own in 500 characters at most. You can change your mind until the end.</p>
+<p><strong>“See the votes”</strong> shows where each answer stands, even before you vote. Tap a bar to read the names of those who chose it, if the poll shows them. The administrator can also hide the answers: nobody else reads them then.</p>
+<p><strong>Who will see your answer?</strong> It is written under each poll, before you answer. If the votes show without the names, somebody watching the poll as you answer can guess your answer. And when it is <strong>anonymous</strong>:</p>
+<ul>
+  <li>Nobody sees who answered what, not even the administrator, and it is written nowhere.</li>
+  <li>Whoever runs the server could find out by modifying it, or by copying its files during the poll: no online vote can prevent that.</li>
+  <li>What you write is read as is: avoid a detail only you would know.</li>
+  <li>Your answer can only be changed where you gave it: same device, same browser. If that browser is cleared in the meantime, it still counts, but it can no longer be changed.</li>
+  <li>The portal does not know which one is yours: it is not in the export of your data, and cannot be erased when you ask.</li>
+</ul>
+<p><strong>What you get:</strong> a poll open to everyone gives <strong>100 XP</strong>, only once, and counts for the <strong>“Model Citizen”</strong> trophy. The XP comes right away if everybody can see who answered what, at the end of the poll otherwise, for everyone at the same time.</p>
 """.strip(),
     },
     "regarder-du-contenu-surprise": {
@@ -87,6 +105,7 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li><strong>+20 XP per hour</strong> of a movie or episode watched to the end: the end reached and at least three quarters of its length really watched. A 2-hour movie gives 40 XP, a 45-minute episode 15 XP.</li>
   <li><strong>+10 XP</strong> for your first visit to the portal, once a day.</li>
   <li><strong>+5 XP</strong> per new request, up to 25 XP a day.</li>
+  <li><strong>+100 XP</strong> per poll open to everyone, only once: right away if everybody can see who answered what, at the end of the poll otherwise.</li>
   <li><strong>Trophies</strong>: each one gives its XP only once, when you unlock it. The amount shows in <strong>“See all trophies”</strong>, on <strong>“My profile”</strong>.</li>
 </ul>
 <p><strong>What gives nothing:</strong> watching the same title again within 24 hours, a title left paused or fast-forwarded, a title played at the same time as another one on your account. A player that does not report where it is (some file players) gives no watch XP. Other actions (creating an event or a public list, writing in the chat…) give no XP, but they move some trophies forward.</p>
@@ -122,7 +141,7 @@ HELP_EN: dict[str, dict[str, str]] = {
         "body_html": """
 <p>The <strong>leaderboard</strong> compares the members' activity. On <strong>“My profile”</strong>, the <strong>“This month's ranking”</strong> block shows your place, and the <strong>“Ranking”</strong> card shows the current leaders. Tap the card's title to see the full leaderboard.</p>
 <p><strong>Four periods:</strong> <em>Today</em>, <em>Week</em>, <em>Month</em> and <em>All time</em>. The week starts on Monday and the month on the 1st: with each new period, everyone starts again from zero.</p>
-<p><strong>What counts:</strong> only the XP your activity earns during the period, that is movies and episodes watched, visits and requests. Trophy XP raises your level, not your place on the leaderboard.</p>
+<p><strong>What counts:</strong> only the XP your activity earns during the period, that is movies and episodes watched, visits and requests. The XP of trophies and polls raises your level, not your place on the leaderboard.</p>
 <ul>
   <li>Your <strong>place</strong> (#1, #2…) and your <strong>“Top x%”</strong> show where you stand among the members ranked this month.</li>
   <li>In that block, the gap (for example “+2 places”) compares your place with the one you had at the end of last month. In the card and the full leaderboard, the small arrow compares with the day before, last week or last month, depending on the period chosen.</li>

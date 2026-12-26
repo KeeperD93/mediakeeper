@@ -37,6 +37,7 @@ TABLES_EXPORTED = {
     "account_sign_ins",
     "adult_mark_reports",
     "user_notification_settings",
+    "poll_answers",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",
@@ -52,7 +53,7 @@ TABLES_NOT_EXPORTED_YET = {
 }
 # Only ever point at the admin who acted, never at the person the row is about.
 TABLES_NAMING_THE_ADMIN = {
-    "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks",
+    "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks", "polls",
 }
 
 

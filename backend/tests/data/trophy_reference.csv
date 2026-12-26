@@ -130,6 +130,9 @@ librarian_2,250*,23,23,19,17
 librarian_3,250*,23,23,19,17
 librarian_4,250*,23,23,19,17
 librarian_5,250*,23,23,19,17
+voter_1,0,0,0,0,0
+voter_2,0,0,0,0,0
+voter_3,0,0,0,0,0
 secret_first_play,1*,1*,1*,1*,1*
 secret_early_bird,1*,1*,1*,1*,1*
 secret_night_owl,1602*,11,5,4,5

@@ -36,6 +36,7 @@ def _rate(name: str) -> int:
         ("REQUEST", XP_TABLE["request_created"]),
         ("REQUEST_DAILY_CAP", DAILY_REQUEST_XP_CAP),
         ("DAILY_VISIT", XP_TABLE["daily_login"]),
+        ("POLL_ANSWER", XP_TABLE["poll_answered"]),
     ],
 )
 def test_the_wizard_reads_the_amounts_the_server_pays(name: str, served: int) -> None:

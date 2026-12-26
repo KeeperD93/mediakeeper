@@ -84,6 +84,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { usePolls } from '@/composables/portal/usePolls'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
@@ -146,6 +147,7 @@ watch(
   { immediate: true },
 )
 
+const { pointAt } = usePolls()
 const surpriseOpen = ref(false)
 const dailyDigestOpen = ref(false)
 // The digest opens in the wizard's frame: no fade of the backdrop, the window rises.
@@ -153,7 +155,9 @@ const digestChained = ref(false)
 const digestSettled = ref(false)
 const helpOpen = ref(false)
 
-function onOpenDailyDigest() {
+/** From the menu, or from a notification, which may be about one poll. */
+function onOpenDailyDigest(pollId) {
+  pointAt(pollId)
   dailyDigestOpen.value = true
 }
 useOpenFromUrl(PORTAL_OVERLAY.DIGEST, onOpenDailyDigest)
