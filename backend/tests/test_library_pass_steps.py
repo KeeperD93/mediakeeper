@@ -11,11 +11,13 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import func, select
 
+from constants.full_recalc import RECALCULATION_RUNNING
 from models.playback_stats import PlaybackSession
 from models.settings import Setting
 from services import background_tasks
 from services.background_tasks import BackgroundTaskManager
 from services.monitoring import reset_debounce_state, webhook
+from services.portal.recalc_lock import recalculation
 from services.stats_aggregator import _waits
 from services.stats_aggregator.libraries import _refresh, refresh_library_cache
 from tests._answering_services import services, shelf  # noqa: F401 -- fixture
@@ -112,6 +114,15 @@ async def test_a_step_that_gives_up_without_raising_has_failed(db_session, told,
     steps["repair_play_titles"].return_value = {"error": "no_active_media_source"}  # nobody to ask
     await _hours(db_session, 6)
     assert told == [{"loop": "library_cache", "step": RELINK, "error": "lookup_failed"}]
+
+
+async def test_a_step_put_off_by_a_recalculation_is_no_failure_and_ends_none(db_session, told, steps, caplog):
+    put_off = {"error": RECALCULATION_RUNNING}
+    steps[RELINK].side_effect = [put_off, ValueError, ValueError, put_off, ValueError, None, put_off, ValueError]
+    await _hours(db_session, 8)
+    assert [(alert["step"], alert["error"]) for alert in told] == [(RELINK, "ValueError")] * 2
+    assert "gave up" not in caplog.text
+    assert {steps[name].await_count for name in background_tasks.OF_GONE_FILMS} == {1}
 
 
 @pytest.mark.parametrize("status", [401, 502])
@@ -213,6 +224,25 @@ async def _said(db) -> list[tuple]:
         PlaybackSession.session_key, PlaybackSession.item_id, PlaybackSession.series_id, PlaybackSession.genres,
         PlaybackSession.runtime_ticks, func.coalesce(PlaybackSession.language_certain, False),
     )))
+
+
+async def test_a_pass_during_a_recalculation_leaves_the_history_to_the_next_one(db_session, services, told, monkeypatch):  # noqa: F811
+    """The titles are not relinked, and nothing is written of the films that seem gone."""
+    monkeypatch.setattr(_waits, "_until", {})
+    _media_server(services)
+    db_session.add_all(_history())
+    await db_session.commit()
+
+    async with asyncio.timeout(60), recalculation(db_session):
+        await _hours(db_session, 1)
+    said = await _said(db_session)
+    assert {item_id for _, item_id, *_ in said} == {"old-film", "old-episode", "kept-episode"}
+    assert ("film", "old-film", None, None, None, False) in said
+    monkeypatch.setattr(_waits, "_until", {})  # a day later
+    await _hours(db_session, 1)
+
+    assert {item_id for _, item_id, *_ in await _said(db_session)} == {"new-film", "new-episode", "kept-episode"}
+    assert told == []
 
 
 @pytest.mark.parametrize("failing", STEPS)
