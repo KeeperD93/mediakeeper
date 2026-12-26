@@ -138,6 +138,7 @@ utilisateurs.
 - Mon profil — « Plus long marathon » : films et épisodes seulement, et deux écrans à la fois comptent une fois.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
+- Mon profil — un genre vu une seule fois dit « 1 vu », plus « 1 vus ».
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.

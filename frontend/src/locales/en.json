@@ -4833,7 +4833,7 @@
       "pinnedBadges": "Pinned trophies",
       "places": "places",
       "defaultUserName": "User",
-      "viewedCount": "views",
+      "viewedCount": "{n} view | {n} views",
       "viewedPrefix": "Watched",
       "timesSuffix": "times",
       "onlyLeft": "Only {count} left!",
