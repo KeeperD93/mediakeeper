@@ -5,6 +5,7 @@ PostgreSQL server ``tests/_postgres_database.py`` is told about.
 """
 
 import asyncio
+import logging
 import os
 import shutil
 import sys
@@ -143,6 +144,16 @@ def _reset_rate_limiter():
     limiter.reset()
     yield
     limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def _reset_log_level():
+    """A migration played by a test leaves the level of ``alembic.ini``: the next ones would
+    no longer read what the log only tells."""
+    root = logging.getLogger()
+    level = root.level
+    yield
+    root.setLevel(level)
 
 
 @pytest.fixture(autouse=True)
