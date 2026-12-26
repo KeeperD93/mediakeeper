@@ -53,8 +53,11 @@ export const NAMELESS = Object.freeze({
   reward: { xp: 100, at_end: true },
 })
 
+/** Past the pause during which the choices, just moved, send nothing (`POLL_SETTLE_MS`). */
+export const settled = page => page.waitForTimeout(700)
+
 /**
- * Opens the daily digest in French with this poll in it. Returns what the page sent:
+ * Opens the daily digest in French with this poll in it, its choices ready to be tapped. Returns what the page sent:
  * `calls`, each address asked since, and `answers`, each one posted. `failing.status`: what
  * every call about the polls gets back while it is set.
  */
@@ -128,5 +131,6 @@ export async function openDigestWithPoll(
   await expect(page.getByRole('dialog', { name: "Quoi de neuf aujourd'hui ?" })).toBeVisible()
   const card = page.getByRole('article', { name: poll.question })
   await expect(card).toBeVisible()
+  await settled(page)
   return { calls, answers, failing, tracker, card }
 }

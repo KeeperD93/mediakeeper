@@ -51,6 +51,9 @@ export type PollOutcome = (typeof POLL_OUTCOME)[keyof typeof POLL_OUTCOME]
 /** Past this length, the answers of a poll stand one above the other. */
 export const POLL_LONG_OPTION = 40
 
+/** Nothing is sent this soon after the choices moved: the pause a double click may take. */
+export const POLL_SETTLE_MS = 500
+
 /** How often an open screen reads the votes again. */
 export const POLL_REFRESH_MS = 30_000
 

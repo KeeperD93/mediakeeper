@@ -3,7 +3,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { NAMELESS, asked, openDigestWithPoll } from './_fixtures/portal-polls.js'
+import { NAMELESS, asked, openDigestWithPoll, settled } from './_fixtures/portal-polls.js'
 
 const LONG = {
   question: 'Which of these evenings would you like us to prepare for the end of the year? '
@@ -53,6 +53,7 @@ for (const compact of [false, true]) {
     await expectNoViolation(page)
 
     await card.getByRole('button', { name: 'Revenir aux choix' }).click()
+    await settled(page)
     if (compact) await card.getByRole('button', { name: 'Drama' }).click()
     else {
       await card.getByRole('radio', { name: 'Drama' }).check()
@@ -68,6 +69,49 @@ for (const compact of [false, true]) {
     expect(tracker.unexpected).toEqual([])
   })
 }
+
+test('nothing votes by accident when the choices come up under the finger', async ({ page }) => {
+  // The window opens by itself: a tap was on its way to the page.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const answer = document.querySelector('.ppl-chip')
+      if (!answer) return
+      observer.disconnect()
+      requestAnimationFrame(() => answer.click())
+    }).observe(document, { childList: true, subtree: true })
+  })
+  const { answers, card } = await openDigestWithPoll(page, asked(), { compact: true })
+  expect(answers).toEqual([])
+
+  // The second half of a double tap, once what a button brings or moves is drawn.
+  const twice = name =>
+    page.getByRole('button', { name }).evaluate(button => {
+      const again = () => document.querySelector('.ppl-chip').click()
+      button.click()
+      requestAnimationFrame(() => requestAnimationFrame(again))
+    })
+  await card.getByRole('button', { name: 'Voir les votes' }).click()
+  await twice('Revenir aux choix')
+  await settled(page)
+  await page.getByRole('button', { name: 'Lire la suite' }).click()
+  await settled(page)
+  await twice('Réduire')
+  await settled(page)
+
+  // A key held down goes on, on the answer that took the focus.
+  await card.getByRole('button', { name: 'Voir les votes' }).click()
+  await card.getByRole('button', { name: 'Revenir aux choix' }).focus()
+  await page.keyboard.down('Enter')
+  await settled(page)
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await settled(page)
+  expect(answers).toEqual([])
+
+  await card.getByRole('button', { name: 'Drama' }).click()
+  await expect(card.getByRole('status')).toContainText('Votre vote est enregistré.')
+  expect(answers).toHaveLength(1)
+})
 
 test('the arrows of the keyboard walk along the compact answers without voting', async ({
   page,
@@ -95,6 +139,7 @@ test('an anonymous vote unfolds nobody, and is known again by this browser', asy
   await card.getByRole('radio', { name: 'Autre, à préciser' }).check()
   await expect(card).toContainText('Ce que vous écrivez peut vous trahir')
   await card.getByLabel('Votre réponse').fill('A western')
+  await settled(page)
   await card.getByRole('button', { name: 'Voter' }).click()
   await expect(card.getByRole('status')).toHaveText(
     'Votre vote est enregistré. 100 XP vous attendent à la fin du sondage.',
@@ -129,6 +174,7 @@ test('a silent server loses nothing of what was written, even once the window is
   await expect(card).toBeHidden()
   await openFromMenu(page)
   await expect(card.getByLabel('Votre réponse')).toHaveValue('A page for the series we follow')
+  await settled(page)
   await card.getByRole('button', { name: 'Envoyer' }).click()
   await expect(card.getByRole('status')).toContainText('Votre réponse est enregistrée.')
   expect(answers).toHaveLength(1)

@@ -73,6 +73,8 @@ const props = defineProps({
   poll: { type: Object, required: true },
   compact: { type: Boolean, default: false },
 })
+// `choices`: they just came up, or no longer say the same.
+const emit = defineEmits(['choices'])
 
 const VOTE = 'vote'
 const VOTES = 'votes'
@@ -114,6 +116,14 @@ const switchLabel = computed(() => {
   const kind = isWritten.value ? 'written' : 'choice'
   return t(`portal.polls.${otherView.value === VOTES ? 'see' : 'back'}.${kind}`)
 })
+
+watch(
+  [view, () => props.poll.revision],
+  () => {
+    if (view.value === VOTE) emit('choices')
+  },
+  { immediate: true },
+)
 
 const facts = computed(() => {
   const { poll } = props

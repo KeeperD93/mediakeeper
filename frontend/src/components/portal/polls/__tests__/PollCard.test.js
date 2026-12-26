@@ -96,6 +96,30 @@ describe('before anybody answers', () => {
   })
 })
 
+it('says when choices come up under the finger, and when they no longer say the same', async () => {
+  const told = () => wrapper.getComponent(PollCard).emitted('choices')?.length ?? 0
+  await shown(open({ reward: null }))
+  expect(told()).toBe(1)
+  await press('Voir les votes')
+  expect(told()).toBe(1)
+  await press('Revenir aux choix')
+  expect(told()).toBe(2)
+
+  nowSays([open({ reward: null, options: ['Western', 'Drama'], revision: 2 })])
+  await usePolls().refresh()
+  await flushPromises()
+  expect(told()).toBe(3)
+
+  wrapper.unmount()
+  const answered = { reward: null, answered: true, answer: { picks: [0] } }
+  await shown(open(answered))
+  expect(told()).toBe(0)
+  nowSays([open({ ...answered, answer: null })]) // taken out by an administrator
+  await usePolls().refresh()
+  await flushPromises()
+  expect(told()).toBe(1)
+})
+
 describe('the votes', () => {
   it('show before voting, in the same card, and the way back keeps what was picked', async () => {
     await shown(open())
