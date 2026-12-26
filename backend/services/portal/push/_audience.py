@@ -29,8 +29,8 @@ class Audience:
         return rule_for(kind, self.readers[user_id], to_local(at, self.zone))
 
 
-async def audience_of(db: AsyncSession, user_ids: Collection[int]) -> Audience:
-    devices = await ready_devices(db, user_ids)
+async def audience_of(db: AsyncSession, user_ids: Collection[int], *, signed_out: bool = False) -> Audience:
+    devices = await ready_devices(db, user_ids, signed_out=signed_out)
     return Audience(
         devices, await languages_of(db, devices.keys()),
         await _readers_among(db, devices.keys()), await get_instance_zone(db),

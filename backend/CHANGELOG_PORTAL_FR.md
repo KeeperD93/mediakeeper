@@ -153,6 +153,8 @@ utilisateurs.
 - Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
 - Listes et événements publics — ceux d'un compte fermé ne se voient plus, sauf par qui y participe.
+- Mes listes — une liste repassée en « Privé » disparaît de chez ceux qui la remplissaient.
+- Recherche — les recherches récentes sont rangées par compte.
 - Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
@@ -193,6 +195,7 @@ utilisateurs.
 - Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
 - Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
 - Soirées ciné — annulée pendant que tu y es assis : la salle le dit et se ferme.
+- Soirées ciné — la barre d'un participant démarre avec la salle, ou là où il reprend le film.
 - Soirées ciné — salle pleine : tu es prévenu, puis assis dès qu'une place se libère.
 - Soirées ciné — chat de la salle : ton message porte aussitôt ton pseudo, plus « moi ».
 - Soirées ciné — chat de la salle : les messages continuent de s'afficher après le 200e.

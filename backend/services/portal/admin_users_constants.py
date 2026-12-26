@@ -82,6 +82,7 @@ ACTION_USER_EMBY_LINK_CHANGED = "user.emby_link_changed"
 ACTION_USER_EMBY_ACCESS_CLOSED = "user.emby_access_closed"
 ACTION_USER_PASSWORD_RESET = "user.password_reset"  # noqa: S105 -- audit log action identifier, not a credential value
 ACTION_USER_NOTES_UPDATED = "user.notes_updated"
+ACTION_USER_PLAYS_ERASED = "user.plays_erased"
 
 # Admin debug actions — surgical XP / level / achievement edits.
 ACTION_DEBUG_XP_GRANTED = "debug.xp_granted"

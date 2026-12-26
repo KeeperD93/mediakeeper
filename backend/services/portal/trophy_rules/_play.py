@@ -1,6 +1,6 @@
 """What the rules read of one play, and of the title it was of."""
 from collections.abc import Collection, Hashable, Iterable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from types import MappingProxyType
 from typing import Generic, NamedTuple, TypeVar
@@ -10,6 +10,8 @@ from sqlalchemy import Row
 from constants.playback import (
     IMPORTED_BY_SERIES_PREFIX,
     IMPORTED_SESSION_KEY_PREFIXES,
+    RESUME_WINDOW,
+    SILENCE_LIMIT,
     TICKS_PER_SECOND,
 )
 from services.title_evidence import plain
@@ -25,6 +27,21 @@ EPISODE = "Episode"
 plain_name = lru_cache(maxsize=4096)(plain)
 # Two films seldom last the same to the second, the episodes of two series often do: a file is told by its own length.
 _SAME_EPISODE = TICKS_PER_SECOND // 100
+# Begun since, and not closed: longer ago, nothing will close it, and it counts for what it is.
+_STILL_PLAYING = timedelta(days=1)
+# How long before ``now`` a play that was open then may bear its end, with the time the collector takes to see it.
+_MAY_BE_OPEN = max(SILENCE_LIMIT, RESUME_WINDOW) + timedelta(minutes=1)
+
+
+def may_be_open(ended_at: datetime | None, now: datetime) -> bool:
+    """Whether it may have been open ``now``. A play is closed on the last moment it really played, long before when it
+    was paused, and one just closed can go on."""
+    return ended_at is None or ended_at > now - _MAY_BE_OPEN
+
+
+def is_playing(started_at: datetime | None, ended_at: datetime | None, now: datetime) -> bool:
+    """Whether it went on ``now``, that may be over since."""
+    return may_be_open(ended_at, now) and started_at is not None and started_at > now - _STILL_PLAYING
 
 
 def length_unknown(play: "Play | Row") -> bool:

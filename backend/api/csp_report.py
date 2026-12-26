@@ -79,7 +79,7 @@ async def csp_violation_report(request: Request) -> Response:
     logger.info(
         "[CSP_VIOLATION] from=%s content-type=%s payload=%s",
         client,
-        content_type or "(missing)",
+        one_line(content_type, 100) or "(missing)",
         _for_log(payload),
     )
     return Response(status_code=204)

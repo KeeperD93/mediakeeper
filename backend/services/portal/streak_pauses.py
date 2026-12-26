@@ -24,8 +24,13 @@ from constants.streak_pauses import (
     PAUSE_TOO_LONG,
 )
 from core.errors import CodedError
+from models.portal.audit import AdminAuditLog
 from models.settings import Setting
 from services.instance_time import get_instance_zone, to_local
+from services.portal.admin_users_constants import (
+    ACTION_SYSTEM_STREAK_PAUSE_ADDED,
+    ACTION_SYSTEM_STREAK_PAUSE_REMOVED,
+)
 from services.settings import get_setting
 
 logger = logging.getLogger("mediakeeper.portal.streak_pauses")
@@ -93,6 +98,15 @@ def _period(start: date, end: date, origin: str) -> dict:
 async def load_paused_days(db: AsyncSession) -> frozenset[date]:
     """Every pause day. An unreadable value pauses nothing: the streaks count as without it."""
     return _days(_parse(await get_setting(db, STREAK_PAUSES_KEY)))
+
+
+async def load_days_paused_once(db: AsyncSession) -> frozenset[date]:
+    """Every day the journal knows a pause of: declared, then taken away or lost with a restored backup, or found by
+    itself and taken away. A run of days may have rested on it."""
+    entries = await db.scalars(select(AdminAuditLog.payload).where(
+        AdminAuditLog.action.in_((ACTION_SYSTEM_STREAK_PAUSE_ADDED, ACTION_SYSTEM_STREAK_PAUSE_REMOVED)),
+    ))
+    return _days([period for payload in entries for key in ("added", "removed") if (period := (payload or {}).get(key))])
 
 
 async def list_pauses(db: AsyncSession) -> list[dict]:

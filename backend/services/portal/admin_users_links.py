@@ -25,7 +25,9 @@ from services.portal.emby_links import (
     links_seen_changing,
     name_is_enough,
 )
+from services.portal.erased_plays import note_plays_left
 from services.portal.gdpr_erased import is_erased, load_erased_identities
+from services.portal.playback_owner import load_bearers
 
 from .admin_users_constants import (
     ACCOUNT_NEVER_ACTIVATED,
@@ -138,6 +140,7 @@ async def link_emby_accounts(
     erased = await load_erased_identities(db)
     accounts = await load_accounts(db)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
+    borne = await load_bearers(db)
     refused = []
     for profile_id, emby_user_id in links:
         error = await _link_chosen(
@@ -145,6 +148,7 @@ async def link_emby_accounts(
         )
         if error:
             refused.append({"profile_id": profile_id, "error": error})
+    await note_plays_left(db, borne, admin_user_id=admin_user_id)
     await db.commit()
     daily_digest_cache.clear_cache()  # the podiums show the pictures
     return {"ok": True, "linked": len(links) - len(refused), "refused": refused}
@@ -263,6 +267,7 @@ async def sync_emby_links(
     seen_changing = await links_seen_changing(db)
     reinstalled = _was_reinstalled(accounts, emby_users, namesakes)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
+    borne = await load_bearers(db)
     counts: Counter = Counter()
     changes = []
     for account in accounts:
@@ -294,6 +299,7 @@ async def sync_emby_links(
             counts["updated"] += 1
         else:
             changes.append(_to_settle(accounts, account, emby_user, None, reinstalled and certain))
+    await note_plays_left(db, borne, admin_user_id=admin_user_id)
     await db.commit()
     daily_digest_cache.clear_cache()  # the podiums show the pictures
     return {

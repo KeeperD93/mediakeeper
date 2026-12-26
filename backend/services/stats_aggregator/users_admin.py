@@ -9,6 +9,7 @@ from services.settings import get_setting, set_setting
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, PlaybackSession
 from models.portal.finished_series import FinishedSeries
 from models.user import User
+from services.portal.erased_plays import note_erased_plays
 from services.portal.user_import import find_account_for_emby_user
 
 
@@ -42,12 +43,13 @@ async def unhide_user(db: AsyncSession, user_id: str) -> list[str]:
     return hidden
 
 
-async def delete_user_stats(db: AsyncSession, user_id: str) -> int:
+async def delete_user_stats(db: AsyncSession, user_id: str, *, admin_user_id: int | None = None) -> int:
     """Delete all stats for a user (watched titles go with their sessions, and the series they
     finished, that nothing proves any more, with them).
 
     Returns the number of sessions removed."""
     reader = await _reader_of(db, user_id)
+    await note_erased_plays(db, PlaybackSession.user_id == user_id, admin_user_id=admin_user_id)
     await db.execute(
         PlaybackPauseEvent.__table__.delete().where(PlaybackPauseEvent.user_id == user_id)
     )
@@ -60,10 +62,15 @@ async def delete_user_stats(db: AsyncSession, user_id: str) -> int:
     return len(erased)
 
 
-async def merge_user_stats(db: AsyncSession, source_user_id: str, target_user_id: str) -> int:
+async def merge_user_stats(
+    db: AsyncSession, source_user_id: str, target_user_id: str, *, admin_user_id: int | None = None,
+) -> int:
     """Merge stats from source to target. Returns the number of sessions transferred."""
     target_name = await _name_of(db, target_user_id) or target_user_id
     reader = await _reader_of(db, source_user_id)
+    target = await find_account_for_emby_user(db, emby_username=target_name, emby_user_id=target_user_id)
+    if target is not reader:  # Whoever they leave has them no more, as if they were erased.
+        await note_erased_plays(db, PlaybackSession.user_id == source_user_id, admin_user_id=admin_user_id)
 
     moved = (await db.scalars(
         PlaybackSession.__table__.update()
@@ -79,7 +86,6 @@ async def merge_user_stats(db: AsyncSession, source_user_id: str, target_user_id
             .where(model.user_id == source_user_id)
             .values(user_id=target_user_id, user_name=target_name)
         )
-    target = await find_account_for_emby_user(db, emby_username=target_name, emby_user_id=target_user_id)
     if target is not reader:
         await _hand_over(db, await _proved_by(db, reader, moved), target)
     await db.commit()

@@ -430,7 +430,7 @@ async def test_batch_status_anonymize_keeps_reject_reason_for_admin(
 
 
 @pytest.mark.asyncio
-async def test_batch_status_no_anonymize_keeps_reject_reason(
+async def test_batch_status_no_anonymize_keeps_the_name_and_not_the_reason(
     client, db_session,
 ):
     requester = await _make_user(db_session, "requester3")
@@ -444,5 +444,6 @@ async def test_batch_status_no_anonymize_keeps_reject_reason(
     )
     assert resp.status_code == 200
     entry = resp.json()["results"]["902"]
-    assert entry["reject_reason"] == "duplicate_of_42"
+    # Written for the requester, who alone reads it with the admins.
+    assert entry["reject_reason"] is None
     assert entry["requested_by"] == generate_pseudo(requester.id, DEFAULT_LOCALE)

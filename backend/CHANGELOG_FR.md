@@ -71,6 +71,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — une date de fin d'accès s'applique à l'heure dite, sans attendre la tâche planifiée.
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 - Doublons — la recherche prend beaucoup moins de mémoire sur une grande bibliothèque.
+- Réseau — le cache d'images garde 2 Go au plus, jusqu'à ce qu'on le vide.
 
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
@@ -178,6 +179,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
 - Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
 - Emby ou TMDB lents — ouvrir une page qui les interroge ne fait plus attendre les autres.
+- TMDB, Discord et notifications — si une adresse du service ne répond pas, la suivante est essayée.
 - Statistiques — temps de visionnage : lecture coupée en début de titre plus comptée jusqu'au bout.
 - Statistiques — série de jours : un appareil éteint au début d'un titre non vu ne compte plus.
 - Statistiques — médiathèques : taille et nombre de titres gardés quand Emby ne répond pas.

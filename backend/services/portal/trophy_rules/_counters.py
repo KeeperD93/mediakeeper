@@ -20,11 +20,18 @@ from constants.requests import ACCEPTED_REQUEST_STATUSES
 from constants.xp_actions import POLL_ANSWERED_XP_ACTION
 from core.datetimes import to_utc
 from models.portal.chat import ChatMessage
-from models.portal.event import EventStatus, MKEvent, MKEventInvitation
+from models.portal.event import (
+    EventStatus,
+    InvitationStatus,
+    MKEvent,
+    MKEventInvitation,
+    MKEventMessage,
+)
 from models.portal.request import MediaRequest
 from models.portal.social import UserList, UserListItem
 from models.portal.ticket import Ticket
 from models.portal.xp_ledger import XpLedger
+from services.portal.gdpr_erased import has_erased_somebody
 from services.portal.mk_events_utils import ROOM_OPEN_BEFORE_MIN
 
 from ._lists import SHARED, list_moments
@@ -129,6 +136,26 @@ async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
         for planned, opened, counted in evenings if counted
     )
     return known_until(moments, min((opened for _, opened, counted in evenings if opened and not counted), default=None))
+
+
+async def load_evenings_in_doubt(db: AsyncSession, user_id: int) -> int:
+    """How many rooms opened without a guest to be seen today, that one may have come to: they said no since,
+    the host put them out, on a day nothing tells, or all that is left is a message of theirs. An account erased
+    takes its invitations along: once one was, any of these rooms may be where they sat."""
+    by_somebody_else = select(MKEventMessage.id).where(
+        MKEventMessage.event_id == MKEvent.id, MKEventMessage.user_id.is_distinct_from(user_id),
+    ).exists()
+    left_since = select(MKEventInvitation.id).where(
+        MKEventInvitation.event_id == MKEvent.id, MKEventInvitation.user_id != user_id, or_(
+            MKEventInvitation.status == InvitationStatus.REMOVED.value,
+            and_(MKEventInvitation.status == InvitationStatus.DECLINED.value, MKEventInvitation.responded_at > MKEvent.room_opened_at),
+        ),
+    ).exists()
+    traces = [] if await has_erased_somebody(db) else [or_(by_somebody_else, left_since)]
+    return await db.scalar(select(func.count()).select_from(MKEvent).where(
+        MKEvent.creator_user_id == user_id, MKEvent.status != EventStatus.CANCELLED.value, MKEvent.room_opened_at.is_not(None),
+        ~_took_place(user_id), *traces,
+    )) or 0
 
 
 async def _taken_back_since(db: AsyncSession, user_id: int) -> datetime | None:

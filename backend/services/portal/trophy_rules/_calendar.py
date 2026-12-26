@@ -58,13 +58,16 @@ def early_bird(player: Player) -> Progress:
 
 
 def new_year(player: Player) -> Progress:
-    """A title watched to the end that was playing at midnight on January 1, of the year it ended in."""
-    return once(
-        play.completed_at for play in with_start(player.finished)
-        if play.started_at <= datetime(
-            player.on_clock(play.ended_at or play.completed_at).year, 1, 1, tzinfo=player.zone,
-        )
-    )
+    """A title watched to the end that was playing at midnight on January 1, of the year it ended in. It may
+    count as watched before midnight, during its last scene: it is the end of the play that tells, then."""
+    def earned(play: Play[datetime, datetime]) -> datetime | None:
+        ended_at = play.ended_at or play.completed_at
+        midnight = datetime(player.on_clock(ended_at).year, 1, 1, tzinfo=player.zone)
+        if play.started_at > midnight:
+            return None
+        return play.completed_at if play.completed_at >= midnight else ended_at
+
+    return once(sorted(moment for play in with_start(player.finished) if (moment := earned(play))))
 
 
 def countdown(player: Player) -> Progress:

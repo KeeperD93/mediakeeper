@@ -31,6 +31,7 @@ from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
+    ACTION_USER_PLAYS_ERASED,
     ACTION_USER_TAGS_UPDATED,
     SOURCE_LOCAL,
 )
@@ -46,7 +47,13 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"plays", "measured_since", "left_with"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
+}
+# What the trail of somebody else may hold of them: the Emby users that account was linked to, then left.
+_SAID_OF_ANOTHER: dict[str, frozenset[str]] = {
+    ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"left_with"}),
 }
 
 
@@ -67,6 +74,14 @@ def _identity_keys(emby_user_id: str | None, username: str | None) -> set[str]:
 async def load_erased_identities(db: AsyncSession) -> frozenset[str]:
     rows = await db.execute(select(Setting.key).where(Setting.key.startswith(GDPR_ERASED_KEY_PREFIX)))
     return frozenset(rows.scalars())
+
+
+async def has_erased_somebody(db: AsyncSession) -> bool:
+    """Whether an account ever left for good. A local one has no identity to remember: the trail alone still names it."""
+    without_account = select(AdminAuditLog.id).where(
+        AdminAuditLog.target_user_id.is_not(None), AdminAuditLog.target_user_id.not_in(select(User.id)),
+    )
+    return bool(await load_erased_identities(db)) or await db.scalar(without_account.limit(1)) is not None
 
 
 def is_erased(erased: frozenset[str], emby_user_id: str | None, username: str | None) -> bool:
@@ -153,16 +168,17 @@ async def _remove_person_from_audit(db: AsyncSession, user: User) -> None:
             AdminAuditLog.action.in_(_PERSONAL_AUDIT_KEYS),
             or_(
                 AdminAuditLog.target_user_id == user.id,
-                AdminAuditLog.action == ACTION_USER_EMBY_LINK_CHANGED,
+                AdminAuditLog.action.in_(_SAID_OF_ANOTHER),
             ),
         )
     )
     for row in rows.scalars():
-        if row.target_user_id != user.id:
-            named = row.payload or {}
-            if them.isdisjoint(_identity_keys(named.get("emby_user_id"), named.get("emby_username"))):
-                continue
         personal = _PERSONAL_AUDIT_KEYS[row.action]
+        if row.target_user_id != user.id:
+            named, personal = row.payload or {}, _SAID_OF_ANOTHER[row.action]
+            emby_ids = named.get("emby_user_id"), *named.get("left_with", ())
+            if all(them.isdisjoint(_identity_keys(one, named.get("emby_username"))) for one in emby_ids):
+                continue
         if personal & (row.payload or {}).keys():
             # A new dict: a JSON value changed in place would not be written.
             row.payload = {key: value for key, value in row.payload.items() if key not in personal}

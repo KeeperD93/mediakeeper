@@ -16,7 +16,7 @@ from core.database import engine
 from core.env_flags import env_truthy
 from core.http_client import close_clients, init_clients
 from core.log_redaction import install_log_redactor
-from core.logging_config import JSONFormatter
+from core.logging_config import JSONFormatter, shorten_addresses
 from core.security import hash_password
 from core.startup_db import (
     _emit_bootstrap_admin_credentials,
@@ -106,6 +106,9 @@ def setup_logging() -> None:
 
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
+    # The pages, then the chat.
+    for name in ("uvicorn.access", "uvicorn.error"):
+        logging.getLogger(name).addFilter(shorten_addresses)
 
     # Attach the redactor last so every handler registered above is
     # covered. Idempotent — safe under repeated setup_logging() calls

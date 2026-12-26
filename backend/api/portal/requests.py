@@ -3,6 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.portal._member_picks import RequestedSeasons
 from api.portal.deps import get_request_lang, require_admin, require_permission
 from core.database import get_db
 from core.i18n import get_request_locale
@@ -26,7 +27,7 @@ class CreateRequest(BaseModel):
     year: int | None = None
     poster_url: str | None = Field(None, max_length=500)
     backdrop_url: str | None = Field(None, max_length=500)
-    requested_seasons: list | None = Field(default=None, max_length=100)
+    requested_seasons: RequestedSeasons | None = None
     on_behalf_of: int | None = None
 
     # Stored, then re-served to the community list and the admin queue
@@ -160,14 +161,14 @@ async def batch_status(
     if len(unique_ids) > BATCH_STATUS_MAX_IDS:
         raise HTTPException(status_code=422, detail="too_many_tmdb_ids")
 
-    _, profile = up
+    user, profile = up
     is_admin = profile.role == ROLE_ADMIN
     anonymize = False
     if not is_admin:
         anonymize = await get_portal_flag(db, "portal.anonymize_requests")
 
     return {"results": await req_svc.get_batch_status(
-        db, unique_ids, anonymize=anonymize, name_everyone=is_admin, lang=lang,
+        db, unique_ids, anonymize=anonymize, name_everyone=is_admin, viewer_id=user.id, lang=lang,
     )}
 
 

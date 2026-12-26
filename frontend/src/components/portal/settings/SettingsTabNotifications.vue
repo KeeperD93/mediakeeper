@@ -121,6 +121,7 @@ const {
   loadDevices,
   forget,
   sendTest,
+  resumeUnderWay,
 } = usePushDevice()
 
 const unavailable = computed(() =>
@@ -170,10 +171,18 @@ async function runTest() {
 }
 
 // Each on its own: one that fails must not leave the others unread.
-onMounted(() => {
-  for (const read of [checkInstance, refresh, loadDevices]) {
-    read().catch(err => console.error('[SettingsTabNotifications]', err))
-  }
+function readAll(...reads) {
+  const failed = err => console.error('[SettingsTabNotifications]', err)
+  return Promise.all(reads.map(read => read().catch(failed)))
+}
+
+onMounted(async () => {
+  const resumed = resumeUnderWay()
+  await readAll(checkInstance, refresh, loadDevices)
+  if (!resumed) return
+  // This browser was being given its notifications back: what was read may be from before.
+  await resumed.catch(() => {}) // said by the page that asked for it
+  await readAll(refresh, loadDevices)
 })
 </script>
 

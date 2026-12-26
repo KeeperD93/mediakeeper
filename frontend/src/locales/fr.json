@@ -67,6 +67,7 @@
     "networkError": "Erreur réseau",
     "unknownError": "Erreur inconnue",
     "apiError": {
+      "http_413": "Fichier trop volumineux.",
       "not_configured": "Service non configuré",
       "invalid_webhook": "Lien webhook Discord invalide",
       "send_failed": "Impossible de joindre le webhook Discord.",
@@ -133,6 +134,7 @@
       "import_file_too_large": "Fichier trop volumineux",
       "import_invalid_json": "Fichier JSON invalide",
       "import_failed": "Échec de l'import",
+      "recalculation_running": "Un recalcul est en cours : réessayez dans quelques minutes.",
       "watch_providers_failed": "Échec du chargement des fournisseurs",
       "log_read_failed": "Échec de la lecture du journal",
       "refresh_library_failed": "Échec de l'analyse de la bibliothèque",
@@ -1662,7 +1664,7 @@
       "saved": "Paramètres enregistrés",
       "imageCache": {
         "label": "Cache d'images",
-        "desc": "Télécharge et stocke les jaquettes TMDB sur le disque local. Les requêtes suivantes sont servies sans appel TMDB."
+        "desc": "Garde les jaquettes TMDB sur le disque local, 2 Go au plus. Une jaquette gardée est servie sans appel TMDB."
       },
       "dnsCache": {
         "label": "Cache DNS",
@@ -2865,6 +2867,7 @@
           "emby_access_closed": "Déconnecté : accès Emby fermé",
           "password_reset": "Mot de passe réinitialisé",
           "notes_updated": "Notes admin mises à jour",
+          "plays_erased": "Lectures retirées",
           "tags_updated": "Tags mis à jour",
           "notification_sent": "Notification envoyée",
           "rgpd_export": "Export RGPD",
