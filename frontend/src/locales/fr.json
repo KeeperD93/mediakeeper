@@ -2175,7 +2175,7 @@
     "scanning": "Analyse en cours…",
     "scanErrors": {
       "scan_failed": "La dernière analyse n'est pas allée au bout : les résultats n'ont pas changé. Vérifiez qu'Emby répond, puis relancez-la.",
-      "no_source": "Analyse impossible : Emby n'est pas activé dans les paramètres."
+      "no_source": "La dernière analyse n'a pas eu lieu : Emby n'était pas activé dans les paramètres."
     },
     "lastScan": "Dernier scan",
     "justNow": "À l'instant",
