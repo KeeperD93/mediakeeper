@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import KeptBecause
 from core.datetimes import to_utc
 from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
@@ -33,7 +34,16 @@ from services.portal.xp import (
 
 from ._careful import Careful, Doubts
 from ._context import Context, build_context, one_state
-from ._judge import Holder, InQuestion, NotTold, Outcome, judge, left_alone, settle
+from ._judge import (
+    Holder,
+    InQuestion,
+    NotTold,
+    Outcome,
+    below_what_stays,
+    judge,
+    left_alone,
+    settle,
+)
 from ._outcome import Given, Kept, PlayerPlan, Redated, Taken
 from ._standing import Before, standing
 
@@ -163,6 +173,12 @@ async def _judge_the_direct(
                 found.lower[trophy.id] = shown[trophy.id], progress.toward(trophy.threshold)
     if in_question:
         found.outcomes += await _settle(db, ctx, holder, loaded, in_question)
+    staying = holder.held.keys() - {one.achievement_id for one in found.outcomes if isinstance(one, Taken)}
+    below = below_what_stays(ctx.direct, staying)
+    found.outcomes = [
+        Kept(one.achievement_id, KeptBecause.A_HIGHER_TIER_STAYS) if isinstance(one, Taken) and one.achievement_id in below else one
+        for one in found.outcomes
+    ]
     return found
 
 

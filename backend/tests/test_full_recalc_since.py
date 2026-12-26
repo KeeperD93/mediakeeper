@@ -11,6 +11,7 @@ from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from services.instance_time import INSTANCE_TIMEZONE_KEY
+from services.portal.admin_debug import admin_unlock_achievement
 from services.portal.admin_users_constants import ACTION_SYSTEM_TIMEZONE_CHANGED
 from services.portal.admin_users_links import link_emby_accounts
 from services.portal.zone_correction import load_zone_moved_at, load_zone_saved_at
@@ -20,6 +21,7 @@ from tests._full_recalc_helpers import (
     DAY,
     HOUR,
     WON,
+    earn,
     hold,
     plan_of,
     two_players,
@@ -134,3 +136,25 @@ async def test_a_title_left_out_all_along_makes_no_company(db_session, players):
     assert _of(await plan_of(db_session, players["alice"]), "secret_ghost") is None
     await _leave_out(db_session, "Test Intro", "Test Movie")
     assert _of(await plan_of(db_session, players["alice"]), "secret_ghost").reason is KeptBecause.MAY_HAVE_COUNTED
+
+
+@pytest.mark.parametrize("why", ["a play lost", "a gift", "without a date"])
+async def test_no_tier_goes_from_under_one_that_stays(db_session, players, why):
+    """Three films left, of the fifty the third asked for: the doubt is on what came after the first alone."""
+    alice = players["alice"]
+    await watch(db_session, await user_of(db_session, "alice"), *range(3))
+    await hold(db_session, alice, "movie_buff_1", WON - 60 * DAY)
+    await hold(db_session, alice, "movie_buff_2", WON - 50 * DAY)
+    if why == "a gift":
+        await admin_unlock_achievement(db_session, alice, "movie_buff_3")
+    else:
+        await hold(db_session, alice, "movie_buff_3", WON if why == "a play lost" else None)
+    if why == "a play lost":
+        await earn(db_session, alice, "watch_movie", "gone:c99", 40, WON - 2 * DAY)
+        await db_session.commit()
+    plan = await plan_of(db_session, alice)
+    assert plan.taken == ()
+    assert [_of(plan, f"movie_buff_{n}").reason for n in (1, 2)] == [KeptBecause.A_HIGHER_TIER_STAYS] * 2
+    # What stands above goes on its own, and takes nothing along.
+    await hold(db_session, alice, "movie_buff_4", WON - 40 * DAY)
+    assert [one.achievement_id for one in (await plan_of(db_session, alice)).taken] == ["movie_buff_4"]

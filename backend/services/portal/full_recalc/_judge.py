@@ -4,7 +4,7 @@ One that is no longer proved goes when everything says so: it can be taken back 
 was paid, it was won before these rules, nothing that counted then is lost, and no reading of what is
 left in doubt gives it. In any doubt, it stays.
 """
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
@@ -139,6 +139,15 @@ def redated(trophy: Trophy, holder: Holder, past: Past, at: datetime | None) -> 
     if not past.was_an_estimate(trophy, won_at) and (at is None or at >= past.updated_at or won_at < past.updated_at):
         return None
     return Redated(trophy.id, won_at, at, trophy.xp - holder.paid.get(trophy.id, trophy.xp))
+
+
+def below_what_stays(trophies: Iterable[Trophy], staying: Collection[str]) -> frozenset[str]:
+    """The tiers under one that stays: whatever keeps the third, the first two were won on the way."""
+    highest: dict[str, int] = {}
+    for trophy in trophies:
+        if trophy.id in staying:
+            highest[trophy.rule] = max(trophy.threshold, highest.get(trophy.rule, 0))
+    return frozenset(trophy.id for trophy in trophies if trophy.threshold < highest.get(trophy.rule, 0))
 
 
 class NotTold(Exception):

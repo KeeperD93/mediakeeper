@@ -67,6 +67,19 @@ def test_one_that_stays_counts_for_the_others():
     assert kept == {"veteran_5": Kept("veteran_5", KeptBecause.GIFT)}
 
 
+def test_the_tiers_under_one_that_stays_are_kept_and_count():
+    """The third left by an admin: one trophy, the two others and the level make four, of the five the first asks for."""
+    held = ("collector_1", "collector_2", "collector_3")
+    short = level_floor_xp(5) - TROPHIES["collector_1"].xp - TROPHIES["collector_2"].xp - TROPHIES["collector_3"].xp
+    kept = after(some(1), *held, "veteran_1", gifts={"collector_3"}, xp=short)
+    below = {one: Kept(one, KeptBecause.A_HIGHER_TIER_STAYS) for one in ("collector_1", "collector_2")}
+    assert kept == {**below, "collector_3": Kept("collector_3", KeptBecause.GIFT)}  # and the level their points make stays
+    # Twelve and those three make fifteen: the second is theirs. One that is not held is given to nobody.
+    assert set(after(some(12), *held, "veteran_1", gifts={"collector_3"}, xp=short)) == {"collector_3"}
+    assert "collector_2" not in after(some(3), "collector_1", "collector_3", gifts={"collector_3"})
+    assert isinstance(after(some(3), *held, gifts={"collector_1"})["collector_2"], Taken)
+
+
 def test_veteran_follows_the_level_once_the_xp_is_made_again():
     fifth = level_floor_xp(5)
     assert after({}, "veteran_1", xp=fifth) == {}

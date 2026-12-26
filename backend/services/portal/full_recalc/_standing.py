@@ -15,7 +15,17 @@ from services.portal.achievements_required import master_thresholds, threshold_o
 from services.portal.trophy_rules import RULES, Progress
 from services.portal.xp import level_from_xp
 
-from ._judge import Holder, Outcome, Past, Trophy, given, left_alone, redated, taken
+from ._judge import (
+    Holder,
+    Outcome,
+    Past,
+    Trophy,
+    below_what_stays,
+    given,
+    left_alone,
+    redated,
+    taken,
+)
 from ._outcome import Kept
 
 type Gains = Sequence[tuple[datetime, int]]
@@ -49,6 +59,9 @@ class _Standing:
             trophy.id: reason for trophy in trophies
             if trophy.id in holder.held and (reason := left_alone(trophy, holder, past))
         }
+        # Before anything is counted: they count for the others, and so does what they brought.
+        for trophy_id in below_what_stays(trophies, self._kept.keys()) & holder.held.keys():
+            self._kept.setdefault(trophy_id, KeptBecause.A_HIGHER_TIER_STAYS)
 
     def outcomes(self) -> list[Outcome]:
         # What the hundred percent asks for: one of these they are given besides is held, and asks for no more.

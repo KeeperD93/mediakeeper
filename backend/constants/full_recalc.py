@@ -56,6 +56,7 @@ class KeptBecause(StrEnum):
     ALREADY_RECALCULATED = "already_recalculated"
     # The doubt is theirs.
     MAY_HAVE_COUNTED = "may_have_counted"
+    A_HIGHER_TIER_STAYS = "a_higher_tier_stays"
     PLAYS_LOST = "plays_lost"
     PLAYS_ERASED = "plays_erased"
     BEFORE_PAUSES_WERE_KEPT = "before_pauses_were_kept"
