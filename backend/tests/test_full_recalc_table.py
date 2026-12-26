@@ -2,6 +2,7 @@
 enough of a doubt for it to stay."""
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -229,6 +230,25 @@ def _days(count: int) -> list:
 def test_a_long_run_of_days_is_found_without_any_time_zone(days, reason):
     """The rule itself only reads the run in progress then."""
     assert reason_of("regular_4", _days(days)) is reason
+
+
+def test_the_longest_run_is_what_the_screen_tells_of():
+    """Five days in a row, long ago: none in progress."""
+    gone = outcome_of("regular_2", holder(_days(5), "regular_2"))
+    assert gone == Taken("regular_2", 5, 7, TakenBecause.RUN_OF_DAYS, TROPHIES["regular_2"].xp, today=0)
+    assert gone.progress == 0
+    films_seen = outcome_of("movie_buff_1", holder(films(3), "movie_buff_1"))
+    assert (films_seen.found, films_seen.progress) == (3, 3)
+
+
+@pytest.mark.parametrize(("won_at", "reason"), [
+    (datetime(2025, 12, 25, 16, tzinfo=UTC), TakenBecause.CONDITION_NOT_MET), (datetime(2025, 12, 24, 23, 30, tzinfo=UTC), TakenBecause.CONDITION_NOT_MET),
+    (datetime(2025, 12, 24, 16, tzinfo=UTC), TakenBecause.NOT_ON_CHRISTMAS_DAY),
+])
+def test_a_film_of_christmas_begun_on_the_day_is_not_told_of_another(won_at, reason):
+    """It was the day, on the clock of the instance: it had to be watched to the end."""
+    begun = dropped(won_at - 20 * MINUTE, item_id="film-1", item_name="A Test Christmas", length_ticks=3600 * SECOND)
+    assert reason_of("secret_christmas", [begun], won_at=won_at, zone=ZoneInfo("Europe/Paris")) is reason
 
 
 def test_a_run_of_days_watched_past_midnight_stays():

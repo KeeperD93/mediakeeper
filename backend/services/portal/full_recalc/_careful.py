@@ -69,12 +69,16 @@ class Careful:
 
     def may_give(self, key: str, threshold: int, won_at: datetime) -> bool:
         """Whether the rule ``key`` may have given ``threshold``, on what was there that day."""
+        return self.most(key, won_at) >= threshold
+
+    def most(self, key: str, won_at: datetime) -> float:
+        """As far as it may have got, on what was there that day."""
         asked = key, won_at if key in FINISHED else None  # the others say the same whatever the day
         if asked not in self._most:
             # What the others did changes nothing for most rules.
             some = self._readings if Need.OTHERS in RULES[key].needs else self._readings[:_ANSWERS]
             self._most[asked] = max(self._value(key, reading, won_at) for reading in some)
-        return self._most[asked] >= threshold
+        return self._most[asked]
 
     def _value(self, key: str, player: Player, won_at: datetime) -> float:
         """No end to it when the rule cannot tell."""

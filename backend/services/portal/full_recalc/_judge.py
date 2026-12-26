@@ -18,6 +18,8 @@ from ._policy import ENDURANCE, NEVER_TAKEN, TAKEN_BECAUSE
 type Outcome = Given | Redated | Taken | Kept
 _ON_PLAYS = frozenset({Need.PLAYS, Need.BREAKS, Need.OTHERS})
 _PAUSES = "secret_pipi"
+# Their sentence tells of the past: the longest run, what was whole on the day.
+_OF_THE_PAST = frozenset({TakenBecause.RUN_OF_DAYS, TakenBecause.WHOLE_ON_THE_DAY})
 
 
 @dataclass(frozen=True)
@@ -190,10 +192,10 @@ def taken(trophy: Trophy, holder: Holder, progress: Progress) -> Taken:
     return _goes(trophy, holder, progress.toward(trophy.threshold), TAKEN_BECAUSE[trophy.rule])
 
 
-def _goes(trophy: Trophy, holder: Holder, found: int, because: TakenBecause) -> Taken:
+def _goes(trophy: Trophy, holder: Holder, found: int, because: TakenBecause, today: int | None = None) -> Taken:
     was_enough = 0 < holder.won_with.get(trophy.id, 0) <= found
     reason = TakenBecause.MORE_IS_ASKED if was_enough else because
-    return Taken(trophy.id, found, trophy.threshold, reason, holder.paid.get(trophy.id, 0))
+    return Taken(trophy.id, found, trophy.threshold, reason, holder.paid.get(trophy.id, 0), today)
 
 
 def settle(question: InQuestion, holder: Holder, careful: Careful) -> Outcome:
@@ -201,6 +203,18 @@ def settle(question: InQuestion, holder: Holder, careful: Careful) -> Outcome:
     trophy = question.trophy
     if careful.may_give(trophy.rule, trophy.threshold, question.won_at):
         return Kept(trophy.id, KeptBecause.MAY_HAVE_COUNTED)
-    # An exploit that comes to the question was won on time that was measured.
-    because = TakenBecause.CONDITION_NOT_MET if trophy.rule in ENDURANCE else TAKEN_BECAUSE[trophy.rule]
+    because = _because(question, holder.player)
+    if because in _OF_THE_PAST:
+        return _goes(trophy, holder, int(careful.most(trophy.rule, question.won_at)), because, question.found)
     return _goes(trophy, holder, question.found, because)
+
+
+def _because(question: InQuestion, player: Player) -> TakenBecause:
+    """An exploit that comes to the question was won on time that was measured, and a film of Christmas on the
+    day itself: that one had only been begun."""
+    rule, reason = question.trophy.rule, TAKEN_BECAUSE[question.trophy.rule]
+    of_the_day = RULES[rule].on_day
+    on_the_day = of_the_day is not None and of_the_day(player.on_clock(question.won_at))
+    if rule in ENDURANCE or reason is TakenBecause.NOT_ON_CHRISTMAS_DAY and on_the_day:
+        return TakenBecause.CONDITION_NOT_MET
+    return reason

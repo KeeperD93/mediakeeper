@@ -30,11 +30,18 @@ class Redated:
 @dataclass(frozen=True)
 class Taken:
     achievement_id: str
-    # What was found, out of what it asks for: the progress to show from now on.
+    # What was found, out of what it asks for: what the sentence of the screen says.
     found: int
     asked: int
     reason: TakenBecause
     xp: int
+    # How far they are today, when it is something else: a run that is over, a series that goes on.
+    today: int | None = None
+
+    @property
+    def progress(self) -> int:
+        """What to show of it from now on."""
+        return self.found if self.today is None else self.today
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,14 @@ from tests._trophy_inventory_helpers import (
     seen,
 )
 from tests._trophy_rule_helpers import player_of
-from tests.test_full_recalc_table import DAY, HOUR, NOW, UPDATED, reason_of
+from tests.test_full_recalc_table import (
+    DAY,
+    HOUR,
+    NOW,
+    UPDATED,
+    holder,
+    outcome_of,
+)
 
 READ_FIRST = UPDATED - 20 * DAY
 BOTH = pytest.mark.parametrize("trophy_id", ["completionist_1", "season_binge_1"])
@@ -27,12 +34,19 @@ def shelves(name: str = "Series 1", *numbers: int, season: int = 1, **fields) ->
     return a_season(*(numbers or (1, 2, 3)), season=season, series=name, **{"arrived_at": READ_FIRST, **fields})
 
 
-def why(trophy_id: str, titles: list, plays: list, *, won_at: datetime = NOW - 28 * DAY, **inventory) -> object:
+def told(trophy_id: str, titles: list, plays: list, *, won_at: datetime = NOW - 28 * DAY, **inventory):
+    """What becomes of it, ``None`` when it is proved."""
     about = replace(player_of([]).inventory, **{"titles": titles, "libraries": [a_library()], "has_aged": True, **inventory})
     series = {(title.series_id, title.series_key) for title in titles} | {(play.series_id, play.series_name) for play in plays}
     names = sorted({name for _, name in series})
     known = {series_id: Title(2020, "fr", None, None, False, name=name, is_series=True, tmdb_id=1 + names.index(name)) for series_id, name in series}
-    return reason_of(trophy_id, plays, won_at=won_at, inventory=about, titles=known, besides=Doubts(first_reading=READ_FIRST))
+    held = holder(plays, trophy_id, won_at=won_at, inventory=about, titles=known)
+    return outcome_of(trophy_id, held, besides=Doubts(first_reading=READ_FIRST))
+
+
+def why(trophy_id: str, titles: list, plays: list, **fields) -> object:
+    outcome = told(trophy_id, titles, plays, **fields)
+    return outcome and outcome.reason
 
 
 def test_a_season_added_since_takes_nothing_back():
@@ -67,6 +81,14 @@ def test_what_was_begun_only_goes(trophy_id):
     """Three seasons begun were enough, before."""
     shelf = [title for season in (1, 2, 3) for title in shelves(season=season)]
     assert why(trophy_id, shelf, [play for play in in_a_row(shelf) if play.episode_number == 1]) is TakenBecause.WHOLE_ON_THE_DAY
+
+
+def test_what_was_whole_on_the_day_is_what_the_screen_tells_of():
+    """One of them has a season more since: of the five it asks for, two were whole, and one is."""
+    shelf = [*shelves("Series 1"), *shelves("Series 2")]
+    later = shelves("Series 2", season=2, released_at=NOW - 26 * DAY)
+    gone = told("completionist_2", [*shelf, *later], in_a_row(shelf))
+    assert (gone.found, gone.asked, gone.progress) == (2, 5, 1)
 
 
 @BOTH

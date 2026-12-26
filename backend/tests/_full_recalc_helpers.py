@@ -104,7 +104,7 @@ async def _write(db, plan: PlayerPlan, as_of: datetime) -> None:
     await db.execute(delete(XpLedger).where(XpLedger.user_id == plan.user_id, XpLedger.reference.in_(references)))
     for one in plan.taken:
         await db.execute(update(UserAchievement).where(theirs, UserAchievement.achievement_id == one.achievement_id).values(
-            unlocked=False, unlocked_at=None, notified=False, window_due=False, progress=one.found,
+            unlocked=False, unlocked_at=None, notified=False, window_due=False, progress=one.progress,
         ))
     rows = [{"action": row.action, "reference": row.reference, "xp": row.xp, "created_at": row.at} for row in (plan.watch.inserted if plan.watch else ())]
     for one in plan.redated:
