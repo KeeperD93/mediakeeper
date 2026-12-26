@@ -31,7 +31,7 @@ async function openSurprise(page, count) {
   })
   await page.goto('/portal/tickets')
   await page.locator('.pt-fab-main').click()
-  await page.locator('.pt-fab-btn[title="Surprise me!"]').click()
+  await page.getByRole('button', { name: 'Surprise me!' }).click()
   await expect(page.locator('.so')).toBeVisible()
 }
 

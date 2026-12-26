@@ -20,6 +20,7 @@ HELP_LISTS: list[dict] = [
   <li>Dans une liste <strong>« Collaborative »</strong>, chacun peut retirer ses titres, et toi, ceux de tout le monde. Ouvre-la pour voir ses contributeurs : tu peux en retirer un, qui n'y ajoutera plus rien.</li>
   <li>Dans celle d'un autre, ton pseudo s'affiche parmi les contributeurs, sauf avec un profil <strong>« Privé »</strong>. Pour la quitter, ouvre-la et touche <strong>« Quitter la liste »</strong> : tes titres partent avec toi.</li>
   <li>Quand un titre d'une de tes listes arrive dans la bibliothèque, la cloche te prévient.</li>
+  <li>Elle te prévient aussi quand un autre membre ajoute un titre à une de tes listes, une seule fois s'il en ajoute plusieurs.</li>
   <li>Partager des listes publiques fait avancer le trophée <strong>« Curateur »</strong>.</li>
 </ul>
 """.strip(),

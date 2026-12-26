@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 import {
   Bell,
   Film,
@@ -13,6 +14,8 @@ import {
   iconComponentForNotification,
   labelForNotification,
 } from '@/utils/portal/notificationLabel'
+import en from '@/locales/en.json'
+import fr from '@/locales/fr.json'
 
 describe('iconComponentForNotification', () => {
   it('returns Bell for an empty or unknown type', () => {
@@ -58,6 +61,18 @@ describe('labelForNotification', () => {
     expect(labelForNotification({ type: 'list_contributor_added' }, t)).toBe(
       'portal.notifications.tpl.listContributorAdded',
     )
+  })
+
+  it.each([
+    ['fr', 1, '"Test list" : 1 titre ajouté à votre liste'],
+    ['fr', 3, '"Test list" : 3 titres ajoutés à votre liste'],
+    ['en', 1, '"Test list": 1 title added to your list'],
+    ['en', 3, '"Test list": 3 titles added to your list'],
+  ])('counts the titles put in one of my lists (%s, %i)', (locale, count, told) => {
+    const { t: say } = createI18n({ legacy: false, locale, messages: { fr, en } }).global
+    const notif = { type: 'list_title_added', payload: { title: 'Test list', count } }
+
+    expect(labelForNotification(notif, say)).toBe(told)
   })
 
   it('shows the reason of a rejected request when the admin gave one', () => {

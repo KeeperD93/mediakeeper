@@ -5,6 +5,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.notifications import NOTIF_LIST_TITLE_ADDED
+from models.portal.event import MKNotification
 from models.portal.social import (
     PRIVACY_COLLABORATIVE,
     PRIVACY_PRIVATE,
@@ -71,6 +73,16 @@ async def test_two_first_adds_make_one_contributor(db_session, scene):
     ))
     assert [one["added"] for one in answers] == [1] * 4
     assert await _count(db_session, UserListContributor.id) == 1
+
+
+async def test_titles_put_in_at_once_make_one_line_of_the_bell(db_session, scene):
+    shared, alice, bob, carol = scene
+    await _at_once(db_session, *(
+        lambda db, n=n, who=who: lists_items.add_items(db, shared, who, films(n * 10, 2))
+        for n, who in enumerate((bob, carol, bob, carol), 1)
+    ))
+    [line] = await db_session.scalars(select(MKNotification).where(MKNotification.user_id == alice))
+    assert (line.type, line.payload["count"]) == (NOTIF_LIST_TITLE_ADDED, 8)
 
 
 async def test_the_same_titles_in_another_order_wait_for_each_other(db_session, scene):

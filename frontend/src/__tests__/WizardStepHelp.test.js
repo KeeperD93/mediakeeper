@@ -44,14 +44,22 @@ afterEach(() => {
 describe('WizardStepHelp — demos', () => {
   beforeEach(() => vi.useFakeTimers())
 
-  it('offers three demos, the request one first, with its six captions', () => {
+  it('offers five demos, the request one first, with its six captions', () => {
     mountStep()
     expect(chips().map(chip => chip.text())).toEqual([
-      'Faire une demande',
+      'Demander',
       'Signaler un problème',
       'Créer une liste',
+      'Suivre',
+      'Soirée ciné',
     ])
-    expect(chips().map(chip => chip.attributes('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    expect(chips().map(chip => chip.attributes('aria-pressed') === 'true')).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
     expect(wrapper.find('.wz-chips').attributes('aria-label')).toBe('Choisir une démonstration')
     expect(wrapper.find('.wzh-caps').attributes('aria-label')).toBe(
       'Faire une demande, étape par étape',
@@ -211,11 +219,49 @@ describe('WizardStepHelp — reduced screens', () => {
     await chips()[2].trigger('click')
     expect(pressed()).toEqual([true, true, true])
     expect(wrapper.find('.wzh-pv-tip').text()).toBe('Ajouter à une liste')
+
+    await chips()[3].trigger('click')
+    expect(pressed()).toEqual([true, true])
+    await chips()[4].trigger('click')
+    expect(pressed()).toEqual([true, true, true])
+  })
+
+  it('follows a series, then a film to come, up to the bell', async () => {
+    mountStep()
+    await chips()[3].trigger('click')
+
+    const [series, followed, film, bell] = wrapper.findAll('.wzh-frame').map(one => one.text())
+    expect(captions()).toHaveLength(4)
+    expect(series).toContain('Orbite 9')
+    expect(series).toContain('Suivre')
+    expect(series).not.toContain('Demander') // it is in the library already
+    expect(followed).toContain('Série suivie')
+    expect(followed).toContain('Vous serez prévenu des nouveaux épisodes de Orbite 9.')
+    expect(film).toContain('Me prévenir à la sortie')
+    expect(bell).toContain('"Orbite 9" : 2 nouveaux épisodes dans la bibliothèque')
+    expect(bell).toContain('"Test Movie 2", que vous attendiez, est sorti')
+  })
+
+  it('plans a movie night from the logo, up to the calendar', async () => {
+    mountStep()
+    await chips()[4].trigger('click')
+
+    const [menu, form, calendar] = wrapper.findAll('.wzh-frame')
+    expect(menu.findAll('.wzh-pv-quick b').map(one => one.text())).toEqual([
+      'Chat',
+      'Surprise !',
+      'Soirée ciné',
+    ])
+    expect(menu.get('.wzh-prs').text()).toContain('Soirée ciné')
+    expect(menu.get('.wzh-pv-owl img').attributes('src')).toBe('/assets/icons/mk-owl-128.png')
+    expect(form.text()).toContain('Créer un événement')
+    expect(calendar.text()).toContain('Prochains événements')
+    expect(calendar.text()).toContain('Soirée Test Movie')
   })
 
   it('speaks the portal language', () => {
     mountStep('en')
-    expect(chips()[0].text()).toBe('Make a request')
+    expect(chips()[0].text()).toBe('Request')
     expect(wrapper.find('.wzh-pv-tab.is-on').text()).toBe('Home')
     expect(wrapper.find('.mk-ribbon').text()).toBe('REQUESTED')
     expect(wrapper.find('.wzh-demo-head > .wzh-ctrl').text()).toBe('Pause')

@@ -72,7 +72,7 @@
 
   /* Confetti, one hue in five */
   --portal-year-spark-hues: 45 265 190 330 150;
-  --portal-year-z: 8950; /* over the bars and the "+" button, under every window */
+  --portal-year-z: 8950; /* over the bars and the FAB, under every window */
   --portal-year-scene-dur: 0.85s;
   --portal-year-title-size: clamp(30px, 6.4vw, 64px);
 }

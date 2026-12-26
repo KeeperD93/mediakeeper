@@ -19,6 +19,7 @@ This section intentionally has no date so it is not shown to users.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.
 - Notifications — library arrivals: a requested season, your lists, followed series, awaited movies; your genres, to turn on.
 - Notifications — movie night: a reminder 15 minutes before, on your phone too.
+- Notifications — another member adds a title to one of your "Collaborative" lists.
 - Notifications — your account: new device, refused sign-ins, password, username, end of access.
 - Notifications — the server: maintenance, a news item coming out, a new portal version, polls.
 - Polls — answer in "Today's digest", see the votes as they come, earn 100 XP when open to everyone.
@@ -51,6 +52,8 @@ This section intentionally has no date so it is not shown to users.
 ### Changed
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
+- "+" button — replaced by the MediaKeeper logo, smaller; its menu names each choice.
+- First sign-in — what's new is introduced, a bubble on this button at the end, two more animated guides (following, movie night).
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Help and leaderboard — they speak of your visits, no longer of your sign-ins.
 - Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
@@ -121,7 +124,7 @@ This section intentionally has no date so it is not shown to users.
 - Events — "Under way" shows on an event that has started; no more "Accept" button once the host removed you.
 - Issues — one that was deleted no longer stays stuck on "Loading".
 - Bell — from an open issue, it does lead to another one.
-- Bell and calendar — on a phone, the "+" button goes under them and hides nothing any more.
+- Bell and calendar — on a phone, the button at the bottom right goes under them and hides nothing any more.
 - Issues — dates: colons placed right in English and French.
 - Issues and trophies — coloured buttons and texts easier to read.
 - Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
@@ -130,6 +133,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — streak and open issues shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
 - Today's digest — scrolling stops at the end of the window.
+- Today's digest — the arrows of the new titles go away when there is nothing more to see.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
@@ -145,12 +149,12 @@ This section intentionally has no date so it is not shown to users.
 - My profile — a genre watched once says "1 view", no longer "1 views".
 - Numbers — written in the app's language, no longer the browser's.
 - Levels — level 1 everywhere from 0 XP, the bar moves right away.
-- "+" button — announced by screen readers (unread messages), menu reachable by keyboard.
+- Button at the bottom right — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
-- Settings — "Save" is no longer hidden by the tabs of a phone, nor by the "+" button.
+- Settings — "Save" is no longer hidden by the tabs of a phone, nor by the button at the bottom right.
 - Settings — Account shows the name you sign in with, no longer your username.
 - Settings — on a phone, the text that scrolls no longer shows through the tabs or "Save".
-- "+" button and its chat — now stay below open windows.
+- Button at the bottom right and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
 - Sign-in — a double press no longer opens two sessions, Enter retries after a refusal.

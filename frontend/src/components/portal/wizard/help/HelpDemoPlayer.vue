@@ -69,7 +69,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-vue-next'
+import DemoFollowFrames from './DemoFollowFrames.vue'
 import DemoListFrames from './DemoListFrames.vue'
+import DemoNightFrames from './DemoNightFrames.vue'
 import DemoRequestFrames from './DemoRequestFrames.vue'
 import DemoTicketFrames from './DemoTicketFrames.vue'
 import { DEMO, DEMO_ORDER } from '@/constants/portalWizardHelp'
@@ -81,6 +83,7 @@ import '@/assets/styles/portal/wizard-help-screens.css'
 import '@/assets/styles/portal/wizard-help-pages.css'
 import '@/assets/styles/portal/wizard-help-sheets.css'
 import '@/assets/styles/portal/wizard-help-dialogs.css'
+import '@/assets/styles/portal/wizard-help-popups.css'
 
 defineProps({
   initial: { type: String, default: '' },
@@ -90,6 +93,8 @@ const SCREENS = {
   [DEMO.REQUEST]: DemoRequestFrames,
   [DEMO.TICKET]: DemoTicketFrames,
   [DEMO.LIST]: DemoListFrames,
+  [DEMO.FOLLOW]: DemoFollowFrames,
+  [DEMO.NIGHT]: DemoNightFrames,
 }
 
 const { demo, frame, paused, still, views, frameMs, pick, togglePause, step } = useDemoPlayer()

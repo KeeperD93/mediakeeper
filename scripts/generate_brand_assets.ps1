@@ -123,21 +123,25 @@ $tileBrush.Dispose()
 
 $logo.Dispose()
 
-# Notification badge: Android only keeps the alpha channel, so a disk would show
-# as a plain dot. The owl alone becomes the shape, taken from the white-disk
-# version: the further a pixel is from white, the more opaque.
+# The owl alone, white on nothing: the shape is taken from the white-disk version,
+# the further a pixel is from white, the more opaque.
+#  - 96: notification badge. Android only keeps the alpha channel, so a disk would
+#    show as a plain dot.
+#  - 128: quick menu of the portal, 34 px on screen, three times that on a phone.
 $logo = [System.Drawing.Bitmap]::FromFile((Join-Path $branding 'mk_logo_sombre.png'))
 $disk = Get-ArtworkBounds $logo
-$badge = New-Derivative $logo $disk 96 96
-for ($y = 0; $y -lt $badge.Height; $y++) {
-  for ($x = 0; $x -lt $badge.Width; $x++) {
-    $pixel = $badge.GetPixel($x, $y)
-    $ink = 255 - [math]::Min($pixel.R, [math]::Min($pixel.G, $pixel.B))
-    $alpha = [int]([math]::Min(1, $ink / 160) * $pixel.A)
-    $badge.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($alpha, 255, 255, 255))
+foreach ($owl in @(@{ Name = 'mk-badge-96.png'; Size = 96 }, @{ Name = 'mk-owl-128.png'; Size = 128 })) {
+  $shape = New-Derivative $logo $disk $owl.Size $owl.Size
+  for ($y = 0; $y -lt $shape.Height; $y++) {
+    for ($x = 0; $x -lt $shape.Width; $x++) {
+      $pixel = $shape.GetPixel($x, $y)
+      $ink = 255 - [math]::Min($pixel.R, [math]::Min($pixel.G, $pixel.B))
+      $alpha = [int]([math]::Min(1, $ink / 160) * $pixel.A)
+      $shape.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($alpha, 255, 255, 255))
+    }
   }
+  Save-Png $shape (Join-Path $publicIcons $owl.Name)
 }
-Save-Png $badge (Join-Path $publicIcons 'mk-badge-96.png')
 $logo.Dispose()
 
 # --- Banners ------------------------------------------------------------------

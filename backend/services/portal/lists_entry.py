@@ -19,6 +19,7 @@ from services.portal.lists import (
     lock_list,
     may_remove,
 )
+from services.portal.lists_news import tell_owner, titles_left
 from services.portal.title_from_tmdb import title_from_tmdb
 
 
@@ -75,22 +76,24 @@ async def put_in(
     db: AsyncSession, lst: UserList, user_id: int, entries: list[dict], *, source: int | None = None,
 ) -> dict:
     """Add ``entries`` to a list that is held. A first title makes a contributor, who reads the
-    history from there on. Answers with the entries that got in, and how many were there."""
+    history from there on, and its owner is told. Answers with the entries that got in, and how many were there."""
     since = datetime.now(timezone.utc)
     room, reason = await _room(db, lst, user_id)
     if reason:
         return {"error": reason}
-    entered, duplicates = [], 0
+    entered, duplicates, first = [], 0, 0
     for entry in entries[:room]:
+        item = UserListItem(list_id=lst.id, added_by_user_id=user_id, **_columns(entry))
         try:
             async with db.begin_nested():
-                db.add(UserListItem(list_id=lst.id, added_by_user_id=user_id, **_columns(entry)))
+                db.add(item)
                 await db.flush()
         except IntegrityError:
             duplicates += 1
             if lst.user_id == user_id:
                 await _complete(db, lst.id, entry)
             continue
+        first = first or item.id
         entered.append(entry)
         await _log(
             db, lst.id, user_id, "added", tmdb_id=entry["tmdb_id"], media_type=entry["media_type"],
@@ -98,8 +101,10 @@ async def put_in(
         )
     if entered:
         lst.updated_at = datetime.now(timezone.utc)
-        if lst.user_id != user_id and await _contributor_row(db, lst.id, user_id) is None:
-            db.add(UserListContributor(list_id=lst.id, user_id=user_id, added_at=since))
+        if lst.user_id != user_id:
+            if await _contributor_row(db, lst.id, user_id) is None:
+                db.add(UserListContributor(list_id=lst.id, user_id=user_id, added_at=since))
+            await tell_owner(db, lst, first)
     return {"entered": entered, "duplicates": duplicates}
 
 
@@ -139,4 +144,5 @@ async def take_out(db: AsyncSession, lst: UserList, user_id: int, rows: list[Use
         ))
         if not left and (contributor := await _contributor_row(db, lst.id, user_id)):
             await db.delete(contributor)
+    await titles_left(db, lst)
     return None

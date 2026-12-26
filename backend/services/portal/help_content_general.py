@@ -70,7 +70,7 @@ HELP_GENERAL: list[dict] = [
         "fr": {
             "title": "Regarder du contenu surprise (bouton Surprise)",
             "body_html": """
-<p>Tu ne sais pas quoi regarder ? Touche le bouton rond <strong>« + »</strong>, en bas à droite, puis les dés <strong>« Surprise ! »</strong> : le portail tire au sort un titre de la bibliothèque.</p>
+<p>Tu ne sais pas quoi regarder ? Touche le logo MediaKeeper, en bas à droite, puis <strong>« Surprise ! »</strong> : le portail tire au sort un titre de la bibliothèque.</p>
 <ol>
   <li>Choisis ce qui te tente : <strong>« Film »</strong>, <strong>« Film d'animation »</strong>, <strong>« Série »</strong>, <strong>« Manga »</strong> ou <strong>« Documentaire »</strong>.</li>
   <li>Touche <strong>« Lancer »</strong>. Le tirage s'arrête sur un titre, avec son affiche, son résumé et sa note.</li>
@@ -122,7 +122,7 @@ HELP_MISC: list[dict] = [
 <p><strong>Répondre :</strong> touche un événement pour l'ouvrir, puis <strong>« Accepter »</strong> ou <strong>« Refuser »</strong>. Une fois inscrit, tu peux <strong>« Se désinscrire »</strong>. Un événement public plein affiche <em>« Complet »</em>.</p>
 <p><strong>Créer un événement :</strong></p>
 <ol>
-  <li>Touche le bouton rond <strong>« + »</strong> en bas à droite, puis l'icône <strong>« Créer un événement »</strong>.</li>
+  <li>Touche le logo MediaKeeper, en bas à droite, puis <strong>« Soirée ciné »</strong>.</li>
   <li>Choisis <strong>Privé</strong> (sur invitation) ou <strong>Public</strong> (ouvert à tous).</li>
   <li>Donne un <strong>titre</strong>, cherche un ou plusieurs <strong>films ou séries</strong> déjà disponibles, puis choisis la <strong>date</strong> et l'<strong>heure</strong>.</li>
   <li>Pour un événement privé, ajoute tes <strong>invités</strong> : seuls les membres au profil public peuvent l'être. Pour un événement public, choisis le <strong>nombre de places</strong>. Tu peux ajouter un <strong>commentaire</strong>.</li>

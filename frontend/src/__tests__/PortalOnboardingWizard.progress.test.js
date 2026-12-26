@@ -112,7 +112,7 @@ describe('PortalOnboardingWizard, the progress', () => {
     const wrapper = await stepOf(FEATURES)
 
     const cards = wrapper.findAll('.wz-feat').map(card => plain(card.text()))
-    expect(cards).toHaveLength(7)
+    expect(cards).toHaveLength(8)
     expect(cards.join(' ')).not.toContain('Classement du mois')
     expect(cards.join(' ')).not.toContain('Regarder, noter, participer rapporte de l’XP')
   })

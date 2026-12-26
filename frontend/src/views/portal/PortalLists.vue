@@ -343,7 +343,7 @@ onMounted(loadTab)
   transform: scale(0.97);
 }
 
-/* Scrolled to the end, its last button clears the "+" of the page. */
+/* Scrolled to the end, its last button clears the FAB of the page. */
 .arr-followed {
   margin-bottom: var(--portal-fab-space);
 }

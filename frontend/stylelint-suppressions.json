@@ -772,11 +772,6 @@
       "count": 10
     }
   },
-  "src/components/portal/HomeFab.vue": {
-    "mediakeeper/no-raw-color": {
-      "count": 1
-    }
-  },
   "src/components/portal/TrailerLightbox.vue": {
     "mediakeeper/no-raw-color": {
       "count": 2

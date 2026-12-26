@@ -81,6 +81,15 @@
   color: var(--portal-color-warning);
   background: rgb(var(--portal-color-warning-rgb), 0.16);
 }
+/* As the button at the bottom right of every page (HomeFab). */
+.wz-tone--owl {
+  border: var(--portal-border-width) solid var(--portal-fab-border);
+  background: var(--portal-fab-bg);
+}
+.wz-tone--owl img {
+  width: 30px;
+  height: 30px;
+}
 .wz-tone--green {
   color: var(--portal-color-success-light);
   background: rgb(var(--portal-color-success-light-rgb), 0.14);

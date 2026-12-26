@@ -29,7 +29,7 @@ export const NOTIFICATION_FAMILIES = [
       'event_room_open',
     ),
   },
-  { key: 'lists', situations: lines('list_copied', 'list_contributor_added') },
+  { key: 'lists', situations: lines('list_copied', 'list_title_added') },
   { key: 'chat', situations: lines('chat_mention') },
   {
     key: 'library',

@@ -42,7 +42,7 @@ afterEach(() => {
 })
 
 describe('WizardStepHelp — other guides', () => {
-  it('lists the four guides, closed, without asking the server yet', () => {
+  it('lists the six guides, closed, without asking the server yet', () => {
     mountGuides()
     expect(wrapper.find('h2').text()).toBe('Autres guides')
     expect(rows().map(row => row.text())).toEqual([
@@ -50,6 +50,8 @@ describe('WizardStepHelp — other guides', () => {
       'Comment gagner de l’XP ?',
       'Le classement mensuel',
       'Le calendrier et la création d’événements',
+      'Suivre une série, attendre un film',
+      'Répondre à un sondage',
     ])
     expect(rows().every(row => row.attributes('aria-expanded') === 'false')).toBe(true)
     // A closed guide points to no panel: it does not exist yet.

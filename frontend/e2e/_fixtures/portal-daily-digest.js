@@ -126,8 +126,9 @@ export const DIGEST = {
   ],
 }
 
-// Opens the window in its full or compact view, in French, without animations.
-export async function openDigest(page, compact) {
+// Opens the window in its full or compact view, in French, without animations; `changes`
+// replaces some of what the digest holds.
+export async function openDigest(page, compact, changes = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
   const tracker = await mockAuthenticatedPortal(page, {
@@ -137,7 +138,7 @@ export async function openDigest(page, compact) {
       {
         name: 'portal-daily-digest-open',
         match: url => url.pathname === '/api/portal/daily-digest',
-        handler: jsonResponse({ dismissed: false, compact, digest: DIGEST }),
+        handler: jsonResponse({ dismissed: false, compact, digest: { ...DIGEST, ...changes } }),
       },
     ],
   })

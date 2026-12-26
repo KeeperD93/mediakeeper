@@ -3,7 +3,7 @@
 // every API call mocked.
 
 import { test, expect } from '@playwright/test'
-import { openDigest } from './_fixtures/portal-daily-digest.js'
+import { DIGEST, openDigest } from './_fixtures/portal-daily-digest.js'
 
 // How far the backdrop scrolls, and where the window ends in it, its bottom gap included.
 const scrollArea = page =>
@@ -48,5 +48,30 @@ test.describe('The daily digest on a computer', () => {
     expect(area.sideways).toBe(0)
 
     expect(tracker.unexpected).toEqual([])
+  })
+
+  test('shows an arrow only on the side where posters are left', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    const tracker = await openDigest(page, false)
+    const [back, on] = [page.locator('.dd-pnav--prev'), page.locator('.dd-pnav--next')]
+    const seen = async (left, right) => {
+      await expect(back).toHaveCSS('opacity', left)
+      await expect(on).toHaveCSS('opacity', right)
+    }
+
+    await seen('0', '1')
+    await on.click()
+    await seen('1', '0')
+    await back.click()
+    await seen('0', '1')
+    expect(tracker.unexpected).toEqual([])
+  })
+
+  test('shows no arrow over three posters', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await openDigest(page, false, { recent_adds: DIGEST.recent_adds.slice(0, 3) })
+
+    for (const arrow of await page.locator('.dd-pnav').all())
+      await expect(arrow).toHaveCSS('opacity', '0')
   })
 })

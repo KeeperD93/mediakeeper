@@ -32,6 +32,7 @@ const ROUTES = Object.freeze({
   // No page per list to deep-link to.
   [NOTIF_TYPE.LIST_COPIED]: listsPage,
   [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED]: listsPage,
+  [NOTIF_TYPE.LIST_TITLE_ADDED]: listsPage,
   // A title that landed opens its own page; a batch of them, the lists it came from.
   [NOTIF_TYPE.LIST_ITEM_AVAILABLE]: p => mediaPage(p) ?? listsPage(),
   [NOTIF_TYPE.FOLLOWED_SERIES]: mediaPage,

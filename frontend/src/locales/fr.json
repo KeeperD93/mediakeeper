@@ -3283,6 +3283,14 @@
       "quickActions": "Actions rapides",
       "quickActionsUnread": "Actions rapides, 1 message non lu | Actions rapides, {n} messages non lus"
     },
+    "quickMenu": {
+      "chat": "Discuter avec les autres membres",
+      "surprise": "Un titre tiré au sort pour vous",
+      "nightTitle": "Soirée ciné",
+      "night": "Planifier un film à plusieurs",
+      "hint": "Le chat, la Surprise et les soirées ciné sont ici.",
+      "hintNoChat": "La Surprise et les soirées ciné sont ici."
+    },
     "avatar": {
       "menu": "Menu du compte",
       "account": "Mon compte",
@@ -3635,12 +3643,12 @@
           },
           "profile": {
             "title": "Mon profil",
-            "text": "Votre niveau, vos trophées, vos demandes en cours et des idées à regarder selon vos goûts.",
+            "text": "Votre niveau, vos trophées, vos demandes en cours, des idées selon vos goûts et la Rétrospective de votre année.",
             "where": "Mon profil"
           },
           "lists": {
             "title": "Listes",
-            "text": "Créez des listes privées, publiques ou à plusieurs, et parcourez celles des autres.",
+            "text": "Créez des listes privées, publiques ou à plusieurs, et ajoutez des titres à celles qui sont ouvertes à tous.",
             "where": "Listes"
           },
           "issues": {
@@ -3654,14 +3662,19 @@
             "where": "Calendrier"
           },
           "fab": {
-            "title": "Le bouton « + »",
-            "text": "Il ouvre le chat, la Surprise (un titre tiré au sort pour vous) et la création d’un événement.",
+            "title": "Le logo MediaKeeper",
+            "text": "Il ouvre le chat, la Surprise (un titre tiré au sort pour vous) et les soirées ciné.",
             "where": "En bas à droite"
           },
           "notifications": {
             "title": "Notifications",
-            "text": "Demande disponible, réponse à un problème, invitation : la cloche vous prévient.",
+            "text": "Demande disponible, nouvel épisode d’une série suivie, réponse à un problème, invitation : la cloche vous prévient.",
             "where": "Cloche, en haut"
+          },
+          "follow": {
+            "title": "Suivre une série",
+            "text": "Suivez une série ou attendez la sortie d’un film : vous êtes prévenu le jour venu.",
+            "where": "Page du titre"
           }
         },
         "mapTitle": "Où les trouver",
@@ -3670,13 +3683,13 @@
           "search": "Champ « Rechercher » : pour trouver un titre et le demander",
           "icons": "Icônes : listes, calendrier, notifications",
           "avatar": "Votre avatar : Paramètres, Aide, Quoi de neuf aujourd’hui ?",
-          "fab": "Bouton « + » : en bas à droite"
+          "fab": "Logo MediaKeeper : en bas à droite"
         },
         "phone": {
           "tabs": "Onglets en bas : Accueil, Mon profil, Listes, Problèmes",
           "top": "En haut : la loupe (recherche), les notifications, votre avatar",
           "calendar": "Calendrier : dans le menu de votre avatar",
-          "fab": "Bouton « + » : en bas à droite"
+          "fab": "Logo MediaKeeper : en bas à droite"
         }
       },
       "progress": {
@@ -3796,7 +3809,7 @@
           "avatarOwn": "Votre image"
         },
         "nextTitle": "Et maintenant : « Quoi de neuf aujourd’hui ? »",
-        "nextText": "Les actualités, votre progression et les nouveautés de la bibliothèque. Ce résumé s’ouvre tout de suite, puis chaque jour où il y a du nouveau."
+        "nextText": "Les actualités, les sondages, votre progression et les nouveautés de la bibliothèque. Ce résumé s’ouvre tout de suite, puis chaque jour où il y a du nouveau."
       }
     },
     "lists": {
@@ -3963,7 +3976,7 @@
         "event_removed": "On vous retire d’une soirée",
         "event_room_open": "Votre soirée commence dans 15 minutes",
         "list_copied": "Quelqu’un copie une de vos listes",
-        "list_contributor_added": "On vous ajoute à une liste",
+        "list_title_added": "Quelqu’un ajoute un titre à une de vos listes",
         "chat_mention": "Quelqu’un écrit votre pseudo dans le chat",
         "list_item_available": "Un titre de vos listes arrive dans la bibliothèque",
         "favorite_genre_added": "De nouveaux titres dans vos genres préférés",
@@ -4039,6 +4052,7 @@
         "adminMessage": "Message admin : \"{title}\"",
         "listCopied": "Quelqu'un a copié une de vos listes",
         "listContributorAdded": "Vous avez été ajouté comme contributeur à une liste",
+        "listTitleAdded": "\"{title}\" : {n} titre ajouté à votre liste | \"{title}\" : {n} titres ajoutés à votre liste",
         "achievementUnlocked": "Trophée débloqué : \"{name}\"",
         "levelUp": "Vous avez atteint le niveau {level} !",
         "xpBoostStarted": "Bonus d'XP en cours : \"{name}\" (×{multiplier})",
@@ -4377,9 +4391,11 @@
     "wizardHelp": {
       "demosLabel": "Choisir une démonstration",
       "demos": {
-        "request": "Faire une demande",
+        "request": "Demander",
         "ticket": "Signaler un problème",
-        "list": "Créer une liste"
+        "list": "Créer une liste",
+        "follow": "Suivre",
+        "night": "Soirée ciné"
       },
       "pause": "Pause",
       "play": "Lecture",
@@ -4389,7 +4405,9 @@
       "captionsLabel": {
         "request": "Faire une demande, étape par étape",
         "ticket": "Signaler un problème, étape par étape",
-        "list": "Créer une liste, étape par étape"
+        "list": "Créer une liste, étape par étape",
+        "follow": "Suivre une série ou un film, étape par étape",
+        "night": "Créer une soirée ciné, étape par étape"
       },
       "captions": {
         "request": {
@@ -4407,8 +4425,19 @@
         },
         "list": {
           "s1": "Dans Listes, touchez « Nouvelle liste ».",
-          "s2": "Donnez-lui un nom, choisissez qui peut la voir, puis « Enregistrer ».",
+          "s2": "Donnez-lui un nom, choisissez qui peut la voir ou la remplir, puis « Enregistrer ».",
           "s3": "Sur la fiche d’un titre, le signet « Ajouter à une liste » le range dans votre liste."
+        },
+        "follow": {
+          "s1": "Sur la page d’une série, touchez « Suivre ».",
+          "s2": "C’est noté : vous la retrouvez dans Listes, onglet « Suivies ».",
+          "s3": "Pour un film pas encore sorti, touchez « Me prévenir à la sortie ».",
+          "s4": "Le jour venu, la cloche vous prévient : nouvel épisode, sortie du film, puis son arrivée dans la bibliothèque."
+        },
+        "night": {
+          "s1": "Touchez le logo MediaKeeper, en bas à droite, puis « Soirée ciné ».",
+          "s2": "Choisissez privé ou public, un ou plusieurs titres, la date et l’heure, puis « Créer ».",
+          "s3": "Elle s’affiche dans le calendrier. La salle ouvre 15 minutes avant la séance."
         }
       },
       "screens": {
@@ -4423,7 +4452,11 @@
         "runtime": "1 h 52",
         "language": "Anglais",
         "issue": "Le son est décalé d’environ 2 secondes.",
-        "listName": "Week-end ciné"
+        "listName": "Week-end ciné",
+        "nightName": "Soirée Test Movie",
+        "nightDate": "Samedi 13 juin",
+        "nightMonth": "juin",
+        "nightTime": "21:00"
       },
       "guides": {
         "title": "Autres guides",
@@ -4431,6 +4464,8 @@
         "xp": "Comment gagner de l’XP ?",
         "leaderboard": "Le classement mensuel",
         "calendar": "Le calendrier et la création d’événements",
+        "follow": "Suivre une série, attendre un film",
+        "poll": "Répondre à un sondage",
         "error": "Le guide n’a pas pu être chargé.",
         "retry": "Réessayer",
         "missing": "Ce guide n’est plus disponible. Retrouvez tous les guides dans le menu de votre avatar, rubrique Aide."

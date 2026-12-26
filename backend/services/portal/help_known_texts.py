@@ -32,10 +32,12 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
         "fr": (
             "de248086d0f215c6",
             "1b92b2eeffa21ed2",
+            "81409c09008fb34a",
         ),
         "en": (
             "18d54aee377079c6",
             "b0c18a4d24e295d7",
+            "83e6db3f382937f2",
         ),
     },
     "comment-faire-une-demande": {
@@ -177,10 +179,12 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "1f134bbb7228dd42",
             "addaee3eb11a7028",
             "b54817e27f0e0021",
+            "8a9cd05be6a52fdd",
         ),
         "en": (
             "d5eba8dc16f35763",
             "02e8462dc875bfa0",
+            "b0fed580e1da7e1e",
         ),
     },
     "creer-et-partager-une-liste": {
@@ -189,12 +193,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "f92ee07e276c6e75",
             "c17cd25f060db2b4",
             "4ca2a5005d25c612",
+            "b408d2e647bc2d76",
         ),
         "en": (
             "3402ee1394bd636e",
             "e0174f50faab71c6",
             "57b72fb817afe03e",
             "63efa6a93e13c0b5",
+            "f9afee43195f95a5",
         ),
     },
     "suivre-une-serie-et-attendre-un-film": {

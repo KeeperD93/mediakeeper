@@ -52,7 +52,7 @@ HELP_EN: dict[str, dict[str, str]] = {
     "regarder-du-contenu-surprise": {
         "title": "Watch something at random (Surprise button)",
         "body_html": """
-<p>Not sure what to watch? Tap the round <strong>“+”</strong> button at the bottom right, then the <strong>“Surprise me!”</strong> dice: the portal draws a title of the library at random.</p>
+<p>Not sure what to watch? Tap the MediaKeeper logo, at the bottom right, then <strong>“Surprise me!”</strong>: the portal draws a title of the library at random.</p>
 <ol>
   <li>Choose what you fancy: <strong>“Movie”</strong>, <strong>“Animated movie”</strong>, <strong>“TV show”</strong>, <strong>“Anime”</strong> or <strong>“Documentary”</strong>.</li>
   <li>Tap <strong>“Roll”</strong>. The draw stops on a title, with its poster, its synopsis and its rating.</li>
@@ -84,7 +84,7 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p><strong>Replying:</strong> tap an event to open it, then <strong>“Accept”</strong> or <strong>“Decline”</strong>. Once you are in, you can <strong>“Unsubscribe”</strong>. A public event with no seats left shows <em>“Full”</em>.</p>
 <p><strong>Creating an event:</strong></p>
 <ol>
-  <li>Tap the round <strong>“+”</strong> button at the bottom right, then the <strong>“Create event”</strong> icon.</li>
+  <li>Tap the MediaKeeper logo, at the bottom right, then <strong>“Movie night”</strong>.</li>
   <li>Choose <strong>Private</strong> (by invitation) or <strong>Public</strong> (open to everyone).</li>
   <li>Give it a <strong>title</strong>, search for one or more <strong>movies or series</strong> already available, then pick the <strong>date</strong> and <strong>time</strong>.</li>
   <li>For a private event, add your <strong>guests</strong>: only members with a public profile can be invited. For a public event, choose the <strong>number of seats</strong>. You can add a <strong>comment</strong>.</li>
@@ -282,6 +282,7 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li>In a <strong>“Collaborative”</strong> list, members can remove their own titles, and you can remove any. Open it to see its contributors: you can take one off, who will add nothing more.</li>
   <li>In the list of somebody else, your username shows among the contributors, unless your profile is <strong>“Private”</strong>. To leave it, open it and tap <strong>“Leave the list”</strong>: your titles go with you.</li>
   <li>When a title of one of your lists lands in the library, the bell tells you.</li>
+  <li>It also tells you when another member adds a title to one of your lists, only once if they add several.</li>
   <li>Sharing public lists moves the <strong>“Curator”</strong> trophy forward.</li>
 </ul>
 """.strip(),

@@ -21,6 +21,7 @@ utilisateurs.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, séries suivies, films attendus ; tes genres, à activer.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
+- Notifications — un autre membre ajoute un titre à une de tes listes « Collaborative ».
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
 - Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail, sondages.
 - Sondages — réponds dans « Quoi de neuf aujourd'hui ? », vois les votes en direct, gagne 100 XP s'il est ouvert à tous.
@@ -53,6 +54,8 @@ utilisateurs.
 ### Changed
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
+- Bouton « + » — remplacé par le logo MediaKeeper, plus petit ; son menu nomme chaque choix.
+- Première connexion — nouveautés présentées, bulle sur ce bouton à la fin, deux guides animés de plus (suivre, soirée ciné).
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
@@ -123,7 +126,7 @@ utilisateurs.
 - Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
 - Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
-- Cloche et calendrier — sur téléphone, le bouton « + » passe dessous et ne cache plus rien.
+- Cloche et calendrier — sur téléphone, le bouton en bas à droite passe dessous et ne cache plus rien.
 - Problèmes — dates : deux-points à la bonne place en français et en anglais.
 - Problèmes et trophées — boutons et textes en couleur plus lisibles.
 - Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
@@ -132,6 +135,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
 - Quoi de neuf aujourd'hui ? — le défilement s'arrête à la fin de la fenêtre.
+- Quoi de neuf aujourd'hui ? — les flèches des nouveautés disparaissent quand il n'y a plus rien à voir.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
@@ -147,12 +151,12 @@ utilisateurs.
 - Mon profil — un genre vu une seule fois dit « 1 vu », plus « 1 vus ».
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
-- Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
+- Bouton en bas à droite — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
 - Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
-- Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton « + ».
+- Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton en bas à droite.
 - Paramètres — Compte affiche ton identifiant de connexion, plus ton pseudo.
 - Paramètres — sur téléphone, le texte qui défile ne se lit plus à travers les onglets ni « Enregistrer ».
-- Bouton « + » et son chat — passent sous les fenêtres ouvertes.
+- Bouton en bas à droite et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
 - Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.

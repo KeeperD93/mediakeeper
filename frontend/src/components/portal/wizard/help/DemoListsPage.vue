@@ -16,6 +16,7 @@
     </div>
     <p class="wzh-pv-ltabs">
       <span class="is-on">{{ $t('portal.lists.tabMine') }}</span>
+      <span>{{ $t('portal.lists.tabFollowed') }}</span>
       <span>{{ $t('portal.lists.tabPublic') }}</span>
     </p>
     <p class="wzh-pv-empty">{{ $t('portal.lists.emptyOwn') }}</p>

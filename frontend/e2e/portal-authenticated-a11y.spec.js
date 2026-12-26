@@ -115,7 +115,7 @@ test.describe('Portal authenticated — targeted a11y baseline', () => {
   })
 })
 
-// The floating "+" button is teleported outside main#main-content, so the
+// The quick menu is teleported outside main#main-content, so the
 // targeted pass above never sees it.
 test.describe('Portal authenticated — floating quick-actions button', () => {
   test('has an accessible name and exposes its open state', async ({ page }) => {
