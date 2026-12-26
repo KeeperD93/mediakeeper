@@ -134,6 +134,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — Série et Problèmes ouverts affichés même à 0, sans trou.
 - Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
 - Quoi de neuf aujourd'hui ? — le défilement s'arrête à la fin de la fenêtre.
+- Quoi de neuf aujourd'hui ? — les flèches des nouveautés disparaissent quand il n'y a plus rien à voir.
 - Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
 - Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
 - Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».

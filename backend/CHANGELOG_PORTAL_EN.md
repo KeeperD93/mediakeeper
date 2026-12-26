@@ -132,6 +132,7 @@ This section intentionally has no date so it is not shown to users.
 - Today's digest — streak and open issues shown even at 0, no gap.
 - Today's digest — closes at once, blurred home page behind, no more cross.
 - Today's digest — scrolling stops at the end of the window.
+- Today's digest — the arrows of the new titles go away when there is nothing more to see.
 - Reconnection — "Reconnecting to server…" no longer shows by mistake when many pages are open.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Trophies — secret pulse and unlocked effects stop with "Reduce motion".
