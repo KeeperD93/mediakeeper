@@ -15,11 +15,17 @@ from models.portal.full_recalc_undo import FullRecalcUndo
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.portal.achievements import check_all_achievements
-from services.portal.full_recalc import _apply, plan_all
+from services.portal.full_recalc import (
+    _apply,
+    _undo,
+    plan_all,
+    undo_full_recalc,
+)
 from services.portal.gdpr_erased import _lock_trophies
 from services.portal.recalc_lock import recalculation
 from services.portal.xp import grant_xp, locked_profile
 from tests._full_recalc_apply_helpers import (
+    ADMIN,
     a_past_to_put_right,
     apply,
     everything,
@@ -130,6 +136,30 @@ async def test_a_member_who_leaves_meanwhile_does_not_block_it(db_session, playe
         assert await locked_profile(leaving, bob)
         await leaving.rollback()
         assert (await applying)["players"] == 2
+
+
+async def test_nor_the_undoing(db_session, players, monkeypatch):
+    before = await everything(db_session)
+    applied, bob = await apply(db_session), players["bob"]
+    reached, goes_on, real = asyncio.Event(), asyncio.Event(), _undo._give_back
+
+    async def give_back(db, user_id, *args):
+        if user_id == bob:
+            reached.set()
+            await goes_on.wait()
+        return await real(db, user_id, *args)
+
+    monkeypatch.setattr(_undo, "_give_back", give_back)
+    async with asyncio.timeout(IN_TIME), asyncio.TaskGroup() as tasks, AsyncSession(db_session.bind) as leaving:
+        undoing = tasks.create_task(undo_full_recalc(db_session, as_of=datetime.fromisoformat(applied["as_of"]), asked=ADMIN))
+        await reached.wait()
+        await _lock_trophies(leaving, bob)
+        goes_on.set()
+        await somebody_waits(db_session.bind)
+        assert await locked_profile(leaving, bob)
+        await leaving.rollback()
+        assert (await undoing)["players"] == 2
+    assert await everything(db_session) == before
 
 
 async def test_two_at_once_and_one_alone_is_applied(db_session, players, monkeypatch):

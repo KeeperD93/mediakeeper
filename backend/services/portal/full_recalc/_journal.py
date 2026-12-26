@@ -1,12 +1,13 @@
 """What the recalculations say of themselves in the journal, and what they leave to the next one.
 
 What was won by mistake goes once: another finds the trophies that nothing could tell of the first time, and the
-members whose plan broke, and leaves the rest alone.
+members whose plan broke, and leaves the rest alone. An undone one leaves everything to do again.
 """
 from collections import defaultdict
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import takewhile
 from typing import Any, NamedTuple
 
 from sqlalchemy import select
@@ -18,6 +19,8 @@ from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_FULL_RECALC,
     ACTION_DEBUG_FULL_RECALC_PLAYER,
+    ACTION_DEBUG_FULL_RECALC_UNDONE,
+    ACTION_DEBUG_FULL_RECALC_UNDONE_PLAYER,
 )
 
 from ._outcome import PlayerPlan
@@ -48,21 +51,43 @@ class Review:
         return None if self.left is None else self.left.get(user_id, frozenset())
 
 
-async def load_review(db: AsyncSession) -> Review:
-    """What the last one left, that knows what those before it did."""
+class Run(NamedTuple):
+    """One that was applied."""
+
+    as_of: datetime
+    # Whether the mark that one is awaited went with it.
+    is_lifted: bool
+    review: Review
+
+
+async def load_runs(db: AsyncSession) -> list[Run]:
+    """Oldest first. An undone one never was, nor those since: they had found nothing to write."""
     rows = await db.execute(
         select(AdminAuditLog.action, AdminAuditLog.target_user_id, AdminAuditLog.payload)
-        .where(AdminAuditLog.action.in_((ACTION_DEBUG_FULL_RECALC, ACTION_DEBUG_FULL_RECALC_PLAYER))).order_by(AdminAuditLog.id)
+        .where(AdminAuditLog.action.in_((ACTION_DEBUG_FULL_RECALC, ACTION_DEBUG_FULL_RECALC_PLAYER, ACTION_DEBUG_FULL_RECALC_UNDONE)))
+        .order_by(AdminAuditLog.id)
     )
-    review, not_told = Review(), defaultdict(dict)
+    runs, not_told = [], defaultdict(dict)
     for action, user_id, said in rows:
+        as_of = said["as_of"]
         if action == ACTION_DEBUG_FULL_RECALC_PLAYER:
-            not_told[said["as_of"]][user_id] = frozenset(said["not_reviewed"])
-        elif _ERROR not in said:
-            broken = {user_id: review.left_of(user_id) for user_id in said["broken"]}
-            since = said["awaited_since"]
-            review = Review(datetime.fromisoformat(since) if since else None, not_told[said["as_of"]] | broken)
-    return review
+            not_told[as_of][user_id] = frozenset(said["not_reviewed"])
+        elif _ERROR in said:
+            continue
+        elif action == ACTION_DEBUG_FULL_RECALC_UNDONE:
+            runs = list(takewhile(lambda run, undone=as_of: run.as_of.isoformat() != undone, runs))
+        else:
+            before = runs[-1].review if runs else Review()
+            broken = {user_id: before.left_of(user_id) for user_id in said["broken"]}
+            since = said["awaited_since"] and datetime.fromisoformat(said["awaited_since"])
+            runs.append(Run(datetime.fromisoformat(as_of), said["is_lifted"], Review(since, not_told[as_of] | broken)))
+    return runs
+
+
+async def load_review(db: AsyncSession) -> Review:
+    """What the last one left, that knows what those before it did."""
+    runs = await load_runs(db)
+    return runs[-1].review if runs else Review()
 
 
 async def note_player(db: AsyncSession, plan: PlayerPlan, as_of: datetime, asked: Asked, **became: Any) -> None:
@@ -90,8 +115,15 @@ async def note_run(
     )
 
 
-async def note_failure(db: AsyncSession, as_of: datetime, asked: Asked, code: str, **told: Any) -> None:
+async def note_undone(db: AsyncSession, as_of: datetime, asked: Asked, user_id: int | None = None, **told: Any) -> None:
+    """The line of a member, or the one on all of them. The caller commits them together."""
+    action = ACTION_DEBUG_FULL_RECALC_UNDONE_PLAYER if user_id else ACTION_DEBUG_FULL_RECALC_UNDONE
+    await record_audit(db, target_user_id=user_id, action=action, payload={"as_of": as_of.isoformat(), **told}, commit=False, **asked._asdict())
+
+
+async def note_failure(
+    db: AsyncSession, as_of: datetime, asked: Asked, code: str, *, action: str = ACTION_DEBUG_FULL_RECALC, **told: Any,
+) -> None:
     await record_audit(
-        db, target_user_id=None, action=ACTION_DEBUG_FULL_RECALC, commit=True, **asked._asdict(),
-        payload={"as_of": as_of.isoformat(), _ERROR: code, **told},
+        db, target_user_id=None, action=action, commit=True, **asked._asdict(), payload={"as_of": as_of.isoformat(), _ERROR: code, **told},
     )

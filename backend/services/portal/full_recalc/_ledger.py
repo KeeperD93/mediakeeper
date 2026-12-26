@@ -4,7 +4,7 @@ from datetime import datetime
 from itertools import batched
 from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, and_, delete
+from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import insert_into
@@ -34,6 +34,10 @@ def as_row(row: Iterable) -> Row:
     return Row(number, action, reference, xp, to_utc(created_at))
 
 
+def from_the_copy(rows: Iterable[list]) -> list[Row]:
+    return [Row(number, action, reference, xp, at and datetime.fromisoformat(at)) for number, action, reference, xp, at in rows]
+
+
 async def remove_rows(db: AsyncSession, user_id: int, ids: Iterable[int], trophies: Iterable[str] = ()) -> list[Row]:
     """Those of these numbers, and those these trophies brought: what really went."""
     which: list[ColumnElement[bool]] = [XpLedger.id.in_(some) for some in batched(ids, _AT_ONCE, strict=False)]
@@ -46,6 +50,17 @@ async def remove_rows(db: AsyncSession, user_id: int, ids: Iterable[int], trophi
         )
         gone += map(as_row, rows)
     return gone
+
+
+async def remove_as_written(db: AsyncSession, user_id: int, rows: Iterable[Row]) -> tuple[list[Row], int]:
+    """Those still as they were written, and how many are there and are not. A title the media server made again bears
+    another name in the same row."""
+    written = {row.id: row for row in rows}
+    found: list[Row] = []
+    for some in batched(written, _AT_ONCE, strict=False):
+        found += map(as_row, await db.execute(select(*_COLUMNS).where(XpLedger.user_id == user_id, XpLedger.id.in_(some))))
+    same = [row.id for row in found if (row.action, row.xp, row.created_at) == (written[row.id].action, written[row.id].xp, written[row.id].created_at)]
+    return await remove_rows(db, user_id, same), len(found) - len(same)
 
 
 async def add_rows(db: AsyncSession, user_id: int, rows: Collection[dict]) -> list[Row]:

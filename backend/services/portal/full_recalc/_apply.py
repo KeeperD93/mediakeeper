@@ -26,11 +26,9 @@ from constants.full_recalc import (
     ZONE_NOT_CHOSEN,
     Step,
 )
-from core.errors import CodedError
 from models.portal.full_recalc_undo import FullRecalcUndo
 from services.backup.create import create_backup
 from services.instance_time import get_instance_zone, to_local, zone_is_chosen
-from services.portal import daily_digest_cache
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_DEBUG_ACHIEVEMENT_UNLOCKED
 from services.portal.maintenance import is_maintenance_enabled
@@ -38,6 +36,7 @@ from services.portal.progress_notifications import nobody_told_of_the_top3
 from services.portal.recalc_lock import recalculation
 from services.settings import get_setting, set_setting
 
+from ._all_or_nothing import FullRecalcRefused, all_or_nothing
 from ._apart import plan_apart
 from ._journal import Asked, load_review, note_failure, note_player, note_run
 from ._plan import Plan
@@ -52,14 +51,14 @@ SIMULATION_LASTS = timedelta(hours=1)
 type Told = Callable[[Step, int, int], None]
 
 
-class FullRecalcRefused(CodedError):
-    """``code`` tells the client why; nothing is written, unless it is uncertain."""
+async def refuse_unless_closed(db: AsyncSession) -> None:
+    if not await is_maintenance_enabled(db):
+        raise FullRecalcRefused(PORTAL_OPEN)
 
 
 async def refuse_unless_ready(db: AsyncSession, as_of: datetime) -> None:
     """Asked before it begins, then once more before anything is written: minutes go by in between."""
-    if not await is_maintenance_enabled(db):
-        raise FullRecalcRefused(PORTAL_OPEN)
+    await refuse_unless_closed(db)
     zone = await get_instance_zone(db)
     if not zone_is_chosen(zone):
         raise FullRecalcRefused(ZONE_NOT_CHOSEN)
@@ -93,7 +92,12 @@ async def apply_full_recalc(
             told(Step.BACKING_UP, 0, 0)
             backup = await _back_up(db)
         await refuse_unless_ready(alone, as_of)
-        return await _write_or_refuse(alone, found, backup, asked, told)
+        applied = await all_or_nothing(
+            alone, lambda: write_all(alone, found, backup, asked, told), failed=APPLY_FAILED, uncertain=APPLY_UNCERTAIN,
+            tell=lambda code: note_failure(alone, as_of, asked, code, plan=found.fingerprint, backup=backup),
+        )
+    logger.info("[FULL_RECALC] applied: %s", applied)
+    return applied
 
 
 async def _back_up(db: AsyncSession) -> str:
@@ -107,40 +111,6 @@ async def _back_up(db: AsyncSession) -> str:
         raise FullRecalcRefused(BACKUP_INCOMPLETE)
     logger.info("[FULL_RECALC] backup %s made before applying", backup.path.name)
     return backup.path.name
-
-
-async def _write_or_refuse(db: AsyncSession, plan: Plan, backup: str | None, asked: Asked, told: Told) -> dict:
-    try:
-        applied = await write_all(db, plan, backup, asked, told)
-    except PlanOutdated as exc:
-        logger.warning("[FULL_RECALC] %s is no longer as the plan found it: nothing written", exc)
-        await db.rollback()
-        raise FullRecalcRefused(PLAN_CHANGED) from exc
-    except Exception as exc:
-        logger.exception("[FULL_RECALC] apply failed, nothing written; backup %s", backup)
-        await _tell_failure(db, plan, backup, asked, APPLY_FAILED)
-        raise FullRecalcRefused(APPLY_FAILED) from exc
-    try:
-        try:
-            await db.commit()
-        finally:
-            # Even failed or cancelled, it may have written.
-            daily_digest_cache.clear_cache()
-    except Exception as exc:
-        logger.exception("[FULL_RECALC] commit outcome unknown; backup %s", backup)
-        await _tell_failure(db, plan, backup, asked, APPLY_UNCERTAIN)
-        raise FullRecalcRefused(APPLY_UNCERTAIN) from exc
-    logger.info("[FULL_RECALC] applied: %s", applied)
-    return applied
-
-
-async def _tell_failure(db: AsyncSession, plan: Plan, backup: str | None, asked: Asked, code: str) -> None:
-    """On a lost connection it cannot be told: the log has named the backup already."""
-    try:
-        await db.rollback()
-        await note_failure(db, plan.as_of, asked, code, plan=plan.fingerprint, backup=backup)
-    except Exception:
-        logger.exception("[FULL_RECALC] the journal may not tell of the failure")
 
 
 async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Asked, told: Told) -> dict:
@@ -159,8 +129,12 @@ async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Ask
     written = []
     async with nobody_told_of_the_top3(db):
         for done, player in enumerate(changed, 1):
-            if await write_player(db, player, plan.as_of, asked):
-                written.append(player)
+            try:
+                if await write_player(db, player, plan.as_of, asked):
+                    written.append(player)
+            except PlanOutdated as exc:
+                logger.warning("[FULL_RECALC] %s is no longer as the plan found it: nothing written", exc)
+                raise FullRecalcRefused(PLAN_CHANGED) from exc
             told(Step.WRITING, done, len(changed))
     for player in plan.players:
         if player.is_empty and player.not_reviewed:

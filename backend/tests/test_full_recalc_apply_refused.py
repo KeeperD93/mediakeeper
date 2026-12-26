@@ -222,4 +222,4 @@ async def test_a_failure_the_journal_cannot_tell_of_is_refused_all_the_same(db_s
     monkeypatch.setattr(_apply, "note_failure", lost)
     assert await _refused(db_session) == APPLY_FAILED
     assert await everything(db_session) == before
-    assert f"nothing written; backup {ARCHIVE}" in caplog.text and "the journal may not tell of the failure" in caplog.text
+    assert f"backup {ARCHIVE} made" in caplog.text and "the journal may not tell of the failure" in caplog.text

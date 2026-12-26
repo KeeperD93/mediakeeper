@@ -230,7 +230,10 @@ maintenance, a time zone, and a backup it makes itself. Everybody is written in
 one transaction, by the very connection that holds the lock of
 `recalc_lock.py`; nobody is told of anything, and what each member had is kept
 in `full_recalc_undo`. It is done once: the next one only takes back the
-trophies nothing could judge the first time, that the journal lists.
+trophies nothing could judge the first time, that the journal lists. For thirty
+days, `_undo.py` gives everybody back what they had, but for what somebody
+changed since. While a recalculation is awaited and the portal is closed, no
+check gives anything: it would all come at once, on the day of today.
 
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).

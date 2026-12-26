@@ -6,12 +6,19 @@ from sqlalchemy import select, text, update
 
 from constants.full_recalc import RECALC_AWAITED_KEY
 from models.playback_stats import PlaybackCompletion
+from models.portal.achievement import UserAchievement
 from models.portal.audit import AdminAuditLog
 from models.portal.full_recalc_undo import FullRecalcUndo
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.backup.create import BackupResult
-from services.portal.full_recalc import Asked, _apply, apply_full_recalc, plan_all
+from services.portal.full_recalc import (
+    Asked,
+    _apply,
+    apply_full_recalc,
+    plan_all,
+    undo_full_recalc,
+)
 from services.portal.xp import level_from_xp
 from services.settings import get_setting, set_setting
 from tests._full_recalc_helpers import (
@@ -92,6 +99,16 @@ async def apply(db, as_of: datetime | None = None, **options) -> dict:
     applied = await apply_full_recalc(db, as_of=as_of, plan=plan, asked=ADMIN, **options)
     db.expire_all()
     return applied
+
+
+async def undo(db, applied: dict) -> dict:
+    undone = await undo_full_recalc(db, as_of=datetime.fromisoformat(applied["as_of"]), asked=ADMIN)
+    db.expire_all()
+    return undone
+
+
+async def trophy_of(db, user_id: int, trophy_id: str) -> UserAchievement | None:
+    return await db.scalar(select(UserAchievement).where(UserAchievement.user_id == user_id, UserAchievement.achievement_id == trophy_id))
 
 
 async def everything(db) -> dict[str, list]:

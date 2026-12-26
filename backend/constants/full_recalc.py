@@ -28,6 +28,10 @@ PLAN_CHANGED: Final[str] = "plan_changed"
 BACKUP_INCOMPLETE: Final[str] = "backup_incomplete"
 APPLY_FAILED: Final[str] = "apply_failed"
 APPLY_UNCERTAIN: Final[str] = "apply_uncertain"
+# The same of what undoes one, that needs nothing but a closed portal and what everybody had before.
+NOTHING_TO_UNDO: Final[str] = "nothing_to_undo"
+UNDO_FAILED: Final[str] = "undo_failed"
+UNDO_UNCERTAIN: Final[str] = "undo_uncertain"
 
 # How long what everybody had before the last one is kept, for an admin to take it back.
 UNDO_KEPT_FOR: Final[timedelta] = timedelta(days=30)

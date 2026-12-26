@@ -5,14 +5,15 @@
   - ``_careful``   their history with each doubt answered the other way
   - ``_judge``     what becomes of a trophy; ``_standing`` of those earned by holding others
   - ``_outcome``   what is found for a player; ``_plan`` the whole of it, in order, ``_apart`` beside the server
-  - ``_apply``     the plan applied, all of it or nothing: ``_write`` for a member, ``_ledger`` their XP
+  - ``_apply``     the plan applied, ``_all_or_nothing``: ``_write`` for a member, ``_ledger`` their XP; ``_undo`` it all
   - ``_journal``   what it says of itself, and what it leaves to the next one
   - ``_copy``      what everybody had before the last one, kept for a while
 """
+from ._all_or_nothing import FullRecalcRefused as FullRecalcRefused
 from ._apart import plan_apart as plan_apart
-from ._apply import FullRecalcRefused as FullRecalcRefused
 from ._apply import apply_full_recalc as apply_full_recalc
 from ._copy import drop_old_copies as drop_old_copies
+from ._copy import load_undoable as load_undoable
 from ._journal import Asked as Asked
 from ._outcome import Given as Given
 from ._outcome import Kept as Kept
@@ -21,3 +22,4 @@ from ._outcome import Redated as Redated
 from ._outcome import Taken as Taken
 from ._plan import Plan as Plan
 from ._plan import plan_all as plan_all
+from ._undo import undo_full_recalc as undo_full_recalc

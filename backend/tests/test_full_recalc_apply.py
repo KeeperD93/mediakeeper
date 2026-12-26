@@ -45,6 +45,7 @@ from tests._full_recalc_apply_helpers import (
     journal,
     ledger_of,
     planned_here,
+    trophy_of,
     with_backups,
 )
 from tests._full_recalc_helpers import (
@@ -70,10 +71,6 @@ async def players(db_session) -> dict[str, int]:
     return await a_past_to_put_right(db_session)
 
 
-async def _trophy(db, user_id: int, trophy_id: str) -> UserAchievement | None:
-    return await db.scalar(select(UserAchievement).where(UserAchievement.user_id == user_id, UserAchievement.achievement_id == trophy_id))
-
-
 async def _profile(db, user_id: int) -> UserProfile:
     return await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id).execution_options(populate_existing=True))
 
@@ -86,7 +83,7 @@ async def test_the_trophies_come_go_and_move_in_silence(db_session, players, bac
     alice = players["alice"]
     applied = await apply(db_session)
 
-    given, gone, moved = [await _trophy(db_session, alice, one) for one in ("movie_buff_1", "movie_buff_5", "secret_first_play")]
+    given, gone, moved = [await trophy_of(db_session, alice, one) for one in ("movie_buff_1", "movie_buff_5", "secret_first_play")]
     assert (given.unlocked, _day(given.unlocked_at), given.progress, given.notified, given.window_due) == (True, TENTH, 10, True, False)
     assert (gone.unlocked, gone.unlocked_at, gone.progress, gone.notified, gone.window_due) == (False, None, 10, False, False)
     assert (moved.unlocked, _day(moved.unlocked_at), moved.progress) == (True, FIRST, 1)
@@ -128,9 +125,9 @@ async def test_a_day_nobody_knows_and_a_run_that_is_over(db_session, players, ba
     given = [replace(one, at=None) if one.achievement_id == "movie_buff_1" else one for one in plan.given]
     plan = replace(plan, given=tuple(given), taken=tuple(replace(one, found=12, today=3) for one in plan.taken))
     assert await write_player(db_session, plan, as_of, ADMIN)
-    assert (await _trophy(db_session, alice, "movie_buff_1")).unlocked_at is None
+    assert (await trophy_of(db_session, alice, "movie_buff_1")).unlocked_at is None
     assert (await ledger_of(db_session, alice))[ACHIEVEMENT_XP_ACTION, "ach:movie_buff_1"] == (20, as_of)
-    assert (await _trophy(db_session, alice, "movie_buff_5")).progress == 3
+    assert (await trophy_of(db_session, alice, "movie_buff_5")).progress == 3
 
 
 async def test_what_is_worn_of_a_trophy_that_goes_is_taken_off(db_session, players, backups):
@@ -225,7 +222,7 @@ async def test_what_the_admin_leaves_is_a_gift_from_then_on(db_session, players,
     applied = await apply(db_session, keep=[(alice, "movie_buff_5"), (alice, "movie_buff_2")])
 
     assert (applied["taken"], applied["spared"]) == (0, 1)
-    assert (await _trophy(db_session, alice, "movie_buff_5")).unlocked and (await _trophy(db_session, alice, "serial_fan_1")).unlocked
+    assert (await trophy_of(db_session, alice, "movie_buff_5")).unlocked and (await trophy_of(db_session, alice, "serial_fan_1")).unlocked
     assert (await _profile(db_session, alice)).selected_title == TITLE
     _, gift = await journal(db_session, ACTION_DEBUG_ACHIEVEMENT_UNLOCKED)
     assert (gift.target_user_id, gift.admin_user_id, gift.payload) == (alice, ADMIN.admin_user_id, {"achievement_id": "movie_buff_5"})
