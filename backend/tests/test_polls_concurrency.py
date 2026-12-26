@@ -203,6 +203,24 @@ async def test_an_account_deleted_while_it_is_paid_blocks_nobody(db_session, at_
     assert [await _paid(db_session, member) for member in members[8:]] == [(100, 1)] * 12
 
 
+async def test_a_line_being_read_as_its_poll_is_deleted_goes_all_the_same(db_session, members, monkeypatch):
+    poll_id, engine, settle = await add_poll(db_session), db_session.bind, _store.settle_polls
+    await announce_polls(db_session)
+    async with asyncio.timeout(30), AsyncSession(engine) as reader, AsyncSession(engine, expire_on_commit=False) as admin:
+        await reader.scalars(select(MKNotification).where(MKNotification.user_id == members[0]).with_for_update())
+        left = []
+
+        async def once_it_is_read(db, one):
+            left.extend(await _asked(db))
+            await reader.rollback()
+            return await settle(db, one)
+
+        monkeypatch.setattr(_store, "settle_polls", once_it_is_read)
+        await delete_poll(admin, poll_id)
+        await admin.commit()
+    assert (left, await _asked(db_session)) == ([members[0]], [])
+
+
 async def test_a_poll_deleted_while_its_author_leaves_blocks_neither(db_session, members, monkeypatch):
     """Written twice by one transaction, a poll holds its author too, whose deletion waits for the poll."""
     poll_id, engine = await add_poll(db_session, author_id=members[0]), db_session.bind
