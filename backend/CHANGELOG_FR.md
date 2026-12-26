@@ -137,6 +137,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — filtrer par une étiquette accentuée trouve ses membres.
 - Suivi — un épisode qu'Emby annonce sans en avoir le fichier n'est plus compté comme présent.
 - Suivi — une série qu'Emby ne relie pas à TMDB est suivie aussi, si son titre est reconnu.
+- Portail — un titre accentué venu d'un Mac est reconnu, et ne manque plus au catalogue.
 - Suivi — la page montre la dernière analyse automatique, et la garde quand un fichier est remplacé.
 - Suivi — un épisode annoncé sans date est « à venir », et non plus « manquant ».
 - Menu de gauche — les pastilles ne gardent plus un chiffre périmé quand le serveur ne répond pas.

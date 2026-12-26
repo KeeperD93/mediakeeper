@@ -225,6 +225,7 @@ This section intentionally has no date so it is not shown to users.
 - Home — "Platforms": those that exist in the country of your server.
 - Home — without the banner, the first row is no longer hidden under the top bar.
 - Catalog not ready yet — a sentence says so, instead of an empty home and empty searches.
+- Catalog — a title with accents that comes from a Mac is recognised, and no longer missing.
 - Title page — age rating and "where to watch" of the country of your server, never of another.
 - Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".

@@ -137,6 +137,7 @@ This section intentionally has no date so it is not shown to users.
 - Users — filtering by a tag with an accent finds its members.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
+- Portal — a title with accents that comes from a Mac is recognised, and no longer missing from the catalog.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
 - Watchlist — an episode announced without a date is upcoming, no longer missing.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.

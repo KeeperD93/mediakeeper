@@ -227,6 +227,7 @@ utilisateurs.
 - Accueil — « Plateformes » : celles qui existent dans le pays de ton serveur.
 - Accueil — sans grand bandeau, la première rangée n'est plus cachée sous la barre du haut.
 - Catalogue pas encore prêt — une phrase le dit, à la place d'un accueil et de recherches vides.
+- Catalogue — un titre accentué venu d'un Mac est reconnu, et n'y manque plus.
 - Fiche d'un titre — âge conseillé et « où regarder » du pays de ton serveur, jamais d'un autre.
 - Titres et résumés — dans ta langue, même quand Emby les range dans une autre.
 - Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
