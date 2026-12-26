@@ -197,8 +197,9 @@ else
         su -s /bin/bash mkuser -c "cd /app/backend && exec env MK_PROCESS_ROLE=web uvicorn main:app --host 0.0.0.0 --port 8888 --ws-max-size $WS_MAX_SIZE --forwarded-allow-ips $UVICORN_FORWARDED_IPS --workers 1" &
         WEB_PID=$!
 
-        wait -n "$WEB_PID" "$WORKER_PID"
-        STATUS=$?
+        # `||`: when one of them fails, `set -e` would leave here with PostgreSQL still running.
+        STATUS=0
+        wait -n "$WEB_PID" "$WORKER_PID" || STATUS=$?
         shutdown_all
         exit "$STATUS"
     fi
