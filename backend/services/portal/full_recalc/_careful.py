@@ -170,7 +170,8 @@ def _whole_on_the_day(key: str, player: Player, day: datetime, first_reading: da
 def _held_by(player: Player, day: datetime, first_reading: datetime | None) -> list:
     works, seen = player.proofs.works, player.proofs.seen
     episodes = [title for title in player.inventory.titles if title.item_type == EPISODE]
-    begun = {(title.series_key, title.season_number) for title in episodes if works.of(title) in seen}
+    by_then = {work for work, plays in seen.items() if any(play.completed_at <= day for play in plays)}
+    begun = {(title.series_key, title.season_number) for title in episodes if works.of(title) in by_then}
 
     def was_there(title) -> bool:
         released, arrived = to_utc(title.released_at), to_utc(title.arrived_at)
@@ -178,7 +179,8 @@ def _held_by(player: Player, day: datetime, first_reading: datetime | None) -> l
             return False
         if arrived is None or arrived <= day:
             return True
-        # Listed since: it has just come, unless it was there before anything was listed.
+        # Listed since: it has just come, unless it was there before anything was listed. Its season had been begun
+        # by that day, then: one begun later may have come in between.
         return bool(first_reading and arrived <= first_reading + _DAY) and (title.series_key, title.season_number) in begun
 
     # Without the days they bear, that are not of that time: nothing was on its way.

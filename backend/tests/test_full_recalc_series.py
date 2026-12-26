@@ -89,6 +89,16 @@ def test_a_season_begun_before_the_libraries_were_listed_was_asked_for():
     assert why("completionist_1", shelf, in_a_row(shelf[:4])) is TakenBecause.WHOLE_ON_THE_DAY
 
 
+@pytest.mark.parametrize(("begun", "reason"), [
+    (NOW - 5 * DAY, KeptBecause.MAY_HAVE_COUNTED), (NOW - 28 * DAY - HOUR / 4, KeptBecause.MAY_HAVE_COUNTED),
+    (NOW - 28 * DAY - HOUR / 2, TakenBecause.WHOLE_ON_THE_DAY), (NOW - 40 * DAY, TakenBecause.WHOLE_ON_THE_DAY),
+], ids=["since", "over since", "just before", "before"])
+def test_a_season_begun_since_may_have_come_since(begun, reason):
+    """An old series, brought season after season: the first reading dates them all of one day."""
+    first, second = shelves(), shelves(season=2)
+    assert why("completionist_1", [*first, *second], [*in_a_row(first), seen(second[0], begun)]) is reason
+
+
 def test_what_was_whole_on_the_day_is_what_the_screen_tells_of():
     """One of them has a season more since: of the five it asks for, two were whole, and one is."""
     shelf = [*shelves("Series 1"), *shelves("Series 2")]
