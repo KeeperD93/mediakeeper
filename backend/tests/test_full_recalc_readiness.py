@@ -31,6 +31,7 @@ async def ready(client, db_session, monkeypatch):
     monkeypatch.setattr("services.tmdb._cached_key", None)
     monkeypatch.delenv("TMDB_API_KEY", raising=False)
     monkeypatch.setattr(scan, "_cache", None)
+    monkeypatch.setattr(scan, "_written_at", None)
     await signed_in(client, db_session)
 
     async def ask(line: str | None = None):
