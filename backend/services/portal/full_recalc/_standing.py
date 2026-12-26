@@ -76,15 +76,9 @@ class _Standing:
             self._kept.setdefault(trophy_id, KeptBecause.A_HIGHER_TIER_STAYS)
 
     def _level_in_doubt(self, trophy: Trophy) -> KeptBecause | None:
-        """The plays made the level: the XP of those that are gone, or left out of the statistics, goes as well."""
+        """The plays made the level: the XP of those that are gone goes as well."""
         won_at = self._holder.held[trophy.id]
-        if trophy.rule != VETERAN or won_at is None:
-            return None
-        if reason := plays_gone({Need.PLAYS}, self._holder, self._past, won_at):
-            return reason
-        theirs = sum(self._holder.paid.get(one.id, 0) for one in self._trophies if one.id in self._holder.held)
-        enough = level_from_xp(self._before.xp + theirs + self._before.left_out) >= trophy.threshold
-        return KeptBecause.MAY_HAVE_COUNTED if self._before.left_out and enough else None
+        return plays_gone({Need.PLAYS}, self._holder, self._past, won_at) if trophy.rule == VETERAN and won_at else None
 
     def outcomes(self) -> list[Outcome]:
         # What the hundred percent asks for: one of these they are given besides is held, and asks for no more.
@@ -100,6 +94,7 @@ class _Standing:
         while True:
             owned = self._all_given(sure, required)
             self._keep_what_asked_for_less(owned, required)
+            self._keep_the_levels(owned)
             if not (unproved := self._kept.keys() - owned.keys()):
                 return owned
             sure |= {trophy_id: _Owned(self._holder.held[trophy_id], self._holder.paid.get(trophy_id, 0)) for trophy_id in unproved}
@@ -117,6 +112,13 @@ class _Standing:
         held = self._holder.held
         won_at, at = held[trophy.id], held.get(other)
         return other in held and (at is None or won_at is None or at <= won_at)
+
+    def _keep_the_levels(self, owned: Mapping[str, _Owned]) -> None:
+        """Those that the XP of the titles left out of the statistics would still make, on top of what stays."""
+        level = level_from_xp(max(0, self._before.xp + sum(one.xp for one in owned.values()) + self._before.left_out))
+        for trophy in self._trophies:
+            if trophy.rule == VETERAN and trophy.id in self._holder.held.keys() - owned.keys() and level >= trophy.threshold:
+                self._kept.setdefault(trophy.id, KeptBecause.MAY_HAVE_COUNTED)
 
     def _left(self, trophy: Trophy, owned: Mapping[str, _Owned], required: frozenset[str]) -> Outcome | None:
         """What to say of one that the others do not prove."""

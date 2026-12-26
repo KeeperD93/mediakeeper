@@ -233,9 +233,14 @@ async def test_a_level_that_titles_left_out_since_had_made_stays(db_session, pla
     alice = players["alice"]
     await watch(db_session, await user_of(db_session, "alice"), *range(3), reference=reference)
     await db_session.execute(update(UserProfile).where(UserProfile.user_id == alice).values(xp=120))
-    await earn(db_session, alice, "daily_login", "2026-01-01", level_floor_xp(5) - 140, WON - 90 * DAY)
+    await earn(db_session, alice, "daily_login", "2026-01-01", level_floor_xp(5) - 120, WON - 90 * DAY)
     await hold(db_session, alice, "veteran_1", WON)
     await _leave_out(db_session, "Another Movie")
     assert _of(await plan_of(db_session, alice), "veteran_1").reason is TakenBecause.LEVEL  # watched beside others, those three pay nothing today
     await _leave_out(db_session, "Test Movie")
     assert _of(await plan_of(db_session, alice), "veteran_1").reason is KeptBecause.MAY_HAVE_COUNTED
+    # They would not have made this one: a trophy won by mistake did, and goes.
+    await hold(db_session, alice, "collector_6", WON, xp=level_floor_xp(15))
+    await hold(db_session, alice, "veteran_2", WON)
+    plan = await plan_of(db_session, alice)
+    assert (_of(plan, "collector_6").reason, _of(plan, "veteran_2").reason) == (TakenBecause.TROPHIES_LEFT, TakenBecause.LEVEL)

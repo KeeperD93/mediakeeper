@@ -1,4 +1,5 @@
 """The trophies earned by holding others, or by the level, on what a recalculation leaves of the rest."""
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -100,16 +101,27 @@ def test_veteran_follows_the_level_once_the_xp_is_made_again():
     ({"doubts": {Need.PLAYS: WON - DAY}}, KeptBecause.PLAYS_LOST), ({"doubts": {Need.PLAYS: WON + DAY}}, TakenBecause.LEVEL),
     ({"doubts": {Need.OTHERS: WON - DAY}}, TakenBecause.LEVEL),
     ({"erased_at": WON + DAY}, KeptBecause.PLAYS_ERASED), ({"erased_at": WON - DAY}, TakenBecause.LEVEL),
-    # Ten points short of the level, that titles left out since had brought, or part of them.
+    # Ten points short of the level, that titles left out since had brought, or part of them. Collector goes, and what it
+    # had brought makes up for nothing.
     ({"left_out": 10}, KeptBecause.MAY_HAVE_COUNTED), ({"left_out": 9}, TakenBecause.LEVEL),
 ])
 def test_a_level_made_of_plays_that_are_gone_stays(fields, reason):
     """It was reached: what is missing is the XP of what was erased, or left out, since."""
     left_out, player = fields.pop("left_out", 0), Player(NOW, UTC, doubts=fields.pop("doubts", {}))
     holder = Holder(1, player, {"veteran_1": WON, "collector_1": WON}, {"veteran_1": 20, "collector_1": 20}, **fields)
-    before = Before(held={}, xp=level_floor_xp(5) - 50, gains=(), asks=_asks, left_out=left_out)
+    before = Before(held={}, xp=level_floor_xp(5) - 10, gains=(), asks=_asks, left_out=left_out)
     found = {one.achievement_id: one.reason for one in standing(ALL, holder, PAST, before, NOW)}
     assert found == {"veteran_1": reason, "collector_1": TakenBecause.TROPHIES_LEFT}
+
+
+def test_a_level_left_out_titles_made_counts_what_stays_with_it():
+    """The fifth trophy is the level itself: Collector then stays, and its points make the next one."""
+    points = TROPHIES["veteran_1"].xp + TROPHIES["collector_1"].xp
+    holder = Holder(1, Player(NOW, UTC), dict.fromkeys(("veteran_1", "veteran_2", "collector_1"), WON) | some(4), {"veteran_1": 20, "collector_1": 20})
+    held = dict(some(4))
+    for left_out, kept in ((level_floor_xp(15) - points, {"veteran_1", "veteran_2"}), (level_floor_xp(15) - points - 1, {"veteran_1"})):
+        outcomes = standing(ALL, replace(holder, paid=holder.paid | {"veteran_2": 0}), PAST, Before(held=held, xp=0, gains=(), asks=_asks, left_out=left_out), NOW)
+        assert {one.achievement_id for one in outcomes if isinstance(one, Kept)} == kept
 
 
 def test_what_a_standing_trophy_brings_can_give_another():
