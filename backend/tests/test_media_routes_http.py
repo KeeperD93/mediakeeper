@@ -184,6 +184,19 @@ async def test_metadata_route_assembles_track_lists(authed_client, monkeypatch, 
     assert body["duration_seconds"] == 3661.0
 
 
+@pytest.mark.parametrize(("described", "shown"), [
+    # What ffprobe writes for each, in the order of a Dolby Vision file that also plays in HDR10.
+    (["Mastering display metadata", "Content light level metadata", "DOVI configuration record"], "dolby_vision"),
+    (["Mastering display metadata"], "hdr10"),
+    (["HDR Dynamic Metadata SMPTE2094-40 (HDR10+)"], "hdr10_plus"),
+    ([], ""),
+])
+def test_the_kind_of_hdr_is_the_richest_the_file_describes(described, shown):
+    from api.media._metadata import _detect_hdr
+
+    assert _detect_hdr({"side_data_list": [{"side_data_type": one} for one in described]}) == shown
+
+
 @pytest.mark.asyncio
 async def test_metadata_route_reports_missing_file(authed_client, monkeypatch, tmp_path):
     # Guard passes (returns a Path) but the file does not exist on disk.
