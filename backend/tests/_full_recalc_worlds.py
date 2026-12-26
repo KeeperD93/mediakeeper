@@ -100,16 +100,28 @@ async def _evenings_with(db, host: int, guest: int, count: int) -> None:
         db.add(MKEventInvitation(event_id=evening.id, user_id=guest, status="accepted", seat_index=1, responded_at=at - HOUR))
 
 
+async def _borne_otherwise(db, bears: dict[str, str], **instead: str) -> None:
+    """The plays and the pauses that bear this id, or this name, bear another."""
+    for model in (PlaybackSession, PlaybackPauseEvent):
+        await db.execute(update(model).filter_by(**bears).values(**instead))
+
+
+async def _as_if_imported(db, rng, share: float) -> None:
+    """Some of the plays, that no XP tells of."""
+    ids = [one for one in await db.scalars(select(PlaybackSession.id).order_by(PlaybackSession.id)) if rng.random() < share]
+    await db.execute(update(PlaybackSession).where(PlaybackSession.id.in_(ids)).values(
+        session_key="js_" + PlaybackSession.session_key, measured=False, runtime_ticks=PlaybackSession.duration_ticks,
+    ))
+
+
 async def a_world(db, event: str, seed: int, rng: random.Random, plays: int, *, in_full: bool) -> dict[str, int]:
     await seed_achievements(db)
     who = await make_history(db, seed, plays=plays)
     if event != "an_account_no_more_shared":
         await db.execute(update(UserProfile).where(UserProfile.user_id == who["carol"]).values(emby_user_id="emby-carol"))
-        for model in (PlaybackSession, PlaybackPauseEvent):
-            await db.execute(update(model).where(model.user_name == "carol").values(user_id="emby-carol"))
+        await _borne_otherwise(db, {"user_name": "carol"}, user_id="emby-carol")
     if event.startswith("linked_"):  # or her name would still claim her plays
-        for model in (PlaybackSession, PlaybackPauseEvent):
-            await db.execute(update(model).where(model.user_id == "emby-alice").values(user_name="Alice D."))
+        await _borne_otherwise(db, {"user_id": "emby-alice"}, user_name="Alice D.")
     if in_full:
         await _tell_in_full(db, rng)
     if event == "a_season_more_of_each_series":
@@ -117,11 +129,7 @@ async def a_world(db, event: str, seed: int, rng: random.Random, plays: int, *, 
     if event == "a_rival_back":
         await a_rival_gone_private(db, rng, who)
     if seed % 2 or event.startswith("an_import"):
-        share = 1 if event == "linked_to_another_account" else 0.4  # nothing else tells of an import
-        ids = [one for one in await db.scalars(select(PlaybackSession.id).order_by(PlaybackSession.id)) if rng.random() < share]
-        await db.execute(update(PlaybackSession).where(PlaybackSession.id.in_(ids)).values(
-            session_key="js_" + PlaybackSession.session_key, measured=False, runtime_ticks=PlaybackSession.duration_ticks,
-        ))
+        await _as_if_imported(db, rng, 1 if event == "linked_to_another_account" else 0.4)  # all of them: nothing else tells of an import
     if seed % 3 or "zone" in event:
         await save_zone(db, "Europe/Paris", saved_at=LONG_AGO)
     if event == "pauses_taken_away":
