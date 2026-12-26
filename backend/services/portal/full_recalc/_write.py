@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
@@ -162,6 +162,8 @@ async def write_player(db: AsyncSession, plan: PlayerPlan, as_of: datetime, aske
     )
     added = await add_rows(db, plan.user_id, _rows_to_add(plan, as_of, removed))
     became = await move_xp(db, profile, removed, added, FULL_RECALC_ORIGIN)
+    # After their trophies and their profile, like a deletion of the account, that takes it along.
+    await db.execute(delete(FullRecalcUndo).where(FullRecalcUndo.user_id == plan.user_id).execution_options(synchronize_session=False))
     db.add(FullRecalcUndo(
         user_id=plan.user_id, as_of=as_of, written_at=datetime.now(UTC),
         xp_removed=[row.told() for row in removed], xp_added=[row.told() for row in added],

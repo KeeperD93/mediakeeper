@@ -15,7 +15,7 @@ from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
 from constants.full_recalc import NO_SIMULATION
 from core.database import get_db
-from core.datetimes import assume_utc
+from core.datetimes import to_utc
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import full_recalc
@@ -23,8 +23,8 @@ from services.portal import full_recalc
 router = APIRouter(prefix="/admin/debug/full-recalc", tags=["portal-admin-debug"], dependencies=[Depends(require_admin)])
 
 
-# Without a zone, it is one of UTC.
-type Moment = Annotated[datetime, AfterValidator(assume_utc)]
+# Of UTC, whatever zone it comes in: written as it is in the journal, it names the recalculation there.
+type Moment = Annotated[datetime, AfterValidator(to_utc)]
 
 
 class KeptTrophy(BaseModel):

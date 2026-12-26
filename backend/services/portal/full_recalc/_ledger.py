@@ -1,5 +1,5 @@
 """The rows of the ledger a recalculation takes away and writes, as they really were and are."""
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from itertools import batched
 from typing import NamedTuple
@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import insert_into
 from core.datetimes import to_utc
 from models.portal.xp_ledger import XpLedger
-from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    WATCH_XP_ACTIONS,
+    achievement_xp_reference,
+)
 
 # PostgreSQL takes 32 767 parameters at most in one question.
 _AT_ONCE = 5000
@@ -23,6 +27,11 @@ class Row(NamedTuple):
     reference: str
     xp: int
     created_at: datetime | None
+
+    def named(self, renamed: Mapping[str, str]) -> "Row":
+        """A gain names the title it was for: by its id of today, or its play would seem to be gone."""
+        item, mark, which = self.reference.partition(":")
+        return self._replace(reference=f"{renamed[item]}{mark}{which}") if self.action in WATCH_XP_ACTIONS.values() and item in renamed else self
 
     def told(self) -> list:
         """For the copy."""

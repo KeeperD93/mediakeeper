@@ -21,6 +21,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_FULL_RECALC_PLAYER,
     ACTION_DEBUG_FULL_RECALC_UNDONE,
     ACTION_DEBUG_FULL_RECALC_UNDONE_PLAYER,
+    ACTION_SYSTEM_HISTORY_RELINKED,
 )
 
 from ._outcome import PlayerPlan
@@ -90,6 +91,21 @@ async def load_review(db: AsyncSession) -> Review:
     """What the last one left, that knows what those before it did."""
     runs = await load_runs(db)
     return runs[-1].review if runs else Review()
+
+
+async def load_renamed(db: AsyncSession, as_of: datetime) -> dict[str, str]:
+    """Title -> the id the media server gave it since this recalculation: its plays bear it, and their rows of XP."""
+    renamed: dict[str, str] = {}
+    for action, said in await db.execute(
+        select(AdminAuditLog.action, AdminAuditLog.payload)
+        .where(AdminAuditLog.action.in_((ACTION_DEBUG_FULL_RECALC, ACTION_SYSTEM_HISTORY_RELINKED))).order_by(AdminAuditLog.id)
+    ):
+        if action == ACTION_DEBUG_FULL_RECALC:
+            renamed = {} if said["as_of"] == as_of.isoformat() else renamed
+        else:
+            moved = {old: one["to"] for old, one in said["items"].items()}
+            renamed = moved | {old: moved.get(new, new) for old, new in renamed.items()}
+    return renamed
 
 
 async def note_player(db: AsyncSession, plan: PlayerPlan, as_of: datetime, asked: Asked, **became: Any) -> None:

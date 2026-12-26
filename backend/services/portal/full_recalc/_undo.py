@@ -5,6 +5,7 @@ of XP somebody else rewrote stay as they are, and are told of. Then everything w
 portal is closed: open, the next play of a member would give them back all that goes, on the day of that play.
 """
 import logging
+from collections.abc import Mapping
 from datetime import datetime
 
 from sqlalchemy import delete, select
@@ -35,7 +36,7 @@ from services.settings import set_setting
 from ._all_or_nothing import FullRecalcRefused, all_or_nothing
 from ._apply import Told, refuse_unless_closed
 from ._copy import load_undoable
-from ._journal import Asked, load_runs, note_failure, note_undone
+from ._journal import Asked, load_renamed, load_runs, note_failure, note_undone
 from ._ledger import add_rows, from_the_copy, remove_as_written
 from ._write import State, hold_trophies, move_xp, take_off_what_is_gone, write_states
 
@@ -70,10 +71,10 @@ async def refuse_unless_there(db: AsyncSession, as_of: datetime) -> None:
 async def undo_all(db: AsyncSession, as_of: datetime, asked: Asked, told: Told) -> dict:
     """Everything, and sends it, as ``_apply.write_all`` does."""
     members, players, left, xp_left = list(await db.scalars(select(FullRecalcUndo.user_id).order_by(FullRecalcUndo.user_id))), 0, 0, 0
-    undone = [run for run in await load_runs(db) if run.as_of >= as_of]
+    undone, renamed = [run for run in await load_runs(db) if run.as_of >= as_of], await load_renamed(db, as_of)
     async with nobody_told_of_the_top3(db):
         for done, user_id in enumerate(members, 1):
-            if as_it_is := await _give_back(db, user_id, as_of, asked):
+            if as_it_is := await _give_back(db, user_id, as_of, asked, renamed):
                 players += 1
                 left += len(as_it_is["left"])
                 xp_left += as_it_is["xp_left"]
@@ -91,7 +92,7 @@ async def undo_all(db: AsyncSession, as_of: datetime, asked: Asked, told: Told) 
     return {"as_of": as_of.isoformat(), **summary}
 
 
-async def _give_back(db: AsyncSession, user_id: int, as_of: datetime, asked: Asked) -> dict | None:
+async def _give_back(db: AsyncSession, user_id: int, as_of: datetime, asked: Asked, renamed: Mapping[str, str]) -> dict | None:
     """What is left as it is of a member, ``None`` for one deleted since."""
     copy = (await db.execute(
         select(FullRecalcUndo.trophies, FullRecalcUndo.xp_removed, FullRecalcUndo.xp_added, FullRecalcUndo.decorations)
@@ -113,9 +114,12 @@ async def _give_back(db: AsyncSession, user_id: int, as_of: datetime, asked: Ask
     )
     removed, xp_left = await remove_as_written(db, user_id, from_the_copy(copy.xp_added))
     paid = {achievement_xp_reference(trophy_id) for trophy_id in await unlocked_achievement_ids(db, user_id)}
+    # One that only moved, taken by hand since: that leaves its XP, so does this.
+    moved = {achievement_xp_reference(trophy_id) for trophy_id, (before, after) in trophies.items() if before and before["unlocked"] and after["unlocked"]}
+    paid |= moved & {row.reference for row in removed}
     added = await add_rows(db, user_id, [
         # A trophy taken by hand since brings nothing back.
-        row._asdict() for row in from_the_copy(copy.xp_removed) if row.action != ACHIEVEMENT_XP_ACTION or row.reference in paid
+        row.named(renamed)._asdict() for row in from_the_copy(copy.xp_removed) if row.action != ACHIEVEMENT_XP_ACTION or row.reference in paid
     ])
     became = await move_xp(db, profile, removed, added, UNDO_ORIGIN)
     await _wear_again(db, profile, copy.decorations)

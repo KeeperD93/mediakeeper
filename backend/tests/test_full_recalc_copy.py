@@ -39,9 +39,10 @@ async def _a_day_of_purges(db, monkeypatch) -> None:
 
 
 async def test_the_copies_too_old_leave_with_the_old_notifications(db_session, monkeypatch):
+    """A day after the button is gone: whoever had just asked for it is given everything back."""
     assert UNDO_KEPT_FOR == timedelta(days=30)
-    await _copy_of(db_session, "alice", timedelta(days=30, minutes=1))
-    bob = await _copy_of(db_session, "bob", timedelta(days=29, hours=23))
+    await _copy_of(db_session, "alice", timedelta(days=31, minutes=1))
+    bob = await _copy_of(db_session, "bob", timedelta(days=30, hours=23))
 
     await _a_day_of_purges(db_session, monkeypatch)
 
@@ -49,7 +50,7 @@ async def test_the_copies_too_old_leave_with_the_old_notifications(db_session, m
 
 
 async def test_a_purge_of_the_notifications_that_fails_holds_the_copies_back_no_more(db_session, monkeypatch):
-    await _copy_of(db_session, "alice", timedelta(days=31))
+    await _copy_of(db_session, "alice", timedelta(days=32))
 
     async def failing(_):
         raise RuntimeError("Test table locked")

@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import (
@@ -127,9 +127,6 @@ async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Ask
     review = await load_review(db)
     # In the order of whatever writes several members (``gdpr.purge_pending_deletions``).
     changed = sorted((player for player in plan.players if not player.is_empty), key=lambda player: player.user_id)
-    if changed:
-        # The last one alone can be undone.
-        await db.execute(delete(FullRecalcUndo).execution_options(synchronize_session=False))
     for user_id, trophy_id in plan.spared:
         await record_audit(
             db, target_user_id=user_id, action=ACTION_DEBUG_ACHIEVEMENT_UNLOCKED, payload={"achievement_id": trophy_id}, commit=False,
@@ -145,6 +142,10 @@ async def write_all(db: AsyncSession, plan: Plan, backup: str | None, asked: Ask
                 logger.warning("[FULL_RECALC] %s is no longer as the plan found it: nothing written", exc)
                 raise FullRecalcRefused(PLAN_CHANGED) from exc
             told(Step.WRITING, done, len(changed))
+    if changed:
+        # The last one alone can be undone. A copy somebody holds goes with its member, who is leaving.
+        former = select(FullRecalcUndo.user_id).where(FullRecalcUndo.as_of != plan.as_of).with_for_update(skip_locked=True)
+        await db.execute(delete(FullRecalcUndo).where(FullRecalcUndo.user_id.in_(former)).execution_options(synchronize_session=False))
     for player in plan.players:
         if player.is_empty and player.not_reviewed:
             await note_player(db, player, plan.as_of, asked)

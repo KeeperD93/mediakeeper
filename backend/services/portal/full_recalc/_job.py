@@ -16,12 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import (
     ALREADY_RUNNING,
-    APPLY_UNCERTAIN,
     HISTORY_IMPORTED_KEY,
     RECALC_AWAITED_KEY,
     RECALC_RUNNING_KEY,
     RECALCULATION_BROKE,
-    UNDO_UNCERTAIN,
     Step,
     Work,
     WorkState,
@@ -200,7 +198,8 @@ async def _told(db: AsyncSession, job: _Job) -> dict:
         "work": job.work, "state": job.state, "as_of": job.as_of.isoformat(), "started_at": job.started_at.isoformat(),
         "step": job.step, "done": job.done, "total": job.total, "error": job.error, "result": job.result,
     }
-    if job.error in (APPLY_UNCERTAIN, UNDO_UNCERTAIN):
+    if job.error and job.work != Work.SIMULATE:
+        # Whatever the reason says: a database lost at the last moment breaks more than its commit.
         told["is_written"] = await _is_written(db, job.work, job.as_of)
     return told
 
