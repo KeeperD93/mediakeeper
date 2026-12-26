@@ -25,6 +25,15 @@
           {{ state.detail }}
         </div>
 
+        <label v-if="state.option" class="mk-confirm-option">
+          <input
+            type="checkbox"
+            :checked="state.optionChecked"
+            @change="tick($event.target.checked)"
+          />
+          {{ state.option }}
+        </label>
+
         <div class="mk-confirm-actions">
           <button
             ref="cancelBtn"
@@ -57,7 +66,7 @@ import { useFocusTrap } from '@/composables/useFocusTrap'
 import MkSpinner from './MkSpinner.vue'
 
 const { t } = useI18n()
-const { state, accept, cancel } = _useConfirmState()
+const { state, accept, cancel, tick } = _useConfirmState()
 
 const panelRef = ref(null)
 const cancelBtn = ref(null)
@@ -121,6 +130,22 @@ useFocusTrap({
   color: var(--text-muted);
   margin: 0;
   line-height: 1.5;
+}
+
+.mk-confirm-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.mk-confirm-option input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent-500);
 }
 
 .mk-confirm-items {

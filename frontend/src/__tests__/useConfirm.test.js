@@ -9,7 +9,8 @@ import { nextTick } from 'vue'
 import { QUEUED_PROMPT_GUARD_MS, useConfirm, _useConfirmState } from '@/composables/useConfirm'
 
 const confirm = useConfirm()
-const { state, accept, cancel } = _useConfirmState()
+let clock = Date.now()
+const { state, accept, cancel, tick } = _useConfirmState()
 
 // Shows the waiting prompt and lets its guard run out.
 async function showNext() {
@@ -20,6 +21,8 @@ async function showNext() {
 describe('useConfirm', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    // Each test long after the last answer of the one before.
+    vi.setSystemTime((clock += 60_000))
   })
   afterEach(async () => {
     while (state.value.open) {
@@ -108,6 +111,45 @@ describe('useConfirm', () => {
     accept()
     await nextTick()
     expect(secondAnswer).toBe(true)
+  })
+
+  it('ignores a double click that would accept the question asked by the answer', async () => {
+    const answers = []
+    const asking = (async () => {
+      answers.push(await confirm({ title: 'Take Bob off?', variant: 'danger' }))
+      answers.push(await confirm({ title: 'Delete his 500 titles?' }))
+    })()
+
+    accept()
+    await nextTick()
+    await nextTick()
+    expect(state.value.title).toBe('Delete his 500 titles?')
+    accept() // second click of the double click
+    await nextTick()
+    expect(answers).toEqual([true])
+
+    vi.advanceTimersByTime(QUEUED_PROMPT_GUARD_MS)
+    accept()
+    await asking
+    expect(answers).toEqual([true, true])
+  })
+
+  it.each([
+    [accept, true],
+    [cancel, false],
+  ])('says how the box under the question was left', async (answer, answered) => {
+    const option = { label: 'Their titles too', checked: false }
+    const asked = confirm({ title: 'Take Bob off?', option })
+    expect(state.value).toMatchObject({ option: 'Their titles too', optionChecked: false })
+
+    tick(true)
+    answer()
+
+    expect(await asked).toBe(answered)
+    expect(option.checked).toBe(true)
+    await nextTick()
+    confirm({ title: 'Another one?' })
+    expect(state.value).toMatchObject({ option: '', optionChecked: false })
   })
 
   it('queues a prompt asked by the caller that was just answered', async () => {
