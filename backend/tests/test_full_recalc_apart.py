@@ -90,15 +90,16 @@ async def test_a_database_lost_on_the_way_makes_no_plan(db_session, monkeypatch)
     assert len(asked) == 2
 
 
-async def test_the_rehearsal_still_fills_the_tables_there_are():
+async def test_the_rehearsal_still_goes_there_and_back():
     """Nothing else runs it before the day it is needed."""
     name = f"mk_tests_rehearsal_{os.getenv('PYTEST_XDIST_WORKER', 'main')}"
     rehearsal = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "scripts.rehearse_full_recalc", "--members", "3", "--plays", "300", "--database", name,
+        sys.executable, "-m", "scripts.rehearse_full_recalc", "--members", "3", "--plays", "300", "--database", name, "--no-backup",
         cwd=BACKEND, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     async with asyncio.timeout(100):
         told, trouble = await rehearsal.communicate()
     assert rehearsal.returncode == 0, trouble.decode()[-2000:]
-    plan = next(line for line in told.decode().splitlines() if line.startswith("plan: "))
-    assert ", 0 failed, " in plan and "'taken': 0" not in plan
+    said = dict(line.split(": ", 1) for line in told.decode().splitlines() if ": " in line)
+    assert ", 0 broken" in said["found"] and "'taken': 0" not in said["found"] and "'players': 3" in said["applied"]
+    assert said["everybody has back what they had"] == "True"
