@@ -97,6 +97,11 @@
   background: var(--portal-surface-4);
 }
 
+.wzh-pv-vbtn--on {
+  border-color: var(--portal-accent-400);
+  background: rgb(var(--portal-accent-rgb), 0.45);
+}
+
 .wzh-pv-vbtn--icon {
   justify-content: center;
   width: var(--portal-demo-control);

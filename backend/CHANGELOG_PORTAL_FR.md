@@ -54,7 +54,7 @@ utilisateurs.
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Bouton « + » — remplacé par le logo MediaKeeper, plus petit ; son menu nomme chaque choix.
-- Première connexion — les nouveautés sont présentées, et une bulle montre ce bouton à la fin.
+- Première connexion — nouveautés présentées, bulle sur ce bouton à la fin, deux guides animés de plus (suivre, soirée ciné).
 - Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
 - Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.

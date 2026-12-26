@@ -52,7 +52,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - "+" button — replaced by the MediaKeeper logo, smaller; its menu names each choice.
-- First sign-in — what's new is introduced, and a bubble points at this button at the end.
+- First sign-in — what's new is introduced, a bubble on this button at the end, two more animated guides (following, movie night).
 - Help — Notifications (choices, hours, devices, iPhone) and Events (reminder) articles brought up to date.
 - Help and leaderboard — they speak of your visits, no longer of your sign-ins.
 - Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.

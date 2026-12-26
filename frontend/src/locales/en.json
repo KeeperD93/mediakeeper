@@ -4390,9 +4390,11 @@
     "wizardHelp": {
       "demosLabel": "Choose a demo",
       "demos": {
-        "request": "Make a request",
+        "request": "Request",
         "ticket": "Report an issue",
-        "list": "Create a list"
+        "list": "Create a list",
+        "follow": "Follow",
+        "night": "Movie night"
       },
       "pause": "Pause",
       "play": "Play",
@@ -4402,7 +4404,9 @@
       "captionsLabel": {
         "request": "Make a request, step by step",
         "ticket": "Report an issue, step by step",
-        "list": "Create a list, step by step"
+        "list": "Create a list, step by step",
+        "follow": "Follow a series or a movie, step by step",
+        "night": "Plan a movie night, step by step"
       },
       "captions": {
         "request": {
@@ -4420,8 +4424,19 @@
         },
         "list": {
           "s1": "In Lists, tap \"New list\".",
-          "s2": "Give it a name, choose who can see it, then \"Save\".",
+          "s2": "Give it a name, choose who can see it or add to it, then \"Save\".",
           "s3": "On a title's page, the \"Add to list\" bookmark files it in your list."
+        },
+        "follow": {
+          "s1": "On the page of a series, tap \"Follow\".",
+          "s2": "Done: you find it in Lists, under the \"Followed\" tab.",
+          "s3": "For a movie that is not out yet, tap \"Tell me when it's out\".",
+          "s4": "On the day, the bell lets you know: new episode, movie out, then its arrival in the library."
+        },
+        "night": {
+          "s1": "Tap the MediaKeeper logo, at the bottom right, then \"Movie night\".",
+          "s2": "Choose private or public, one or more titles, the date and the time, then \"Create\".",
+          "s3": "It shows in the calendar. The room opens 15 minutes before the screening."
         }
       },
       "screens": {
@@ -4436,7 +4451,11 @@
         "runtime": "1h 52m",
         "language": "English",
         "issue": "The sound is about 2 seconds out of sync.",
-        "listName": "Movie weekend"
+        "listName": "Movie weekend",
+        "nightName": "Test Movie night",
+        "nightDate": "Saturday, June 13",
+        "nightMonth": "June",
+        "nightTime": "9:00 PM"
       },
       "guides": {
         "title": "Other guides",
@@ -4444,6 +4463,8 @@
         "xp": "How do I earn XP?",
         "leaderboard": "The monthly leaderboard",
         "calendar": "The calendar and creating events",
+        "follow": "Follow a series, wait for a movie",
+        "poll": "Answer a poll",
         "error": "The guide could not be loaded.",
         "retry": "Try again",
         "missing": "This guide is no longer available. Find every guide in your avatar menu, under Help."
