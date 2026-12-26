@@ -69,12 +69,13 @@ const { t } = useI18n()
 const { state, accept: say, cancel, tick } = _useConfirmState()
 
 // A question asked by the answer to the one before takes its place under the mouse: the
-// second click of a double click was not meant for it. One asked by another click was.
+// second click of a double click was not meant for it. One asked by another click or key was.
 let closedAt = -Infinity
 let acceptableFrom = 0
 const forgetAnswer = () => (closedAt = -Infinity)
-onMounted(() => window.addEventListener('click', forgetAnswer, true))
-onUnmounted(() => window.removeEventListener('click', forgetAnswer, true))
+const GESTURES = ['click', 'keydown']
+onMounted(() => GESTURES.forEach(one => window.addEventListener(one, forgetAnswer, true)))
+onUnmounted(() => GESTURES.forEach(one => window.removeEventListener(one, forgetAnswer, true)))
 watch(
   () => state.value.open,
   open => {

@@ -46,6 +46,23 @@ it.each(['click', 'Enter'])('%s twice accepts the first question only', async ho
   expect(answers).toEqual([true, true])
 })
 
+it.each([
+  ['click', () => document.body.click()],
+  ['key', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+])('one asked by another %s is answered at once', async (_, gesture) => {
+  const first = confirm({ title: 'Close without saving?' })
+  await flushPromises()
+  document.querySelector('.mk-confirm-btn-cancel').click()
+  expect(await first).toBe(false)
+
+  gesture()
+  const second = confirm({ title: 'Close without saving?' })
+  await flushPromises()
+  yes.click()
+
+  expect(await second).toBe(true)
+})
+
 it('the box under the question is read with the answer', async () => {
   const option = { label: 'Their titles too', checked: false }
   const asked = confirm({ title: 'Take Bob off?', option })
