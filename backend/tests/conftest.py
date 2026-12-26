@@ -52,6 +52,7 @@ from models.user import User  # noqa: E402
 from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
 from tests._closing import close_in_time  # noqa: E402
 from tests._empty_schema import ConnectionWithTables  # noqa: E402
+from tests._tmdb_titles import titles_known_to_tmdb  # noqa: E402,F401
 
 
 def _without_lone_surrogates(value):

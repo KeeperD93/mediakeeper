@@ -274,11 +274,13 @@ HELP_EN: dict[str, dict[str, str]] = {
 <p>A <strong>list</strong> keeps titles at hand: what you want to watch, your favorite movies, an idea for a marathon. They are in <strong>“Lists”</strong>, the icon in the top bar; on a phone, in the menu of your avatar.</p>
 <ol>
   <li>Tap <strong>“New list”</strong> and give it a name.</li>
-  <li>Choose who sees it: <strong>“Private”</strong> (only you), <strong>“Public (read-only)”</strong> (everyone sees it, only you change it) or <strong>“Collaborative”</strong> (everyone can add titles to it).</li>
+  <li>Choose who sees it: <strong>“Private”</strong> (only you), <strong>“Public (read-only)”</strong> (everyone sees it, only you change it) or <strong>“Collaborative”</strong> (everyone sees it and can add titles to it).</li>
   <li>Add titles with the <strong>bookmark</strong>: it is on the page of each title and, with a mouse, on the posters.</li>
 </ol>
 <ul>
   <li>The <strong>“Public”</strong> tab shows those of the other members. <strong>“Copy list”</strong> gives you a version of your own.</li>
+  <li>In a <strong>“Collaborative”</strong> list, members can remove their own titles, and you can remove any. Open it to see its contributors: you can take one off, who will add nothing more.</li>
+  <li>In the list of somebody else, your username shows among the contributors, unless your profile is <strong>“Private”</strong>. To leave it, open it and tap <strong>“Leave the list”</strong>: your titles go with you.</li>
   <li>When a title of one of your lists lands in the library, the bell tells you.</li>
   <li>Sharing public lists moves the <strong>“Curator”</strong> trophy forward.</li>
 </ul>

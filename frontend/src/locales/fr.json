@@ -2503,7 +2503,7 @@
         "can_chat": "L'utilisateur peut écrire dans le salon de discussion.",
         "can_portal": "L'utilisateur voit le module Demandes et peut soumettre des requêtes.",
         "can_problems": "L'utilisateur peut signaler et suivre les problèmes.",
-        "can_lists": "L'utilisateur peut créer et alimenter ses listes de lecture.",
+        "can_lists": "L'utilisateur peut créer des listes, et ajouter des titres aux listes « Collaboratives » des autres.",
         "can_report_feedback": "L'utilisateur peut envoyer des bugs et suggestions au mainteneur (soumis à votre validation)."
       },
       "bulk": {
@@ -3622,7 +3622,7 @@
         "publicHint": "Les autres membres peuvent ouvrir votre profil, et vous apparaissez dans le classement.",
         "recommended": "Par défaut",
         "private": "Privé",
-        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé. Seuls les administrateurs voient votre pseudo sur les titres que vous demandez.",
+        "privateHint": "Vous seul voyez votre profil. Vous n’apparaissez dans aucun classement, et personne ne peut vous inviter à un événement privé. Votre pseudo ne se voit pas dans les listes des autres et, sur les titres que vous demandez, seuls les administrateurs le voient.",
         "privateXp": "Vos points d’expérience continuent de compter : si vous repassez en public, vous retrouvez votre place dans le classement.",
         "privateChat": "Votre pseudo reste visible là où vous écrivez, par exemple dans le chat."
       },
@@ -3818,6 +3818,11 @@
         "public_readonly": "Publique (lecture)",
         "collaborative": "Collaborative"
       },
+      "privacyHint": {
+        "private": "Vous seul la voyez.",
+        "public_readonly": "Tout le monde la voit, vous seul la modifiez.",
+        "collaborative": "Tout le monde la voit et peut y ajouter des titres. Chacun peut retirer les siens ; vous pouvez les retirer tous."
+      },
       "contentType": {
         "movies": "Films",
         "series": "Séries",
@@ -3836,7 +3841,7 @@
         "name": "Nom",
         "namePlaceholder": "Ma sélection...",
         "description": "Commentaire",
-        "descriptionPlaceholder": "Note personnelle (optionnel)",
+        "descriptionPlaceholder": "Facultatif, lu par ceux qui voient la liste",
         "privacyLabel": "Confidentialité",
         "contentTypeLabel": "Type de contenu",
         "genresLabel": "Genres",
@@ -3868,6 +3873,22 @@
         "removeSelected": "Retirer la sélection"
       },
       "contributors": "Contributeurs",
+      "someMember": "Un membre",
+      "numberedMember": "Un membre (n° {n})",
+      "addedBy": "Ajouté par {name}",
+      "contributor": {
+        "remove": "Retirer {name} de la liste",
+        "restore": "Laisser de nouveau {name} ajouter des titres",
+        "removeTitle": "Retirer ce contributeur ?",
+        "removeMessage": "{name} ne pourra plus ajouter de titres à cette liste. Vous pourrez l’autoriser de nouveau.",
+        "removeConfirm": "Retirer",
+        "removeTitles": "Retirer aussi ses titres, définitivement",
+        "more": "et {n} autre | et {n} autres",
+        "leave": "Quitter la liste",
+        "leaveTitle": "Quitter cette liste ?",
+        "leaveMessage": "Vos titres partiront de « {name} », et elle ne sera plus dans vos listes.",
+        "leaveConfirm": "Quitter"
+      },
       "ownerBadge": "Propriétaire",
       "history": {
         "title": "Historique",
@@ -3878,7 +3899,12 @@
         "updated": "Mise à jour",
         "deleted": "Supprimée",
         "contributorAdded": "Contributeur ajouté",
-        "contributorRemoved": "Contributeur retiré"
+        "contributorRemoved": "Contributeur retiré",
+        "contributorMuted": "Contributeur écarté par un administrateur",
+        "contributorUnmuted": "Contributeur de nouveau admis",
+        "ownerMuted": "Liste bloquée par un administrateur",
+        "ownerUnmuted": "Liste débloquée",
+        "adminUndeleted": "Liste restaurée par un administrateur"
       },
       "admin": {
         "title": "Modération des listes",
@@ -3892,10 +3918,13 @@
       "errors": {
         "not_found": "Liste introuvable",
         "forbidden": "Action non autorisée",
-        "owner_muted": "Le propriétaire est muselé",
-        "contributor_muted": "Vous êtes muselé sur cette liste",
-        "not_contributor": "Vous n'êtes pas contributeur",
+        "owner_muted": "Cette liste est bloquée par un administrateur",
+        "contributor_muted": "Vous ne pouvez plus ajouter de titres à cette liste",
         "list_full": "Liste pleine",
+        "contributor_gone": "Cette personne ne fait plus partie de la liste",
+        "contributor_full": "Vous avez mis dans cette liste autant de titres que permis",
+        "too_many_titles": "Trop de titres à la fois",
+        "title_unavailable": "TMDB n’a pas confirmé ce titre, réessayez",
         "rate_limited": "Trop de modifications rapides, réessayez"
       }
     },
@@ -4957,7 +4986,7 @@
         "public": "Public",
         "publicHint": "Visible dans le classement et consultable par les autres utilisateurs.",
         "private": "Privé",
-        "privateHint": "Invisible du classement, profil non consultable, non invitable aux événements privés. Seuls les administrateurs voient votre pseudo sur les titres que vous demandez.",
+        "privateHint": "Invisible du classement, profil non consultable, non invitable aux événements privés. Votre pseudo ne se voit pas dans les listes des autres et, sur les titres que vous demandez, seuls les administrateurs le voient.",
         "publicLocked": "Visibilité forcée par un administrateur."
       },
       "account": {

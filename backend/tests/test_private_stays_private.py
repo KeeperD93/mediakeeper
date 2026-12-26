@@ -69,15 +69,21 @@ async def test_a_contributor_is_somebody_one_may_ask_to_an_event(client, db_sess
     assert (await client.get(f"/api/portal/lists/{shared}")).json()["contributors"] == []
 
 
-async def test_a_public_profile_is_still_added_and_one_added_before_stays(client, db_session):
+async def test_a_private_profile_that_takes_part_is_not_found_by_trying_its_number(client, db_session):
     alice = await _member(db_session, "alice", is_public=True)
     bob, carol = await _member(db_session, "bob", is_public=True), await _member(db_session, "carol", is_public=False)
     shared = await _list(db_session, alice, contributor=carol)
     _sign_in(client, "alice")
 
-    for who, already in ((bob, None), (carol, True)):
+    async def add(who: int) -> tuple:
         answer = await client.post(f"/api/portal/lists/{shared}/contributors", json={"user_id": who})
-        assert (answer.status_code, answer.json().get("already")) == (200, already)
+        return answer.status_code, answer.json().get("already"), answer.json().get("detail")
+
+    assert [await add(bob), await add(bob)] == [(200, None, None), (200, True, None)]
+    assert await add(carol) == await add(UNKNOWN) == (404, None, "user_not_found")
+    # She still takes part, without a name.
+    page = (await client.get(f"/api/portal/lists/{shared}")).json()
+    assert sorted(one["username"] or "" for one in page["contributors"]) == ["", "bob"]
 
 
 @pytest.mark.parametrize(("privacy", "is_shown"), [

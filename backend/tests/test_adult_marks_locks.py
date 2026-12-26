@@ -20,7 +20,7 @@ ONE_AT_A_TIME = "pg_advisory_xact_lock"
 @pytest.fixture(autouse=True)
 def tmdb():
     detail = {"id": 1, "title": "Test Movie", "year": "2024", "poster": ""}
-    with patch.object(adult_marks, "get_media_detail", AsyncMock(return_value=detail)):
+    with patch("services.portal.title_from_tmdb.get_media_detail", AsyncMock(return_value=detail)):
         yield
 
 

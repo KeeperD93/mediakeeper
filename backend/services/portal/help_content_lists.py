@@ -12,11 +12,13 @@ HELP_LISTS: list[dict] = [
 <p>Une <strong>liste</strong> garde des titres sous la main : ce que tu veux voir, tes films préférés, une idée de marathon. Elles sont dans <strong>« Listes »</strong>, l'icône de la barre du haut ; sur téléphone, dans le menu de ton avatar.</p>
 <ol>
   <li>Touche <strong>« Nouvelle liste »</strong> et donne-lui un nom.</li>
-  <li>Choisis qui la voit : <strong>« Privée »</strong> (toi seul), <strong>« Publique (lecture) »</strong> (tout le monde la voit, toi seul la modifies) ou <strong>« Collaborative »</strong> (tout le monde peut y ajouter des titres).</li>
+  <li>Choisis qui la voit : <strong>« Privée »</strong> (toi seul), <strong>« Publique (lecture) »</strong> (tout le monde la voit, toi seul la modifies) ou <strong>« Collaborative »</strong> (tout le monde la voit et peut y ajouter des titres).</li>
   <li>Ajoute des titres avec le <strong>marque-page</strong> : il est sur la page de chaque titre et, à la souris, sur les affiches.</li>
 </ol>
 <ul>
   <li>L'onglet <strong>« Publiques »</strong> montre celles des autres membres. <strong>« Copier la liste »</strong> t'en donne une version à toi.</li>
+  <li>Dans une liste <strong>« Collaborative »</strong>, chacun peut retirer ses titres, et toi, ceux de tout le monde. Ouvre-la pour voir ses contributeurs : tu peux en retirer un, qui n'y ajoutera plus rien.</li>
+  <li>Dans celle d'un autre, ton pseudo s'affiche parmi les contributeurs, sauf avec un profil <strong>« Privé »</strong>. Pour la quitter, ouvre-la et touche <strong>« Quitter la liste »</strong> : tes titres partent avec toi.</li>
   <li>Quand un titre d'une de tes listes arrive dans la bibliothèque, la cloche te prévient.</li>
   <li>Partager des listes publiques fait avancer le trophée <strong>« Curateur »</strong>.</li>
 </ul>

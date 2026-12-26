@@ -29,13 +29,13 @@ from services.portal.xp import ACTIVITY_XP_ACTIONS
 
 _IS_PRIVATE = UserProfile.is_public.is_(False)
 # Deactivated and soft-deleted accounts.
-_IS_CLOSED = or_(UserProfile.account_active.is_(False), UserProfile.deleted_at.isnot(None))
+IS_CLOSED = or_(UserProfile.account_active.is_(False), UserProfile.deleted_at.isnot(None))
 # Closed ones and local-only profiles, like the backoffice admin.
-_NOT_A_PLAYER = or_(UserProfile.source != SOURCE_EMBY, UserProfile.emby_user_id.is_(None), _IS_CLOSED)
+_NOT_A_PLAYER = or_(UserProfile.source != SOURCE_EMBY, UserProfile.emby_user_id.is_(None), IS_CLOSED)
 # Whom the ranking never shows: with everybody else among them, a player plays alone.
 LEFT_OUT_OF_RANKING = or_(_NOT_A_PLAYER, _IS_PRIVATE)
 # Whose name stays unsaid where they wrote nothing: a title they asked for.
-UNNAMED = or_(_IS_CLOSED, _IS_PRIVATE)
+UNNAMED = or_(IS_CLOSED, _IS_PRIVATE)
 
 
 async def _user_ids_where(db: AsyncSession, condition: ColumnElement[bool]) -> list[int]:

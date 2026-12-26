@@ -101,6 +101,10 @@ utilisateurs.
 - Bouton Surprise — documentaires et dessins animés bien rangés, dans toutes les langues ; onglet « Film d'animation ».
 - Bouton Surprise — toutes les cartes tiennent sur l'écran, et le tirage vient toujours de l'onglet ouvert.
 - Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
+- Listes « Collaborative » — chacun peut y ajouter des titres, dans celles déjà créées aussi ; on ne retire que les siens.
+- Mes listes — le propriétaire voit qui a ajouté chaque titre et peut retirer un contributeur ; chacun peut quitter une liste.
+- Mes listes — un titre retiré quitte aussitôt l'écran, et une liste publique porte le pseudo de son auteur.
+- Mes listes — le commentaire d'une liste dit qu'il est lu par ceux qui la voient, plus « Note personnelle ».
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
 - Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
@@ -164,7 +168,7 @@ utilisateurs.
 - Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
 - Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
 - Listes et événements publics — ceux d'un compte fermé ne se voient plus, sauf par qui y participe.
-- Mes listes — une liste repassée en « Privé » disparaît de chez ceux qui la remplissaient.
+- Mes listes — une liste repassée en « Privée » disparaît de chez ceux qui la remplissaient.
 - Recherche — les recherches récentes sont rangées par compte.
 - Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.

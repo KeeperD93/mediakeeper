@@ -2503,7 +2503,7 @@
         "can_chat": "User can post in the lounge.",
         "can_portal": "User sees the Requests module and can submit requests.",
         "can_problems": "User can report and follow problems.",
-        "can_lists": "User can create and curate playlists.",
+        "can_lists": "User can create lists, and add titles to the “Collaborative” lists of the others.",
         "can_report_feedback": "The user can send bugs and suggestions to the maintainer (subject to your validation)."
       },
       "bulk": {
@@ -3622,7 +3622,7 @@
         "publicHint": "Other members can open your profile, and you appear on the leaderboard.",
         "recommended": "Default",
         "private": "Private",
-        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event. Only administrators see your username on the titles you request.",
+        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event. Your username does not show in the lists of the others and, on the titles you request, only administrators see it.",
         "privateXp": "Your experience points keep counting: if you go public again, you get your place on the leaderboard back.",
         "privateChat": "Your username stays visible where you write, in the chat for instance."
       },
@@ -3818,6 +3818,11 @@
         "public_readonly": "Public (read-only)",
         "collaborative": "Collaborative"
       },
+      "privacyHint": {
+        "private": "Only you see it.",
+        "public_readonly": "Everyone sees it, only you change it.",
+        "collaborative": "Everyone sees it and can add titles to it. Members can remove their own; you can remove any."
+      },
       "contentType": {
         "movies": "Movies",
         "series": "Series",
@@ -3836,7 +3841,7 @@
         "name": "Name",
         "namePlaceholder": "My selection...",
         "description": "Comment",
-        "descriptionPlaceholder": "Personal note (optional)",
+        "descriptionPlaceholder": "Optional, read by whoever sees the list",
         "privacyLabel": "Privacy",
         "contentTypeLabel": "Content type",
         "genresLabel": "Genres",
@@ -3868,6 +3873,22 @@
         "removeSelected": "Remove selected"
       },
       "contributors": "Contributors",
+      "someMember": "A member",
+      "numberedMember": "A member (no. {n})",
+      "addedBy": "Added by {name}",
+      "contributor": {
+        "remove": "Take {name} off the list",
+        "restore": "Let {name} add titles again",
+        "removeTitle": "Take this contributor off?",
+        "removeMessage": "{name} will no longer be able to add titles to this list. You can let them back in later.",
+        "removeConfirm": "Take off",
+        "removeTitles": "Remove their titles too, for good",
+        "more": "and {n} other | and {n} others",
+        "leave": "Leave the list",
+        "leaveTitle": "Leave this list?",
+        "leaveMessage": "Your titles will leave “{name}”, and it will no longer be among your lists.",
+        "leaveConfirm": "Leave"
+      },
       "ownerBadge": "Owner",
       "history": {
         "title": "History",
@@ -3878,7 +3899,12 @@
         "updated": "Updated",
         "deleted": "Deleted",
         "contributorAdded": "Contributor added",
-        "contributorRemoved": "Contributor removed"
+        "contributorRemoved": "Contributor removed",
+        "contributorMuted": "Contributor shut out by an administrator",
+        "contributorUnmuted": "Contributor let back in",
+        "ownerMuted": "List blocked by an administrator",
+        "ownerUnmuted": "List unblocked",
+        "adminUndeleted": "List restored by an administrator"
       },
       "admin": {
         "title": "Lists moderation",
@@ -3892,10 +3918,13 @@
       "errors": {
         "not_found": "List not found",
         "forbidden": "Action not allowed",
-        "owner_muted": "Owner is muted",
-        "contributor_muted": "You are muted on this list",
-        "not_contributor": "You are not a contributor",
-        "list_full": "List is full",
+        "owner_muted": "This list is blocked by an administrator",
+        "contributor_muted": "You can no longer add titles to this list",
+        "list_full": "List full",
+        "contributor_gone": "This person no longer takes part in the list",
+        "contributor_full": "You have put as many titles as allowed in this list",
+        "too_many_titles": "Too many titles at once",
+        "title_unavailable": "TMDB did not confirm this title, try again",
         "rate_limited": "Too many quick edits, slow down"
       }
     },
@@ -4957,7 +4986,7 @@
         "public": "Public",
         "publicHint": "Visible in the leaderboard and viewable by other users.",
         "private": "Private",
-        "privateHint": "Hidden from the leaderboard, profile not viewable, not invitable to private events. Only administrators see your username on the titles you request.",
+        "privateHint": "Hidden from the leaderboard, profile not viewable, not invitable to private events. Your username does not show in the lists of the others and, on the titles you request, only administrators see it.",
         "publicLocked": "Visibility forced by an administrator."
       },
       "account": {

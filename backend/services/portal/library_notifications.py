@@ -8,7 +8,7 @@ while a webhook is configured, and these notifications are the portal's own.
 import logging
 from collections.abc import Sequence
 
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import (
@@ -20,7 +20,12 @@ from constants.tmdb_media import TMDB_MEDIA_TV
 from core.database import release_connection
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
-from models.portal.social import UserList, UserListItem
+from models.portal.social import (
+    PRIVACY_PRIVATE,
+    UserList,
+    UserListContributor,
+    UserListItem,
+)
 from models.user import User
 from services.portal import notifications as notifs
 from services.portal.account_state import ACTIVE_ACCOUNT
@@ -132,7 +137,8 @@ async def _tell_list_readers(
     """Tell whoever put one of these titles in a list, or owns the list it sits in.
 
     Both are told: the owner keeps the list, and a contributor who added a
-    title is the one waiting for it. Several titles landing in the same pass
+    title is the one waiting for it, as long as the list is still theirs to
+    read. Several titles landing in the same pass
     are told in one line that says how many — a batch add must not fill a
     bell with one row per title.
 
@@ -148,8 +154,14 @@ async def _tell_list_readers(
             UserListItem.media_type,
             UserListItem.added_by_user_id,
             UserList.user_id,
+            UserList.privacy,
+            UserListContributor.muted,
         )
         .join(UserList, UserList.id == UserListItem.list_id)
+        .outerjoin(UserListContributor, and_(
+            UserListContributor.list_id == UserList.id,
+            UserListContributor.user_id == UserListItem.added_by_user_id,
+        ))
         .where(
             UserListItem.tmdb_id.in_([row.tmdb_id for row in rows]),
             UserList.is_deleted.is_(False),
@@ -162,7 +174,10 @@ async def _tell_list_readers(
         row = titles.get(key)
         if row is None:
             continue
-        for user_id in {item.user_id, item.added_by_user_id} - {None}:
+        readers = {item.user_id}
+        if item.privacy != PRIVACY_PRIVATE and not item.muted:
+            readers.add(item.added_by_user_id)
+        for user_id in readers - {None}:
             if key not in heard.get(user_id, ()):
                 waiting.setdefault(user_id, {})[key] = row
     if not waiting:
