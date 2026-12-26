@@ -233,7 +233,7 @@ describe('useTrophyWindow, what keeps it waiting', () => {
       () => topBar.unmount(),
     ],
     ['a page nobody looks at', () => setVisibility('hidden'), () => setVisibility('visible')],
-    ...['portal-rooms', 'portal-requests', 'portal-wrapped'].map(name => [
+    ...['portal-rooms', 'portal-requests'].map(name => [
       `the page ${name}`,
       () => (route.name = name),
       () => (route.name = 'portal-home'),

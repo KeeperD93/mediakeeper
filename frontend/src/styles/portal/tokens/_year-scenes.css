@@ -1,0 +1,83 @@
+/* ============================================
+   PORTAL DESIGN TOKENS — THE YEAR IN REVIEW, IN SCENES
+   ============================================
+   The colours of that page alone: a sky per scene, its glass, its inks, its made-up posters.
+   A sky is four blobs of light, read by the canvas that draws them (YearSky.vue). None is so
+   bright that a text over it, the soft one included, falls under a contrast of 4.5.
+   Namespace: --portal-year-*
+   ============================================ */
+
+:root {
+  --portal-year-base: #0d0d14; /* behind every sky */
+  /* Over them: darker at the bottom, where the buttons are. */
+  --portal-year-veil:
+    linear-gradient(rgb(0, 0, 0, 0) 55%, rgb(0, 0, 0, 0.5)), rgb(13, 13, 20, 0.15);
+  --portal-year-sky-opening: #7146ff #e33c93 #1929a7 #0d0d14;
+  --portal-year-sky-days: #0683e3 #5e38ff #052b76 #00917f;
+  --portal-year-sky-hours: #ac7512 #e33c93 #401177 #7146ff;
+  --portal-year-sky-months: #e33c93 #7146ff #cc631f #1b0f5e;
+  --portal-year-sky-favorites: #cc631f #875bff #680b33 #ac7512;
+  --portal-year-sky-records: #00917f #0683e3 #042c4d #875bff;
+  --portal-year-sky-rival: #ee3b41 #4335eb #430a1d #0683e3;
+  --portal-year-sky-genres: #875bff #148ab5 #251873 #e33c93;
+  --portal-year-sky-roots: #00917f #007060 #0683e3 #0d0d14;
+  --portal-year-sky-trophies: #a87800 #875bff #613900 #cc631f;
+  --portal-year-sky-card: #4335eb #e33c93 #875bff #0d0d14;
+
+  /* Inks */
+  --portal-year-ink: #fff;
+  --portal-year-ink-soft: rgb(255, 255, 255, 0.92);
+  --portal-year-ink-dark: #16161f; /* on white, and on a bubble */
+  /* The year: a light that goes from one to the other */
+  --portal-year-ink-shine: linear-gradient(100deg, #fff, #cbbdff 45%, #fff 70%);
+  --portal-year-ink-shine-2: linear-gradient(100deg, #cbbdff, #fff 30%, #fff 60%, #cbbdff);
+
+  /* Glass */
+  --portal-year-glass: rgb(255, 255, 255, 0.1);
+  --portal-year-glass-strong: rgb(255, 255, 255, 0.2);
+  --portal-year-glass-edge: rgb(255, 255, 255, 0.16);
+  --portal-year-track: rgb(255, 255, 255, 0.3); /* scene bar, share of the duel to come */
+
+  /* Hour of the week: from the glass to this */
+  --portal-year-hour: #ffd166;
+  /* Day of the year: hue of January 1, then of December 31 */
+  --portal-year-day-first-hue: 205;
+  --portal-year-day-last-hue: 355;
+  --portal-year-decade: linear-gradient(#9ff5d8, #12a594);
+
+  /* The duel */
+  --portal-year-mine: #8f74ff;
+  --portal-year-theirs: #ff7a7e;
+  --portal-year-unknown: linear-gradient(150deg, #3b3b52, #17171f); /* a rival not revealed yet */
+  --portal-year-disc-mine: linear-gradient(150deg, #8360f5, #4338ca); /* behind an avatar */
+  --portal-year-disc-theirs: linear-gradient(150deg, #ff8a5c, #e5484d);
+
+  /* The card that closes the year */
+  --portal-year-card: linear-gradient(150deg, #5a3df0, #241a63 60%, #b03377);
+  --portal-year-card-foil: repeating-linear-gradient(
+    115deg,
+    rgb(255, 138, 224, 0) 0 18px,
+    rgb(138, 247, 255, 0.18) 24px,
+    rgb(255, 243, 138, 0.18) 32px,
+    rgb(0, 0, 0, 0) 42px
+  );
+
+  /* A title without a poster */
+  --portal-year-tile-1: linear-gradient(150deg, #6d4bf6, #1f1147);
+  --portal-year-tile-2: linear-gradient(163deg, #c05a1c, #4a1530);
+  --portal-year-tile-3: linear-gradient(176deg, #0e8274, #0b2b45);
+  --portal-year-tile-4: linear-gradient(189deg, #b93579, #2b1250);
+  --portal-year-tile-5: linear-gradient(202deg, #1a76d6, #0d1c4a);
+  --portal-year-tile-6: linear-gradient(215deg, #96700e, #4a2a08);
+
+  /* Confetti, one hue in five */
+  --portal-year-spark-hues: 45 265 190 330 150;
+  --portal-year-z: 8950; /* over the bars and the "+" button, under every window */
+  --portal-year-scene-dur: 0.85s;
+  --portal-year-title-size: clamp(30px, 6.4vw, 64px);
+}
+@media (max-height: 620px) {
+  :root {
+    --portal-year-title-size: clamp(24px, min(7dvh, 8vw), 44px);
+  }
+}

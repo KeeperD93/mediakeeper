@@ -74,8 +74,10 @@ __all__ = [
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
     "NOTIF_XP_BOOST_STARTED",
+    "NOTIF_YEAR_IN_REVIEW",
     "SITUATIONS",
     "TICKET_NEWS_WINDOW_SECONDS",
+    "YEAR_IN_REVIEW_TOLD_SETTING",
     "Situation",
 ]
 
@@ -103,6 +105,7 @@ NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
 NOTIF_LEADERBOARD_TOP3: Final[str] = "leaderboard_top3"
 NOTIF_LEADERBOARD_MONTH: Final[str] = "leaderboard_month"
 NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
+NOTIF_YEAR_IN_REVIEW: Final[str] = "year_in_review"
 NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
 NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
 NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
@@ -134,6 +137,10 @@ TICKET_NEWS_WINDOW_SECONDS: Final[int] = 60
 # nobody is handed a recap of a month they were never ranked in.
 LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 
+# The last year the members were told they can look back on. Empty on an instance that never
+# told one: the first pass takes the year that has ended as told.
+YEAR_IN_REVIEW_TOLD_SETTING: Final[str] = "portal.year_in_review.told"
+
 # How far the library sweep has already told the members about, as the index
 # row of the last title it looked at. Empty on an instance that never swept:
 # the first pass sets the mark and says nothing, so a fresh install does not
@@ -161,6 +168,7 @@ HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
 # up. Restoring a backup leaves them alone, or it would all be told again.
 ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
     LEADERBOARD_RECAP_MONTH_SETTING,
+    YEAR_IN_REVIEW_TOLD_SETTING,
     LIBRARY_SEEN_INDEX_SETTING,
     FOLLOWED_SERIES_READING_SETTING,
     ANNOUNCED_VERSION_SETTING,
@@ -242,6 +250,7 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_TOP3: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
+    NOTIF_YEAR_IN_REVIEW: Situation(FAMILY_PROGRESS),
     # Off by default: a run of days is a game, not everybody's.
     NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
     NOTIF_FOLLOWED_SERIES: Situation(FAMILY_LIBRARY),

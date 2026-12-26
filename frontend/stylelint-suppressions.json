@@ -1396,10 +1396,5 @@
     "mediakeeper/no-token-fallback": {
       "count": 1
     }
-  },
-  "src/views/portal/PortalWrapped.vue": {
-    "mediakeeper/no-raw-color": {
-      "count": 3
-    }
   }
 }
