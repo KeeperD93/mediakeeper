@@ -93,6 +93,8 @@ docker compose -f docker-compose.prod.yml up -d
 
 An older version may not read the sign-ins of a newer one: everyone then signs in again, once.
 
+It also cleans up the backups by its own rule, from the first one it makes: copy those you may need out of the folder before you roll back.
+
 ## What the release artifacts look like
 
 Every published release produces:

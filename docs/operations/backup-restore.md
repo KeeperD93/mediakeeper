@@ -113,8 +113,14 @@ The retention policy (*Settings → Backups*) runs after every complete
 backup, manual or automatic:
 
 - **By duration** deletes the backups older than the number of days set.
-- **By count** keeps the last N *complete* backups and deletes what is
-  older than them. An incomplete backup does not count.
+- **By count** keeps the last N *complete* backups that hold
+  `pg_dump.sql` and the last N that do not, and deletes what is older
+  than them: a series of backups of the settings alone never pushes out
+  one that holds the database. An incomplete backup does not count; it
+  goes with the older ones of its kind or, without the database, as soon
+  as N complete ones of one kind, whichever it is, are newer. A kind you
+  no longer make stays as it is: delete those you do not need from the
+  list, each one holds the encryption key.
 
 Whatever the setting, three kinds of backups are never deleted
 automatically: the one just made, the last one that holds `pg_dump.sql`,

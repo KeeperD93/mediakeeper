@@ -1,6 +1,6 @@
 """The clean-up never deletes the backups one would go back to.
 
-"Keep the last N" counts the complete ones only: a part that fails for a few hours leaves
+"Keep the last N" counts the complete ones only, each kind apart: a part that fails for a few hours leaves
 an incomplete archive per try, and they used to push every good backup out. Whatever the
 setting, the last backup that holds the database stays, and so does one that cannot be read.
 """
@@ -122,16 +122,19 @@ def test_a_backup_without_the_list_of_failures_counts_when_it_holds_the_database
     assert remaining(tmp_path) == {"good", "old_with", "old_without"}
 
 
-@pytest.mark.parametrize("setting", [-1, THIRTY_DAYS])
-def test_the_last_backup_holding_the_database_stays(tmp_path, setting):
-    """Even once the database is no longer among the parts asked for."""
+@pytest.mark.parametrize(("setting", "gone"), [
+    (-1, {"settings_old"}), (THIRTY_DAYS, {"settings_old", "database_older"}),
+])
+def test_the_last_backup_holding_the_database_stays(tmp_path, setting, gone):
+    """Even once the database is no longer among the parts asked for. By count, the last complete
+    one that holds it stays too."""
     write_archive(tmp_path, "database_older", age_days=90)
     write_archive(tmp_path, "database_last", age_days=80, failed=["watchlist"])
     write_archive(tmp_path, "settings_old", age_days=70, database=False)
     write_archive(tmp_path, "settings_only", age_days=1, database=False)
 
-    assert apply_retention_for_setting(setting, tmp_path) == 2
-    assert remaining(tmp_path) == {"database_last", "settings_only"}
+    assert apply_retention_for_setting(setting, tmp_path) == len(gone)
+    assert remaining(tmp_path) == {"database_older", "database_last", "settings_old", "settings_only"} - gone
 
 
 @pytest.mark.parametrize("setting", [-1, THIRTY_DAYS])
