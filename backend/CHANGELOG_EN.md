@@ -113,7 +113,12 @@ This section intentionally has no date so it is not shown to users.
 - Subtitles — automatic download: everything that arrives is looked at for a week, the latest first.
 - Subtitles — no download lost when the folder cannot be written in; each failure says why.
 - Subtitles — the history filters by every language it holds.
-- Subtitles — the grid of a series of more than 500 episodes shows them all.
+- Subtitles — the grid of a series also shows the episodes beyond 500, and counts once an episode in two files.
+- Subtitles — the library no longer takes subtitles made of pictures for text, as the grid and the search.
+- Subtitles — filtered library and track search: the number of results and pages is the true one.
+- Subtitles — the library also shows on a very large screen, a 4K one for example.
+- Health — a scan cut halfway says so, and no longer forgets the problems of the titles it did not read.
+- Health — the results of an older version all open, and the list goes to its end.
 - Scheduler — a failed task retries after a few minutes, its row says so.
 - Scheduler — the progress bar of a long task shows.
 - Scheduler — a task can no longer stop halfway without saying so.
@@ -133,7 +138,9 @@ This section intentionally has no date so it is not shown to users.
 - Users — filtering by a tag with an accent finds its members.
 - Watchlist — an episode Emby announces without its file no longer counts as present.
 - Watchlist — a series Emby does not link to TMDB is followed too, if its title is recognised.
+- Portal — a title with accents that comes from a Mac is recognised, and no longer missing from the catalog.
 - Watchlist — the page shows the latest automatic scan, and keeps it when a file is replaced.
+- Watchlist — an episode announced without a date is upcoming, no longer missing.
 - Watchlist — a long scan no longer ends in an error: the page follows it, then updates itself.
 - Sidebar — the badges no longer keep a stale number when the server does not answer.
 - News — each row type translated in the list.
@@ -148,6 +155,7 @@ This section intentionally has no date so it is not shown to users.
 - Labels — colons placed right in English and French.
 - Carousels, scrolling and counters — instant with "Reduce motion".
 - Scheduler and alerts — errors summed up by their type, details stay in the logs.
+- Logs — a file is also put away at 50 MB, under its true dates, and the next one does fill up.
 - Statistics — Tools: removing an exclusion removes the one shown.
 - Statistics — a failed load is reported, the playback cards offer to try again.
 - Dashboard — the portal cards and "Duplicates" no longer show 0 when they fail to load.

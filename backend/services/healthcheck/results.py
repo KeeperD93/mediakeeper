@@ -10,7 +10,7 @@ from models.healthcheck import HealthCheckResult
 from ._analyze import _severity_rank_expr
 
 
-def _row_to_item(r, severity_rank_value=None) -> dict | None:
+def _row_to_item(r) -> dict | None:
     try:
         issues = json.loads(r.issues) if r.issues else []
     except Exception:
@@ -37,8 +37,6 @@ def _row_to_item(r, severity_rank_value=None) -> dict | None:
         item["file_path"] = r.file_path
     if hasattr(r, "scanned_at") and r.scanned_at is not None:
         item["scanned_at"] = r.scanned_at.isoformat()
-    if severity_rank_value is not None:
-        item["_severity_rank"] = severity_rank_value
     return item
 
 
@@ -88,22 +86,13 @@ async def get_healthcheck_issues(
     has_more = len(rows) > limit
     rows = rows[:limit]
 
-    items = []
-    for r, severity_rank_value in rows:
-        item = _row_to_item(r, severity_rank_value)
-        if item is not None:
-            items.append(item)
+    items = [item for r, _ in rows if (item := _row_to_item(r)) is not None]
 
     next_cursor = None
-    if has_more and items:
-        last = items[-1]
-        next_cursor = encode_cursor({
-            "severity_rank": last["_severity_rank"],
-            "id": last["id"],
-        })
-
-    for item in items:
-        item.pop("_severity_rank", None)
+    if has_more:
+        # The last one read, not the last one shown: a page may show none of them.
+        last, last_rank = rows[-1]
+        next_cursor = encode_cursor({"severity_rank": last_rank, "id": last.id})
 
     return {
         "items": items,
@@ -120,13 +109,14 @@ async def get_healthcheck_poster_details(
     """
     Return le detail full d'un poster (series ou film).
     kind: "series" | "movie"
-    key:  series_id for une series, item_id for un film
+    key:  that of its group in ``get_healthcheck_grouped``, without its first two signs
     """
     if kind == "series":
         q = select(HealthCheckResult).where(
             or_(
                 HealthCheckResult.series_id == key,
-                HealthCheckResult.series_name == key,
+                # A line the media server gave no series id for.
+                and_(func.coalesce(HealthCheckResult.series_id, "") == "", HealthCheckResult.series_name == key),
             )
         )
     else:

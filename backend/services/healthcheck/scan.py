@@ -7,7 +7,11 @@ from datetime import datetime, timezone
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.background_jobs import SCAN_FAILED
+from constants.background_jobs import (
+    HEALTH_SCAN_ERROR_SETTING,
+    NO_SOURCE,
+    SCAN_FAILED,
+)
 from core.http_client import get_internal_client
 from models.healthcheck import HealthCheckResult
 from services.portal import notifications as notifs
@@ -15,7 +19,7 @@ from services.portal.staff_notifications import (
     known_health_problems,
     tell_new_health_problems,
 )
-from services.settings import get_active_media_source
+from services.settings import get_active_media_source, set_setting
 
 from ._analyze import _analyze_item, _max_severity
 from .config import _load_config
@@ -63,8 +67,16 @@ def _resolve_library(item: dict, lib_map: dict) -> str:
     return ""
 
 
+async def _give_up(db: AsyncSession, code: str) -> dict:
+    """The former results stay, and the page says why."""
+    _scan_state.update(running=False, current_item="", error=code)
+    await set_setting(db, HEALTH_SCAN_ERROR_SETTING, code)
+    return {"error": code}
+
+
 async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
-    """Start a full health scan across all libraries."""
+    """Start a full health scan across all libraries. Its results only replace the former ones once it read
+    everything: a title it could not read would pass for repaired."""
     global _scan_state
 
     if _scan_state["running"]:
@@ -74,18 +86,17 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
                        started_at=datetime.now(timezone.utc).isoformat(),
                        finished_at=None, error=None)
 
-    config = await _load_config(db)
-
-    source = await get_active_media_source(db)
-    if not source or source.get("source") not in ("emby", "jellyfin"):
-        _scan_state.update(running=False, error="no_source")
-        return {"error": "no_source"}
-
-    url = source.get("url", "").rstrip("/")
-    api_key = source.get("api_key", "")
-    headers = {"X-Emby-Token": api_key}
-
     try:
+        config = await _load_config(db)
+
+        source = await get_active_media_source(db)
+        if not source or source.get("source") not in ("emby", "jellyfin"):
+            return await _give_up(db, NO_SOURCE)
+
+        url = source.get("url", "").rstrip("/")
+        api_key = source.get("api_key", "")
+        headers = {"X-Emby-Token": api_key}
+
         client = get_internal_client()
 
         count_res = await client.get(f"{url}/Items", params={
@@ -94,10 +105,13 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
             "Limit": 0,
         }, headers=headers, timeout=15.0)
 
-        total_items = count_res.json().get("TotalRecordCount", 0) if count_res.status_code == 200 else 0
+        if count_res.status_code != 200:
+            raise ConnectionError(f"Emby returned {count_res.status_code} to the count")
+        total_items = count_res.json().get("TotalRecordCount", 0)
         _scan_state["total"] = total_items
 
         if total_items == 0:
+            await set_setting(db, HEALTH_SCAN_ERROR_SETTING, "")
             _scan_state.update(running=False, finished_at=datetime.now(timezone.utc).isoformat())
             return {"scanned": 0, "issues": 0}
 
@@ -106,7 +120,6 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         batch_size = 100
         scanned = 0
         total_issues = 0
-        complete = True
         pending_results: list[dict] = []
 
         for offset in range(0, total_items, batch_size):
@@ -121,9 +134,7 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
             }, headers=headers, timeout=30.0)
 
             if res.status_code != 200:
-                logger.warning("[healthcheck] Emby returned %s at offset %s", res.status_code, offset)
-                complete = False
-                continue
+                raise ConnectionError(f"Emby returned {res.status_code} from title {offset} on")
 
             items = res.json().get("Items", [])
 
@@ -171,7 +182,8 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         if pending_results:
             db.add_all(HealthCheckResult(**row) for row in pending_results)
         async with notifs.best_effort(db, "a health scan"):
-            await tell_new_health_problems(db, pending_results, known, complete=complete)
+            await tell_new_health_problems(db, pending_results, known, complete=True)
+        await set_setting(db, HEALTH_SCAN_ERROR_SETTING, "", commit=False)
         await db.commit()
 
         _scan_state.update(
@@ -187,5 +199,4 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         if db.in_transaction():
             await db.rollback()
         logger.exception("[healthcheck] Error scan: %s", e)
-        _scan_state.update(running=False, error=SCAN_FAILED)
-        return {"error": SCAN_FAILED}
+        return await _give_up(db, SCAN_FAILED)

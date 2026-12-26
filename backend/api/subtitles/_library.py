@@ -30,7 +30,7 @@ async def libraries(
 @router.get("/library")
 async def library(
     start: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=0, le=200),  # 0: only how many there are
     type: str = Query("Movie,Episode"),
     library_id: str = Query("", alias="library"),
     search: str = Query(""),

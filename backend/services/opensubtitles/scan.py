@@ -4,8 +4,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import release_connection
 from core.http_client import get_internal_client
 
-from ._constants import _IMAGE_CODECS, logger
+from ._constants import logger
 from ._lang import _normalize_lang
+from ._listing import Listing, listing
+from ._readable import readable_languages
+
+
+def _matching_streams(item: dict, query: str, stream_type: str) -> list[dict]:
+    """The audio and subtitle tracks whose language, title or codec holds ``query``."""
+    sources = item.get("MediaSources") or []
+    if not sources:
+        return []
+    matching = []
+    for s in sources[0].get("MediaStreams") or item.get("MediaStreams") or []:
+        s_type = s.get("Type", "").lower()
+        if s_type not in ("audio", "subtitle") or (stream_type in ("audio", "subtitle") and s_type != stream_type):
+            continue
+        if not any(query in (s.get(field) or "").lower() for field in ("Language", "Title", "DisplayTitle", "Codec")):
+            continue
+        matching.append({
+            "index": s.get("Index", 0),
+            "type": s_type,
+            "language": s.get("Language") or "?",
+            "title": s.get("Title") or s.get("DisplayTitle") or "",
+            # The name written in the file: a removal checks it, not Emby's label.
+            "track_title": s.get("Title") or "",
+            "codec": s.get("Codec", ""),
+            "channels": s.get("Channels", 0) if s_type == "audio" else 0,
+            "is_default": s.get("IsDefault", False),
+            "is_forced": s.get("IsForced", False),
+            "is_external": s.get("IsExternal", False),
+        })
+    return matching
 
 
 async def search_streams_in_library(
@@ -35,116 +65,30 @@ async def search_streams_in_library(
     if not q:
         return {"items": [], "total": 0}
 
-    batch_size = 200
-    emby_offset = 0
-    matched = []
-    need_skip = start
-    need_collect = limit
-
+    among = {"IncludeItemTypes": "Movie,Episode"}
+    titles = listing(
+        (cfg, "streams", q, stream_type),
+        lambda: Listing(client, url, headers, among, lambda item: _matching_streams(item, q, stream_type)),
+    )
     try:
-        count_res = await client.get(f"{url}/Items", params={
-            "IncludeItemTypes": "Movie,Episode",
-            "Recursive": "true", "Limit": 0,
-        }, headers=headers, timeout=15.0)
-        emby_total = count_res.json().get("TotalRecordCount", 0) if count_res.status_code == 200 else 0
-    except Exception:
-        emby_total = 0
+        found, count = await titles.page(start, limit)
+    except Exception as e:
+        logger.error("[opensubtitles] search_streams error: %s", e)
+        return {"items": [], "total": 0}
 
-    total_matched = 0
-    emby_scanned = 0
-
-    while emby_offset < emby_total and need_collect > 0:
-        try:
-            res = await client.get(f"{url}/Items", params={
-                "IncludeItemTypes": "Movie,Episode",
-                "Recursive": "true",
-                "Fields": "MediaSources,MediaStreams,Path",
-                "SortBy": "SortName", "SortOrder": "Ascending",
-                "StartIndex": emby_offset, "Limit": batch_size,
-            }, headers=headers, timeout=30.0)
-
-            if res.status_code != 200:
-                break
-
-            raw_items = res.json().get("Items", [])
-            if not raw_items:
-                break
-            emby_scanned += len(raw_items)
-
-            for item in raw_items:
-                sources = item.get("MediaSources") or []
-                if not sources:
-                    continue
-
-                streams_data = sources[0].get("MediaStreams") or []
-                if not streams_data:
-                    streams_data = item.get("MediaStreams") or []
-
-                matching_streams = []
-                for s in streams_data:
-                    s_type = s.get("Type", "").lower()
-
-                    if stream_type == "audio" and s_type != "audio":
-                        continue
-                    if stream_type == "subtitle" and s_type != "subtitle":
-                        continue
-                    if s_type not in ("audio", "subtitle"):
-                        continue
-
-                    lang = (s.get("Language") or "").lower()
-                    title = (s.get("Title") or "").lower()
-                    display = (s.get("DisplayTitle") or "").lower()
-                    codec = (s.get("Codec") or "").lower()
-
-                    if q in lang or q in title or q in display or q in codec:
-                        channels = s.get("Channels", 0)
-                        matching_streams.append({
-                            "index": s.get("Index", 0),
-                            "type": s_type,
-                            "language": s.get("Language") or "?",
-                            "title": s.get("Title") or s.get("DisplayTitle") or "",
-                            # The name written in the file: a removal checks it, not Emby's label.
-                            "track_title": s.get("Title") or "",
-                            "codec": s.get("Codec", ""),
-                            "channels": channels if s_type == "audio" else 0,
-                            "is_default": s.get("IsDefault", False),
-                            "is_forced": s.get("IsForced", False),
-                            "is_external": s.get("IsExternal", False),
-                        })
-
-                if matching_streams:
-                    total_matched += 1
-                    if need_skip > 0:
-                        need_skip -= 1
-                    elif need_collect > 0:
-                        file_path = sources[0].get("Path", "")
-                        poster_id = item.get("SeriesId") or item.get("Id", "") if item.get("Type") == "Episode" else item.get("Id", "")
-                        matched.append({
-                            "item_id": item.get("Id", ""),
-                            "poster_id": poster_id,
-                            "name": item.get("Name", ""),
-                            "type": item.get("Type", ""),
-                            "series_name": item.get("SeriesName"),
-                            "season": item.get("ParentIndexNumber"),
-                            "episode": item.get("IndexNumber"),
-                            "year": item.get("ProductionYear"),
-                            "file_path": file_path,
-                            "file_size": sources[0].get("Size") or 0,
-                            "matching_streams": matching_streams,
-                        })
-                        need_collect -= 1
-
-        except Exception as e:
-            logger.error("[opensubtitles] search_streams error at offset %s: %s", emby_offset, e)
-
-        emby_offset += batch_size
-
-    if emby_scanned > 0 and emby_offset < emby_total:
-        estimated = int((total_matched / emby_scanned) * emby_total)
-    else:
-        estimated = total_matched
-
-    return {"items": matched, "total": estimated}
+    return {"items": [{
+        "item_id": item["Id"],
+        "poster_id": (item.get("SeriesId") if item.get("Type") == "Episode" else None) or item["Id"],
+        "name": item.get("Name", ""),
+        "type": item.get("Type", ""),
+        "series_name": item.get("SeriesName"),
+        "season": item.get("ParentIndexNumber"),
+        "episode": item.get("IndexNumber"),
+        "year": item.get("ProductionYear"),
+        "file_path": item["MediaSources"][0].get("Path", ""),
+        "file_size": item["MediaSources"][0].get("Size") or 0,
+        "matching_streams": _matching_streams(item, q, stream_type),
+    } for item in found], **count}
 
 
 async def scan_missing_subtitles(
@@ -230,17 +174,7 @@ async def scan_missing_subtitles(
                 if not sources:
                     continue
 
-                streams = sources[0].get("MediaStreams") or []
-                sub_langs = set()
-                for s in streams:
-                    if s.get("Type") == "Subtitle":
-                        codec = (s.get("Codec") or "").lower()
-                        if codec in _IMAGE_CODECS:
-                            continue
-                        raw = (s.get("Language") or "").strip()
-                        if raw:
-                            sub_langs.add(_normalize_lang(raw))
-
+                sub_langs = readable_languages(sources[0].get("MediaStreams") or [])
                 missing_langs = [lang for lang in languages if lang not in sub_langs]
                 if missing_langs:
                     lib_name = ""

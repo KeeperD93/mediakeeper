@@ -24,6 +24,7 @@ from services.watchlist_scanner._emby import (
     _get_all_emby_series,
     _get_emby_episodes,
 )
+from services.watchlist_scanner._stamp import stamp_episodes
 from tests._session_tokens import session_token
 
 _EMBY_CONFIG = ("http://emby.test", "secret")
@@ -293,7 +294,7 @@ def test_restamping_sorts_present_missing_and_upcoming_episodes():
     # Emby holds episode 1 (two dubs) and episode 2 (no audio stream reported).
     emby = {(1, 1): ["FR", "EN"], (1, 2): []}
 
-    missing, upcoming = scan_mod._restamp_cached_seasons(cached, emby, "2026-12-16")
+    missing, upcoming = stamp_episodes(cached, emby, "2026-12-16")
 
     episodes = cached["seasons"][0]["episodes"]
     assert [e["status"] for e in episodes] == ["present", "present", "upcoming"]
@@ -311,7 +312,7 @@ def test_restamping_counts_an_aired_episode_emby_lost_as_missing():
          "audio_languages": ["FR"]},
     )]}
 
-    missing, upcoming = scan_mod._restamp_cached_seasons(cached, {}, "2026-12-16")
+    missing, upcoming = stamp_episodes(cached, {}, "2026-12-16")
 
     episode = cached["seasons"][0]["episodes"][0]
     assert episode["status"] == "missing"
@@ -325,7 +326,7 @@ def test_restamping_marks_a_fully_present_season():
         {"episode": 1, "name": "Ep 1", "air_date": "2020-01-01", "status": "missing"},
     )]}
 
-    missing, upcoming = scan_mod._restamp_cached_seasons(cached, {(1, 1): ["FR"]}, "2026-12-16")
+    missing, upcoming = stamp_episodes(cached, {(1, 1): ["FR"]}, "2026-12-16")
 
     assert (missing, upcoming) == (0, 0)
     assert cached["seasons"][0]["all_present"] is True

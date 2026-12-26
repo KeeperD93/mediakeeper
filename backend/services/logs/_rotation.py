@@ -1,11 +1,12 @@
 """Weekly rotation + cleanup of old archived files."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from core.datetimes import assume_utc
 
 from ._config import (
     EMBY_LOG,
     LOG_DIR,
+    MAX_LOG_BYTES,
     MAX_LOG_FILES,
     MAX_LOG_LINES,
     MEDIAKEEPER_LOG,
@@ -15,7 +16,7 @@ from ._config import (
 
 
 def _cleanup_old_log_files(base_name: str):
-    """Supprime les files d'archive les plus anciens si on exceeds MAX_LOG_FILES."""
+    """Let go of the oldest files put away, beyond ``MAX_LOG_FILES`` with the one being written."""
     ensure_log_dir()
     archives = sorted(
         [f for f in LOG_DIR.iterdir() if f.is_file() and f.name.startswith(base_name + "_") and f.suffix == ".txt"],
@@ -25,18 +26,15 @@ def _cleanup_old_log_files(base_name: str):
     for old_file in archives[MAX_LOG_FILES - 1:]:
         try:
             old_file.unlink()
-            logger.info("Ancien log deleted : %s", old_file.name)
+            logger.info("Old log deleted : %s", old_file.name)
         except Exception as e:
             logger.error("Error deletion %s: %s", old_file.name, e)
 
 
 def rotate_logs_if_needed():
     """
-    Rotation des logs :
-    - Si le file actif a plus de 7 jours
-    - OU si le file exceeds 30 000 lines
-    Le rename with la range de dates et creater un new file.
-    Called at startup and periodically.
+    Put away each file that is a week old, too big or too long, under the first and the last
+    day it holds, and begin another. Called at startup and periodically.
     """
     ensure_log_dir()
     now = datetime.now(timezone.utc)
@@ -61,6 +59,11 @@ def rotate_logs_if_needed():
         age_days = (now - start_date).days
         needs_rotate = age_days >= 7
 
+        # Before its lines are counted: that reads the whole file.
+        if not needs_rotate and stat.st_size >= MAX_LOG_BYTES:
+            needs_rotate = True
+            logger.info("Rotation %s : %s bytes (max %s)", active_name, stat.st_size, MAX_LOG_BYTES)
+
         if not needs_rotate:
             try:
                 with open(filepath, "r", encoding="utf-8", errors="replace") as f:
@@ -72,14 +75,13 @@ def rotate_logs_if_needed():
                 pass
 
         if needs_rotate:
-            end_date = now - timedelta(days=1)
             base_name = active_name.replace(".txt", "")
-            archive_name = f"{base_name}_{start_date.strftime('%Y-%m-%d')}_{end_date.strftime('%Y-%m-%d')}.txt"
+            archive_name = f"{base_name}_{start_date.strftime('%Y-%m-%d')}_{now.strftime('%Y-%m-%d')}.txt"
             archive_path = LOG_DIR / archive_name
 
             counter = 1
             while archive_path.is_file():
-                archive_name = f"{base_name}_{start_date.strftime('%Y-%m-%d')}_{end_date.strftime('%Y-%m-%d')}_{counter}.txt"
+                archive_name = f"{base_name}_{start_date.strftime('%Y-%m-%d')}_{now.strftime('%Y-%m-%d')}_{counter}.txt"
                 archive_path = LOG_DIR / archive_name
                 counter += 1
 

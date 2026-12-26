@@ -2173,6 +2173,10 @@
     "noScanYet": "Aucun scan de santé n'a encore été lancé. Cliquez sur le bouton pour analyser vos bibliothèques.",
     "scanNow": "Analyser",
     "scanning": "Analyse en cours…",
+    "scanErrors": {
+      "scan_failed": "La dernière analyse n'est pas allée au bout : les résultats n'ont pas changé. Vérifiez qu'Emby répond, puis relancez-la.",
+      "no_source": "La dernière analyse n'a pas eu lieu : Emby n'était pas activé dans les paramètres."
+    },
     "lastScan": "Dernier scan",
     "justNow": "À l'instant",
     "byLibrary": "Par bibliothèque",
@@ -2221,6 +2225,7 @@
     "library": "Bibliothèque",
     "search": "Rechercher",
     "results": "résultats",
+    "resultsAtLeast": "au moins {n} résultat | au moins {n} résultats",
     "downloadsLeft": "téléchargements restants",
     "season": "Saison",
     "scanMissing": "Actualiser",
