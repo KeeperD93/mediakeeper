@@ -255,11 +255,16 @@ async def test_members_and_series_an_import_tells_apart_are_judged_apart(db_sess
     assert dict(linked) == {"alice": 8, "carol": 6}
 
 
-async def test_the_languages_are_those_of_the_libraries_first(db_session, tmdb_of_series):
-    await set_setting(db_session, LIBRARY_LANGUAGES_SETTING, json.dumps({"shows": "de", "films": "", "anime": "ja"}))
+@pytest.mark.parametrize(("libraries", "languages"), [
+    ({"shows": "de", "films": "", "anime": "ja"}, ["de-DE", "ja-JP"]),
+    # Of another region, then as most of that language are.
+    ({"shows": "zh-TW"}, ["zh-TW", "zh-CN"]),
+])
+async def test_the_languages_are_those_of_the_libraries_first(db_session, tmdb_of_series, libraries, languages):
+    await set_setting(db_session, LIBRARY_LANGUAGES_SETTING, json.dumps(libraries))
     await _history(db_session, "Test Series")
     await name_gone_series(db_session)
-    assert [language for _, language, _ in tmdb_of_series.asked] == ["de-DE", "ja-JP", _pass.LANGUAGE, "en-US"]
+    assert [language for _, language, _ in tmdb_of_series.asked] == [*languages, _pass.LANGUAGE, "en-US"]
 
 
 async def test_what_was_found_before_a_crash_stays(db_session, tmdb_of_series, three_gone):
