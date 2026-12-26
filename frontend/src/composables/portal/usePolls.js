@@ -80,6 +80,14 @@ export function usePolls() {
     }
   }
 
+  /** What another account left here is not theirs to see, nor to send. */
+  function forgetOthers() {
+    const reader = profile.value?.user_id ?? null
+    if (reader === account) return
+    for (const kept of [drafts, ownAnswers]) for (const id of Object.keys(kept)) delete kept[id]
+    account = reader
+  }
+
   /** Once a poll is corrected, a place picked may mean something else, but the one to write in. */
   function picksLeft(draft, poll) {
     const before = polls.value.find(item => item.id === poll.id)
@@ -88,6 +96,7 @@ export function usePolls() {
   }
 
   function take(list) {
+    forgetOthers()
     for (const poll of list) {
       const draft = drafts[poll.id]
       if (draft && draft.revision !== poll.revision) edit(poll, { picks: picksLeft(draft, poll) })
@@ -105,14 +114,9 @@ export function usePolls() {
     return ownReads
   }
 
-  /** The polls the digest came with. What another account left here is not theirs to see. */
+  /** The polls the digest came with. */
   function adopt(list) {
     latest++
-    const reader = profile.value?.user_id ?? null
-    if (reader !== account) {
-      for (const kept of [drafts, ownAnswers]) for (const id of Object.keys(kept)) delete kept[id]
-      account = reader
-    }
     return take(list)
   }
 
