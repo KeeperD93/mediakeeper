@@ -1,8 +1,12 @@
+import { POLL_LONG_OPTION } from '@/constants/polls'
 import { localizedDateTime } from '@/utils/datetime'
 import { timeLeft } from '@/utils/portal/dailyDigest'
 
 /** A poll with nothing to choose from: each member writes their own answer. */
 export const isWrittenPoll = poll => !poll.options.length
+
+/** One answer at least does not fit beside another. */
+export const isLongPoll = poll => poll.options.some(label => label.length > POLL_LONG_OPTION)
 
 /** Where the answer to write stands: right after the last one to choose, -1 when there is none. */
 export const placeToWrite = poll => (poll.free_text ? poll.options.length : -1)

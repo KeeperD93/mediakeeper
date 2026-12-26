@@ -4405,6 +4405,54 @@
       }
     },
     "polls": {
+      "section": "Sondages",
+      "badge": "Sondage",
+      "badgeOver": "Résultat",
+      "until": "Jusqu'au {date}",
+      "over": "Terminé le {date}",
+      "anonymous": "anonyme",
+      "see": {
+        "choice": "Voir les votes",
+        "written": "Voir les réponses"
+      },
+      "back": {
+        "choice": "Revenir aux choix",
+        "written": "Revenir à la question"
+      },
+      "send": {
+        "choice": "Voter",
+        "written": "Envoyer"
+      },
+      "change": {
+        "choice": "Changer mon vote",
+        "written": "Changer ma réponse"
+      },
+      "touchToVote": "Touchez une réponse pour voter.",
+      "touchToChange": "Touchez une autre réponse pour changer d'avis.",
+      "several": "Vous pouvez choisir plusieurs réponses.",
+      "yourAnswer": "Votre réponse",
+      "length": "{n} / {max}",
+      "writingWarning": "Ce que vous écrivez peut vous trahir : évitez un détail que vous seul connaissez.",
+      "changeHere": "Votre réponse se change seulement là où vous l'avez donnée : même appareil, même navigateur.",
+      "elsewhere": "Votre réponse compte. Elle se change seulement là où vous l'avez donnée : même appareil, même navigateur. Si ce navigateur a été vidé depuis, elle reste telle quelle.",
+      "removed": "Un administrateur a retiré votre réponse. Vous pouvez en donner une autre ; vous gardez vos XP.",
+      "saved": {
+        "choice": "Votre vote est enregistré.",
+        "written": "Votre réponse est enregistrée."
+      },
+      "paid": "+{xp} XP",
+      "notSent": "Votre réponse n'est pas partie. Réessayez.",
+      "unknown": "On ne sait pas si votre réponse est partie. Réessayez : elle ne comptera qu'une fois.",
+      "leading": "En tête : {names}",
+      "tied": "À égalité : {names}",
+      "ahead": "En tête",
+      "yourVote": "votre vote",
+      "votesTitle": "Les votes",
+      "answersTitle": "Les réponses",
+      "noVote": "Aucun vote pour l'instant.",
+      "noAnswer": "Aucune réponse pour l'instant.",
+      "nobody": "Personne n'a répondu.",
+      "answersFailed": "Les réponses n'ont pas pu être lues.",
       "privacy": {
         "choice": {
           "anonymous": "Vote anonyme : on voit combien de votes a chaque réponse, jamais qui a voté quoi. Avec peu de votants, on peut parfois deviner.",
@@ -4423,7 +4471,8 @@
       },
       "reward": {
         "atOnce": "{xp} XP dès votre réponse.",
-        "atEnd": "{xp} XP à la fin du sondage."
+        "atEnd": "{xp} XP à la fin du sondage.",
+        "waiting": "{xp} XP vous attendent à la fin du sondage."
       },
       "count": {
         "votes": "Aucun vote | {n} vote | {n} votes",
@@ -4449,7 +4498,7 @@
         "poll_invalid_key": "Le sondage vient de changer : relisez-le.",
         "poll_text_missing": "Écrivez votre réponse.",
         "poll_text_not_found": "Cette réponse a changé ou n'est plus là.",
-        "poll_answered_elsewhere": "Votre vote se change seulement là où vous avez voté : même appareil, même navigateur.",
+        "poll_answered_elsewhere": "Votre réponse se change seulement là où vous l'avez donnée : même appareil, même navigateur.",
         "poll_answer_failed": "L'enregistrement a échoué. Réessayez : votre réponse ne comptera qu'une fois."
       }
     },

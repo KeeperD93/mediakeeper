@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
+import { usePolls } from '@/composables/portal/usePolls'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
 import { TOAST_TYPE } from '@/constants/toast'
 
@@ -16,6 +17,7 @@ const CHANGELOG_SEEN_URL = '/api/portal/changelog/seen'
 export function useDailyDigest() {
   const { apiGet, apiPost, apiPut } = useApi()
   const { markRead } = usePortalNews()
+  const { adopt: adoptPolls } = usePolls()
   const { showToast } = useToast()
   const { t } = useI18n()
 
@@ -38,6 +40,8 @@ export function useDailyDigest() {
       // A switch made while loading wins over the view the answer remembers.
       if (viewRequest === viewRequestAtStart) compact.value = !!data?.compact
       digest.value = data?.digest || null
+      // They live on their own from here: read again while the window is open, and after an answer.
+      adoptPolls(digest.value?.polls ?? [])
       seenNews.clear()
       return true
     } catch {

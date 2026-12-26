@@ -4405,6 +4405,54 @@
       }
     },
     "polls": {
+      "section": "Polls",
+      "badge": "Poll",
+      "badgeOver": "Result",
+      "until": "Until {date}",
+      "over": "Ended on {date}",
+      "anonymous": "anonymous",
+      "see": {
+        "choice": "See the votes",
+        "written": "See the answers"
+      },
+      "back": {
+        "choice": "Back to the choices",
+        "written": "Back to the question"
+      },
+      "send": {
+        "choice": "Vote",
+        "written": "Send"
+      },
+      "change": {
+        "choice": "Change my vote",
+        "written": "Change my answer"
+      },
+      "touchToVote": "Touch an answer to vote.",
+      "touchToChange": "Touch another answer to change your mind.",
+      "several": "You can choose several answers.",
+      "yourAnswer": "Your answer",
+      "length": "{n} / {max}",
+      "writingWarning": "What you write can give you away: avoid a detail only you would know.",
+      "changeHere": "Your answer can only be changed where you gave it: same device, same browser.",
+      "elsewhere": "Your answer counts. It can only be changed where you gave it: same device, same browser. If that browser has been cleared since, it stays as it is.",
+      "removed": "An administrator removed your answer. You can give another one; you keep your XP.",
+      "saved": {
+        "choice": "Your vote is saved.",
+        "written": "Your answer is saved."
+      },
+      "paid": "+{xp} XP",
+      "notSent": "Your answer did not go through. Try again.",
+      "unknown": "We could not tell whether your answer went through. Try again: it will only count once.",
+      "leading": "Leading: {names}",
+      "tied": "Tied: {names}",
+      "ahead": "Leading",
+      "yourVote": "your vote",
+      "votesTitle": "The votes",
+      "answersTitle": "The answers",
+      "noVote": "No vote yet.",
+      "noAnswer": "No answer yet.",
+      "nobody": "Nobody answered.",
+      "answersFailed": "The answers could not be read.",
       "privacy": {
         "choice": {
           "anonymous": "Anonymous vote: people see how many votes each answer has, never who voted for what. With few voters, it can sometimes be guessed.",
@@ -4423,7 +4471,8 @@
       },
       "reward": {
         "atOnce": "{xp} XP as soon as you answer.",
-        "atEnd": "{xp} XP at the end of the poll."
+        "atEnd": "{xp} XP at the end of the poll.",
+        "waiting": "{xp} XP are waiting for you at the end of the poll."
       },
       "count": {
         "votes": "No vote | {n} vote | {n} votes",
@@ -4449,7 +4498,7 @@
         "poll_invalid_key": "The poll just changed: please read it again.",
         "poll_text_missing": "Please write your answer.",
         "poll_text_not_found": "This answer changed or is no longer there.",
-        "poll_answered_elsewhere": "Your vote can only be changed where you voted: same device, same browser.",
+        "poll_answered_elsewhere": "Your answer can only be changed where you gave it: same device, same browser.",
         "poll_answer_failed": "Saving failed. Try again: your answer will only count once."
       }
     },

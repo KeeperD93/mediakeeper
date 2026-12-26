@@ -49,3 +49,9 @@ export const NOTIF_TYPE = Object.freeze({
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]
+
+/** The lines that ask to answer a poll, taken back once it is. */
+export const POLL_LINES: readonly string[] = Object.freeze([
+  NOTIF_TYPE.POLL_OPENED,
+  NOTIF_TYPE.POLL_REMINDER,
+])

@@ -27,14 +27,29 @@ export const POLL_MAX_OPEN = 3
 /** Names or texts one page of answers holds. */
 export const POLL_ANSWERS_PER_PAGE = 20
 
-/** What the server says of an answer it refused, when a screen does more than word it. */
+/** Why the server refuses an answer: nothing was saved, and trying again as is will not help. */
 export const POLL_REFUSAL = Object.freeze({
   NOT_FOUND: 'poll_not_found',
   OVER: 'poll_over',
   CHANGED: 'poll_changed',
   ANSWERED_ELSEWHERE: 'poll_answered_elsewhere',
+  INVALID_CHOICE: 'poll_invalid_choice',
+  INVALID_KEY: 'poll_invalid_key',
   TEXT_MISSING: 'poll_text_missing',
 } as const)
+
+/** How the sending of an answer went. UNKNOWN: nothing answers any more, not even to tell. */
+export const POLL_OUTCOME = Object.freeze({
+  SAVED: 'saved',
+  REFUSED: 'refused',
+  FAILED: 'failed',
+  UNKNOWN: 'unknown',
+} as const)
+
+export type PollOutcome = (typeof POLL_OUTCOME)[keyof typeof POLL_OUTCOME]
+
+/** Past this length, the answers of a poll stand one above the other. */
+export const POLL_LONG_OPTION = 40
 
 /** How often an open screen reads the votes again. */
 export const POLL_REFRESH_MS = 30_000

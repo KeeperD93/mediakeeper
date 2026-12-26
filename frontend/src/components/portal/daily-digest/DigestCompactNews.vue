@@ -48,37 +48,13 @@
 
     <div v-if="rows.length" class="ddc-box ddc-morelist">
       <template v-for="row in shownRows" :key="row.key">
-        <div v-if="row.kind === DIGEST_ROW_KIND.RELEASE" class="dd-release-row">
-          <button
-            type="button"
-            class="ddc-row ddc-row-item"
-            :aria-expanded="openId === row.key ? 'true' : 'false'"
-            @click="toggleRow(row)"
-          >
-            <span
-              v-if="row.view.isNew"
-              class="dd-new-mini"
-              role="img"
-              :aria-label="$t('portal.dailyDigest.news.new')"
-            />
-            <span class="dd-badge dd-badge--release">
-              {{ $t('portal.dailyDigest.release.badge') }}
-            </span>
-            <span class="ddc-row-title">
-              {{
-                $t(
-                  'portal.dailyDigest.release.line',
-                  { version: row.view.version, n: row.view.totalLabel },
-                  row.view.total,
-                )
-              }}
-            </span>
-            <span class="ddc-when">{{ row.view.date }}</span>
-          </button>
-          <div v-if="openId === row.key" class="ddc-rowbody">
-            <DigestReleaseGroups :groups="row.view.groups" />
-          </div>
-        </div>
+        <DigestReleaseRow
+          v-if="row.kind === DIGEST_ROW_KIND.RELEASE"
+          :view="row.view"
+          :open="openId === row.key"
+          compact
+          @toggle="toggleRow(row)"
+        />
         <DigestBoostRow
           v-else-if="row.kind === DIGEST_ROW_KIND.BOOST"
           :boost="row.view"
@@ -131,9 +107,8 @@ import { Megaphone } from 'lucide-vue-next'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
-import DigestReleaseGroups from './DigestReleaseGroups.vue'
+import DigestReleaseRow from './DigestReleaseRow.vue'
 import '@/assets/styles/portal/daily-digest-compact-news.css'
-import '@/assets/styles/portal/daily-digest-release-list.css'
 
 const props = defineProps({
   // Pinned first, then newest; newsLayout picks the card and orders the rows by kind.

@@ -55,14 +55,13 @@
           :open="openId === row.key"
           @toggle="toggleRow(row)"
         />
-        <div
-          v-else
-          class="dd-more-item"
-          :class="{
-            'dd-more-item--release': row.kind === DIGEST_ROW_KIND.RELEASE,
-            'dd-more-item--open': openId === row.key,
-          }"
-        >
+        <DigestReleaseRow
+          v-else-if="row.kind === DIGEST_ROW_KIND.RELEASE"
+          :view="row.view"
+          :open="openId === row.key"
+          @toggle="toggleRow(row)"
+        />
+        <div v-else class="dd-more-item" :class="{ 'dd-more-item--open': openId === row.key }">
           <button
             type="button"
             class="dd-more-row"
@@ -75,37 +74,15 @@
               role="img"
               :aria-label="$t('portal.dailyDigest.news.new')"
             />
-            <template v-if="row.kind === DIGEST_ROW_KIND.RELEASE">
-              <span class="dd-badge dd-badge--release">
-                {{ $t('portal.dailyDigest.release.badge') }}
-              </span>
-              <span class="dd-more-title">
-                {{
-                  $t(
-                    'portal.dailyDigest.release.line',
-                    { version: row.view.version, n: row.view.totalLabel },
-                    row.view.total,
-                  )
-                }}
-              </span>
-            </template>
-            <template v-else>
-              <span class="dd-badge" :class="row.view.badgeClass">{{ $t(row.view.typeKey) }}</span>
-              <span class="dd-more-title">{{ row.view.title }}</span>
-            </template>
+            <span class="dd-badge" :class="row.view.badgeClass">{{ $t(row.view.typeKey) }}</span>
+            <span class="dd-more-title">{{ row.view.title }}</span>
             <span class="dd-more-date">{{ row.view.date }}</span>
             <span class="dd-chev" :class="{ 'dd-chev--up': openId === row.key }">
               <ChevronDown :size="16" aria-hidden="true" />
             </span>
           </button>
           <div v-if="openId === row.key" class="dd-more-body">
-            <DigestReleaseGroups
-              v-if="row.kind === DIGEST_ROW_KIND.RELEASE"
-              :groups="row.view.groups"
-            />
-            <template v-else>
-              <p v-for="(text, i) in row.view.paragraphs" :key="i">{{ text }}</p>
-            </template>
+            <p v-for="(text, i) in row.view.paragraphs" :key="i">{{ text }}</p>
           </div>
         </div>
       </template>
@@ -119,9 +96,8 @@ import { ChevronDown, Megaphone } from 'lucide-vue-next'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
-import DigestReleaseGroups from './DigestReleaseGroups.vue'
+import DigestReleaseRow from './DigestReleaseRow.vue'
 import '@/assets/styles/portal/daily-digest-news.css'
-import '@/assets/styles/portal/daily-digest-release-list.css'
 
 const props = defineProps({
   // Pinned first, then newest; newsLayout picks the card and orders the rows by kind.
