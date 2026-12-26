@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.full_recalc import NAMED_SERIES_ASKED_KEY, RECALC_AWAITED_KEY
 from constants.playback import TICKS_PER_SECOND
 from core.database import insert_into
+from core.i18n import normalize_locale
 from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -139,9 +140,11 @@ async def _known_series(db: AsyncSession) -> dict[str, dict[str, NamedSeries]]:
 
 
 async def _languages(db: AsyncSession) -> list[str]:
-    """Those the titles may be in: that of each library, that of the instance, and the one TMDB knows best."""
+    """Those the titles may be in: that of each library, of its region then of the usual one, that of the
+    instance, and the one TMDB knows best."""
     libraries = json.loads(await get_setting(db, LIBRARY_LANGUAGES_SETTING) or "{}")
-    return list(dict.fromkeys([*(tmdb_language(code) for code in libraries.values() if code), LANGUAGE, "en-US"]))
+    theirs = [tmdb_language(one) for code in libraries.values() if code for one in (code, normalize_locale(code))]
+    return list(dict.fromkeys([*theirs, LANGUAGE, "en-US"]))
 
 
 async def _read(db: AsyncSession, spellings: Sequence[str], known: Collection[str]) -> tuple[Group, int]:

@@ -15,7 +15,7 @@ TMDB_BASE    = "https://api.themoviedb.org/3"
 LANGUAGE     = os.getenv("TMDB_LANGUAGE", "fr-FR")
 _LONGEST_WAIT_SECONDS = 10
 
-# 2-letter UI locale -> TMDB region. Generic so a new language needs at most
+# 2-letter locale -> the TMDB region it is asked in when it names none. Generic so a new language needs at most
 # one entry here (and still works via the xx-XX fallback). The viewer locale
 # itself is resolved per request in core.i18n.
 _TMDB_REGION = {
@@ -25,11 +25,14 @@ _TMDB_REGION = {
 
 
 def tmdb_language(locale: str | None) -> str:
-    """Map a 2-letter UI locale to a TMDB ``xx-YY`` code (blank -> ``LANGUAGE``)."""
-    code = (locale or "").strip().lower()[:2]
-    if len(code) != 2 or not code.isalpha():
+    """Map a locale to a TMDB ``xx-YY`` code, with the region it names or the usual one (blank -> ``LANGUAGE``)."""
+    code = (locale or "").strip().lower().replace("_", "-")
+    language, region = code[:2], code[3:] if code[2:3] == "-" else ""
+    if len(language) != 2 or not language.isalpha():
         return LANGUAGE
-    return f"{code}-{_TMDB_REGION.get(code, code.upper())}"
+    if len(region) != 2 or not region.isalpha():
+        region = _TMDB_REGION.get(language, language)
+    return f"{language}-{region.upper()}"
 
 
 # In-memory key cache (avoids a DB call on every request)
