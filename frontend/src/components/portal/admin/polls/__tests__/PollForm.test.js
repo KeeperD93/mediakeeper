@@ -109,12 +109,9 @@ describe('the settings', () => {
   it('shows the members the words they will read, and when their XP comes', async () => {
     opened()
     expect(told()).toContain('voient votre nom et votre réponse')
-    expect(told()).not.toContain('peut deviner')
     expect(told()).toContain('100 XP dès votre réponse.')
     await box('Anonyme').setValue(true)
-    expect(told()).toContain(
-      "jamais qui a voté quoi. Quelqu'un qui surveille le sondage quand vous répondez peut deviner",
-    )
+    expect(told()).toContain('Vote anonyme.')
     expect(told()).toContain('100 XP à la fin du sondage.')
     await control('Qui peut répondre').setValue('staff')
     expect(told()).not.toContain('XP')

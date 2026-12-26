@@ -12,18 +12,17 @@ export const isLongPoll = poll => poll.options.some(label => label.length > POLL
 export const placeToWrite = poll => (poll.free_text ? poll.options.length : -1)
 
 /**
- * Who will see what, before anybody answers: the member reads it, and so does whoever writes
- * the poll. Watched as they move, votes without a name may still tell whose they are.
+ * The sentence that says who will see what, before anybody answers
+ * (`portal.polls.privacy`): the member reads it, and so does whoever writes the poll.
  */
-export function privacyText(poll, t) {
+export function privacyKey(poll) {
   const { anonymous, results_visible: visible, names_visible: named } = poll
   const kind = isWrittenPoll(poll) ? 'written' : 'choice'
   let seen = 'hidden'
-  if (anonymous) seen = visible ? 'anonymous' : 'anonymousHidden'
+  if (anonymous) seen = 'anonymous'
   else if (named) seen = 'named'
   else if (visible) seen = 'namesToAdmins'
-  const said = t(`portal.polls.privacy.${kind}.${seen}`)
-  return anonymous || seen === 'namesToAdmins' ? `${said} ${t('portal.polls.guessable')}` : said
+  return `portal.polls.privacy.${kind}.${seen}`
 }
 
 /** What the number of answers of a poll counts: with several choices, a voter is more than a vote. */

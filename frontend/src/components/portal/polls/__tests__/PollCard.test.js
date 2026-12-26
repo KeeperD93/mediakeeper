@@ -76,11 +76,7 @@ describe('before anybody answers', () => {
       'les autres voient les votes, sans votre nom',
       '100 XP à la fin du sondage.',
     ],
-    [
-      NAMELESS,
-      "jamais qui a voté quoi. Quelqu'un qui surveille le sondage quand vous répondez peut deviner votre réponse.",
-      '100 XP à la fin du sondage.',
-    ],
+    [NAMELESS, 'Vote anonyme.', '100 XP à la fin du sondage.'],
   ])('says who will see what, and when the XP comes: %o', async (settings, seen, xp) => {
     await shown(open(settings))
     expect(text()).toContain(seen)

@@ -4462,19 +4462,16 @@
       "noAnswer": "Aucune réponse pour l'instant.",
       "nobody": "Personne n'a répondu.",
       "gone": "Ce sondage n'est plus affiché.",
-      "guessable": "Quelqu'un qui surveille le sondage quand vous répondez peut deviner votre réponse.",
       "answersFailed": "Les réponses n'ont pas pu être lues.",
       "privacy": {
         "choice": {
-          "anonymous": "Vote anonyme : on voit combien de votes a chaque réponse, jamais qui a voté quoi.",
-          "anonymousHidden": "Vote anonyme : seuls les administrateurs voient les votes, jamais qui a voté quoi.",
+          "anonymous": "Vote anonyme.",
           "named": "Vote non anonyme : ceux qui peuvent répondre et les administrateurs voient votre nom et votre réponse.",
           "namesToAdmins": "Vote non anonyme : les administrateurs voient votre nom et votre réponse ; les autres voient les votes, sans votre nom.",
           "hidden": "Vote non anonyme : seuls les administrateurs voient les votes, avec votre nom."
         },
         "written": {
-          "anonymous": "Réponse anonyme : ceux qui peuvent répondre et les administrateurs lisent les réponses, sans aucun nom.",
-          "anonymousHidden": "Réponse anonyme : seuls les administrateurs lisent les réponses, sans aucun nom.",
+          "anonymous": "Réponse anonyme.",
           "named": "Réponse non anonyme : ceux qui peuvent répondre et les administrateurs lisent votre réponse, avec votre nom.",
           "namesToAdmins": "Réponse non anonyme : les administrateurs lisent votre réponse avec votre nom ; les autres la lisent sans votre nom.",
           "hidden": "Réponse non anonyme : seuls les administrateurs lisent les réponses, avec votre nom."

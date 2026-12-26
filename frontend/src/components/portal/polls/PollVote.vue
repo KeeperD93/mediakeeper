@@ -61,7 +61,7 @@
 
     <div class="ppl-told">
       <p v-if="poll.multiple">{{ $t('portal.polls.several') }}</p>
-      <p>{{ privacyText(poll, t) }}</p>
+      <p>{{ $t(privacyKey(poll)) }}</p>
       <p v-if="poll.anonymous && isWriting">{{ $t('portal.polls.writingWarning') }}</p>
       <p v-if="poll.anonymous && poll.answered">{{ $t('portal.polls.changeHere') }}</p>
       <p v-if="reward" class="ppl-reward">{{ reward }}</p>
@@ -82,7 +82,7 @@ import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { sameAnswer } from '@/composables/portal/usePolls'
 import { POLL_ANSWER_MAX } from '@/constants/polls'
-import { isLongPoll, isWrittenPoll, placeToWrite, privacyText } from '@/utils/portal/polls'
+import { isLongPoll, isWrittenPoll, placeToWrite, privacyKey } from '@/utils/portal/polls'
 
 const props = defineProps({
   poll: { type: Object, required: true },
