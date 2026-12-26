@@ -5717,8 +5717,6 @@
       "inProgressHint": "The year is not over: these figures will still change.",
       "movies": "movie watched | movies watched",
       "episodes": "episode watched | episodes watched",
-      "busiestMonth": "Busiest month",
-      "plays": "{n} play | {n} plays",
       "trophies": "trophy won | trophies won",
       "levels": "level gained | levels gained",
       "levelReached": "Level {level} reached",

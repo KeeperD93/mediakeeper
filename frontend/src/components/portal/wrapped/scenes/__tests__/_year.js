@@ -31,7 +31,6 @@ export const FULL = Object.freeze({
   plays: 1460,
   movies: 148,
   episodes: 1312,
-  busiest_month: { month: '2025-09', count: 142 },
   days: Array.from({ length: 365 }, (_, day) => (day === 225 ? 460 : 45)),
   hours: Array.from({ length: 7 }, (_, day) =>
     Array.from({ length: 24 }, (_, hour) => (day === 5 && hour === 22 ? 900 : 10)),

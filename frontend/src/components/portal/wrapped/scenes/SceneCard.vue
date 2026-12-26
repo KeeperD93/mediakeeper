@@ -39,6 +39,7 @@ import { useGenreData } from '@/composables/portal/useGenreData'
 import { formatTime } from '@/composables/portal/useProfileXp'
 import { useYearWords } from '@/composables/portal/useYearWords'
 import { localizedNumber } from '@/utils/localizedNumber'
+import { fullestMonth } from '@/utils/portal/yearInReview'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -54,11 +55,12 @@ const { calm } = inject(YEAR_STAGE)
 const viewer = computed(() => `portal.wrapped.viewer.${props.review.viewer}`)
 // What there was none of has no line.
 const figures = computed(() => {
-  const { minutes, busiest_month: busiest, movies, episodes, genres, trophies } = props.review
+  const { minutes, months, movies, episodes, genres, trophies } = props.review
+  const fullest = fullestMonth(months)
   const line = (key, value) => value && { label: t(`portal.wrapped.scenes.card.${key}`), value }
   return [
     line('time', formatTime(minutes, t)),
-    line('month', busiest.month && monthTitle(Number(busiest.month.split('-')[1]))),
+    line('month', fullest.minutes && monthTitle(fullest.month)),
     line('movies', movies && localizedNumber(movies)),
     line('episodes', episodes && localizedNumber(episodes)),
     line('genre', genres.length && genreName(genres[0].id)),

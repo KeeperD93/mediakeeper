@@ -28,9 +28,8 @@ import { useI18n } from 'vue-i18n'
 import { CalendarDays, Film, TrendingUp, Trophy, Tv } from 'lucide-vue-next'
 import CountUp from '@/components/portal/CountUp.vue'
 import { formatTime } from '@/composables/portal/useProfileXp'
-import { localizedDate } from '@/utils/datetime'
-import { capitalize } from '@/utils/formatIntlLabel'
-import { localizedNumber } from '@/utils/localizedNumber'
+import { useYearWords } from '@/composables/portal/useYearWords'
+import { fullestMonth } from '@/utils/portal/yearInReview'
 
 const props = defineProps({
   // A year, as the server tells it.
@@ -38,25 +37,22 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const { time, monthTitle } = useYearWords()
 const scope = 'portal.wrapped'
 
 function counted(key, icon, count, note) {
   return { key, icon, count, label: t(`${scope}.${key}`, count), note }
 }
 
-const busiest = computed(() => {
-  const { month, count } = props.review.busiest_month
-  if (!month) return []
-  const [year, number] = month.split('-').map(Number)
-  return [
-    {
-      key: 'month',
-      icon: CalendarDays,
-      text: capitalize(localizedDate(new Date(year, number - 1, 1), { month: 'long' })),
-      label: t(`${scope}.busiestMonth`),
-      note: t(`${scope}.plays`, { n: localizedNumber(count) }, count),
-    },
-  ]
+const fullest = computed(() => {
+  const { month, minutes } = fullestMonth(props.review.months)
+  return {
+    key: 'month',
+    icon: CalendarDays,
+    text: minutes && monthTitle(month),
+    label: t(`${scope}.scenes.card.month`),
+    note: time(minutes),
+  }
 })
 
 // What there was none of is left out, and so are the levels nothing dates.
@@ -65,7 +61,7 @@ const tiles = computed(() => {
   return [
     counted('movies', Film, movies),
     counted('episodes', Tv, episodes),
-    ...busiest.value,
+    fullest.value,
     counted('trophies', Trophy, trophies.count),
     counted(
       'levels',

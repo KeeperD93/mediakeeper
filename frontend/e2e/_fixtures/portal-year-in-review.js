@@ -61,7 +61,6 @@ export const YEAR = Object.freeze({
   plays: 1460,
   movies: 148,
   episodes: 1312,
-  busiest_month: { month: '2026-09', count: 142 },
   days: DAYS,
   hours: HOURS,
   months: MONTHS,
@@ -144,7 +143,6 @@ export const SHORT_YEAR = Object.freeze({
   plays: 3,
   movies: 3,
   episodes: 0,
-  busiest_month: { month: '2026-12', count: 3 },
   days: DAYS.map((_, day) => ([350, 357, 363].includes(day) ? 117 : 0)),
   hours: [],
   months: MONTHS.map(month =>

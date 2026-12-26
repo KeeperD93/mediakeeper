@@ -5717,8 +5717,6 @@
       "inProgressHint": "L’année n’est pas finie : ces chiffres vont encore bouger.",
       "movies": "film vu | films vus",
       "episodes": "épisode vu | épisodes vus",
-      "busiestMonth": "Mois le plus actif",
-      "plays": "{n} lecture | {n} lectures",
       "trophies": "trophée gagné | trophées gagnés",
       "levels": "niveau gagné | niveaux gagnés",
       "levelReached": "Niveau {level} atteint",

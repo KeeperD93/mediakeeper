@@ -13,6 +13,10 @@ export function titlesOf(review) {
   return [...known.values()]
 }
 
+/** The one most time went to, the first of them when several did. */
+export const fullestMonth = months =>
+  months.reduce((best, month) => (month.minutes > best.minutes ? month : best))
+
 /** `{ day, hour, minutes }` of the fullest hour of the week, `null` without any. */
 export function fullestHour(week) {
   let fullest = null

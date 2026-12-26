@@ -13,7 +13,6 @@ from services.instance_time import get_instance_zone
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import (
-    compute_calendar_stats,
     compute_genre_stats,
     compute_media_type_ratio,
     compute_totals,
@@ -54,7 +53,6 @@ async def get_year_in_review(
 
     asked = Asked(user.id, year, now, zone, theirs, excluded)
     plays, minutes = await compute_totals(db, asked.plays, excluded)
-    calendar = await compute_calendar_stats(db, asked.plays, excluded, zone)
     player = await _player_of(db, asked)
     titles = Titles(player)
     days = seconds_per_day(player, year)
@@ -72,7 +70,6 @@ async def get_year_in_review(
         "plays": plays,
         "movies": _value(_FILMS_SEEN, player),
         "episodes": len({player.apart(play) for play in player.finished if play.item_type == EPISODE}),
-        "busiest_month": calendar["record_month"],
         "days": _in_minutes(days),
         "hours": hours,
         "months": months_of(player, days, year, titles),

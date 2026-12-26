@@ -8,7 +8,7 @@
       aria-valuemin="1"
       :aria-valuemax="months.length"
       :aria-valuenow="at + 1"
-      :aria-valuetext="[heading, line].join('. ')"
+      :aria-valuetext="[heading, line].filter(Boolean).join('. ')"
       @pointerdown="grab"
       @pointermove="slide"
       @pointerup="drop"
@@ -35,6 +35,7 @@ import { useI18n } from 'vue-i18n'
 import SceneFrame from '@/components/portal/wrapped/scenes/SceneFrame.vue'
 import YearPoster from '@/components/portal/wrapped/scenes/YearPoster.vue'
 import { useYearWords } from '@/composables/portal/useYearWords'
+import { fullestMonth } from '@/utils/portal/yearInReview'
 
 // A finger that slides that far turns one card.
 const CARD_PX = 120
@@ -54,10 +55,9 @@ const { time, monthTitle, counted } = useYearWords()
 
 // A year under way stops at its last month: those to come have nothing to say yet.
 const months = props.review.in_progress
-  ? props.review.months.slice(0, 1 + props.review.months.findLastIndex(month => month.title))
+  ? props.review.months.slice(0, 1 + props.review.months.findLastIndex(m => m.title || m.minutes))
   : props.review.months
-const fullest = months.reduce((best, month) => (month.minutes > best.minutes ? month : best))
-const at = ref(fullest.month - 1)
+const at = ref(fullestMonth(months).month - 1)
 const offset = ref(0)
 const shown = computed(() => months[at.value])
 const heading = computed(() =>
@@ -67,8 +67,9 @@ const heading = computed(() =>
   }),
 )
 const line = computed(() => {
-  const { movies, episodes, title } = shown.value
-  if (!title) return t('portal.wrapped.scenes.months.nothing')
+  const { minutes, movies, episodes, title } = shown.value
+  // Some time and no title: the end of a film begun the month before.
+  if (!title) return minutes ? '' : t('portal.wrapped.scenes.months.nothing')
   const seen = [movies && counted('movies', movies), episodes && counted('episodes', episodes)]
   const favorite = t('portal.wrapped.scenes.months.favorite', { title: title.title })
   return [seen.filter(Boolean).join(', '), favorite].filter(Boolean).join('. ')

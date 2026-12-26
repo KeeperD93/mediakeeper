@@ -31,7 +31,6 @@ async def test_a_member_reads_their_year(client, members):
     assert answer.json() == {
         "years": [2025], "year": 2025, "in_progress": False,
         "minutes": 60, "plays": 1, "movies": 1, "episodes": 0,
-        "busiest_month": {"month": "2025-03", "count": 1},
         "days": [60 if day == 31 + 28 else 0 for day in range(365)],
         "hours": [[60 if (day, hour) == (5, 0) else 0 for hour in range(24)] for day in range(7)],  # a Saturday
         "months": [

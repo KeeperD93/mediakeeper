@@ -9,12 +9,11 @@ from constants.tmdb_media import TMDB_GENRE_HORROR as HORROR
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
 from models.user import User
-from services.instance_time import INSTANCE_TIMEZONE_KEY, get_instance_zone
+from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal import personal_genres
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import (
-    compute_calendar_stats,
     compute_genre_stats,
     compute_longest_session,
     compute_totals,
@@ -61,7 +60,7 @@ def _past_the_cut(genres: list[dict]) -> tuple[list[int], dict[int, int]]:
 
 async def _profile_page(db, user: User, profile: UserProfile) -> dict:
     """The figures of the profile page and of its trophies, over all there is."""
-    theirs, excluded, zone = _playback_user_filter(user, profile), await get_exclusion_filters(db), await get_instance_zone(db)
+    theirs, excluded = _playback_user_filter(user, profile), await get_exclusion_filters(db)
     player = await load_player(db, user.id, ["watch_movies"])
     episodes = {player.apart(one) for one in player.finished if one.item_type == "Episode"}
     plays, minutes = await compute_totals(db, theirs, excluded)
@@ -69,7 +68,6 @@ async def _profile_page(db, user: User, profile: UserProfile) -> dict:
         "plays": plays,
         "minutes": minutes,
         "longest_session": await compute_longest_session(db, theirs, excluded),
-        "busiest_month": (await compute_calendar_stats(db, theirs, excluded, zone))["record_month"],
         "genres": await compute_genre_stats(db, user, profile, theirs, excluded),
         "movies": RULES["watch_movies"].read(player).value,
         "episodes": len(episodes),
@@ -112,8 +110,11 @@ async def test_a_film_running_past_new_year_is_of_the_year_it_started_in(db_sess
 
     before, after = await review_of(db_session, alice, 2024), await review_of(db_session, alice, 2025)
 
-    assert (before["minutes"], before["movies"], before["busiest_month"]["month"]) == (120, 1, "2024-12")
-    assert (after["minutes"], after["movies"], after["busiest_month"]["month"]) == (60, 1, "2025-01")
+    def watched(review: dict) -> dict[int, int]:
+        return {month["month"]: month["minutes"] for month in review["months"] if month["minutes"]}
+
+    assert (before["minutes"], before["movies"], watched(before)) == (120, 1, {12: 120})
+    assert (after["minutes"], after["movies"], watched(after)) == (60, 1, {1: 60})
 
 
 async def test_a_clock_changed_along_the_way_counts_the_whole_year_again(db_session, alice):

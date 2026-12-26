@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fullestHour, groupHours, titlesOf } from '@/utils/portal/yearInReview'
+import { fullestHour, fullestMonth, groupHours, titlesOf } from '@/utils/portal/yearInReview'
 import { recordsOf } from '@/utils/portal/yearRecords'
 
 const line = (media_type, title, tmdb_id = null) => ({ media_type, title, tmdb_id })
@@ -21,6 +21,13 @@ describe('titlesOf', () => {
     const months = [{ title: line('tv', 'Renamed Show', 1) }]
 
     expect(titlesOf({ top_movies: [], top_series, months }).map(one => one.tmdb_id)).toEqual([1, 2])
+  })
+})
+
+describe('fullestMonth', () => {
+  it('is the longest one, the first of them when several are', () => {
+    const months = [30, 90, 60, 90].map((minutes, i) => ({ month: i + 1, minutes }))
+    expect(fullestMonth(months)).toEqual({ month: 2, minutes: 90 })
   })
 })
 

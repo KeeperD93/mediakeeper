@@ -9,6 +9,8 @@ vi.mock('@/composables/portal/usePortalAuth', () => ({
 }))
 
 import i18n, { applyLocaleEphemeral } from '@/i18n'
+import YearFigures from '@/components/portal/wrapped/YearFigures.vue'
+import SceneCard from '@/components/portal/wrapped/scenes/SceneCard.vue'
 import SceneFavorites from '@/components/portal/wrapped/scenes/SceneFavorites.vue'
 import SceneMonths from '@/components/portal/wrapped/scenes/SceneMonths.vue'
 import SceneOpening from '@/components/portal/wrapped/scenes/SceneOpening.vue'
@@ -30,6 +32,13 @@ async function show(scene, review = FULL, stage = {}) {
   })
   await nextTick()
 }
+const text = selector => wrapper.get(selector).text().replace(/\s+/g, ' ')
+const figures = () =>
+  Object.fromEntries(
+    wrapper
+      .findAll('dl > div')
+      .map(one => [one.get('dt').text().replace(/\s+/g, ' '), one.get('dd').text()]),
+  )
 const pictures = () => wrapper.findAll('img').map(image => image.attributes('src'))
 
 beforeEach(async () => {
@@ -37,6 +46,54 @@ beforeEach(async () => {
   h.profile = ref({ display_name: 'Alice', tier: 'gold', avatar_url: null })
 })
 afterEach(() => wrapper.unmount())
+
+/** The year of `FULL` with other figures for some months. */
+const withMonths = (changes, more = {}) => ({
+  ...FULL,
+  ...more,
+  months: FULL.months.map(month => ({ ...month, ...changes[month.month] })),
+})
+
+describe('the fullest month', () => {
+  it('is the one most time went to, wherever the page names it', async () => {
+    const review = withMonths({ 7: { minutes: 2790 } })
+
+    await show(SceneMonths, review)
+    expect(text('.sm-month')).toBe('Juillet : 46 h')
+    wrapper.unmount()
+    await show(SceneCard, review)
+    expect(figures()).toMatchObject({ 'Mois fort': 'Juillet' })
+    wrapper.unmount()
+    await show(YearFigures, review)
+    expect(figures()).toMatchObject({ 'Mois fort 46 h': 'Juillet' })
+  })
+
+  it('can be the one under way, with nothing but the end of a film begun the month before', async () => {
+    const nothing = { minutes: 0, movies: 0, episodes: 0, title: null }
+    const after = Object.fromEntries([4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => [n, nothing]))
+    const changes = {
+      ...after,
+      3: { ...nothing, minutes: 90 },
+      1: { minutes: 30 },
+      2: { minutes: 30 },
+    }
+    await show(SceneMonths, withMonths(changes, { in_progress: true }))
+
+    expect(wrapper.findAll('.sm-card')).toHaveLength(3)
+    expect(text('.sm-month')).toBe('Mars : 1 h 30')
+    // It never says there was nothing that month.
+    expect(text('.sm-line')).toBe('')
+    expect(wrapper.get('.sm').attributes('aria-valuetext')).toBe('Mars : 1 h 30')
+  })
+
+  it('says of an empty month that there was nothing', async () => {
+    await show(SceneMonths, withMonths({ 10: { minutes: 0, title: null } }))
+    await wrapper.get('.sm').trigger('keydown', { key: 'ArrowRight' })
+
+    expect(text('.sm-month')).toBe('Octobre : 0 min')
+    expect(text('.sm-line')).toBe('Rien ce mois-là.')
+  })
+})
 
 describe('the pictures of the scenes', () => {
   it('are large where they fill the scene, and those of a card on the wall of the opening', async () => {

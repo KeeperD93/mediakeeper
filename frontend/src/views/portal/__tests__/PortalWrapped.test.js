@@ -38,7 +38,7 @@ const YEAR = {
   minutes: (12 * 24 + 4) * 60,
   movies: 48,
   episodes: 1,
-  busiest_month: { month: '2025-03', count: 42 },
+  months: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, minutes: i === 2 ? 2760 : 90 })),
   genres: [
     { id: 28, percentage: 40, count: 12 },
     { id: 35, percentage: 20, count: 6 },
@@ -136,7 +136,7 @@ describe('PortalWrapped', () => {
       'temps de visionnage': '12j 4h',
       'films vus': '48',
       'épisode vu': '1',
-      'Mois le plus actif 42 lectures': 'Mars',
+      'Mois fort 46 h': 'Mars',
       'trophées gagnés': '7',
       'niveaux gagnés Niveau 9 atteint': '3',
     })
@@ -154,7 +154,7 @@ describe('PortalWrapped', () => {
     await visit()
 
     expect(wrapper.get('h1').text()).toBe('Year in review')
-    expect(figures()).toMatchObject({ 'episode watched': '1', 'Busiest month 42 plays': 'March' })
+    expect(figures()).toMatchObject({ 'episode watched': '1', 'Busiest month 46h': 'March' })
   })
 
   it('leaves out what there was none of, and the levels nothing dates', async () => {
@@ -162,7 +162,7 @@ describe('PortalWrapped', () => {
       ...YEAR,
       movies: 0,
       episodes: 0,
-      busiest_month: { month: null, count: 0 },
+      months: YEAR.months.map(({ month }) => ({ month, minutes: 0 })),
       genres: [],
       trophies: { count: 0, hardest: [] },
       levels: null,
