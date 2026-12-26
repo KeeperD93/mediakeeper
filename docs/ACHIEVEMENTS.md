@@ -208,6 +208,10 @@ the proof fades, like messages that get old, or when the rule used to count
 something else. Without that line,
 `test_every_rule_has_one_line_and_every_trophy_a_rule` turns red. A rule that
 asks for more than it did takes trophies back there, and nowhere else.
+The rules on measured time go in `ENDURANCE` as well: won before the time was
+measured, their trophies go; won since, they stay for good. A Master, or the
+Ultimate Collector, only goes when it misses a trophy its member had the day it
+was won: adding one to a category takes none back.
 
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
