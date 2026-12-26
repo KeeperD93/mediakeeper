@@ -60,6 +60,12 @@ async def full_recalc_status(db: AsyncSession = Depends(get_db)):
     return await full_recalc.load_status(db)
 
 
+@router.get("/readiness")
+async def full_recalc_readiness(db: AsyncSession = Depends(get_db)):
+    """What it lacks to see everything, line by line."""
+    return await full_recalc.load_readiness(db)
+
+
 @router.get("/simulation")
 async def full_recalc_simulation():
     """What the last simulation found, until it is applied, or something undone, or the server restarted."""

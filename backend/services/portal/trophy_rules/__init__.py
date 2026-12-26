@@ -21,7 +21,7 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
 from ._account import COMPETITOR_POSITIONS
 from ._doubts import load_lost_gains
 from ._finished import Finished, Kept, Known, still_finished
-from ._inventory import goes_beyond, load_libraries
+from ._inventory import goes_beyond, load_libraries, scan_stands
 from ._load import load_player, load_titles
 from ._others import Others
 from ._play import (
@@ -75,6 +75,7 @@ __all__ = [
     "load_titles",
     "on_clock",
     "rule_key",
+    "scan_stands",
     "still_finished",
     "title_among",
 ]

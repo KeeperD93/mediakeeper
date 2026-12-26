@@ -11,7 +11,7 @@ from .activity import (
     get_activity_minimap,
     get_activity_users,
 )
-from .certain_languages import settle_certain_languages
+from .certain_languages import count_languages_to_settle, settle_certain_languages
 from .charts import get_daily_chart_data, get_weekly_heatmap
 from .episode_genres import repair_episode_genres
 from .exclusions import add_exclusion, get_exclusions, remove_exclusion
@@ -33,6 +33,7 @@ from .users_admin import (
 
 __all__ = [
     "add_exclusion",
+    "count_languages_to_settle",
     "delete_user_stats",
     "get_activity_grouped",
     "get_activity_history",

@@ -6,6 +6,7 @@
   - ``_judge``     what becomes of a trophy; ``_standing`` of those earned by holding others
   - ``_outcome``   what is found for a player; ``_plan`` the whole of it, in order, ``_apart`` beside the server
   - ``_apply``     the plan applied, ``_all_or_nothing``: ``_write`` for a member, ``_ledger`` their XP; ``_undo`` it all
+  - ``_readiness`` what one launched now would miss
   - ``_simulate``  the plan told to the admin; ``_job`` any of the three behind the screen, one at a time
   - ``_journal``   what it says of itself, and what it leaves to the next one
   - ``_copy``      what everybody had before the last one, kept for a while
@@ -28,5 +29,6 @@ from ._outcome import Redated as Redated
 from ._outcome import Taken as Taken
 from ._plan import Plan as Plan
 from ._plan import plan_all as plan_all
+from ._readiness import load_readiness as load_readiness
 from ._simulate import simulate_full_recalc as simulate_full_recalc
 from ._undo import undo_full_recalc as undo_full_recalc

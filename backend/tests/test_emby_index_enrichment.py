@@ -92,12 +92,14 @@ async def test_the_titles_somebody_watched_come_first(db_session, tmdb, monkeypa
     assert tmdb.asked == ["tv/4", "movie/5"]  # their language is missing too
     assert counts == {"enriched": 2, "left_to_enrich": 5, "left_watched": 2}
     assert "2 done, 5 left, 2 of them watched" in caplog.text
+    assert await _enrich.count_watched_to_ask(db_session) == 2
 
     await _enrich.enrich_index(db_session, "key")
     await _enrich.enrich_index(db_session, "key")
     counts = await _enrich.enrich_index(db_session, "key")
     assert tmdb.asked[2:] == ["movie/3", "movie/6", "movie/1", "movie/2", "movie/7"]
     assert counts == {"enriched": 1, "left_to_enrich": 0, "left_watched": 0}
+    assert await _enrich.count_watched_to_ask(db_session) == 0
 
 
 @pytest.mark.asyncio

@@ -12,7 +12,7 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, and_, desc, func, literal, or_, select, update
+from sqlalchemy import Row, Select, and_, desc, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
@@ -64,18 +64,28 @@ async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None
     return None
 
 
-async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
+def _to_ask_about(model: _Index) -> Select:
     played = played_ids()
-    return (await db.execute(
+    return (
         select(model.id, model.tmdb_id, model.media_type, played.c.item_id.is_not(None).label("watched"))
         .outerjoin(played, played.c.item_id == model.emby_item_id)
         .where(or_(
             model.enriched_at.is_(None), model.genre_ids.is_(None),
             and_(model.media_type == TMDB_MEDIA_MOVIE, model.runtime_minutes.is_(None)),
         ))
-        # Then those whose language is missing: a trophy already reads it.
-        .order_by(desc("watched"), model.original_language.is_not(None), model.id)
-    )).all()
+    )
+
+
+async def _waiting(db: AsyncSession, model: _Index) -> Sequence[Row]:
+    # Then those whose language is missing: a trophy already reads it.
+    in_order = _to_ask_about(model).order_by(desc("watched"), model.original_language.is_not(None), model.id)
+    return (await db.execute(in_order)).all()
+
+
+async def count_watched_to_ask(db: AsyncSession) -> int:
+    """How many titles somebody watched TMDB is still to be asked about."""
+    asked = [_to_ask_about(model).subquery() for model in (EmbyTmdbIndex, RemovedTitle)]
+    return sum([await db.scalar(select(func.count()).where(titles.c.watched)) or 0 for titles in asked])
 
 
 def _in_turn(waiting: list[_Asked]) -> list[_Asked]:
