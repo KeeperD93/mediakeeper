@@ -7,6 +7,7 @@
 @import url('@/assets/styles/portal/trophy-secret-fx-base.css');
 @import url('@/assets/styles/portal/trophy-secret-fx-extra-a.css');
 @import url('@/assets/styles/portal/trophy-secret-fx-extra-b.css');
+@import url('@/assets/styles/portal/trophy-secret-fx-reduced.css');
 @import url('@/assets/styles/portal/trophy-mastery-fx.css');
 
 @property --border-angle {

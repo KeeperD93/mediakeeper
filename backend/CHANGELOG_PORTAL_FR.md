@@ -138,6 +138,7 @@ utilisateurs.
 - Mon profil — « Plus long marathon » : films et épisodes seulement, et deux écrans à la fois comptent une fois.
 - Genres — les séries comptent pour les genres du profil et les trophées de genre.
 - Mon profil — tes genres sont justes, quelle que soit la langue des fiches de la bibliothèque.
+- Mon profil — un genre vu une seule fois dit « 1 vu », plus « 1 vus ».
 - Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
 - Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
 - Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
@@ -164,6 +165,7 @@ utilisateurs.
 - Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
+- Quoi de neuf aujourd'hui ? — XP, niveau et prochain trophée justes dès qu'un administrateur les change.
 - Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — « déjà pris » ne se dit que d'un pseudo affiché.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).

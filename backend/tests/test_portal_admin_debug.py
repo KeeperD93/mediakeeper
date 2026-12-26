@@ -12,7 +12,7 @@ from models.portal.achievement import UserAchievement
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.achievements import seed_achievements
-from services.portal.xp import xp_for_level
+from services.portal.xp import level_floor_xp, xp_for_level
 from tests._portal_profile_helpers import (
     PORTAL_COOKIE, make_portal_user, portal_token,
 )
@@ -24,6 +24,46 @@ async def _admin_client(client, db_session):
     )
     client.cookies.set(PORTAL_COOKIE, portal_token(admin.username))
     return admin
+
+
+async def _told(client, user) -> dict:
+    """What « What's new today? » tells this member as it opens by itself."""
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+    return (await client.get("/api/portal/daily-digest")).json()["digest"]
+
+
+@pytest.mark.parametrize(("gesture", "body", "shown"), [
+    ("grant-xp", {"amount": 350}, {"xp": 450, "level": 2}),
+    ("set-level", {"level": 3}, {"xp": level_floor_xp(3), "level": 3}),
+])
+async def test_the_digest_of_the_member_follows_at_once(client, db_session, gesture, body, shown):
+    admin = await _admin_client(client, db_session)
+    alice, profile = await make_portal_user(db_session, username="alice", display_name="Alice")
+    profile.xp = 100
+    await db_session.commit()
+    assert (await _told(client, alice))["level"]["xp"] == 100  # kept for an hour
+
+    client.cookies.set(PORTAL_COOKIE, portal_token(admin.username))
+    resp = await client.post(f"/api/portal/admin/debug/{gesture}", json={"user_id": alice.id, **body})
+    assert resp.status_code == 200, resp.text
+    level = (await _told(client, alice))["level"]
+    assert {name: level[name] for name in shown} == shown
+
+
+@pytest.mark.parametrize("gesture", ["unlock-achievement", "lock-achievement", "reset-achievement-for-all"])
+async def test_the_closest_trophy_of_the_digest_follows_at_once(client, db_session, gesture):
+    await seed_achievements(db_session)
+    admin = await _admin_client(client, db_session)
+    alice, _ = await make_portal_user(db_session, username="alice", display_name="Alice")
+    db_session.add(UserAchievement(user_id=alice.id, achievement_id="requester_2", progress=1, unlocked=False))
+    await db_session.commit()
+    assert (await _told(client, alice))["next_achievement"]["id"] == "requester_2"
+
+    client.cookies.set(PORTAL_COOKIE, portal_token(admin.username))
+    whose = {} if gesture.endswith("for-all") else {"user_id": alice.id}
+    resp = await client.post(f"/api/portal/admin/debug/{gesture}", json={"achievement_id": "requester_2", **whose})
+    assert resp.status_code == 200, resp.text
+    assert ((await _told(client, alice))["next_achievement"] or {}).get("id") != "requester_2"
 
 
 # ─── grant XP ──────────────────────────────────────────────────────────

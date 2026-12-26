@@ -4833,7 +4833,7 @@
       "pinnedBadges": "Trophées épinglés",
       "places": "places",
       "defaultUserName": "Utilisateur",
-      "viewedCount": "vus",
+      "viewedCount": "{n} vu | {n} vus",
       "viewedPrefix": "Vu",
       "timesSuffix": "fois",
       "onlyLeft": "Plus que {count} !",
