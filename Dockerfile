@@ -89,7 +89,8 @@ RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
 EXPOSE 8888
 
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+# An update of the database runs before the first answer, and can be long.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=5m \
     CMD ["sh", "-c", "curl -f http://localhost:8888/api/health || exit 1"]
 
 ENTRYPOINT ["/app/entrypoint.sh"]

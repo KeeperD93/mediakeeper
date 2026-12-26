@@ -215,6 +215,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Portail — s'ouvre même quand l'heure de la visite ne peut pas être enregistrée.
 - Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
 - Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
+- Mises à jour — une longue mise à jour de la base ne fait plus dire à Docker que le conteneur est malade.
 - Mot de passe — un changement refusé dit quelle règle n'est pas respectée.
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
