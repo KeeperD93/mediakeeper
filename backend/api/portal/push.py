@@ -62,6 +62,7 @@ class DeviceAddress(BaseModel):
 
 @router.get("/key")
 async def read_public_key(
+    make: bool = True,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
@@ -72,9 +73,14 @@ async def read_public_key(
     operator at: the member is told rather than left waiting for a message that
     cannot leave. ``mark`` is what a browser they signed out of recognises them by
     (``push.release_device``).
+
+    ``make=false`` only asks for that mark: a pair made now matches none a browser kept, and
+    would replace the one every phone knows when it only cannot be read for a while.
     """
     user, _ = up
-    keys = await push.ensure_keys(db)
+    keys = await (push.ensure_keys(db) if make else push.read_keys(db))
+    if keys is None:
+        return {"key": None, "ready": False, "mark": None}
     return {
         "key": keys.public_raw,
         "ready": (await push.ready_keys(db)) is not None,
@@ -149,11 +155,12 @@ async def release_from_the_account_before(
 ):
     """Somebody is signed in on this browser: the notifications it still gets for another
     account, whose session ran out here, stop. The mark of that account comes back, for
-    them to start again with it; ``null`` when there was nothing to stop."""
+    them to start again with it; ``null`` when there was nothing to stop. So does the key
+    the portal signs with, for this browser to see whether it subscribed with another."""
     user, _ = up
     mark = await push.release_device(db, endpoint=data.endpoint, unless_held_by=user.id)
     await db.commit()
-    return {"mark": mark}
+    return {"mark": mark, "key": await push.known_key(db)}
 
 
 @router.post("/test")

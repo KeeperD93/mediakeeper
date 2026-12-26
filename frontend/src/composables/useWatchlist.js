@@ -7,6 +7,10 @@ import { isMovie } from '@/constants/media'
 import { EPISODE_STATUS } from '@/constants/watchlist'
 import { TRAILER_SOURCE } from '@/constants/trailers'
 
+const SCAN_POLL_MS = 2000
+// In a row: a server that starts again answers within that time.
+const SCAN_POLL_FAILURES = 15
+
 // Singleton state
 const data = ref(null)
 const ignored = ref([])
@@ -96,17 +100,63 @@ async function _fetchScan() {
 async function loadScan() {
   if (loading.value) return
   await _fetchScan()
+  await followScan()
 }
 
-async function refreshScan() {
+/** The page was opened again while its scan went on. */
+async function followScan() {
+  let status
+  try {
+    status = await apiGet('/api/watchlist/scan/status')
+  } catch {
+    return // The results are shown: only the news of a scan is missing.
+  }
+  if (status?.running && !loading.value) await showNextScan()
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+/** Until the scan under way ends: it takes minutes, longer than one request may last. */
+async function scanEnd() {
+  let failures = 0
+  for (;;) {
+    try {
+      const status = await apiGet('/api/watchlist/scan/status')
+      failures = 0
+      if (!status.running) {
+        // Neither an end nor an error: the server started again in the middle.
+        if (status.error || !status.finished_at) throw new ScanStopped(status.error ?? '')
+        return
+      }
+    } catch (err) {
+      failures += 1
+      if (err instanceof ScanStopped || failures === SCAN_POLL_FAILURES) throw err
+    }
+    await pause(SCAN_POLL_MS)
+  }
+}
+
+class ScanStopped extends Error {}
+
+async function startScan() {
+  try {
+    await apiPost('/api/watchlist/scan/refresh')
+  } catch (err) {
+    // Somebody else asked for it: its end is the one to wait for.
+    if (err?.message !== 'scan_already_running') throw err
+  }
+}
+
+const refreshScan = () => showNextScan(startScan)
+
+/** The scan under way, unless ``start`` begins one, shown once it ends. */
+async function showNextScan(start) {
   loading.value = true
   try {
-    const res = await apiFetch('/api/watchlist/scan/refresh', { method: 'POST' })
-    if (res) {
-      const d = await res.json()
-      data.value = d
-      showToast(_t('watchlist.scanDone'), TOAST_TYPE.OK)
-    }
+    await start?.()
+    await scanEnd()
+    await _fetchScan()
+    showToast(_t('watchlist.scanDone'), TOAST_TYPE.OK)
   } catch (err) {
     // The server names its refusal (Emby unreachable, not configured…) so the
     // viewer learns why nothing moved; the generic message covers the rest.

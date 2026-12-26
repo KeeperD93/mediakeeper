@@ -206,6 +206,12 @@ def _reset_duplicates(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reset_subtitle_listings(monkeypatch):
+    """The titles found for a question to the media server, read on the event loop of one test."""
+    monkeypatch.setattr("services.opensubtitles._listing._listings", {})
+
+
+@pytest.fixture(autouse=True)
 def _reset_top20_caches():
     """Drop the module-level Top 20 result cache + series-id memo between
     tests so a cached payload from one test never leaks into another that

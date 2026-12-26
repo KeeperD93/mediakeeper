@@ -11,3 +11,4 @@ LOCK_LIBRARIES = 404
 LOCK_FOLLOWED_SERIES = 405
 # Held by a connection of its own, not until a commit: ``services/portal/recalc_lock.py``.
 LOCK_RECALCULATION = 406
+LOCK_PUSH_KEYS = 408

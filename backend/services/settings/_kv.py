@@ -40,12 +40,12 @@ async def get_setting(db: AsyncSession, key: str) -> str:
 
 
 async def get_settings_map(db: AsyncSession, keys: list[str]) -> dict[str, str]:
-    """Return several settings in a single query."""
+    """Return several settings in a single query, as they are now: a row the session already
+    holds would keep the value it had, even read again under a lock."""
     if not keys:
         return {}
-    result = await db.execute(select(Setting).where(Setting.key.in_(keys)))
-    rows = result.scalars().all()
-    values = {row.key: _decode(row.key, row.value) for row in rows}
+    rows = await db.execute(select(Setting.key, Setting.value).where(Setting.key.in_(keys)))
+    values = {key: _decode(key, value) for key, value in rows}
     return {key: values.get(key, "") for key in keys}
 
 

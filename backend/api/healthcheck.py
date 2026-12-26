@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from core.async_utils import safe_create_task
 from core.database import get_db, engine as async_engine
 from api.auth import get_current_user, require_csrf
@@ -122,7 +123,7 @@ async def grouped(
     )}
 
 
-@router.get("/poster/{kind}/{key}")
+@router.get("/poster/{kind}/{key:path}")  # the name of a series may hold a slash
 async def poster_details(
     kind: str,
     key: str,
@@ -166,7 +167,11 @@ async def scan(
 
 @router.get("/status")
 async def status(
+    db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """Status of the running scan."""
-    return get_scan_status()
+    """Status of the running scan, or why the last one gave up, wherever it ran."""
+    state = get_scan_status()
+    if not state["running"]:
+        state["error"] = await get_setting(db, HEALTH_SCAN_ERROR_SETTING) or None
+    return state

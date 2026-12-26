@@ -9,8 +9,9 @@ from core.database import release_connection
 from core.http_client import get_external_client, get_internal_client
 
 from . import auth
-from ._constants import _IMAGE_CODECS, OS_API_BASE, logger
+from ._constants import OS_API_BASE, logger
 from ._lang import _normalize_lang, short_lang
+from ._readable import readable_languages
 
 # Cache memory for les counts (1h TTL)
 _os_count_cache: dict[str, tuple[int, float]] = {}
@@ -81,46 +82,28 @@ async def get_series_matrix(
             return {"series_name": series_name, "seasons": {}, "languages": languages, "total_episodes": 0, "coverage": {}}
 
         seasons = {}
-        total_episodes = 0
-        lang_counts = {lang: 0 for lang in languages}
-
         for ep in episodes:
             s_num = ep.get("ParentIndexNumber") or 0
             e_num = ep.get("IndexNumber") or 0
             if s_num == 0 or e_num == 0:
                 continue
 
-            sources = ep.get("MediaSources") or []
-            sub_langs = set()
-            if sources:
-                for s in sources[0].get("MediaStreams", []):
-                    if s.get("Type") == "Subtitle":
-                        codec = (s.get("Codec") or "").lower()
-                        if codec in _IMAGE_CODECS:
-                            continue
-                        lang = (s.get("Language") or "").strip()
-                        if lang:
-                            sub_langs.add(_normalize_lang(lang))
-
-            s_key = str(s_num)
-            if s_key not in seasons:
-                seasons[s_key] = {"episodes": {}}
-
-            ep_status = {lang: (lang in sub_langs) for lang in languages}
-            seasons[s_key]["episodes"][str(e_num)] = {
-                "status": ep_status,
+            # In two files, it is still one episode: it has the languages of either.
+            cell = seasons.setdefault(str(s_num), {"episodes": {}})["episodes"].setdefault(str(e_num), {
+                "status": dict.fromkeys(languages, False),
                 "item_id": ep.get("Id", ""),
                 "name": ep.get("Name", ""),
-            }
+            })
+            sources = ep.get("MediaSources") or [{}]
+            for lang in readable_languages(sources[0].get("MediaStreams") or []) & cell["status"].keys():
+                cell["status"][lang] = True
 
-            total_episodes += 1
-            for lang in languages:
-                if lang in sub_langs:
-                    lang_counts[lang] += 1
-
-        coverage = {}
-        for lang in languages:
-            coverage[lang] = round((lang_counts[lang] / total_episodes) * 100, 1) if total_episodes > 0 else 0
+        shown = [cell["status"] for season in seasons.values() for cell in season["episodes"].values()]
+        total_episodes = len(shown)
+        coverage = {
+            lang: round(sum(status[lang] for status in shown) / total_episodes * 100, 1) if shown else 0
+            for lang in languages
+        }
 
         return {
             "series_name": series_name,

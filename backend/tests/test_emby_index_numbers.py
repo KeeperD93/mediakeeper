@@ -1,4 +1,6 @@
 """The TMDB number of a title the media server gives none for: found by its IMDb number, then by its name."""
+import unicodedata
+
 import pytest
 from sqlalchemy import select, update
 
@@ -24,6 +26,12 @@ def _show(number: int, name: str = "Test Show", year: int | None = 2010, **numbe
 
 def _hit(number: int, title: str = "Test Movie", date: str = "2010-05-01", original: str = "") -> dict:
     return {"id": number, "title": title, "original_title": original or title, "release_date": date}
+
+
+def _apart(title: str) -> str:
+    apart = unicodedata.normalize("NFD", title)
+    assert apart != title
+    return apart
 
 
 async def _found(db) -> dict[str, int]:
@@ -72,13 +80,26 @@ async def test_an_imdb_number_that_leads_nowhere_leaves_the_name(services, db_se
     ("Test Movie", 2010, [*(_hit(number, "Other") for number in range(5)), _hit(9)], None),
     ("Test Movie", 2010, [], None),
     ("Test Movie", None, [_hit(1, date="1950-01-01")], 1),
+    # As a Mac names a file: the accent comes after its letter.
+    (_apart("Été à la mer"), 2010, [_hit(1, "Ete a la mer"), _hit(2, "ÉTÉ À LA MER")], 2),
+    ("Été à la mer", 2010, [_hit(1, _apart("Été à la mer"))], 1),
+    (_apart("바다"), 2010, [_hit(1, "바다")], 1),
+    ("!!!", 2010, [_hit(1, "???"), _hit(2, "!!!")], 2),
+    ("!!!", 2010, [_hit(1, "???", original="...")], None),
 ], ids=[
     "the whole name", "neither capitals nor signs", "the original name", "another alphabet", "the nearest year", "the year before",
     "no year near", "almost the name", "far in the list", "nothing", "a year nobody knows",
+    "an accent apart", "an accent apart in TMDB", "syllables apart", "signs alone", "other signs",
 ])
 async def test_a_name_leads_to_the_title_that_bears_it_that_year(services, db_session, name, year, hits, number):
     services.gives |= {"/Items": shelf([_film(1, name, year)]), FILMS: {"results": hits}}
     assert await _found(db_session) == ({"f1": number} if number else {})
+
+
+async def test_tmdb_is_asked_for_the_accents_as_it_writes_them(services, db_session):
+    services.gives |= {"/Items": shelf([_film(1, _apart("Été à la mer"))]), FILMS: {"results": []}}
+    await _found(db_session)
+    assert [url.params["query"] for url in services.asked if url.path == FILMS] == ["Été à la mer"]
 
 
 async def test_a_name_is_looked_for_among_its_kind_and_its_year(services, db_session):
