@@ -139,6 +139,19 @@ describe('useAuth — failures', () => {
     await expect(useAuth().changePassword('old-one', 'new-one')).rejects.toThrow('unexpected')
   })
 
+  it('a changed password opens another session on this page, a refused one does not', async () => {
+    const { changePassword, sessionRenewals } = useAuth()
+    const before = sessionRenewals.value
+
+    fetchApiResponse.mockResolvedValueOnce(answer(400, { detail: 'current_password_invalid' }))
+    await changePassword('old-one', 'new-one').catch(() => {})
+    expect(sessionRenewals.value).toBe(before)
+
+    fetchApiResponse.mockResolvedValueOnce({ ...answer(200, { success: true }), ok: true })
+    await changePassword('old-one', 'new-one')
+    expect(sessionRenewals.value).toBe(before + 1)
+  })
+
   it('a password change answered by a proxy error page reads as its status', async () => {
     fetchApiResponse.mockResolvedValue({
       ok: false,

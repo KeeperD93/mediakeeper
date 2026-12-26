@@ -21,7 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from constants.notification_timing import DAILY_SUMMARY
-from constants.notifications import TICKET_NEWS_WINDOW_SECONDS
+from constants.notifications import (
+    NOTIF_PASSWORD_CHANGED,
+    TICKET_NEWS_WINDOW_SECONDS,
+)
 from core.async_utils import safe_create_task
 from core.database import AsyncSessionLocal
 from core.instance_role import may_reach_outside
@@ -240,9 +243,14 @@ async def _written(db: AsyncSession, audience: Audience, items: list[_Queued]) -
 async def _letters(
     db: AsyncSession, queued: list[_Queued],
 ) -> tuple[list[_Letter], dict[datetime, list[int]]]:
-    """What there is to send now, and the windows to come back to for the rest, by their end."""
+    """What there is to send now, and the windows to come back to for the rest, by their end.
+
+    A password changed signs every device out, and is the news its owner must hear if it was
+    not them: it alone still reaches those."""
     now = datetime.now(UTC)
-    audience = await audience_of(db, {item.user_id for item in queued})
+    audience = await audience_of(
+        db, {item.user_id for item in queued}, signed_out=all(item.kind == NOTIF_PASSWORD_CHANGED for item in queued),
+    )
     crossing: list[_Queued] = []
     grouped: list[_Queued] = []
     for item in queued:

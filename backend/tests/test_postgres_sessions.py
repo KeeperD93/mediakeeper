@@ -18,9 +18,15 @@ from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
 from models.user import User
 from services import security_admin
-from services.auth_sessions import close_sessions, issue_session, revoke_sessions
+from services.auth_sessions import (
+    close_sessions,
+    hold_portal_session,
+    issue_session,
+    revoke_sessions,
+)
 from services.portal.admin_users_security import force_logout
 from services.portal.emby_auth import authenticate_emby_user
+from services.portal.push._store import ready_devices, save_device
 from services.security import create_block
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres
@@ -87,6 +93,46 @@ async def test_a_revocation_waits_for_the_sign_in_it_closes(client, db_session):
     client.cookies.set("rq_token", session_token("alice", "portal", **{key: session[key] for key in ("sid", "iat", "remember", "exp")}))
     refused = await client.get(ME)
     assert (refused.status_code, refused.json()["detail"]) == (401, "session_revoked")
+
+
+_BOX = {"endpoint": "https://push.example.net/phone", "p256dh": "BKw0VvJ7VPC_0VrDhcGD3oGpj1w323Lfawax", "auth": "MDEyMzQ1Njc4OWFiY2RlZg"}
+
+
+async def test_a_sign_out_waits_for_the_phone_being_saved_and_silences_it(db_session):
+    alice, _ = await make_portal_user(db_session, username="alice")
+    async with asyncio.timeout(30), AsyncSession(db_session.bind, expire_on_commit=False) as phone:
+        await hold_portal_session(phone, await phone.scalar(select(UserProfile)))
+        await save_device(phone, alice.id, **_BOX, label=None)
+
+        async def signed_out():
+            async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+                await revoke_sessions(db, await _account(db, "alice"))
+                await db.commit()
+
+        signing_out = asyncio.create_task(signed_out())
+        await _somebody_waits(phone)
+        await phone.commit()
+        await signing_out
+        assert await ready_devices(phone, [alice.id]) == {}
+        assert await ready_devices(phone, [alice.id], signed_out=True)
+
+
+@pytest.mark.parametrize(("path", "box"), [("subscribe", _BOX), ("release", {"endpoint": _BOX["endpoint"]})])
+async def test_a_phone_waits_for_the_sign_out_not_written_yet_and_is_refused(client, db_session, path, box):
+    alice, _ = await make_portal_user(db_session, username="alice")
+    client.cookies.set("rq_token", session_token("alice", "portal"))
+    async with asyncio.timeout(30), AsyncSession(db_session.bind, expire_on_commit=False) as owner:
+        await save_device(owner, alice.id, **_BOX, label=None)
+        await owner.commit()
+        await revoke_sessions(owner, await _account(owner, "alice"))
+        await owner.flush()
+
+        asking = asyncio.create_task(client.post(f"/api/portal/push/{path}", json=box))
+        await _somebody_waits(owner)
+        await owner.commit()
+        answer: httpx.Response = await asking
+        assert (answer.status_code, answer.json()["detail"]) == (401, "session_revoked")
+        assert await ready_devices(owner, [alice.id]) == {}
 
 
 async def test_one_sign_in_closed_several_times_at_once_is_closed_once(db_session):
