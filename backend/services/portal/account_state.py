@@ -26,23 +26,17 @@ from services.portal.admin_users_constants import ROLE_ADMIN, SOURCE_LOCAL
 # those plays to a profile sharing its media-server id, counting them twice.
 ACTIVE_ACCOUNT = User.is_active.is_(True)
 
-# Whose profile the other members can open: public, in service, and not an administrator's, which
-# answers that it does not exist. Join ``User`` and ``UserProfile`` before using it.
-SEEN_BY_MEMBERS = and_(
-    ACTIVE_ACCOUNT,
-    UserProfile.account_active.is_(True),
-    UserProfile.deleted_at.is_(None),
-    UserProfile.is_public.is_(True),
-    UserProfile.role != ROLE_ADMIN,
-)
+# Neither deactivated nor deleted. Join ``User`` and ``UserProfile`` before using this one and the next.
+_OPEN = and_(ACTIVE_ACCOUNT, UserProfile.account_active.is_(True), UserProfile.deleted_at.is_(None))
+
+# Whose profile the other members can open: public, and not an administrator's, which answers that it
+# does not exist.
+SEEN_BY_MEMBERS = and_(_OPEN, UserProfile.is_public.is_(True), UserProfile.role != ROLE_ADMIN)
 
 
 def is_open(user_id: InstrumentedAttribute | int | None) -> ColumnElement[bool]:
-    """Whether what this account shares with everybody is still shown: neither deactivated nor deleted."""
-    return exists().where(
-        User.id == user_id, UserProfile.user_id == user_id,
-        ACTIVE_ACCOUNT, UserProfile.account_active.is_(True), UserProfile.deleted_at.is_(None),
-    )
+    """Whether what this account shares with everybody is still shown."""
+    return exists().where(User.id == user_id, UserProfile.user_id == User.id, _OPEN)
 
 
 def in_service(profile: UserProfile, user: User) -> bool:
