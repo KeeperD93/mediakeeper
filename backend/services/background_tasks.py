@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, text
@@ -14,7 +15,7 @@ from services.monitoring import AlertType, alert_outage, outage_over, send_alert
 from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
-from services.stats import collect_active_sessions, refresh_library_cache
+from services.stats import collect_active_sessions
 from services.stats_aggregator import (
     give_lengths_of_gone_films,
     repair_episode_genres,
@@ -22,6 +23,7 @@ from services.stats_aggregator import (
     repair_play_titles,
     settle_certain_languages,
 )
+from services.stats_aggregator.libraries import read_libraries
 from services.stats_aggregator.recreated import repair_recreated_items
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
@@ -84,8 +86,9 @@ class BackgroundTaskManager:
                 )
                 if time.monotonic() - started >= LOOP_WORKED_SEC:
                     outage_over(AlertType.BACKGROUND_LOOP_CRASHED, name)
+                # The class only: a message can hold a path or a query, and stays in the log.
                 await alert_outage(
-                    AlertType.BACKGROUND_LOOP_CRASHED, name, {"loop": name, "error": str(e)[:200]},
+                    AlertType.BACKGROUND_LOOP_CRASHED, name, {"loop": name, "error": type(e).__name__},
                 )
                 await asyncio.sleep(restart_delay)
 
@@ -131,30 +134,41 @@ class BackgroundTaskManager:
         nothing of is noted for the trophies.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next ones can read those titles from it."""
-        async with AsyncSession(self._engine, expire_on_commit=False) as session:
-            await refresh_library_cache(session)
-            await note_what_is_lacking(session)
-            await repair_recreated_items(session, apply=True)
-            await repair_play_titles(session)
-            await give_lengths_of_gone_films(session)
-            await repair_episode_genres(session)
-            await repair_film_genres(session)
-            await settle_certain_languages(session)
+        knows, the next ones can read those titles from it. They run all the same
+        when it fails, as when it leaves a title aside: until the next pass, that
+        title passes for one that left the library."""
+        for name, step in (
+            ("read_libraries", read_libraries),
+            ("note_what_is_lacking", note_what_is_lacking),
+            ("repair_recreated_items", lambda session: repair_recreated_items(session, apply=True)),
+            ("repair_play_titles", repair_play_titles),
+            ("give_lengths_of_gone_films", give_lengths_of_gone_films),
+            ("repair_episode_genres", repair_episode_genres),
+            ("repair_film_genres", repair_film_genres),
+            ("settle_certain_languages", settle_certain_languages),
+        ):
+            await self._library_step(name, step)
+
+    async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> None:
+        """One step in a session of its own: failing, it holds none of the next ones back
+        and leaves them nothing half done."""
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                await step(session)
+        except Exception as e:
+            logger.exception("Library pass: %s failed, the next steps go on", name)
+            await alert_outage(
+                AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}",
+                {"loop": "library_cache", "step": name, "error": type(e).__name__},
+            )
+        else:
+            outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
 
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)
-        try:
-            await self._library_cache_pass()
-        except Exception as e:
-            logger.error("Error on the initial library-cache pass: %s", e)
-
         while True:
+            await self._library_cache_pass()
             await asyncio.sleep(3600)
-            try:
-                await self._library_cache_pass()
-            except Exception as e:
-                logger.error("Error on the library-cache pass: %s", e)
 
     async def _periodic_watched_titles(self):
         """Apart from the scheduler, whose heavy tasks would wait for it to end."""

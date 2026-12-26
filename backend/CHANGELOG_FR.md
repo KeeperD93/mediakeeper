@@ -117,6 +117,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la grille d'une série de plus de 500 épisodes les montre tous.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.
 - Alertes — une panne qui dure n'en envoie qu'une par tâche, et n'en cache plus une autre.
+- Statistiques — genres, durées et langues se complètent même si l'une de ces réparations échoue, et une alerte la nomme.
 - Planificateur — la barre d'avancement d'une tâche longue s'affiche.
 - Planificateur — une tâche ne peut plus s'arrêter en route sans le dire.
 - Planificateur — scan d'index Emby : au-delà de 10 000 films ou séries, tout est lu.

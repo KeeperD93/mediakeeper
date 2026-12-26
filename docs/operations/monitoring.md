@@ -20,7 +20,7 @@ fails meanwhile (section 4).
 | `db_unavailable` | The internal liveness probe failed twice in a row (~10 minutes) | Critical |
 | `db_recovered` | The probe succeeded after a previous outage | Recovery |
 | `scheduler_task_crashed` | A scheduler handler raised an unhandled exception (including an automatic backup missing a part other than its log files) | Critical |
-| `background_loop_crashed` | A supervised background loop (`stats_collection`, `library_cache`, `health_monitor`, …) crashed and is being restarted | Critical |
+| `background_loop_crashed` | A supervised background loop (`scheduler`, `library_cache`, `health_monitor`, …) crashed and is being restarted, or one step of the hourly pass over the libraries failed: `step` names it, the other steps still run | Critical |
 | `backup_failed` | `pg_dump` returned a non-zero exit code while building a backup, manual or automatic | Warning |
 | `pool_saturated` | The async DB connection pool stayed at full capacity for two consecutive checks (~10 minutes) | Warning |
 
@@ -70,12 +70,13 @@ Each alert is delivered as a Discord embed:
   for recovery.
 - `timestamp` — ISO-8601 UTC at the moment the alert was emitted.
 - `fields` — small bag of context: app version, plus a few caller-
-  provided keys (task name, error excerpt, `consecutive_failures`,
+  provided keys (task name, type of the error, `consecutive_failures`,
   `checked_out`, …). Values longer than 1 KB are truncated.
 
 The payload never contains DB credentials, webhook URLs, request
 bodies or anything else that would be unsafe to publish in a chat
-channel. Error strings are clipped to 200 characters.
+channel. An error is named by its type alone, `ConnectError` for example:
+its message can hold a path or a query, and stays in the application log.
 
 ---
 
@@ -84,9 +85,10 @@ channel. Error strings are clipped to 200 characters.
 A scheduled task that fails is tried again after 5, 15, then every 30
 minutes. Only the first failure is announced: the next ones stay silent
 until the task works again, and a failure after that is a new outage.
-Each task counts on its own, and so do the background loops, `pg_dump`
-and the connection pool. A loop that crashes at each restart is announced
-once, until it has run for half an hour.
+Each task counts on its own, and so do the background loops, the steps
+of the hourly pass over the libraries, `pg_dump` and the connection pool.
+A loop that crashes at each restart is announced once, until it has run
+for half an hour.
 
 On top of that, two alerts about the same thing are always at least 30
 minutes apart (the debounce). A task that recovers and fails again
