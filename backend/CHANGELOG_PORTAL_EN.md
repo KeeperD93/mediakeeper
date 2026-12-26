@@ -162,6 +162,7 @@ This section intentionally has no date so it is not shown to users.
 - Texts — "<3" no longer makes the rest of a message disappear.
 - Usernames — a username the rules now refuse can be changed at once, without the six-month wait.
 - Today's digest — a new username, avatar, title or a private profile shows at once.
+- Today's digest — XP, level and next trophy right at once after an administrator changes them.
 - Usernames — "taken" spots accents, capitals, look-alikes and rare letters; an existing duplicate or refused username is chosen again.
 - Usernames — "taken" is only said of a username on display.
 - Settings — Identity: a refused photo says why (too large, format, empty file).

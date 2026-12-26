@@ -164,6 +164,7 @@ utilisateurs.
 - Textes — « <3 » ne fait plus disparaître la suite d'un message.
 - Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
 - Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
+- Quoi de neuf aujourd'hui ? — XP, niveau et prochain trophée justes dès qu'un administrateur les change.
 - Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
 - Pseudos — « déjà pris » ne se dit que d'un pseudo affiché.
 - Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).

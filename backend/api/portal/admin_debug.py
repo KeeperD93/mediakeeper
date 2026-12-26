@@ -18,7 +18,7 @@ from core.any_alphabet import alphabetical
 from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal import admin_debug
+from services.portal import admin_debug, daily_digest_cache
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
@@ -217,6 +217,8 @@ async def debug_recheck_all_achievements(
                 "newly_unlocked": len(unlocks),
                 "achievement_ids": [u["achievement_id"] for u in unlocks],
             })
+    if total_unlocks:
+        daily_digest_cache.clear_cache()  # their XP and their closest trophy
     # Mass mutation (unlocks + XP across every account that earns) → no single
     # target; the counts bound the blast radius for after-the-fact review.
     await record_audit(
