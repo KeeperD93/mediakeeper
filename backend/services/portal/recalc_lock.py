@@ -136,14 +136,17 @@ async def outside_recalculation(db: AsyncSession) -> AsyncIterator[bool]:
 
 
 @asynccontextmanager
-async def recalculation(db: AsyncSession, patience: float = PATIENCE_SECONDS) -> AsyncIterator[None]:
-    """Alone, once what had begun is over: ``RecalculationRefused`` when it lasts more than ``patience``."""
+async def recalculation(db: AsyncSession, patience: float = PATIENCE_SECONDS) -> AsyncIterator[AsyncSession]:
+    """Alone, once what had begun is over: ``RecalculationRefused`` when it lasts more than ``patience``.
+
+    Yields the session to write with: it goes by the very connection that holds the lock. Should that one be lost on
+    the way, and somebody else be let in, what it was writing is lost with it."""
     if not _is_postgres(db):
         if _in_memory.users or _in_memory.is_alone:
             raise RecalculationRefused(RECALCULATION_WAITED)
         _in_memory.is_alone = True
         try:
-            yield
+            yield db
         finally:
             _in_memory.is_alone = False
         return
@@ -156,6 +159,9 @@ async def recalculation(db: AsyncSession, patience: float = PATIENCE_SECONDS) ->
             if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
                 raise
             raise RecalculationRefused(RECALCULATION_WAITED) from exc
-        yield
+        await connection.commit()  # of nothing, as each question is answered for good so far: a transaction at last
+        await connection.execution_options(isolation_level="READ COMMITTED")
+        async with AsyncSession(connection, expire_on_commit=False) as alone:
+            yield alone
     finally:
         await _give_back(connection)

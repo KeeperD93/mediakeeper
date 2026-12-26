@@ -2,7 +2,7 @@
 import random
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import select, update
 
 from constants.full_recalc import RECALC_AWAITED_KEY, XP_HISTORY_START_KEY
 from models.portal.achievement import Achievement, UserAchievement
@@ -10,7 +10,7 @@ from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from models.user import User
 from services.portal.achievements import seed_achievements
-from services.portal.full_recalc import Plan, PlayerPlan, plan_all
+from services.portal.full_recalc import Asked, Plan, PlayerPlan, _apply, plan_all
 from services.portal.gdpr import GDPR_ENABLED_KEY, purge_pending_deletions
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
@@ -103,40 +103,8 @@ async def drawn_trophies(db, rng: random.Random, user_ids: list[int]) -> None:
             await hold(db, user_id, trophy.id, won_at, xp=trophy.xp_reward * rng.choice((1, 1, 1, 2)), paid=rng.random() < 0.9)
 
 
-async def write(db, plan: Plan) -> None:
-    """The writing, without its lock, its backup and its journal, that are for another day."""
-    for player in plan.players:
-        await _write(db, player, plan.as_of)
+async def write(db, plan: Plan) -> dict:
+    """All that an application writes, without what it asks for first, its lock and its backup."""
+    applied = await _apply.write_all(db, plan, None, Asked(None), lambda step, done, total: None)
     await db.commit()
-
-
-async def _write(db, plan: PlayerPlan, as_of: datetime) -> None:
-    theirs = UserAchievement.user_id == plan.user_id
-    references = [achievement_xp_reference(one.achievement_id) for one in (*plan.taken, *plan.redated)]
-    paid = dict((await db.execute(select(XpLedger.reference, XpLedger.xp).where(
-        XpLedger.user_id == plan.user_id, XpLedger.action == ACHIEVEMENT_XP_ACTION, XpLedger.reference.in_(references),
-    ))).all())
-    gone = [row.id for row in plan.watch.deleted] if plan.watch else []
-    await db.execute(delete(XpLedger).where(XpLedger.id.in_(gone)))
-    await db.execute(delete(XpLedger).where(XpLedger.user_id == plan.user_id, XpLedger.reference.in_(references)))
-    for one in plan.taken:
-        await db.execute(update(UserAchievement).where(theirs, UserAchievement.achievement_id == one.achievement_id).values(
-            unlocked=False, unlocked_at=None, notified=False, window_due=False, progress=one.progress,
-        ))
-    rows = [{"action": row.action, "reference": row.reference, "xp": row.xp, "created_at": row.at} for row in (plan.watch.inserted if plan.watch else ())]
-    for one in plan.redated:
-        await db.execute(update(UserAchievement).where(theirs, UserAchievement.achievement_id == one.achievement_id).values(unlocked_at=one.at))
-        if (reference := achievement_xp_reference(one.achievement_id)) in paid:
-            rows.append({"action": ACHIEVEMENT_XP_ACTION, "reference": reference, "xp": paid[reference] + one.xp_moves, "created_at": one.at or as_of})
-    for one in plan.given:
-        await db.execute(delete(UserAchievement).where(theirs, UserAchievement.achievement_id == one.achievement_id))
-        db.add(UserAchievement(
-            user_id=plan.user_id, achievement_id=one.achievement_id, progress=1, unlocked=True, unlocked_at=one.at, notified=True,
-        ))
-        if one.xp:
-            rows.append({"action": ACHIEVEMENT_XP_ACTION, "reference": achievement_xp_reference(one.achievement_id), "xp": one.xp, "created_at": one.at or as_of})
-    if rows:
-        await db.execute(insert(XpLedger), [{"user_id": plan.user_id, **row} for row in rows])
-    await db.execute(update(UserProfile).where(UserProfile.user_id == plan.user_id).values(
-        xp=plan.xp_after, level=plan.level_after, **plan.decorations,
-    ))
+    return applied

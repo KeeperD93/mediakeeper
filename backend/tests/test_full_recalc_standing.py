@@ -94,7 +94,7 @@ def test_veteran_follows_the_level_once_the_xp_is_made_again():
     assert after({}, "veteran_1", xp=fifth) == {}
     assert after({}, "veteran_1", xp=fifth - 1) == {"veteran_1": Taken("veteran_1", 4, 5, TakenBecause.LEVEL, 20)}
     given = after({}, xp=fifth, gains=[(WON, fifth - 10), (WON + DAY, 10)])
-    assert given == {"veteran_1": Given("veteran_1", WON + DAY, 20)}
+    assert given == {"veteran_1": Given("veteran_1", WON + DAY, 20, 5)}
 
 
 @pytest.mark.parametrize(("fields", "reason"), [
@@ -131,7 +131,7 @@ def test_what_a_standing_trophy_brings_can_give_another():
     given = after(some(5), xp=short)
     assert set(given) == {"collector_1", "veteran_1"}
     # Nothing says when the XP of before the ledger came: no day either.
-    assert given["veteran_1"] == Given("veteran_1", None, 20) and given["collector_1"].at == WON
+    assert given["veteran_1"] == Given("veteran_1", None, 20, 5) and given["collector_1"].at == WON
 
 
 @pytest.mark.parametrize("missing", [0, 1])

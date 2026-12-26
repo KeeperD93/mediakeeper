@@ -225,6 +225,13 @@ measured, their trophies go; won since, they stay for good. A Master, or the
 Ultimate Collector, only goes when it misses a trophy its member had the day it
 was won: adding one to a category takes none back.
 
+Applying a recalculation (`full_recalc/_apply.py`) asks for the portal in
+maintenance, a time zone, and a backup it makes itself. Everybody is written in
+one transaction, by the very connection that holds the lock of
+`recalc_lock.py`; nobody is told of anything, and what each member had is kept
+in `full_recalc_undo`. It is done once: the next one only takes back the
+trophies nothing could judge the first time, that the journal lists.
+
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
 `achievements_required.py` leaves it out for a player the ranking shows nobody

@@ -2881,7 +2881,8 @@
           "achievement_unlocked": "Trophée débloqué",
           "achievement_locked": "Trophée retiré",
           "zone_correction_player": "Trophées corrigés (fuseau horaire)",
-          "watch_xp_recalc_player": "XP de visionnage recalculée"
+          "watch_xp_recalc_player": "XP de visionnage recalculée",
+          "full_recalc_player": "Trophées et XP recalculés"
         }
       }
     }

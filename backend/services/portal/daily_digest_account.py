@@ -3,11 +3,12 @@ ends, and the XP earned yesterday."""
 import logging
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.daily_digest import EXPIRY_WARNING_DAYS
 from constants.leaderboard import LeaderboardPeriod
+from models.portal.achievement import UserAchievement
 from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import to_local
@@ -15,7 +16,12 @@ from services.portal._display_name import public_display_name, staff_badge
 from services.portal._leaderboard_periods import period_bounds
 from services.portal._rank_tiers import tier_for_level
 from services.portal.profile_serializers import _resolve_avatar_url
-from services.portal.xp import FLOOR_ADJUSTMENT_ACTION, MIN_LEVEL
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    FLOOR_ADJUSTMENT_ACTION,
+    MIN_LEVEL,
+    achievement_xp_reference,
+)
 
 logger = logging.getLogger("mediakeeper.portal.daily_digest")
 
@@ -52,14 +58,20 @@ async def xp_yesterday(db: AsyncSession, user_id: int, *, now: datetime, zone: t
     """XP of every source the viewer earned on the instance's previous calendar day.
 
     A floor adjustment is left out: it balances a removal the 0 floor cut short,
-    so showing it would greet the player with a gain they never made.
+    so showing it would greet the player with a gain they never made. So is what a trophy
+    nobody knows the day of brought: a recalculation paid it on its own day.
     """
     today = period_bounds(LeaderboardPeriod.TODAY, to_local(now, zone))
+    undated = exists().where(
+        UserAchievement.user_id == user_id, UserAchievement.unlocked.is_(True), UserAchievement.unlocked_at.is_(None),
+        XpLedger.reference == achievement_xp_reference("") + UserAchievement.achievement_id,
+    )
     try:
         total = (await db.execute(
             select(func.sum(XpLedger.xp)).where(
                 XpLedger.user_id == user_id,
                 XpLedger.action != FLOOR_ADJUSTMENT_ACTION,
+                ~(and_(XpLedger.action == ACHIEVEMENT_XP_ACTION, undated)),
                 XpLedger.created_at >= today.previous_start,
                 XpLedger.created_at < today.start,
             )

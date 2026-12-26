@@ -2881,7 +2881,8 @@
           "achievement_unlocked": "Trophy unlocked",
           "achievement_locked": "Trophy removed",
           "zone_correction_player": "Trophies corrected (time zone)",
-          "watch_xp_recalc_player": "Watch XP recalculated"
+          "watch_xp_recalc_player": "Watch XP recalculated",
+          "full_recalc_player": "Trophies and XP recalculated"
         }
       }
     }

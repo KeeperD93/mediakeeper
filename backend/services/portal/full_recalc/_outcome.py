@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from constants.full_recalc import KeptBecause, TakenBecause
+from services.portal.watch_xp_recalc import LedgerRow
 from services.portal.watch_xp_recalc import PlayerPlan as WatchPlan
 from services.portal.xp import level_from_xp
 
@@ -15,6 +16,8 @@ class Given:
     at: datetime | None
     # Nothing when a row of the ledger pays it already.
     xp: int
+    # How far they are, as a check would write it.
+    progress: int
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,8 @@ class PlayerPlan:
     not_reviewed: tuple[str, ...] = ()
     # The watch XP that goes and comes; none for whoever never had any.
     watch: WatchPlan | None = None
+    # Of the rows that go, those that alone tell of a play that is gone.
+    last_traces: tuple[LedgerRow, ...] = ()
     # Equipped, and no longer theirs: column -> what is left.
     decorations: Mapping[str, object] = field(default_factory=dict)
     # Trophy to earn -> the progress shown so far, the progress found, when it goes down.

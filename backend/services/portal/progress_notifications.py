@@ -4,7 +4,10 @@ One home for the family, so the systems that know the event — the trophy
 runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
+import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -14,6 +17,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from constants.leaderboard import LeaderboardPeriod
 from constants.notifications import (
     LEADERBOARD_RECAP_MONTH_SETTING,
+    LEADERBOARD_TOP3_UNTOLD_SETTING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
@@ -179,17 +183,42 @@ async def _month_bounds(db: AsyncSession):
     return period_bounds(LeaderboardPeriod.MONTH, datetime.now(await get_instance_zone(db)))
 
 
+async def _top3(db: AsyncSession) -> list[int]:
+    """Who stands there this month, the first one first."""
+    bounds = await _month_bounds(db)
+    ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
+    return [user_id for user_id, _xp in ranking[:TOP_RANKS]]
+
+
+async def _untold(db: AsyncSession) -> tuple[str, list[int]]:
+    """This month, and whom ``nobody_told_of_the_top3`` left out of its news."""
+    month = datetime.now(await get_instance_zone(db)).strftime("%Y-%m")
+    kept = json.loads(await get_setting(db, LEADERBOARD_TOP3_UNTOLD_SETTING) or "{}")
+    return month, kept["members"] if kept.get("month") == month else []
+
+
+@asynccontextmanager
+async def nobody_told_of_the_top3(db: AsyncSession) -> AsyncIterator[None]:
+    """Around what makes the XP of everybody again: whoever it brings into the top three did nothing for it, and
+    hears nothing of it this month. In the transaction of the caller."""
+    before = await _top3(db)
+    yield
+    if entered := [user_id for user_id in await _top3(db) if user_id not in before]:
+        month, members = await _untold(db)
+        kept = {"month": month, "members": sorted({*members, *entered})}
+        await set_setting(db, LEADERBOARD_TOP3_UNTOLD_SETTING, json.dumps(kept), commit=False)
+
+
 async def announce_top3_entries(db: AsyncSession) -> int:
     """Tell whoever stands in the month's top three and has not heard it yet.
 
     Once a month and no more: a member who climbs in, drops out and climbs
     back is not told again, the news being that they made it at all.
     """
-    bounds = await _month_bounds(db)
-    ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
+    bounds, (_, untold) = await _month_bounds(db), await _untold(db)
     told = 0
-    for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
-        if await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
+    for rank, user_id in enumerate(await _top3(db), start=1):
+        if user_id in untold or await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
             continue
         if await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank}):
             told += 1

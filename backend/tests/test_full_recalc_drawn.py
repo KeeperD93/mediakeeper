@@ -17,7 +17,7 @@ from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal.achievement_defs_constants import NEEDS_SOME_OF
 from services.portal.achievements import check_all_achievements, seed_achievements
 from services.portal.full_recalc import plan_all
-from services.settings import set_setting
+from services.settings import get_setting, set_setting
 from tests._full_recalc_helpers import drawn_trophies, updated, write
 from tests.test_trophy_players_together import _a_world
 
@@ -66,8 +66,10 @@ async def test_a_plan_writes_nothing_and_once_written_leaves_nothing_to_do(db_se
     await write(db_session, plan)
 
     assert await _beside_the_ledger(db_session) == beside
-    # Applying lifts the mark with it: what kept a trophy, the former ranking or a gain, went as well.
-    await set_setting(db_session, RECALC_AWAITED_KEY, "")
+    levels = {user_id: (xp, level) for user_id, xp, level in await db_session.execute(select(UserProfile.user_id, UserProfile.xp, UserProfile.level))}
+    assert {one.user_id: (one.xp_after, one.level_after) for one in plan.players}.items() <= levels.items()
+    # The mark went with it: what kept a trophy, the former ranking or a gain, went as well.
+    assert await get_setting(db_session, RECALC_AWAITED_KEY) == ""
     assert [one for one in (await plan_all(db_session)).players if not one.is_empty] == []
 
     # The check that follows has nothing to give, and nothing to tell.

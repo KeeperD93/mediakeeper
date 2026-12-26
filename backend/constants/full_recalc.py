@@ -11,12 +11,36 @@ XP_HISTORY_START_KEY: Final[str] = "portal.xp_history_start"
 # one. There as soon as the search is begun, which goes on to its end.
 NAMED_SERIES_ASKED_KEY: Final[str] = "portal.named_series_asked"
 
+# In the journal of a member, the rows of watch XP that alone told of a play that is gone (``trophy_rules._doubts``).
+LAST_TRACES: Final[str] = "last_traces"
+
 # What is refused while everything is recalculated, and a recalculation while something of that is not over.
 RECALCULATION_RUNNING: Final[str] = "recalculation_running"
 RECALCULATION_WAITED: Final[str] = "recalculation_waited"
 
+# Why one is not applied. Nothing is written, but for an uncertain one: its commit failed to answer and may have
+# written everything.
+PORTAL_OPEN: Final[str] = "portal_open"
+ZONE_NOT_CHOSEN: Final[str] = "zone_not_chosen"
+SIMULATION_STALE: Final[str] = "simulation_stale"
+MONTH_TURNED: Final[str] = "month_turned"
+PLAN_CHANGED: Final[str] = "plan_changed"
+BACKUP_INCOMPLETE: Final[str] = "backup_incomplete"
+APPLY_FAILED: Final[str] = "apply_failed"
+APPLY_UNCERTAIN: Final[str] = "apply_uncertain"
+
 # How long what everybody had before the last one is kept, for an admin to take it back.
 UNDO_KEPT_FOR: Final[timedelta] = timedelta(days=30)
+
+
+class Step(StrEnum):
+    """What a recalculation is doing."""
+
+    # For what had begun before it to be over.
+    WAITING = "waiting"
+    PLANNING = "planning"
+    BACKING_UP = "backing_up"
+    WRITING = "writing"
 
 
 class TakenBecause(StrEnum):

@@ -86,7 +86,7 @@ def films(count: int, first: int = 1, every: timedelta = DAY, **fields) -> list:
     (PlayerPlan(1, 0, 1, kept=(Kept("movie_buff_1", KeptBecause.GIFT),), lower={"movie_buff_2": (8, 2)}), True),
     (PlayerPlan(1, 0, 1, watch=WatchPlan(1, 0, 1, kept=(), deleted=(), inserted=())), True),
     (PlayerPlan(1, 0, 1, watch=WatchPlan(1, 0, 1, kept=(), deleted=(object(),), inserted=())), False),
-    (PlayerPlan(1, 0, 1, given=(Given("movie_buff_1", WON, 0),)), False),
+    (PlayerPlan(1, 0, 1, given=(Given("movie_buff_1", WON, 0, 10),)), False),
     (PlayerPlan(1, 0, 1, taken=(Taken("movie_buff_1", 0, 10, TakenBecause.FILMS, 20),)), False),
     (PlayerPlan(1, 0, 1, redated=(Redated("movie_buff_1", WON, None, 0),)), False),
     (PlayerPlan(1, 0, 1, decorations={"selected_title": None}), False),
@@ -350,7 +350,7 @@ class TestEndurance:
     def test_it_is_given_without_a_date_when_the_day_is_not_certain(self):
         night = self._alone_at_night()
         doubts = {Need.OTHERS: self.MEASURED - DAY}
-        assert outcome_of("secret_ghost", holder(night["plays"], others=night["others"], doubts=doubts)) == Given("secret_ghost", None, 40)
+        assert outcome_of("secret_ghost", holder(night["plays"], others=night["others"], doubts=doubts)) == Given("secret_ghost", None, 40, 1)
 
 
 class TestDates:
@@ -359,11 +359,11 @@ class TestDates:
     ENOUGH = films(10)
 
     def test_given_on_the_day_it_was_earned_without_any_bonus(self):
-        assert outcome_of("movie_buff_1", holder(self.ENOUGH)) == Given("movie_buff_1", self.ENOUGH[-1].completed_at, 20)
+        assert outcome_of("movie_buff_1", holder(self.ENOUGH)) == Given("movie_buff_1", self.ENOUGH[-1].completed_at, 20, 10)
 
     def test_nothing_is_paid_again_when_its_row_was_left_behind(self):
         held = replace(holder(self.ENOUGH), paid={"movie_buff_1": 20})
-        assert outcome_of("movie_buff_1", held) == Given("movie_buff_1", self.ENOUGH[-1].completed_at, 0)
+        assert outcome_of("movie_buff_1", held) == Given("movie_buff_1", self.ENOUGH[-1].completed_at, 0, 10)
 
     def test_won_since_the_update_it_goes_back_to_its_day_and_its_worth(self):
         held = replace(holder(self.ENOUGH, "movie_buff_1", won_at=UPDATED + HOUR), paid={"movie_buff_1": 40})

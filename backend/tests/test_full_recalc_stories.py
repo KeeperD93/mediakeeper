@@ -164,7 +164,7 @@ async def test_a_trophy_taken_by_hand_and_proved_is_given_back_and_not_paid_twic
 
     plan = await plan_all(db_session, NOW)
 
-    assert _of(plan.players[0], "movie_buff_1") == Given("movie_buff_1", datetime(2026, 3, 19, 13, tzinfo=UTC), 0)
+    assert _of(plan.players[0], "movie_buff_1") == Given("movie_buff_1", datetime(2026, 3, 19, 13, tzinfo=UTC), 0, 10)
     await write(db_session, plan)  # a second row would be refused, and everybody's with it
 
 
@@ -250,7 +250,7 @@ async def test_a_ghost_without_a_date_is_given_all_the_same(db_session, players)
     ))
     carol, _ = await make_portal_user(db_session, username="carol", emby_user_id="emby-bob")
     await db_session.commit()
-    assert _of(await plan_of(db_session, alice.id), "secret_ghost") == Given("secret_ghost", None, 40)
+    assert _of(await plan_of(db_session, alice.id), "secret_ghost") == Given("secret_ghost", None, 40, 1)
 
 
 async def test_nobody_is_ranked_on_a_title_paid_by_mistake(db_session, players):
@@ -270,7 +270,7 @@ async def test_the_months_are_ranked_on_the_xp_made_again(db_session, players):
         await earn(db_session, players[name], "daily_login", name, xp, march)
     await earn(db_session, players["bob"], "watch_movie", "film-x:2026-03-10", 100, march)
     await hold(db_session, players["bob"], "competitor_4", WON)
-    assert _of(await plan_of(db_session, players["alice"]), "competitor_4") == Given("competitor_4", datetime(2026, 4, 1, tzinfo=UTC), 220)
+    assert _of(await plan_of(db_session, players["alice"]), "competitor_4") == Given("competitor_4", datetime(2026, 4, 1, tzinfo=UTC), 220, 1)
     assert _of(await plan_of(db_session, players["bob"]), "competitor_4").reason is KeptBecause.RANKING_CHANGED_SINCE
 
 
@@ -432,9 +432,14 @@ async def test_the_print_moves_with_what_is_written_and_not_with_a_date(db_sessi
     undated = await plan_all(db_session, NOW)
     assert _of(undated.players[0], "movie_buff_1").at is None and undated.fingerprint == first.fingerprint
 
-    await hold(db_session, players["bob"], "movie_buff_1", WON)
-    assert (await plan_all(db_session, NOW)).fingerprint != first.fingerprint
-    assert (await plan_all(db_session, NOW, keep=[(players["bob"], "movie_buff_1")])).fingerprint == first.fingerprint
+    bob = players["bob"]
+    await hold(db_session, bob, "movie_buff_1", WON)
+    changed = await plan_all(db_session, NOW)
+    assert changed.fingerprint != first.fingerprint
+    # What the admin ticks on the screen is not part of what the screen showed.
+    ticked = await plan_all(db_session, NOW, keep=[(bob, "movie_buff_1"), (bob, "movie_buff_2")])
+    assert ticked.fingerprint == changed.fingerprint and ticked.spared == ((bob, "movie_buff_1"),)
+    assert next(one for one in ticked.players if one.user_id == bob).taken == ()
 
 
 async def test_a_player_whose_plan_breaks_stops_nobody(db_session, players, monkeypatch):
