@@ -2,6 +2,7 @@ import logging
 import os
 import time
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_MEDIA_MOVIE, TMDB_MEDIA_TV, TMDB_MEDIA_TYPES
@@ -12,6 +13,7 @@ logger = logging.getLogger("mediakeeper.tmdb")
 
 TMDB_BASE    = "https://api.themoviedb.org/3"
 LANGUAGE     = os.getenv("TMDB_LANGUAGE", "fr-FR")
+_LONGEST_WAIT_SECONDS = 10
 
 # 2-letter UI locale -> TMDB region. Generic so a new language needs at most
 # one entry here (and still works via the xx-XX fallback). The viewer locale
@@ -72,6 +74,12 @@ async def release_before_tmdb(db: AsyncSession) -> str:
     api_key = await _get_tmdb_key(db)
     await release_connection(db)
     return api_key
+
+
+def seconds_to_wait(refusal: httpx.Response) -> int:
+    """TMDB says how long to wait once too many questions came at once, a second as a rule."""
+    wait = refusal.headers.get("Retry-After") or ""
+    return min(int(wait) if wait.isdigit() else 1, _LONGEST_WAIT_SECONDS)
 
 
 def _tmdb_headers_sync(api_key: str) -> dict:
