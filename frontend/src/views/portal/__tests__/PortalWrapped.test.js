@@ -114,6 +114,19 @@ describe('PortalWrapped', () => {
     expect(h.apiGet).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps what it shows from My profile to the summary: the address only gains its year', async () => {
+    h.apiGet.mockResolvedValueOnce(YEAR).mockRejectedValue(new Error('http_503'))
+    await visit({})
+    h.route.query = { year: '2025', ...SUMMARY }
+    await nextTick()
+    expect(figures()).toMatchObject({ 'films vus': '48' })
+
+    h.route.query = {}
+    await flushPromises()
+    expect(wrapper.find('.stage').exists()).toBe(true)
+    expect(h.apiGet).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the figures of the year, in words that agree with them', async () => {
     await visit()
 

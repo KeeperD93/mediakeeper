@@ -17,9 +17,13 @@ export function useYearInReview() {
   const failed = ref(false)
   const missing = ref(false)
   let turn = 0
+  // The year the server chose, when none was asked for.
+  let opened = null
 
-  /** Without a `year`, the one the server opens on. */
+  /** Without a `year`, the one the server opens on. The one already there is not asked for again. */
   async function load(year) {
+    const shown = !loading.value && review.value?.year
+    if (shown && shown === (year ? Number(year) : opened)) return
     const mine = ++turn
     loading.value = true
     failed.value = false
@@ -35,6 +39,7 @@ export function useYearInReview() {
     if (mine !== turn) return
     loading.value = false
     review.value = answer?.year ? answer : null
+    if (!year) opened = review.value?.year
     if (answer) years.value = answer.years
     missing.value = NO_SUCH_YEAR.includes(error?.message)
     failed.value = !!error && !missing.value

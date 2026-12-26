@@ -36,6 +36,48 @@ describe('useYearInReview', () => {
     expect(h.apiGet.mock.calls).toEqual([[URL], [`${URL}?year=2025`]])
   })
 
+  it('does not ask again for the year it shows, that the server chose or that was asked for', async () => {
+    h.apiGet.mockResolvedValueOnce(answer(2026)).mockResolvedValueOnce(answer(2025))
+
+    // The scenes from My profile, their summary, and back.
+    await page.load()
+    await page.load('2026')
+    await page.load()
+    expect(h.apiGet).toHaveBeenCalledTimes(1)
+    expect(state()).toMatchObject({ year: 2026, loading: false })
+
+    await page.load('2025')
+    await page.load(2025)
+    expect(h.apiGet).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks which year to open on when another one is shown, or none was opened that way', async () => {
+    h.apiGet.mockImplementation(async url => answer(url === URL ? 2026 : Number(url.slice(-4))))
+
+    await page.load('2025')
+    await page.load()
+    expect(state().year).toBe(2026)
+    await page.load('2025')
+    await page.load()
+    expect(state().year).toBe(2026)
+
+    expect(h.apiGet).toHaveBeenCalledTimes(4)
+  })
+
+  it('goes back to the year shown while another one was on its way', async () => {
+    const late = Promise.withResolvers()
+    h.apiGet.mockImplementation(async () => answer(2026))
+    await page.load('2026')
+    h.apiGet.mockReturnValueOnce(late.promise)
+
+    const other = page.load('2025')
+    await page.load('2026')
+    late.resolve(answer(2025))
+    await other
+
+    expect(state()).toMatchObject({ year: 2026, loading: false })
+  })
+
   it('says a member who never watched anything has no year', async () => {
     h.apiGet.mockResolvedValue({ years: [], year: null })
 
