@@ -4,12 +4,15 @@ import { useSubtitles } from '@/composables/useSubtitles'
 import { useSubLibraryItem } from '@/composables/useSubLibraryItem'
 import { useRunningTotal } from '@/composables/useRunningTotal'
 
+// What the server gives at once: asked for more, it refuses.
+const MOST_A_PAGE = 200
+
 function computePageSize() {
   const w = window.innerWidth - 80
   const h = window.innerHeight - 120
   const cols = Math.max(1, Math.floor((w + 12) / (155 + 12)))
   const rows = Math.max(4, Math.ceil(h / 230) + 2)
-  return Math.max(60, cols * rows)
+  return Math.min(MOST_A_PAGE, Math.max(60, cols * rows))
 }
 
 export function useSubLibrary(emit) {

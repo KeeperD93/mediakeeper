@@ -116,6 +116,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — la grille d'une série montre aussi les épisodes au-delà de 500, et compte une fois un épisode en deux fichiers.
 - Sous-titres — la bibliothèque ne prend plus des sous-titres en images pour du texte, comme la grille et la recherche.
 - Sous-titres — bibliothèque filtrée et recherche de pistes : le nombre de résultats et de pages est le vrai.
+- Sous-titres — la bibliothèque s'affiche aussi sur un très grand écran, en 4K par exemple.
 - Santé — une analyse coupée au milieu le dit, et n'oublie plus les problèmes des titres non relus.
 - Santé — les résultats d'une ancienne version s'ouvrent tous, et la liste va jusqu'au bout.
 - Planificateur — une tâche en échec réessaie après quelques minutes, sa ligne l'indique.

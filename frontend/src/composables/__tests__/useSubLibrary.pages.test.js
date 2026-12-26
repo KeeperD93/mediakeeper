@@ -116,6 +116,23 @@ it('a page that has no title any more leads to the last one', async () => {
   expect(asked().map(one => one.get('start'))).toEqual(['0', '120', '60'])
 })
 
+it.each([
+  [375, 667, 60],
+  [2560, 1325, 112],
+  [3840, 2160, 200],
+])(
+  'a screen of %i by %i asks for %i titles, never more than the server gives',
+  async (w, h, limit) => {
+    vi.stubGlobal('innerWidth', w)
+    vi.stubGlobal('innerHeight', h)
+    apiGet.mockResolvedValue(page(1, 1))
+    use(useSubLibrary)
+    await flushPromises()
+    vi.unstubAllGlobals()
+    expect(asked().map(one => one.get('limit'))).toEqual([`${limit}`])
+  },
+)
+
 it('the search of the tracks follows its number too, and starts over with another search', async () => {
   const found = { ...film(1), matching_streams: [] }
   const search = use(useSubStreamSearch)
