@@ -46,7 +46,7 @@ from ._write import FULL_RECALC_ORIGIN, PlanOutdated, write_player
 logger = logging.getLogger("mediakeeper.portal.full_recalc")
 
 # The simulation is of a moment: what was watched since is not in it.
-SIMULATION_LASTS = timedelta(hours=1)
+SIMULATION_LASTS = timedelta(hours=6)
 
 # ``(step, done, total)``, from whichever thread works.
 type Told = Callable[[Step, int, int], None]

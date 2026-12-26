@@ -139,7 +139,7 @@ async def test_how_far_it_is(client, players, monkeypatch):
 async def test_what_is_refused_at_once(client, db_session, players):
     simulation = await simulated(client)
     body = {"as_of": simulation["as_of"], "plan": simulation["plan"]}
-    old = {**body, "as_of": (datetime.now(UTC) - timedelta(hours=2)).isoformat()}
+    old = {**body, "as_of": (datetime.now(UTC) - timedelta(hours=7)).isoformat()}
     assert (await client.post(f"{ROUTE}/apply", json=old)).json()["detail"] == SIMULATION_STALE
     nothing = await client.post(f"{ROUTE}/undo", json={"as_of": simulation["as_of"]})
     assert (nothing.status_code, nothing.json()["detail"]) == (409, NOTHING_TO_UNDO)

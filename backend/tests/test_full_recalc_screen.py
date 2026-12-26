@@ -62,7 +62,7 @@ def test_what_a_member_wears_no_more_has_a_name(texts):
 
 
 def test_it_promises_no_longer_than_it_lasts(texts):
-    assert (told.UNDO_KEPT_FOR.days, SIMULATION_LASTS.total_seconds()) == (30, 3600)
+    assert (told.UNDO_KEPT_FOR.days, SIMULATION_LASTS.total_seconds()) == (30, 6 * 3600)
     assert all("30" in texts[key] for key in ("applyHint", "confirmUndoable"))
 
 

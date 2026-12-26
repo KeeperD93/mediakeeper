@@ -86,8 +86,8 @@ async def test_what_it_asks_for(db_session, players, backups, monkeypatch, missi
     assert await journal(db_session, ACTION_DEBUG_FULL_RECALC) == []
 
 
-@pytest.mark.parametrize(("minutes_ago", "is_stale"), [(59, False), (61, True), (-61, True)])
-def test_a_simulation_lasts_an_hour(minutes_ago, is_stale):
+@pytest.mark.parametrize(("minutes_ago", "is_stale"), [(359, False), (361, True), (-361, True)])
+def test_a_simulation_lasts_six_hours(minutes_ago, is_stale):
     try:
         _apply.refuse_if_stale(datetime.now(UTC) - timedelta(minutes=minutes_ago))
     except CodedError as refused:

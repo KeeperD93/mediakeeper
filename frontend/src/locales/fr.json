@@ -5147,7 +5147,7 @@
           "errors": {
             "portal_open": "Le portail est ouvert : passez-le en maintenance, puis recommencez.",
             "zone_not_chosen": "Aucun fuseau horaire n'est choisi (Paramètres → Général).",
-            "simulation_stale": "Cette simulation a plus d'une heure : relancez-la.",
+            "simulation_stale": "Cette simulation a plus de six heures : relancez-la.",
             "month_turned": "Un nouveau mois a commencé depuis la simulation : relancez-la.",
             "plan_changed": "Quelque chose a changé depuis la simulation, et rien n'a été écrit : relancez-la.",
             "backup_incomplete": "La sauvegarde n'a pas pu être faite en entier : rien n'a été écrit.",
@@ -5190,7 +5190,7 @@
             "canWait": "Ce qui n'est pas prêt n'empêche rien : les trophées concernés sont « pas revus », et un prochain recalcul pourra s'en charger."
           },
           "resultTitle": "Ce que la simulation a trouvé",
-          "madeAt": "Faite le {date}. Elle peut s'appliquer pendant une heure.",
+          "madeAt": "Faite le {date}. Elle peut s'appliquer pendant six heures.",
           "nothing": "Rien à changer : tout est déjà juste. Appliquez quand même, pour que le recalcul soit noté comme fait.",
           "outOf": "{n} sur {m}",
           "fromTo": "{from} → {to}",

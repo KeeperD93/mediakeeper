@@ -5147,7 +5147,7 @@
           "errors": {
             "portal_open": "The portal is open: put it in maintenance, then try again.",
             "zone_not_chosen": "No time zone is chosen (Settings → General).",
-            "simulation_stale": "This simulation is over an hour old: launch it again.",
+            "simulation_stale": "This simulation is over six hours old: launch it again.",
             "month_turned": "A new month began since the simulation: launch it again.",
             "plan_changed": "Something changed since the simulation, and nothing was written: launch it again.",
             "backup_incomplete": "The backup could not be made in full: nothing was written.",
@@ -5190,7 +5190,7 @@
             "canWait": "What is not ready holds nothing back: the trophies concerned are \"not reviewed\", and another recalculation can see to them."
           },
           "resultTitle": "What the simulation found",
-          "madeAt": "Made on {date}. It can be applied for an hour.",
+          "madeAt": "Made on {date}. It can be applied for six hours.",
           "nothing": "Nothing to change: everything is right already. Apply it all the same, for the recalculation to be noted as done.",
           "outOf": "{n} of {m}",
           "fromTo": "{from} → {to}",
