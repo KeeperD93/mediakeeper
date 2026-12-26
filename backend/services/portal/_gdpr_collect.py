@@ -34,6 +34,7 @@ from models.security import SecurityAttempt
 from models.user import User
 from models.user_preferences import UserPreference
 from services.account_lookup import spellings_of
+from services.portal.polls import export_answers
 
 from ._gdpr_profile import iso, profile_to_dict
 
@@ -235,6 +236,8 @@ async def collect_full_user_data(
         }
         for r in requests
     ]
+
+    out["poll_answers"] = await export_answers(db, uid)
 
     # What the admin decided about these titles is theirs, not the reporter's.
     reports = await db.execute(

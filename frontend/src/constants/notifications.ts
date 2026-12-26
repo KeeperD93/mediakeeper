@@ -39,6 +39,9 @@ export const NOTIF_TYPE = Object.freeze({
   MAINTENANCE_STARTED: 'maintenance_started',
   NEWS_PUBLISHED: 'news_published',
   PORTAL_VERSION: 'portal_version_released',
+  POLL_OPENED: 'poll_opened',
+  POLL_REMINDER: 'poll_reminder',
+  POLL_RESULT: 'poll_result',
   CHAT_MENTION: 'chat_mention',
   REPORT_HANDLED: 'report_handled',
   DUPLICATE_FOUND: 'duplicate_found',
@@ -47,3 +50,9 @@ export const NOTIF_TYPE = Object.freeze({
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]
+
+/** The lines that ask to answer a poll, taken back once it is. */
+export const POLL_LINES: readonly string[] = Object.freeze([
+  NOTIF_TYPE.POLL_OPENED,
+  NOTIF_TYPE.POLL_REMINDER,
+])

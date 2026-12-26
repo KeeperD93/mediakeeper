@@ -30,6 +30,9 @@ from constants.notifications import (
     NOTIF_NEW_REQUEST,
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
+    NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
     NOTIF_REQUEST_APPROVED,
@@ -51,6 +54,8 @@ _MEDIA_PAGE: Final[str] = "/portal/media/{media_type}/{tmdb_id}"
 _TICKET_PAGE: Final[str] = "/portal/tickets/{ticket_id}"
 _EVENT_WINDOW: Final[str] = "/portal?open=event&event={event_id}"
 _ACCOUNT_TAB: Final[str] = "/portal/settings#account"
+_DIGEST: Final[str] = "/portal?open=digest"
+_POLL: Final[str] = "/portal?open=digest&digest={poll_id}"
 # Read in full in the bell, and nowhere else.
 BELL_PAGE: Final[str] = "/portal?open=notifications"
 
@@ -92,7 +97,10 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_DISPLAY_NAME_RESET: "/portal/settings#identity",
     NOTIF_ACCESS_ENDING: _ACCOUNT_TAB,
     NOTIF_MAINTENANCE_STARTED: "/portal",
-    NOTIF_NEWS_PUBLISHED: "/portal?open=digest",
+    NOTIF_NEWS_PUBLISHED: _DIGEST,
+    NOTIF_POLL_OPENED: _POLL,
+    NOTIF_POLL_REMINDER: _POLL,
+    NOTIF_POLL_RESULT: _POLL,
     NOTIF_PORTAL_VERSION: "/portal/changelog",
     NOTIF_ADMIN_MESSAGE: BELL_PAGE,
     NOTIF_CHAT_MENTION: "/portal?open=chat",
@@ -115,6 +123,8 @@ EXPIRES_AT: Final[dict[str, str]] = {
     NOTIF_XP_BOOST_STARTED: "ends_at",
     NOTIF_STREAK_AT_RISK: "until",
     NOTIF_ACCESS_ENDING: "ends_at",
+    NOTIF_POLL_OPENED: "ends_at",
+    NOTIF_POLL_REMINDER: "ends_at",
 }
 
 # The types taken back, or replaced by another, within moments, hence sent once that

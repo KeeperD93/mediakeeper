@@ -8,7 +8,8 @@ aggregators live in :mod:`daily_digest_sources`, :mod:`daily_digest_account`
 and :mod:`daily_digest_for_you`, the 1h payload cache in
 :mod:`daily_digest_cache`, so this file stays focused on the viewer's
 preferences (dismissal, compact view) and composition. The XP boosts are read
-on every call, outside the cache: one starts or ends within its hour.
+on every call, outside the cache: one starts or ends within its hour. So are the
+polls, whose votes move all the time.
 
 Dismissal is stored in ``user_preferences.portal_daily_digest_dismissed_date``
 as a ``YYYY-MM-DD`` string so the frontend can skip rendering until tomorrow.
@@ -152,10 +153,10 @@ async def headlines(
     }
 
 
-def _with_boosts(payload: dict[str, Any], boosts: list[dict]) -> dict[str, Any]:
-    """A built or cached payload, left as it is, plus the XP boosts running now,
-    which are worth opening the overlay for."""
-    return {**payload, "xp_boosts": boosts, "empty": payload["empty"] and not boosts}
+def _with_live(payload: dict[str, Any], boosts: list[dict], polls: list[dict]) -> dict[str, Any]:
+    """A built or cached payload, left as it is, plus the XP boosts running now and the
+    polls on show, which are worth opening the overlay for."""
+    return {**payload, "xp_boosts": boosts, "polls": polls, "empty": payload["empty"] and not (boosts or polls)}
 
 
 async def mark_dismissed(
@@ -196,6 +197,7 @@ async def build_digest(
     lang: str = "fr",
     name_lang: str = "fr",
     release: dict | None = None,
+    polls: list[dict] | None = None,
 ) -> dict[str, Any]:
     """Aggregate every digest block into a single payload.
 
@@ -203,7 +205,8 @@ async def build_digest(
     it reduced to the two languages the server writes names in. ``use_cache``
     lets the manual-open flow (avatar menu) bypass the 1h cache when the user
     explicitly asks for a fresh view. ``release`` is the current Portal version
-    as its changelog describes it, read by the caller.
+    as its changelog describes it, ``polls`` those the viewer can see now, both read
+    by the caller.
     """
     generation = digest_cache.generation()
     now = datetime.now(timezone.utc)
@@ -213,7 +216,7 @@ async def build_digest(
     if use_cache:
         cached = digest_cache.get(user.id, date_iso, lang)
         if cached is not None:
-            return _with_boosts(cached, boosts)
+            return _with_live(cached, boosts, polls or [])
 
     profile = await get_or_create_profile(db, user)
 
@@ -258,7 +261,7 @@ async def build_digest(
     }
     if generation == digest_cache.generation():
         digest_cache.put(user.id, date_iso, lang, payload)
-    return _with_boosts(payload, boosts)
+    return _with_live(payload, boosts, polls or [])
 
 
 __all__ = [

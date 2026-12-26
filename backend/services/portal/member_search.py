@@ -1,21 +1,14 @@
 """Finding a member by the name the others see: who can be invited to an event."""
-import unicodedata
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.any_alphabet import folded
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal._display_name import public_display_name
 from services.portal._rank_tiers import tier_for_level
 from services.portal.account_state import SEEN_BY_MEMBERS
 from services.portal.avatars import resolve_avatar_url
-
-
-def _typed(text: str) -> str:
-    """``text`` without its accents nor its case, as people type it in a search."""
-    folded = unicodedata.normalize("NFKD", text).casefold()
-    return "".join(ch for ch in folded if not unicodedata.combining(ch))
 
 
 async def search_members(
@@ -42,11 +35,11 @@ async def search_members(
         .join(UserProfile, UserProfile.user_id == User.id)
         .where(User.id != viewer_id, SEEN_BY_MEMBERS)
     )).all()
-    needle = _typed(query.strip())
+    needle = folded(query.strip())
     found = []
     for row in rows:
         name = public_display_name(row.display_name, row.display_name_must_set, row.id, lang)
-        if needle in _typed(name):
+        if needle in folded(name):
             level = row.level or 1
             found.append({
                 "id": row.id,
@@ -55,4 +48,4 @@ async def search_members(
                 "level": level,
                 "tier": tier_for_level(level),
             })
-    return sorted(found, key=lambda member: _typed(member["display_name"]))[:limit]
+    return sorted(found, key=lambda member: folded(member["display_name"]))[:limit]

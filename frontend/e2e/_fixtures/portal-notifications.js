@@ -61,8 +61,8 @@ export const NOTIFICATION_FAMILIES = [
   {
     key: 'server',
     situations: [
-      ...locked('maintenance_started', 'news_published'),
-      line('portal_version_released'),
+      ...locked('maintenance_started', 'news_published', 'poll_opened'),
+      ...lines('poll_reminder', 'poll_result', 'portal_version_released'),
       ...locked('admin_message'),
     ],
   },

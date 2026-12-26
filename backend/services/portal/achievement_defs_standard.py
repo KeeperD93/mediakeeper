@@ -212,4 +212,9 @@ STANDARD_DEFS: list[dict] = [
     {"id": "librarian_3", "category": "community", "name_key": "portal.achievements.librarian", "description_key": "portal.achievements.librarian_desc", "icon": "Library", "tier": 3, "xp_reward": 110, "threshold": 50, "condition_type": "lists_max_items", "next_tier_id": "librarian_4", "secret": False, "sort_order": 312},
     {"id": "librarian_4", "category": "community", "name_key": "portal.achievements.librarian", "description_key": "portal.achievements.librarian_desc", "icon": "Library", "tier": 4, "xp_reward": 220, "threshold": 100, "condition_type": "lists_max_items", "next_tier_id": "librarian_5", "secret": False, "sort_order": 313},
     {"id": "librarian_5", "category": "community", "name_key": "portal.achievements.librarian", "description_key": "portal.achievements.librarian_desc", "icon": "Library", "tier": 5, "xp_reward": 500, "threshold": 250, "condition_type": "lists_max_items", "next_tier_id": None, "secret": False, "sort_order": 314},
+
+    # ═══ MODEL CITIZEN (polls answered) ═══
+    {"id": "voter_1", "category": "community", "name_key": "portal.achievements.voter", "description_key": "portal.achievements.voter_desc", "icon": "Vote", "tier": 1, "xp_reward": 20, "threshold": 1, "condition_type": "polls_answered", "next_tier_id": "voter_2", "secret": False, "sort_order": 320},
+    {"id": "voter_2", "category": "community", "name_key": "portal.achievements.voter", "description_key": "portal.achievements.voter_desc", "icon": "Vote", "tier": 2, "xp_reward": 50, "threshold": 10, "condition_type": "polls_answered", "next_tier_id": "voter_3", "secret": False, "sort_order": 321},
+    {"id": "voter_3", "category": "community", "name_key": "portal.achievements.voter", "description_key": "portal.achievements.voter_desc", "icon": "Vote", "tier": 3, "xp_reward": 110, "threshold": 25, "condition_type": "polls_answered", "next_tier_id": None, "secret": False, "sort_order": 322},
 ]

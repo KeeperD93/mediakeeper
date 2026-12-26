@@ -3,6 +3,7 @@ home, and the bell of another one would not answer before they do."""
 import pytest
 from sqlalchemy import update
 
+from api.portal import auth
 from core.database import AsyncSessionLocal
 from models.playback_stats import PlaybackSession
 from models.portal.profile import UserProfile
@@ -39,6 +40,18 @@ async def test_a_picture_is_waited_for_without_a_connection(services, alice, for
     assert (await services.open_at_once(alice, "/api/emby/user-image/u1")).status_code == nobody
     assert len(services.asked) == 2
     assert services.held == set()
+
+
+async def test_the_first_visit_of_a_day_gives_its_connection_back_before_what_follows(site, alice, forget, monkeypatch):
+    """The check that follows takes one: at the same instant, fifteen visits would hold them all and wait."""
+    held = []
+
+    async def check(*_, **__) -> None:
+        held.append(site.pool.checkedout())
+
+    monkeypatch.setattr(auth, "safe_check_all_achievements_in_new_session", check)
+    assert (await alice.get("/api/portal/auth/me")).status_code == 200
+    assert held == [0]
 
 
 async def test_a_trailer_of_emby_is_checked_without_a_connection(services, alice, forget):

@@ -16,6 +16,8 @@ export const STORAGE_KEYS = Object.freeze({
   ADMIN_REQUESTS_HIDE_AVAILABLE: 'mk_admin_requests_hide_available',
   /** localStorage — trophies the profile had celebrated: the server keeps it now, only removed. */
   OLD_SHOWN_TROPHIES: 'portal_shown_trophy_unlocks_v1',
+  /** localStorage — followed by an account: the key that proves its anonymous poll answers. */
+  POLL_KEY: 'mk_poll_key',
 } as const)
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]

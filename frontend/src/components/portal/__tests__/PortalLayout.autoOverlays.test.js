@@ -7,6 +7,7 @@ import PortalLayout from '@/components/portal/PortalLayout.vue'
 import PortalNav from '@/components/portal/PortalNav.vue'
 import TrophyUnlockWindow from '@/components/portal/TrophyUnlockWindow.vue'
 import PortalOnboardingWizard from '@/components/portal/wizard/PortalOnboardingWizard.vue'
+import { usePolls } from '@/composables/portal/usePolls'
 import { USER_ROLE } from '@/constants/auth'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
 import { openWindow } from '@/__tests__/_openWindow'
@@ -162,6 +163,19 @@ describe('PortalLayout.vue, the window that opens by itself', () => {
     await nextTick()
 
     expect(digest(wrapper).props('open')).toBe(true)
+  })
+
+  it('opens on the poll a notification is about, and on none from the menu', async () => {
+    const { pointed } = usePolls()
+    const wrapper = await visit(player())
+    route.query = { open: 'digest', digest: '7' }
+    await nextTick()
+    expect(digest(wrapper).props('open')).toBe(true)
+    expect(pointed.value).toBe(7)
+
+    digest(wrapper).vm.$emit('close')
+    wrapper.findComponent(PortalNav).vm.$emit('open-daily-digest')
+    expect(pointed.value).toBeNull()
   })
 
   it('opens on a visit without the wizard', async () => {

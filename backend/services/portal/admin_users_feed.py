@@ -12,7 +12,10 @@ from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from constants.xp_actions import POLL_ANSWERED_XP_ACTION
+from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
+from services.instance_time import get_instance_zone
 from services.portal.achievement_defs import TIER_NAMES
 from services.portal.achievements_rarity import rarity_name
 from services.portal.achievements_required import (
@@ -76,7 +79,8 @@ async def list_user_xp_ledger(
     """Latest-first XP grants for a user, by date then id.
 
     Rows can be written after their date (watch catch-up, recalculation), so
-    the id alone is not the date order. The cursor keeps the last id.
+    the id alone is not the date order. The cursor keeps the last id. An answer to a poll keeps no
+    hour: its day alone is given, on the clock of the instance.
     """
     from models.portal.xp_ledger import XpLedger
 
@@ -97,13 +101,21 @@ async def list_user_xp_ledger(
     rows = (await db.execute(
         q.order_by(XpLedger.created_at.desc(), XpLedger.id.desc()).limit(limit)
     )).scalars().all()
+    zone = await get_instance_zone(db)
+
+    def dated(row: XpLedger) -> str | None:
+        written = assume_utc(row.created_at)
+        if written and row.action == POLL_ANSWERED_XP_ACTION:
+            return written.astimezone(zone).date().isoformat()
+        return row.created_at.isoformat() if row.created_at else None
+
     items = [
         {
             "id": r.id,
             "action": r.action,
             "reference": r.reference,
             "xp": r.xp,
-            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "created_at": dated(r),
         }
         for r in rows
     ]

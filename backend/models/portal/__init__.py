@@ -22,6 +22,7 @@ from models.portal.help import HelpArticle, HelpArticleTranslation
 from models.portal.login_history import UserLoginHistory
 from models.portal.news import News, NewsRead
 from models.portal.notification_settings import UserNotificationSettings
+from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.portal.push_window import PushWindow
@@ -48,6 +49,7 @@ __all__ = [
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
     "News", "NewsRead",
+    "Poll", "PollAnswer",
     "Achievement", "UserAchievement", "FinishedSeries",
     "ChatRoom", "ChatMessage", "ChatMute", "ChatReport",
     "UserList", "UserListItem", "UserListContributor", "UserListHistory",

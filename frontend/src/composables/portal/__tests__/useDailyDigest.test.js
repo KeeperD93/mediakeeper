@@ -1,12 +1,15 @@
 /**
  * useDailyDigest: the view the account keeps survives two quick switches, a news item
- * is marked read once, and the new Portal version is marked opened once.
+ * is marked read once, the new Portal version is marked opened once, and the polls are
+ * handed over.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 
+import { aPoll } from '@/__tests__/pollFixtures'
 import { useDailyDigest } from '@/composables/portal/useDailyDigest'
+import { usePolls } from '@/composables/portal/usePolls'
 
 const apiGet = vi.fn()
 const apiPost = vi.fn()
@@ -59,6 +62,14 @@ describe('useDailyDigest', () => {
 
     expect(api.compact.value).toBe(false)
     expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('hands over the polls it came with, those of the last reading alone', async () => {
+    const { polls } = usePolls()
+    await setup({ news: [], polls: [aPoll({ id: 7 }), aPoll({ id: 8 })] })
+    expect(polls.value.map(poll => poll.id)).toEqual([7, 8])
+    await setup(null)
+    expect(polls.value).toEqual([])
   })
 
   it('keeps a view switched while the digest was still loading', async () => {

@@ -17,7 +17,8 @@ HELP_GENERAL: list[dict] = [
 <p><strong>Choisir ce qui te prévient :</strong> dans <strong>Paramètres → Notifications</strong>, la partie <strong>« Ce qui vous prévient »</strong> range tout par famille : tes demandes, tes problèmes, les soirées ciné, tes listes, le chat, la bibliothèque, ta progression, ton compte, le serveur. Touche une famille pour l'ouvrir, puis décoche ce dont tu ne veux pas être prévenu. C'est enregistré aussitôt, pour la cloche comme pour tous tes appareils.</p>
 <ul>
   <li>Ce que tu décoches ne s'affiche <strong>plus du tout</strong>, même dans la cloche. Rien n'est perdu : tes demandes restent sur « Mon profil », tes problèmes dans « Problèmes », les soirées dans le calendrier.</li>
-  <li>Les lignes marquées <strong>« Toujours activé »</strong> ne se décochent pas : la sécurité de ton compte et la fin de ton accès, la maintenance, les actualités et les messages de l'administration.</li>
+  <li>Les lignes marquées <strong>« Toujours activé »</strong> ne se décochent pas : la sécurité de ton compte et la fin de ton accès, la maintenance, les actualités, les nouveaux sondages et les messages de l'administration.</li>
+  <li>Un sondage ouvert pour 7 jours ou plus t'est rappelé <strong>une fois par jour</strong> tant que tu n'as pas répondu. Ce rappel se décoche, dans la famille du serveur : le sondage reste annoncé à son ouverture.</li>
   <li>Deux lignes sont décochées au départ : les nouveaux titres dans tes genres préférés, et ta série de jours qui s'arrête ce soir.</li>
 </ul>
 <p><strong>Choisir quand :</strong> juste en dessous, la partie <strong>« Quand vous prévenir »</strong> règle ce qui arrive sur tes appareils. La cloche, elle, garde toujours tout.</p>
@@ -35,6 +36,29 @@ HELP_GENERAL: list[dict] = [
   <li>Quand tu <strong>te déconnectes</strong>, cet appareil ne reçoit plus rien. Tes notifications y reprennent toutes seules quand tu t'y reconnectes.</li>
   <li>Une seule chose reste dans la cloche : quelqu'un a copié une de tes listes.</li>
 </ul>
+""".strip(),
+        },
+    },
+    {
+        "slug": "repondre-a-un-sondage",
+        "category": "general",
+        "icon": "ListChecks",
+        "sort_order": 15,
+        "fr": {
+            "title": "Répondre à un sondage",
+            "body_html": """
+<p>L'administrateur peut te poser une question. Elle s'affiche dans <strong>« Quoi de neuf aujourd'hui ? »</strong> tant que le sondage est ouvert. Cette fenêtre s'ouvre toute seule une fois par jour, et se rouvre depuis le menu de ton avatar.</p>
+<p><strong>Répondre :</strong> choisis une réponse, ou plusieurs si c'est permis, ou écris la tienne en 500 caractères au plus. Tu peux changer d'avis jusqu'à la fin.</p>
+<p><strong>« Voir les votes »</strong> montre où en est chaque réponse, avant même que tu votes. Touche une barre pour lire le nom de ceux qui l'ont choisie, si le sondage les montre. L'administrateur peut aussi cacher les réponses : lui seul les lit alors.</p>
+<p><strong>Qui verra ta réponse ?</strong> C'est écrit sous chaque sondage, avant que tu répondes. Si les votes se voient sans les noms, quelqu'un qui surveille le sondage quand tu réponds peut deviner ta réponse. Et quand il est <strong>anonyme</strong> :</p>
+<ul>
+  <li>Personne ne voit qui a répondu quoi, pas même l'administrateur, et ce n'est écrit nulle part.</li>
+  <li>Celui qui tient le serveur pourrait le savoir en le modifiant, ou en copiant ses fichiers pendant le sondage : aucun vote en ligne ne peut l'empêcher.</li>
+  <li>Ce que tu écris est lu tel quel : évite un détail que toi seul connais.</li>
+  <li>Ta réponse se change seulement là où tu l'as donnée : même appareil, même navigateur. Si ce navigateur est vidé entre-temps, elle compte toujours, mais ne se change plus.</li>
+  <li>Le portail ne sait pas laquelle est la tienne : elle ne figure pas dans l'export de tes données, et ne peut pas être effacée à ta demande.</li>
+</ul>
+<p><strong>Ce que tu y gagnes :</strong> un sondage ouvert à tout le monde rapporte <strong>100 XP</strong>, une seule fois, et compte pour le trophée <strong>« Citoyen modèle »</strong>. L'XP arrive aussitôt si chacun peut voir qui a répondu quoi, sinon à la fin du sondage, pour tout le monde à la fois.</p>
 """.strip(),
         },
     },

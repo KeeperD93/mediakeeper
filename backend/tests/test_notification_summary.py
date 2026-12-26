@@ -15,6 +15,8 @@ from constants.notifications import (
     NOTIF_LEVEL_UP,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEWS_PUBLISHED,
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
     NOTIF_PORTAL_VERSION,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_TICKET_REPLIED,
@@ -107,6 +109,9 @@ async def test_it_repeats_what_the_digest_tells_of_the_day(bench, alice, make_us
     profile.access_end_date = january(20, 12)
     await bench.db.commit()
     await bench.tell(alice, NOTIF_PORTAL_VERSION, {"version": "1.2.3"})
+    asked = [await bench.tell(alice, NOTIF_POLL_OPENED, {"poll_id": n, "title": "Which movie?"}) for n in (1, 2)]
+    await bell.mark_read(bench.db, alice, asked[0])  # read, and still to answer
+    await bench.db.commit()
 
     bench.now = january(15, 9)
     assert await bench.summaries() == 1
@@ -117,9 +122,10 @@ async def test_it_repeats_what_the_digest_tells_of_the_day(bench, alice, make_us
         "Une de vos demandes est acceptée",
         "Une réponse à un de vos problèmes",
         "6 actualités à lire",
+        "2 sondages attendent votre réponse",
         "Une nouvelle version du portail",
         "Votre accès se termine dans 5 jours",
-        "Non lues dans la cloche : le serveur (1)",
+        "Non lues dans la cloche : le serveur (2)",
     ]
 
 
@@ -194,6 +200,28 @@ async def test_what_a_member_turned_off_does_not_come_back_through_it(bench, ali
     assert bench.bodies[0].split("\n") == [
         "Une de vos demandes est acceptée", "Non lues dans la cloche : le chat (1)",
     ]
+
+
+@pytest.mark.parametrize(("reminders", "second_day"), [
+    (True, ["2 sondages attendent votre réponse"]), (False, ["Un sondage attend votre réponse"]),
+])
+async def test_a_poll_is_told_again_each_day_only_to_whoever_wants_the_reminders(bench, alice, reminders, second_day):
+    row = await bench.db.scalar(select(UserNotificationSettings))
+    row.situations = {} if reminders else {NOTIF_POLL_REMINDER: False}
+    await bench.db.commit()
+    first = await bench.tell(alice, NOTIF_POLL_OPENED, {"poll_id": 1, "title": "Which movie?"})
+    await bell.mark_read(bench.db, alice, first)
+    await bench.db.commit()
+    await bench.tell(alice, NOTIF_CHAT_MENTION, BY_BOB)
+    bench.now = january(15, 9)
+    await bench.summaries()
+
+    bench.now = january(15, 11)
+    await bench.tell(alice, NOTIF_POLL_OPENED, {"poll_id": 2, "title": "Which show?"})
+    bench.now = january(16, 9)
+    await bench.summaries()
+    assert [line for line in bench.bodies[0].split("\n") if "sondage" in line] == ["Un sondage attend votre réponse"]
+    assert [line for line in bench.bodies[1].split("\n") if "sondage" in line] == second_day
 
 
 async def test_nor_do_the_lines_written_before_it_was_turned_off(bench, alice):

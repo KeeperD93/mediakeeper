@@ -181,3 +181,13 @@ def test_offline_sql_renders_107_without_reading_the_plays():
     assert "playback_sessions" not in sql
     for table in ("emby_tmdb_index", "removed_titles"):
         assert f"ALTER TABLE {table} ADD COLUMN runtime_minutes INTEGER;" in sql
+
+
+def test_offline_sql_renders_the_polls_and_their_answers():
+    sql = _render("107_the_past_waits_to_be_recalculated:108_members_answer_polls")
+    assert "CREATE TABLE polls" in sql
+    assert "CONSTRAINT ck_poll_anonymous_hides_names CHECK (NOT (anonymous AND names_visible))" in sql
+    assert "CREATE INDEX ix_polls_ends_at ON polls (ends_at)" in sql
+    assert "CONSTRAINT uq_poll_answer_member UNIQUE (poll_id, user_id)" in sql
+    assert "FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL" in sql

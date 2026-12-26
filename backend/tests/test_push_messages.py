@@ -106,6 +106,9 @@ PAYLOADS = {
     kinds_of.NOTIF_NEWS_PUBLISHED: {"news_id": 4, "title": "Test news"},
     kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
     kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
+    kinds_of.NOTIF_POLL_OPENED: {"poll_id": 7, "title": "Which movie?", **ENDING},
+    kinds_of.NOTIF_POLL_REMINDER: {"poll_id": 7, "title": "Which movie?", **ENDING},
+    kinds_of.NOTIF_POLL_RESULT: {"poll_id": 7, "title": "Which movie?"},
     kinds_of.NOTIF_ADMIN_MESSAGE: {"title": "Test subject", "body": "Test text"},
     kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
     kinds_of.NOTIF_CHAT_MESSAGE_REPORTED: {"reporter_name": "Alice", "excerpt": "Test words"},
@@ -120,6 +123,11 @@ def _sent(way: str, language: str) -> dict[str, str]:
     message = payload_for(way.removesuffix(OTHERWISE), language, PAYLOADS[way])
     assert message is not None, way
     return message
+
+
+@pytest.mark.parametrize("kind", ["poll_opened", "poll_reminder", "poll_result"])
+def test_what_is_said_of_a_poll_opens_the_window_on_it(kind):
+    assert _sent(kind, "en")["url"] == "/portal?open=digest&digest=7"
 
 
 def test_every_wording_is_covered_here_and_belongs_to_a_situation():
@@ -200,7 +208,10 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
 
 
 def test_every_title_but_the_administration_s_own_can_be_left_out():
-    from_the_administration = {kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE}
+    from_the_administration = {
+        kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE, kinds_of.NOTIF_POLL_OPENED,
+        kinds_of.NOTIF_POLL_REMINDER, kinds_of.NOTIF_POLL_RESULT,
+    }
     naming = {way for way, words in TEXTS.items() if "{title}" in words["fr"][1]}
 
     assert set(WITHOUT_TITLE) == naming - from_the_administration

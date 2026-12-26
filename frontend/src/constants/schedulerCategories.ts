@@ -42,6 +42,7 @@ export const SCHEDULER_CATEGORIES: Readonly<Record<SchedulerCategoryKey, Schedul
         'event_room_opening',
         'notification_summary',
         'portal_announcements',
+        'poll_xp',
       ]),
     }),
     users: Object.freeze({

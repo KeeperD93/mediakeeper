@@ -152,6 +152,7 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
     from api.portal_changelog import PORTAL_VERSION
     from services.portal.account_notifications import warn_of_ending_access
     from services.portal.follows import announce_releases
+    from services.portal.polls import announce_polls
     from services.portal.server_notifications import (
         announce_live_news,
         announce_new_version,
@@ -162,7 +163,14 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
         "version": await announce_new_version(db, PORTAL_VERSION),
         "endings": await warn_of_ending_access(db),
         "releases": await announce_releases(db),
+        "polls": await announce_polls(db),
     }
+
+
+async def _handler_poll_xp(db: AsyncSession) -> dict:
+    """Pay the XP the polls that are over still owe, and forget who answered the anonymous ones."""
+    from services.portal.polls import settle_polls
+    return {"paid": await settle_polls(db)}
 
 
 async def _handler_notification_summary(db: AsyncSession) -> dict:

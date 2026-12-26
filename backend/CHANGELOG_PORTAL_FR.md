@@ -22,10 +22,13 @@ utilisateurs.
 - Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres, séries suivies, films attendus.
 - Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
 - Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
-- Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
+- Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail, sondages.
+- Sondages — réponds dans « Quoi de neuf aujourd'hui ? », vois les votes en direct, gagne 100 XP.
+- Sondages — avant de répondre, tu sais ce que les autres verront ; anonyme, personne ne voit ton nom.
+- Trophées — « Citoyen modèle » : réponds aux sondages ouverts à tout le monde.
 - Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
 - Aide — articles de départ aussi en anglais.
-- Aide — deux articles neufs : créer et partager une liste ; suivre une série, attendre un film.
+- Aide — trois articles neufs : créer et partager une liste ; suivre une série, attendre un film ; répondre à un sondage.
 - Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
 - Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
 - Installer l'application — proposé par l'assistant et le menu de l'avatar.
@@ -37,7 +40,7 @@ utilisateurs.
 - Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
 - Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
 - Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications, tes séries suivies et celles que tu as finies.
+- Données personnelles — l'export inclut tes choix de notifications, tes séries suivies ou finies, tes réponses aux sondages.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Mon profil — « Rétrospective » : ton année en scènes animées (jours, mois, favoris, records, rival), que toi seul vois.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
