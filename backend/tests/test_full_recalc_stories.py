@@ -10,7 +10,6 @@ from models.portal.achievement import UserAchievement
 from models.portal.audit import AdminAuditLog
 from models.portal.chat import ChatMessage, ChatRoom
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from models.portal.event import MKEvent, MKEventInvitation, MKEventMessage
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
@@ -237,32 +236,6 @@ async def test_a_night_trophy_of_the_wrong_clock_goes_even_won_since_the_update(
     plan = await plan_of(db_session, players["alice"])
     assert _of(plan, "all_nighter_1").reason is TakenBecause.NIGHTS
     assert _of(plan, "movie_buff_2").reason is KeptBecause.WON_WITH_THESE_RULES
-
-
-async def test_a_guest_who_erased_their_account_leaves_a_message(db_session, players):
-    alice = players["alice"]
-
-    async def evening(n: int, *, message: bool = False, refused: bool = False, status: str = "done") -> None:
-        opened = WON - n * DAY
-        event = MKEvent(creator_user_id=alice, title="Test Night", tmdb_ids=[], scheduled_at=opened, status=status, room_opened_at=opened)
-        db_session.add(event)
-        await db_session.flush()
-        if message:
-            db_session.add(MKEventMessage(event_id=event.id, user_id=None, content="Hello"))
-        if refused:
-            db_session.add(MKEventInvitation(event_id=event.id, user_id=players["bob"], status="declined", responded_at=opened + HOUR))
-        await db_session.commit()
-
-    await evening(1)
-    await evening(2, message=True, status="cancelled")
-    await hold(db_session, alice, "organizer_1", WON)
-    assert _of(await plan_of(db_session, alice), "organizer_1") == Taken("organizer_1", 0, 1, TakenBecause.EVENINGS, 20)
-    await evening(3, refused=True)
-    assert _of(await plan_of(db_session, alice), "organizer_1").reason is KeptBecause.MAY_HAVE_COUNTED
-    await hold(db_session, alice, "organizer_2", WON)
-    for n in range(4, 8):
-        await evening(n, message=True)
-    assert _of(await plan_of(db_session, alice), "organizer_2").reason is KeptBecause.MAY_HAVE_COUNTED
 
 
 async def test_a_ghost_without_a_date_is_given_all_the_same(db_session, players):

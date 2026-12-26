@@ -132,15 +132,19 @@ async def _evening_moments(db: AsyncSession, user_id: int) -> Moments:
 
 async def load_evenings_in_doubt(db: AsyncSession, user_id: int) -> int:
     """How many rooms opened without a guest to be seen today, that one may have come to: they said no since,
-    or erased their account and only a message of theirs is left."""
-    by_somebody_gone = select(MKEventMessage.id).where(MKEventMessage.event_id == MKEvent.id, MKEventMessage.user_id.is_(None)).exists()
-    said_no_since = select(MKEventInvitation.id).where(
-        MKEventInvitation.event_id == MKEvent.id, MKEventInvitation.user_id != user_id,
-        MKEventInvitation.status == InvitationStatus.DECLINED.value, MKEventInvitation.responded_at > MKEvent.room_opened_at,
+    the host put them out, on a day nothing tells, or all that is left is a message of theirs."""
+    by_somebody_else = select(MKEventMessage.id).where(
+        MKEventMessage.event_id == MKEvent.id, MKEventMessage.user_id.is_distinct_from(user_id),
+    ).exists()
+    left_since = select(MKEventInvitation.id).where(
+        MKEventInvitation.event_id == MKEvent.id, MKEventInvitation.user_id != user_id, or_(
+            MKEventInvitation.status == InvitationStatus.REMOVED.value,
+            and_(MKEventInvitation.status == InvitationStatus.DECLINED.value, MKEventInvitation.responded_at > MKEvent.room_opened_at),
+        ),
     ).exists()
     return await db.scalar(select(func.count()).select_from(MKEvent).where(
         MKEvent.creator_user_id == user_id, MKEvent.status != EventStatus.CANCELLED.value, MKEvent.room_opened_at.is_not(None),
-        ~_took_place(user_id), or_(by_somebody_gone, said_no_since),
+        ~_took_place(user_id), or_(by_somebody_else, left_since),
     )) or 0
 
 
