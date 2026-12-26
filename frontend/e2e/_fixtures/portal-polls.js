@@ -53,8 +53,29 @@ export const NAMELESS = Object.freeze({
   reward: { xp: 100, at_end: true },
 })
 
-/** Past the pause during which the choices, just moved, send nothing (`POLL_SETTLE_MS`). */
-export const settled = page => page.waitForTimeout(700)
+/**
+ * Until the window stood still for longer than the choices need to be sent (`POLL_SETTLE_MS`),
+ * counted from what it draws: on a busy machine, a frame may take its time.
+ */
+export const settled = page =>
+  page.locator('.dd-full, .ddc').evaluate(
+    content =>
+      new Promise(resolve => {
+        let still
+        const observer = new ResizeObserver(() =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              clearTimeout(still)
+              still = setTimeout(() => {
+                observer.disconnect()
+                resolve()
+              }, 600)
+            }),
+          ),
+        )
+        observer.observe(content)
+      }),
+  )
 
 /**
  * Opens the daily digest in French with this poll in it, its choices ready to be tapped.

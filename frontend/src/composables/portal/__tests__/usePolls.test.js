@@ -193,8 +193,9 @@ describe('an answer that does not go through', () => {
     const poll = anonymous()
     await picked(poll)
     apiPost.mockImplementation(async url => {
-      if (url.endsWith('/mine')) return { here: true, answer: { picks: [1] } }
-      throw new Error('Failed to fetch')
+      if (!url.endsWith('/mine')) throw new Error('Failed to fetch')
+      await flushPromises() // a slow one is waited for
+      return { here: true, answer: { picks: [1] } }
     })
     nowSays([anonymous({ answered: true })])
     expect((await send(poll)).outcome).toBe('saved')

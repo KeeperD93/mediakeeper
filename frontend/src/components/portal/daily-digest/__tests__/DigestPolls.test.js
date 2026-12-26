@@ -12,6 +12,8 @@ import DigestReleaseLine from '../DigestReleaseLine.vue'
 const polls = ref([])
 const refresh = vi.fn()
 vi.mock('@/composables/portal/usePolls', () => ({ usePolls: () => ({ polls, refresh }) }))
+const guard = { noteMove: vi.fn(), notePress: vi.fn(), dropEarly: vi.fn() }
+vi.mock('@/composables/portal/useSettledChoices', () => ({ useSettledChoices: () => guard }))
 
 const release = {
   version: '1.2.3',
@@ -48,6 +50,7 @@ beforeEach(() => {
     },
   )
   refresh.mockClear()
+  Object.values(guard).forEach(listener => listener.mockClear())
   polls.value = [aPoll({ id: 1 }), aPoll({ id: 2 })]
 })
 afterEach(() => {
@@ -84,6 +87,19 @@ describe.each([
     shown(view)
     expect(wrapper.find(card).exists()).toBe(true)
     expect(wrapper.find('poll-card-stub').exists()).toBe(false)
+  })
+
+  it('has every press on its polls go by the guard of accidental votes', async () => {
+    shown(view)
+    const poll = wrapper.findAllComponents({ name: 'PollCard' })[1]
+    await poll.trigger('pointerdown')
+    await poll.trigger('keydown')
+    expect(guard.notePress).toHaveBeenCalledTimes(2)
+    await poll.trigger('click')
+    expect(guard.dropEarly).toHaveBeenCalledOnce()
+    expect(guard.noteMove).not.toHaveBeenCalled()
+    poll.vm.$emit('choices')
+    expect(guard.noteMove).toHaveBeenCalledOnce()
   })
 
   it('reads the votes again twice a minute, until the window closes', () => {
