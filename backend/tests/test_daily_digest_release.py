@@ -9,7 +9,7 @@ from api import portal_changelog
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
 from services.portal import daily_digest as dd_svc
 from services.portal import daily_digest_sources as sources
-from services.settings import upsert_user_preferences
+from services.settings import load_preferences, upsert_user_preferences
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 DIGEST_URL = "/api/portal/daily-digest"
@@ -100,7 +100,7 @@ async def test_closing_a_digest_without_the_version_keeps_what_was_shown(db_sess
     await dd_svc.mark_dismissed(db_session, user.id, release_version="1.2.3")
     await dd_svc.mark_dismissed(db_session, user.id)
 
-    assert dd_svc._release_block(RELEASE, await dd_svc._load_prefs(db_session, user.id)) is None
+    assert dd_svc._release_block(RELEASE, await load_preferences(db_session, user.id)) is None
 
 
 @pytest.mark.asyncio

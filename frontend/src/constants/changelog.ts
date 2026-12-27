@@ -152,8 +152,8 @@ export const TOPIC_RULES: Readonly<Record<ChangelogSide, readonly TopicRule[]>> 
     {
       id: 'profile',
       words:
-        wordList(`profil, pseudo, dernieres lectures, temps de visionnage, username, recent watches,
-        watch time, avatar`),
+        wordList(`profil, pseudo, dernieres lectures, temps de visionnage, retrospective, username,
+        recent watches, watch time, year in review, avatar`),
     },
     {
       id: 'account',

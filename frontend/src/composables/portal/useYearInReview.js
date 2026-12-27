@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 
 const YEAR_URL = '/api/portal/year-in-review'
+const SEEN_URL = `${YEAR_URL}/seen`
 // A year with nothing of theirs in it, and what is no year: the page says the same of both.
 const NO_SUCH_YEAR = ['year_not_found', 'validation_failed']
 
@@ -10,7 +11,7 @@ const NO_SUCH_YEAR = ['year_not_found', 'validation_failed']
  * and stays while another one loads; `missing` says there is nothing to tell of the one asked.
  */
 export function useYearInReview() {
-  const { apiGet } = useApi()
+  const { apiGet, apiPost } = useApi()
   const review = ref(null)
   const years = ref([])
   const loading = ref(true)
@@ -46,5 +47,18 @@ export function useYearInReview() {
     if (failed.value) console.error('[useYearInReview.load]', error)
   }
 
-  return { review, years, loading, failed, missing, load }
+  const seen = new Set()
+  /** Looked at to its end: My profile stops inviting to it. Said once, or until the server hears it. */
+  async function markSeen(year) {
+    if (seen.has(year)) return
+    seen.add(year)
+    try {
+      await apiPost(SEEN_URL, { year })
+    } catch (e) {
+      seen.delete(year)
+      console.error('[useYearInReview.markSeen]', e)
+    }
+  }
+
+  return { review, years, loading, failed, missing, load, markSeen }
 }

@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import { computed, provide, ref, useId } from 'vue'
+import { computed, provide, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown } from 'lucide-vue-next'
 import YearSky from '@/components/portal/wrapped/scenes/YearSky.vue'
@@ -78,7 +78,7 @@ const props = defineProps({
   // A year, as the server tells it.
   review: { type: Object, required: true },
 })
-const emit = defineEmits(['summary'])
+const emit = defineEmits(['summary', 'end'])
 
 const { t } = useI18n()
 const titleId = useId()
@@ -94,6 +94,7 @@ const { at, way, playing, drag, isLast, goTo, move, togglePlay, listeners, onWhe
   root,
 )
 const scene = computed(() => scenes.value[at.value])
+watch(isLast, last => last && emit('end'))
 
 // The device's setting, until the button of the page says otherwise.
 const reducedMotion = usePrefersReducedMotion()
