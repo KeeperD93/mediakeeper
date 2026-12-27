@@ -11,7 +11,7 @@ from models.portal.profile import UserProfile
 from services.portal import daily_digest as dd_svc
 from services.portal import daily_digest_cache as digest_cache
 from services.portal import daily_digest_sources as dd_sources
-from services.settings import get_user_preferences, upsert_user_preferences
+from services.settings import get_user_preferences, load_preferences, upsert_user_preferences
 from tests._session_tokens import session_token
 
 
@@ -232,7 +232,7 @@ async def test_dismiss_commits_elapsed_watermark(db_session):
         preferences=json.dumps({"portal_daily_digest_dismissed_at": old.isoformat()}),
     )
     await dd_svc.mark_dismissed(db_session, user.id)
-    prefs = await dd_svc._load_prefs(db_session, user.id)
+    prefs = await load_preferences(db_session, user.id)
     assert dd_svc._parse_dt(prefs["portal_daily_digest_recent_seen_at"]) == old
     assert dd_svc._parse_dt(prefs["portal_daily_digest_dismissed_at"]) != old
 

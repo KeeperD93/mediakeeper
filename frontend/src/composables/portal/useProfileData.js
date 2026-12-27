@@ -41,6 +41,8 @@ export function useProfileData() {
   const myRequests = ref([])
   const nextToFinish = ref([])
   const continueWatching = ref([])
+  // The year to look back on, in its season and until they have.
+  const yearInReview = ref(null)
   const ranking = ref({ position: 0, total: 0, percentile: 0, movement: 0, leaderboard: [] })
   const titleKey = ref('spectator')
   // Empty until the profile resolves: applying a tier class before the real
@@ -75,6 +77,7 @@ export function useProfileData() {
       stats.value = profileRes.stats || stats.value
       ranking.value = profileRes.ranking || ranking.value
       titleKey.value = profileRes.title_key || 'spectator'
+      yearInReview.value = profileRes.year_in_review || null
       rankTier.value = profileRes.rank_tier || 'bronze'
       recentWatches.value = (profileRes.recent_watches || []).map(w => ({
         ...w,
@@ -172,6 +175,7 @@ export function useProfileData() {
     nextToFinish,
     continueWatching,
     ranking,
+    yearInReview,
     titleKey,
     rankTier,
     trophies,

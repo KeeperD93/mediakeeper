@@ -26,13 +26,12 @@
         <!-- ═══ MAIN CONTENT ═══ -->
         <div class="gc-main">
           <div class="dp-reveal-item dp-reveal-item--d1">
+            <YearInReviewCard v-if="yearInReview" />
             <KpiRow
               :stats="stats"
               :fun-time-comparison="funTimeComparison"
               :format-time="formatTime"
             />
-            <!-- Nothing watched, nothing to look back on. -->
-            <YearInReviewCard v-if="stats.total_minutes" />
           </div>
 
           <div class="gc-bottom">
@@ -229,6 +228,7 @@ const {
   nextToFinish,
   continueWatching,
   ranking,
+  yearInReview,
   titleKey,
   rankTier,
   trophies,

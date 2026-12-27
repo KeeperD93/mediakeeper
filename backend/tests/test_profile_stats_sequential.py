@@ -29,6 +29,7 @@ _AGGREGATIONS = {
     "fetch_my_requests": [],
     "fetch_next_to_finish": [],
     "compute_ranking": {},
+    "year_to_invite_to": None,
 }
 
 

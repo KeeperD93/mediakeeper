@@ -3,14 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 
-const h = vi.hoisted(() => ({ route: null, apiGet: vi.fn(), push: vi.fn() }))
+const h = vi.hoisted(() => ({ route: null, apiGet: vi.fn(), apiPost: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRoute: () => h.route }))
-vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet: h.apiGet }) }))
+vi.mock('@/composables/useApi', () => ({
+  useApi: () => ({ apiGet: h.apiGet, apiPost: h.apiPost }),
+}))
 vi.mock('@/components/portal/wrapped/scenes/YearStage.vue', () => ({
   default: {
     name: 'YearStage',
     props: ['review'],
-    emits: ['summary'],
+    emits: ['summary', 'end'],
     template: '<div class="stage" />',
   },
 }))
@@ -89,6 +91,7 @@ const years = () => wrapper.findAllComponents('.yr-year')
 beforeEach(async () => {
   await applyLocaleEphemeral('fr')
   h.apiGet.mockReset().mockResolvedValue(YEAR)
+  h.apiPost.mockReset().mockResolvedValue({ success: true })
   h.push.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -112,6 +115,35 @@ describe('PortalWrapped', () => {
     expect(wrapper.find('.stage').exists()).toBe(false)
     expect(wrapper.getComponent('.yr-open').props('to')).toEqual({ query: { year: 2025 } })
     expect(h.apiGet).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts as looked at from the last scene, not from the first', async () => {
+    await visit({ year: '2025' })
+    expect(h.apiPost).not.toHaveBeenCalled()
+
+    wrapper.getComponent({ name: 'YearStage' }).vm.$emit('end')
+    expect(h.apiPost).toHaveBeenCalledWith('/api/portal/year-in-review/seen', { year: 2025 })
+  })
+
+  it('counts as looked at from its summary, each year on its own', async () => {
+    let answer
+    h.apiGet.mockReturnValue(new Promise(done => (answer = done)))
+    await visit()
+    expect(h.apiPost).not.toHaveBeenCalled()
+    answer(YEAR)
+    await flushPromises()
+    expect(h.apiPost.mock.calls.map(([, body]) => body)).toEqual([{ year: 2025 }])
+
+    h.apiGet.mockResolvedValue({ ...YEAR, year: 2026 })
+    h.route.query = { year: '2026', ...SUMMARY }
+    await flushPromises()
+    expect(h.apiPost.mock.calls.map(([, body]) => body)).toEqual([{ year: 2025 }, { year: 2026 }])
+  })
+
+  it('has nothing looked at when there is nothing to show', async () => {
+    h.apiGet.mockResolvedValue({ years: [], year: null })
+    await visit()
+    expect(h.apiPost).not.toHaveBeenCalled()
   })
 
   it('keeps what it shows from My profile to the summary: the address only gains its year', async () => {

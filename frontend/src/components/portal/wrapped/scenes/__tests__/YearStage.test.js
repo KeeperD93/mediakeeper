@@ -86,6 +86,15 @@ describe('YearStage, the scenes', () => {
     expect(wrapper.attributes()).toMatchObject({ role: 'dialog', 'aria-modal': 'true' })
   })
 
+  it('says when the last scene is reached, and not before', async () => {
+    await open()
+    await goTo('23 trophées')
+    expect(wrapper.emitted('end')).toBeUndefined()
+
+    await wrapper.get('.yst-next').trigger('click')
+    expect(wrapper.emitted('end')).toHaveLength(1)
+  })
+
   it('makes a short and whole year of three movies', async () => {
     await open(SHORT)
 
