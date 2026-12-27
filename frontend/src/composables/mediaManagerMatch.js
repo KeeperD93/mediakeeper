@@ -24,7 +24,7 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { sanitize, getGenreCategory, numbersInName } from './mediaManagerHelpers'
+import { sanitize, getGenreCategory, numbersInName, episodeOf } from './mediaManagerHelpers'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
@@ -332,20 +332,16 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     }
   }
   if (!wanted()) return
-  matchFiles.forEach(f => {
+  matchFiles.forEach((f, rank) => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    let { season: fileSeason, episode: fileEpNum } = numbersInName(f.name)
-    if (fileEpNum === null) {
-      const alone = f.name.match(/[Ee](\d{1,4})/)
-      if (alone) fileEpNum = parseInt(alone[1])
-    }
+    const { season: fileSeason, episode: fileEpNum } = episodeOf(f.name)
     const targetSeason = fileSeason || currentSeason.value || parseInt(Object.keys(allEps)[0]) || 1
     const eps = allEps[targetSeason] || Object.values(allEps)[0] || []
-    let ep = null
-    if (fileEpNum !== null) ep = eps.find(e => e.number === fileEpNum)
-    if (!ep) ep = eps[matchFiles.indexOf(f)]
-    const epTitle = ep ? ep.name : `Episode ${fileEpNum || matchFiles.indexOf(f) + 1}`
-    const epN = ep ? ep.number : fileEpNum || matchFiles.indexOf(f) + 1
+    const own = fileEpNum !== null && eps.find(e => e.number === fileEpNum)
+    // Without it, the place in the list is a guess, which the row says.
+    const ep = own || eps[rank]
+    const epTitle = ep ? ep.name : `Episode ${fileEpNum || rank + 1}`
+    const epN = ep ? ep.number : fileEpNum || rank + 1
     const sn = String(targetSeason).padStart(2, '0')
     const en = String(epN).padStart(2, '0')
     const name = sanitize(`${fr} - S${sn}E${en} - ${epTitle}${ext}`)
@@ -356,7 +352,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
       ext: ext.replace('.', ''),
       path: f.path,
       oldName: f.name,
-      mismatch: !mismatchStrong && !ep,
+      mismatch: !mismatchStrong && !own,
       mismatchStrong,
       fileSeason,
       targetSeason,

@@ -103,7 +103,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — deleting, moving, extracting or renaming only touches what was chosen, even if the list changes.
 - Media Manager — while names are proposed, Delete deletes no file and Backspace keeps the folder.
 - Media Manager — names proposed for files go away with their folder, and those shown are those sent.
-- Media manager — "Generate names" gives the right episode past the hundredth.
+- Media manager — "Generate names" follows the number of each file; a guessed name bears a "?".
 - Media Manager — "Organize folders" refuses two identical names; merging two folders asks for your consent.
 - Media Manager — a full or unreadable folder is no longer called empty.
 - Media Manager — a tab can be named in any alphabet.

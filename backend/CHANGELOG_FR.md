@@ -103,7 +103,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — supprimer, déplacer, extraire ou renommer ne touche que ce qui a été choisi, même si la liste change.
 - Gestionnaire — tant que des noms sont proposés, Suppr ne supprime aucun fichier et Retour arrière garde le dossier.
 - Gestionnaire — les noms proposés à des fichiers partent avec leur dossier, et ceux montrés sont ceux envoyés.
-- Gestionnaire — « Générer les noms » donne le bon épisode au-delà du centième.
+- Gestionnaire — « Générer les noms » suit le numéro de chaque fichier ; un nom deviné porte un « ? ».
 - Gestionnaire — « Organiser les dossiers » refuse deux noms identiques ; réunir deux dossiers demande votre accord.
 - Gestionnaire — un dossier plein ou illisible n'est plus dit vide.
 - Gestionnaire — un onglet peut porter un nom dans tous les alphabets.

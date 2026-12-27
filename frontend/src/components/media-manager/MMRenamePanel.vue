@@ -166,7 +166,7 @@ import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
-import { numbersInName } from '@/composables/mediaManagerHelpers'
+import { episodeOf, numbersInName } from '@/composables/mediaManagerHelpers'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { ArrowLeftRight, Check, ChevronRight, Copy, Trash2, X } from 'lucide-vue-next'
@@ -254,7 +254,7 @@ const liveEpCheck = computed(() => {
   return newNames.value.map((n, i) => {
     const srcFile = filtered.value[i]
     if (!srcFile || srcFile.type !== FILE_TYPE.FILE) return null
-    const { season: srcSeason, episode: srcEp } = numbersInName(srcFile.name)
+    const { season: srcSeason, episode: srcEp } = episodeOf(srcFile.name)
     const { season: propSeason, episode: propEp } = numbersInName(n.name)
     if (srcEp === null || propEp === null) return null
     return {

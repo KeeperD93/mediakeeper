@@ -60,3 +60,6 @@ export const TMDB_LANGS = [
 
 /** Every word a season folder may already bear, for a pattern. */
 export const SEASON_WORDS = [...new Set(TMDB_LANGS.map(lang => lang.season))].join('|')
+
+/** Every word a file may announce its episode with in those languages, for a pattern. */
+export const EPISODE_WORDS = '[eé]pisodes?|epis[oó]dio|folge|cap[ií]tulo|[eé]p'
