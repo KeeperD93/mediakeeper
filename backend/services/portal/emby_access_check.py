@@ -11,11 +11,11 @@ say it does not know this one, and to have said it at the check before. In doubt
 signed out.
 """
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
@@ -26,7 +26,7 @@ from models.portal.push_subscription import PushSubscription
 from models.user import User
 from services.auth_sessions import lock_account, revoke_sessions
 from services.emby.users import is_emby_user_gone, list_emby_users
-from services.portal.account_state import in_service
+from services.portal.account_state import in_service, is_expired, opens_by_link
 from services.settings import get_active_media_source
 
 from .admin_users_audit import record_audit
@@ -35,7 +35,7 @@ from .admin_users_constants import (
     EMBY_USER_BLOCKED,
     EMBY_USER_REMOVED,
 )
-from .emby_link_holders import Account, is_disabled, load_accounts
+from .emby_link_holders import Account, load_accounts
 
 logger = logging.getLogger("mediakeeper.portal.emby_access")
 
@@ -80,21 +80,31 @@ def _is_blocked(emby_user: dict[str, Any]) -> bool:
     return monotonic() - seen_at > _LOCKOUT_OVER_SECONDS
 
 
+def _copy_is_followed(account: Account, linked: set[str]) -> bool:
+    """Not once the access is over: one opened again there by hand would be closed once more. Nor
+    when nobody enters the account and its user there is a member's too: its end would close them."""
+    profile = account.profile
+    return (
+        opens_by_link(profile, account.user.username) and not profile.deleted_at and not is_expired(profile)
+        and (account.keeps_its_link or profile.emby_user_id not in linked)
+    )
+
+
 async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
     """Sign out the members blocked on the media server, and those removed from it."""
     global _missing
     known_missing, _missing = _missing, ("", frozenset())  # A check that says nothing forgets them.
     address = ((await get_active_media_source(db)) or {}).get("url") or ""
-    accounts = [account for account in await load_accounts(db) if account.keeps_its_link]
+    everybody = await load_accounts(db)
+    accounts = [account for account in everybody if account.keeps_its_link]
     linked = {account.profile.emby_user_id for account in accounts}
     concerned = {
         account.user.id: account.profile.emby_user_id for account in accounts
         if _may_be_signed_in(account) and _enters_by_the_media_server(account)
     }
-    # Not those closed here: their access over, one opened again there by hand would be closed once more.
     copies = {
-        account.user.id: (account.profile.emby_user_id, account.profile.emby_is_disabled) for account in accounts
-        if in_service(account.profile, account.user)
+        account.user.id: (account.profile.emby_user_id, account.profile.emby_is_disabled)
+        for account in everybody if _copy_is_followed(account, linked)
     }
     await release_connection(db)
     # Empty as well when the server does not answer, or answers something else.
@@ -102,7 +112,8 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
     if not listed:
         return {"checked": 0, "signed_out": 0}
 
-    blocked = {emby_user_id: _is_blocked(listed[emby_user_id]) for emby_user_id in linked & listed.keys()}
+    followed = linked | {emby_user_id for emby_user_id, _ in copies.values()}
+    blocked = {emby_user_id: _is_blocked(listed[emby_user_id]) for emby_user_id in followed & listed.keys()}
     reasons, missing = {}, set()
     for user_id, emby_user_id in concerned.items():
         if emby_user_id in listed:
@@ -125,9 +136,10 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
             logger.error("[EMBY_ACCESS] user_id=%s not signed out: %s", user_id, exc)
             await db.rollback()
     await _bring_in_line(db, copies, {
-        # Disabled and not taken for blocked: locked out for a moment, perhaps. That tells nothing.
+        # Disabled and not taken for blocked: locked out for a moment, perhaps. That tells nothing,
+        # and neither does a user listed without a policy.
         emby_user_id: is_blocked for emby_user_id, is_blocked in blocked.items()
-        if is_blocked or not is_disabled(listed[emby_user_id])
+        if is_blocked or (listed[emby_user_id].get("Policy") or {}).get("IsDisabled") is False
     })
     return {"checked": len(concerned), "signed_out": signed_out}
 
@@ -135,8 +147,8 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
 async def _bring_in_line(
     db: AsyncSession, copies: dict[int, tuple[str | None, bool | None]], known: dict[str, bool],
 ) -> None:
-    """Write who is disabled there where this side had it wrong, unless somebody changed the account,
-    its link or this very copy while the media server was asked."""
+    """Write who is disabled there where this side had it wrong, unless the access ended, or somebody
+    changed the link or this very copy, while the media server was asked."""
     for user_id, (emby_user_id, copy) in copies.items():
         if emby_user_id is None or known.get(emby_user_id, bool(copy)) is bool(copy):
             continue
@@ -144,12 +156,14 @@ async def _bring_in_line(
             update(UserProfile)
             .where(
                 UserProfile.user_id == user_id, UserProfile.emby_user_id == emby_user_id,
-                UserProfile.emby_is_disabled.is_(copy), UserProfile.account_active.is_(True),
+                UserProfile.emby_is_disabled.is_(copy),
+                or_(UserProfile.access_end_date.is_(None), UserProfile.access_end_date > datetime.now(UTC)),
             )
             .values(emby_is_disabled=known[emby_user_id])
             .execution_options(synchronize_session=False)
         )
-    await db.commit()
+        # One at a time: whoever writes to several accounts holds them in an order of their own.
+        await db.commit()
 
 
 async def _sign_out(db: AsyncSession, user_id: int, emby_user_id: str, reason: str) -> bool:

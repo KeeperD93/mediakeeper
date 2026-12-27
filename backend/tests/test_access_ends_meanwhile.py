@@ -9,9 +9,10 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby import users as emby_users
@@ -158,6 +159,44 @@ async def test_extended_as_it_closes_it_opens_again_whatever_the_screen_said(ses
     await _hourly_task(sessions)
 
     assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
+@pytest.mark.parametrize("extended_first", [True, False])
+@pytest.mark.parametrize("said", [None, False, True])
+async def test_the_hourly_check_that_sees_the_closing_does_not_keep_it(sessions, emby, monkeypatch, said, extended_first):
+    """Both tasks start together: the check writes what this very closing did."""
+    alice, server = await _member(sessions, emby_is_disabled=said), emby(alice=False)
+
+    async def seen_by_the_check():
+        async with sessions() as db:
+            (await _of(db, alice))[0].emby_is_disabled = True
+            await db.commit()
+
+    async def meanwhile(_name, closed):
+        if closed:
+            first, then = (_extend(sessions, alice), seen_by_the_check()) if extended_first else (seen_by_the_check(), _extend(sessions, alice))
+            await first
+            await then
+
+    server.during = meanwhile
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
+async def test_the_end_of_an_access_makes_one_line_however_many_close_it(sessions, emby):
+    alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
+
+    async def another_pass(_name, _closed):
+        server.during = None
+        await _hourly_task(sessions)
+
+    server.during = another_pass
+    await _signs_in(sessions, alice)
+
+    async with sessions() as db:
+        lines = await db.scalar(select(func.count()).where(AdminAuditLog.action == "user.access_expired"))
+    assert (server.is_closed("alice"), lines) == (True, 1)
 
 
 async def test_a_server_that_could_not_be_asked_is_asked_again(sessions, emby):

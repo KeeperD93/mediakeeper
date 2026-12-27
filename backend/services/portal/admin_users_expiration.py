@@ -12,11 +12,12 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from core.instance_role import may_reach_outside, unattended_work
+from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
 from services.auth_sessions import revoke_sessions
@@ -25,7 +26,7 @@ from services.portal import notifications as notifs
 from services.portal.staff_notifications import tell_account_expired
 
 from .admin_users_audit import record_audit
-from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED
+from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED, ACTION_USER_EMBY_DISABLED
 from .admin_users_serialize import now_utc
 
 logger = logging.getLogger("mediakeeper.portal.expiration")
@@ -76,11 +77,11 @@ async def _deactivate_one(
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
     emby_result: dict[str, Any] | None = None
-    # A copy, that a change made on the media server itself leaves behind: it spares the calls
-    # of the next passes, never those of the one that closes the account.
+    # A copy, that a change made on the media server itself leaves behind for a while.
     said_disabled = profile.emby_is_disabled is True
-    is_open = profile.account_active or user.is_active
-    if profile.emby_user_id and (is_open or not said_disabled) and may_reach_outside():
+    trail = select(func.max(AdminAuditLog.id)).where(AdminAuditLog.target_user_id == user.id)
+    last_line = await db.scalar(trail) or 0
+    if profile.emby_user_id and may_reach_outside():
         emby_result = await set_emby_user_enabled(
             db, profile.emby_user_id, enabled=False
         )
@@ -95,8 +96,14 @@ async def _deactivate_one(
     )
     just_disabled = emby_disabled and (not already if said_disabled else profile.emby_is_disabled is not True)
     if not _is_over(profile):
-        # Only what this call closed: an administrator, or another pass, may have closed it too.
-        await _open_again(db, profile, on_emby=just_disabled and not already)
+        # Only what this call closed, unless another pass closed the account, or an administrator that
+        # user. The trail tells, not the copy: the hourly check may have written this very closing there.
+        closed_by_hand = await db.scalar(select(exists().where(
+            AdminAuditLog.target_user_id == user.id, AdminAuditLog.id > last_line,
+            AdminAuditLog.action == ACTION_USER_EMBY_DISABLED,
+        )))
+        ours = emby_disabled and not already and profile.account_active and not closed_by_hand
+        await _open_again(db, profile, on_emby=bool(ours))
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
@@ -112,7 +119,7 @@ async def _deactivate_one(
         profile.account_active = user.is_active = False
 
     # A pass that changed nothing leaves no line: the next one comes minutes later.
-    if was_open or just_disabled:
+    if was_open or (just_disabled and not said_disabled):
         payload: dict[str, Any] = {
             "reason": reason,
             "access_end_date": assume_utc(profile.access_end_date).isoformat()
