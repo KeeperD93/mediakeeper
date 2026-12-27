@@ -661,17 +661,6 @@
       "count": 1
     }
   },
-  "src/components/WhatsNewModal.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 3
-    },
-    "mediakeeper/no-raw-color": {
-      "count": 3
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 5
-    }
-  },
   "src/components/common/TabStrip.vue": {
     "mediakeeper/no-raw-color": {
       "count": 4
@@ -1328,17 +1317,6 @@
       "count": 3
     }
   },
-  "src/views/ChangelogView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-raw-color": {
-      "count": 2
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
-    }
-  },
   "src/views/NotFoundView.vue": {
     "mediakeeper/hover-gated": {
       "count": 1
@@ -1348,17 +1326,6 @@
     },
     "mediakeeper/no-token-fallback": {
       "count": 3
-    }
-  },
-  "src/views/portal/PortalChangelogView.vue": {
-    "mediakeeper/hover-gated": {
-      "count": 2
-    },
-    "mediakeeper/no-raw-color": {
-      "count": 1
-    },
-    "mediakeeper/no-transition-all": {
-      "count": 1
     }
   },
   "src/views/portal/PortalCollection.vue": {

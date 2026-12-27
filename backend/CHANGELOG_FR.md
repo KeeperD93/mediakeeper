@@ -78,6 +78,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Maintenance — les membres passent sur la page d'attente en une minute environ, puis reviennent seuls au portail.
 - Doublons — la recherche prend beaucoup moins de mémoire sur une grande bibliothèque.
 - Réseau — le cache d'images garde 2 Go au plus, jusqu'à ce qu'on le vide.
+- Changelog — nouvelle présentation : actions à faire d'abord, rubriques, recherche, une version à la fois.
 
 ### Fixed
 - Statistiques — importer un historique n'ajoute que les jours que MediaKeeper n'a pas relevés.
@@ -260,6 +261,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
+- Fenêtre après une mise à jour — toutes les actions à faire s'affichent, plus seulement les cinq premières.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

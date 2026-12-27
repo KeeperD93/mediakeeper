@@ -78,6 +78,7 @@ This section intentionally has no date so it is not shown to users.
 - Maintenance — members move to the waiting page within about a minute, then come back to the portal by themselves.
 - Duplicates — the search takes far less memory on a large library.
 - Network — the image cache keeps 2 GB at most, until it is emptied.
+- Changelog — new layout: what to do first, topics, search, one version at a time.
 
 ### Fixed
 - Statistics — importing a history only adds the days MediaKeeper did not record.
@@ -260,6 +261,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
+- Window after an update — everything there is to do is shown, no longer the first five points only.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
