@@ -140,7 +140,7 @@ onMounted(() => fetchParties())
 
 <style scoped>
 .pt-parties {
-  max-width: 900px;
+  width: min(100%, 900px);
   margin: 0 auto;
   padding: 1.5rem;
 }

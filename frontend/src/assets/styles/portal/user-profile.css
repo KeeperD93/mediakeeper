@@ -14,7 +14,7 @@
   --pt-up-rgb1: var(--portal-color-premium-rgb, 168, 85, 247);
   --pt-up-rgb2: var(--portal-color-info-rgb, 96, 165, 250);
 
-  max-width: 1200px;
+  width: min(100%, 1200px);
   margin: 0 auto;
   padding: clamp(1rem, 2.5vw, 1.75rem);
   display: flex;

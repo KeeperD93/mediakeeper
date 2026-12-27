@@ -55,15 +55,26 @@ async def _count(db_session, column) -> int:
 
 
 async def test_a_ceiling_holds_against_several_adds_at_once(db_session, scene, monkeypatch):
-    shared, alice, bob, _ = scene
+    shared, alice, bob, carol = scene
     monkeypatch.setattr(lists_entry, "MAX_ITEMS_PER_CONTRIBUTOR", 50)
     monkeypatch.setattr(lists_entry, "MAX_ITEMS_PER_LIST", 130)
-    await _at_once(db_session, *(
-        lambda db, who=who, n=n: lists_items.add_items(db, shared, who, films(1 + 40 * n, 40))
-        for n, who in enumerate((bob, bob, bob, alice, alice, alice, alice))
-    ))
-    theirs = await db_session.scalar(select(func.count()).where(UserListItem.added_by_user_id == bob))
-    assert (await _count(db_session, UserListItem.id), 0 < theirs <= 50) == (130, True)
+
+    async def add_at_once(first, people):
+        await _at_once(db_session, *(
+            lambda db, who=who, n=n: lists_items.add_items(db, shared, who, films(1 + 40 * n, 40))
+            for n, who in enumerate(people, first)
+        ))
+
+    async def held_by(who):
+        return await db_session.scalar(select(func.count()).where(UserListItem.added_by_user_id == who))
+
+    await add_at_once(0, (bob, bob, bob))
+    assert await held_by(bob) == 50
+
+    # The others share 80 places, the owner has all of them: Carol gets from none to 30, as the turns go.
+    await add_at_once(3, (alice, carol, alice, carol, alice, alice))
+    assert (await _count(db_session, UserListItem.id), await held_by(bob)) == (130, 50)
+    assert await held_by(carol) <= 30
 
 
 async def test_two_first_adds_make_one_contributor(db_session, scene):

@@ -1,0 +1,111 @@
+/**
+ * Tabs of the portal settings: a sticky bar, in the colours of the rank (``--pt-set-*``,
+ * settings-premium.css).
+ */
+
+/* The scrollbar keeps its room: from a long tab to a short one, the page would move by half of it. */
+html:has(.pt-settings-tabs) {
+  scrollbar-gutter: stable;
+}
+
+.pt-settings-tabs {
+  --pt-set-tab-min: 5.9rem; /* the longest tab name, in bold */
+
+  position: sticky;
+  top: 64px;
+  z-index: 10;
+  /* Equal columns, as many as fit: the bold of the chosen tab pushes none of the others. */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--pt-set-tab-min), 1fr));
+  gap: 0.4rem;
+  padding: var(--portal-space-2);
+  /* Solid background instead of glass: the previous ``backdrop-filter``
+     blurred whatever sat behind the sticky bar — and on the Identity
+     card that meant a frosted band appeared on top of the avatar /
+     pseudo block as soon as you scrolled or hovered the tabs. Keep
+     the gradient tint for the premium look, drop the blur. */
+  background:
+    linear-gradient(180deg, var(--portal-surface-3), var(--portal-surface-1)),
+    var(--portal-bg-primary);
+  border: var(--portal-border-width) solid var(--portal-border-default);
+  border-radius: var(--portal-radius-lg);
+  box-shadow:
+    0 12px 32px rgb(0, 0, 0, 0.35),
+    inset 0 1px 0 rgb(255, 255, 255, 0.06);
+}
+
+/* Beside the rank card, six fit and leave the seventh alone: when there is one (« Privacy »,
+   off on a new installation), two even lines, until all do. */
+@media (min-width: 1024px) {
+  .pt-settings-tabs:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .pt-settings-tabs:has(> :nth-child(7)) {
+    grid-template-columns: repeat(auto-fit, minmax(var(--pt-set-tab-min), 1fr));
+  }
+}
+
+.pt-settings-tab {
+  position: relative;
+  min-height: var(--portal-touch-target);
+  padding: 0.55rem 0;
+  background: transparent;
+  border: var(--portal-border-width) solid transparent;
+  border-radius: var(--portal-radius-md);
+  color: var(--portal-text-secondary);
+  font-size: var(--portal-text-sm);
+  font-weight: var(--portal-font-medium);
+  cursor: pointer;
+  overflow: hidden;
+  overflow-wrap: anywhere; /* a larger text breaks, rather than being cut */
+  transition:
+    color var(--portal-dur-fast) var(--portal-ease-default),
+    background var(--portal-dur-fast) var(--portal-ease-default),
+    border-color var(--portal-dur-fast) var(--portal-ease-default),
+    transform var(--portal-dur-fast) var(--portal-ease-default);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .pt-settings-tab:hover {
+    color: var(--portal-text-primary);
+    background: var(--portal-surface-3);
+  }
+}
+.pt-settings-tab:active {
+  transform: scale(0.97);
+}
+
+.pt-settings-tab--active {
+  color: var(--portal-text-primary);
+  background: linear-gradient(135deg, rgb(var(--pt-set-rgb1), 0.22), rgb(var(--pt-set-rgb2), 0.18));
+  border-color: rgb(var(--pt-set-rgb1), 0.45);
+  box-shadow:
+    0 0 24px rgb(var(--pt-set-rgb1), 0.22),
+    inset 0 1px 0 rgb(255, 255, 255, 0.1);
+  font-weight: var(--portal-font-bold);
+}
+.pt-settings-tab--active::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: var(--portal-space-1);
+  height: var(--portal-space-0-5);
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--pt-set-c1), var(--pt-set-c2), transparent);
+  filter: drop-shadow(0 0 6px rgb(var(--pt-set-rgb1), 0.7));
+  animation: pt-settings-tab-underline 0.45s var(--portal-ease-emphasis);
+}
+@keyframes pt-settings-tab-underline {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}

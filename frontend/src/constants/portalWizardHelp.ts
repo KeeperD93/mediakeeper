@@ -22,7 +22,7 @@ export const DEMO_TIMING = Object.freeze({
   [DEMO.TICKET]: { views: 3, ms: 3000 },
   [DEMO.LIST]: { views: 3, ms: 3000 },
   [DEMO.FOLLOW]: { views: 4, ms: 3000 },
-  [DEMO.NIGHT]: { views: 3, ms: 3500 },
+  [DEMO.NIGHT]: { views: 4, ms: 3500 },
 })
 
 // State of the search field drawn in the reduced top bar.
@@ -42,11 +42,13 @@ export const DEMO_TAB = Object.freeze({
 } as const)
 export type DemoTab = (typeof DEMO_TAB)[keyof typeof DEMO_TAB]
 
-// Button pressed by the cursor on the reduced title page.
+// Button pressed by the cursor on the reduced title page, or in the movie night window.
 export const DEMO_PRESS = Object.freeze({
   REQUEST: 'request',
   LIST: 'list',
   FOLLOW: 'follow',
+  KIND: 'kind',
+  SUBMIT: 'submit',
   NONE: '',
 } as const)
 export type DemoPress = (typeof DEMO_PRESS)[keyof typeof DEMO_PRESS]
@@ -107,6 +109,10 @@ export const DEMO_NEW_TICKET = Object.freeze({
 // Same choices, same order as the real « Créer une liste » window.
 export const DEMO_LIST_PRIVACY = Object.freeze(['private', 'public_readonly', 'collaborative'])
 export const DEMO_LIST_CONTENT = Object.freeze(['mixed', 'movies', 'series', 'documentaries'])
+
+// Guests of the private movie night, seats offered for the public one (the server's defaults).
+export const DEMO_NIGHT_GUESTS = Object.freeze(['Alice', 'Bob'])
+export const DEMO_NIGHT_SEATS = Object.freeze([5, 10, 15, 20])
 
 // Help articles by their seeded slug (backend services/portal/help_content_*.py).
 export const HELP_GUIDES = Object.freeze([

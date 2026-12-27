@@ -1,6 +1,6 @@
 /* First-login wizard, « Aides » step: what opens over a reduced page without a veil — the
-   quick menu of the logo, the bell and the calendar. Prefix wzh-pv-, as in
-   wizard-help-screens.css. */
+   quick menu of the logo, the bell and the calendar — and what the windows of a list and of a
+   movie night hold besides their fields. Prefix wzh-pv-, as in wizard-help-screens.css. */
 
 /* The logo at the bottom right, and its menu (HomeFab) */
 .wzh-pv-owl {
@@ -147,4 +147,63 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--portal-space-3);
+}
+
+/* Two windows side by side, of one height: the same one, in two cases */
+.wzh-pv-ovl--duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  align-items: stretch;
+  gap: var(--portal-space-3);
+  padding-inline: var(--portal-space-4);
+}
+
+.wzh-pv-ovl--duo .wzh-pv-dialog {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+}
+
+.wzh-pv-ovl--duo .wzh-pv-lf-b {
+  flex: 1;
+}
+
+/* The choice the cursor presses */
+.wzh-pv-lfp .wzh-prs {
+  position: relative;
+}
+
+/* A field left empty, the hint under a choice, what a search has picked */
+.wzh-pv-lfi.is-empty {
+  color: var(--portal-text-muted-solid);
+}
+
+.wzh-pv-hint {
+  margin-top: var(--portal-space-1-5);
+  color: var(--portal-text-body-muted);
+  font-size: var(--portal-text-xs);
+}
+
+.wzh-pv-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--portal-space-1-5);
+  margin-top: var(--portal-space-1-5);
+}
+
+.wzh-pv-picked span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--portal-space-1-5);
+  min-height: var(--portal-demo-control-sm);
+  padding: 0 var(--portal-space-3);
+  border: var(--portal-border-width) solid var(--portal-demo-chip-on-border);
+  border-radius: var(--portal-radius-pill);
+  background: var(--portal-demo-caption-on-bg);
+  font-size: var(--portal-text-xs);
+}
+
+.wzh-pv-picked svg {
+  color: var(--portal-text-secondary);
 }
