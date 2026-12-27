@@ -22,9 +22,7 @@
       <div class="pt-debug-ach-meta">
         <span class="pt-debug-ach-name">{{ $t(trophy.name_key) }}</span>
         <span class="mtr-facts">
-          <span class="pt-debug-ach-tag">
-            {{ $t('portal.admin.debug.tier', { n: trophy.tier }) }}
-          </span>
+          <span v-if="tierText(t, trophy)" class="pt-debug-ach-tag">{{ tierText(t, trophy) }}</span>
           <TrophyRarity :rarity="trophy.rarity" />
           <TrophyStanding
             v-if="standings?.has(trophy.id)"
@@ -63,7 +61,7 @@ import { useI18n } from 'vue-i18n'
 import TrophyFilters from '@/components/portal/admin/debug/TrophyFilters.vue'
 import TrophyRarity from '@/components/portal/admin/debug/TrophyRarity.vue'
 import TrophyStanding from '@/components/portal/admin/debug/TrophyStanding.vue'
-import { isHidden, useTrophyCatalogue } from '@/composables/portal/useTrophyCatalogue'
+import { isHidden, tierText, useTrophyCatalogue } from '@/composables/portal/useTrophyCatalogue'
 import { isFocusLost } from '@/utils/lostFocus'
 
 const props = defineProps({
@@ -88,11 +86,9 @@ const isHeld = trophy => Boolean(props.standings?.get(trophy.id)?.unlocked)
 // Not held yet, there is still a progress to send back to its start.
 const takeKey = trophy => (isHeld(trophy) ? 'achievementLock' : 'trophyRestart')
 const labelOf = (key, trophy) =>
-  [
-    t(`portal.admin.debug.${key}`),
-    t(trophy.name_key),
-    t('portal.admin.debug.tier', { n: trophy.tier }),
-  ].join(', ')
+  [t(`portal.admin.debug.${key}`), t(trophy.name_key), tierText(t, trophy)]
+    .filter(Boolean)
+    .join(', ')
 
 const listRef = ref(null)
 // An action turns its own button off, and the focus goes with it: whoever uses the keyboard

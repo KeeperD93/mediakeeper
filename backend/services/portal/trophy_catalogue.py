@@ -2,6 +2,7 @@
 
 The definitions come from the code, not from the database: they show before the first check of anybody.
 """
+from collections import Counter
 from datetime import datetime
 
 from sqlalchemy import Row, select
@@ -27,6 +28,8 @@ from services.portal.trophy_rules import FINISHED
 from services.portal.xp import EARNING_ACCOUNT, MIN_LEVEL
 
 _IDS = frozenset(d["id"] for d in ACHIEVEMENT_DEFS)
+# The tiers of one trophy bear one name.
+_TIERS = Counter(d["name_key"] for d in ACHIEVEMENT_DEFS)
 
 
 def _threshold(definition: dict, masters: dict[str, int]) -> int:
@@ -50,6 +53,7 @@ async def list_trophies(db: AsyncSession) -> dict:
                 "category": d["category"],
                 "secondary_category": SECONDARY_CATEGORIES.get(d["id"]),
                 "tier": d["tier"],
+                "tiers": _TIERS[d["name_key"]],
                 "rarity": rarity_name(d["tier"]),
                 "secret": d["secret"],
                 "threshold": _threshold(d, masters),

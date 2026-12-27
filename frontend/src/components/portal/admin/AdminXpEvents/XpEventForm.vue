@@ -178,9 +178,7 @@ const actionItems = computed(() =>
   [...XP_ACTIONS, ...unpaidActions].map(action => ({
     id: action,
     label: t(`portal.admin.xpEvents.actions.${action}`, action),
-    ...(unpaidActions.includes(action)
-      ? { note: t('portal.admin.xpEvents.paysNothing') }
-      : { code: action }),
+    note: unpaidActions.includes(action) ? t('portal.admin.xpEvents.paysNothing') : '',
     locked: selectedLibraries.value.length > 0 && !WATCH_XP_ACTIONS.includes(action),
   })),
 )

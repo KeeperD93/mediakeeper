@@ -33,9 +33,7 @@
         <li v-for="row in list.rows" :key="row.id" class="rsu-row">
           <span class="rsu-what">
             {{ row.text }}
-            <span v-if="row.tier" class="pt-debug-ach-tag">
-              {{ $t('portal.admin.debug.tier', { n: row.tier }) }}
-            </span>
+            <span v-if="row.tier" class="pt-debug-ach-tag">{{ row.tier }}</span>
           </span>
           <span class="rsu-count" :class="{ 'pt-debug-warn': row.isMost }">{{ row.count }}</span>
         </li>
@@ -48,6 +46,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRecalcWording } from '@/composables/portal/useRecalcWording'
+import { tierText } from '@/composables/portal/useTrophyCatalogue'
 import { localizedDateTime } from '@/utils/datetime'
 import { localizedNumber, signedNumber } from '@/utils/localizedNumber'
 
@@ -93,7 +92,7 @@ const brokenNames = computed(() =>
   props.simulation.broken.map(one => one.display_name ?? `#${one.user_id}`).join(', '),
 )
 
-const named = id => ({ id, text: t(trophyOf(id).name_key), tier: trophyOf(id).tier })
+const named = id => ({ id, text: t(trophyOf(id).name_key), tier: tierText(t, trophyOf(id)) })
 
 /** How many times each comes, the most frequent first. */
 function counted(all) {

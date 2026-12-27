@@ -26,6 +26,13 @@ export const howToText = (t, { how_to: { rule, values }, threshold: usual }, thr
     threshold,
   )
 
+/**
+ * « Palier 3 », or nothing for a trophy that has a single one: its number is only its rarity, and
+ * would say that there are others.
+ */
+export const tierText = (t, { tier, tiers }) =>
+  tiers === 1 ? '' : t('portal.admin.debug.tier', { n: tier })
+
 /** Letters alone: « noel » finds « Esprit de Noël ». */
 export const searched = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 

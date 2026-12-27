@@ -9,7 +9,7 @@
     >
       <ChevronRight class="ttr-chevron" :size="16" aria-hidden="true" />
       <span class="ttr-tier">
-        {{ $t('portal.admin.debug.tier', { n: trophy.tier }) }}
+        {{ tierText(t, trophy) }}
         <TrophyRarity :rarity="trophy.rarity" />
       </span>
       <span class="ttr-xp">{{ signedNumber(trophy.xp_reward) }} XP</span>
@@ -62,7 +62,7 @@ import MkButton from '@/components/common/MkButton.vue'
 import TrophyHolders from '@/components/portal/admin/debug/TrophyHolders.vue'
 import TrophyRarity from '@/components/portal/admin/debug/TrophyRarity.vue'
 import TrophyStanding from '@/components/portal/admin/debug/TrophyStanding.vue'
-import { howToText } from '@/composables/portal/useTrophyCatalogue'
+import { howToText, tierText } from '@/composables/portal/useTrophyCatalogue'
 import { TROPHY_CATEGORY } from '@/constants/achievements'
 import { localizedNumber, signedNumber } from '@/utils/localizedNumber'
 

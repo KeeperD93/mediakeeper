@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
 import { localizedDate } from '@/utils/datetime'
 import { capitalize } from '@/utils/formatIntlLabel'
+import { localizedNumber } from '@/utils/localizedNumber'
 
 // Day 0 is Monday, as in day_stats: 2018-01-01 was a Monday.
 const weekdayName = (index, weekday) => localizedDate(new Date(2018, 0, 1 + index), { weekday })
@@ -60,6 +61,17 @@ export function levelBarPercent(level, xp) {
   return Math.min(100, Math.floor((200 * into + span) / (2 * span)))
 }
 
+/**
+ * What that bar shows, in figures, as the daily digest writes them: what was earned since the level
+ * began, out of what it takes to leave it. The last level only has its total.
+ */
+export function levelProgressText(level, xp) {
+  if (level >= MAX_LEVEL) return `${localizedNumber(xp)} XP`
+  const floor = levelFloorXp(level)
+  const into = localizedNumber(Math.max(0, xp - floor))
+  return `${into} / ${localizedNumber(xpForLevel(level + 1) - floor)} XP`
+}
+
 export function formatTime(minutes, t) {
   if (!minutes) return '0h'
   if (minutes < 60) return `${minutes}m`
@@ -79,14 +91,6 @@ export function useProfileXp(profileData, stats) {
     if (!created) return '—'
     const diff = Date.now() - new Date(created).getTime()
     return Math.max(1, Math.round(diff / (1000 * 60 * 60 * 24 * 30)))
-  })
-
-  const MAX_XP = xpForLevel(MAX_LEVEL)
-
-  const nextLevelXp = computed(() => {
-    const level = profileData.value?.level || MIN_LEVEL
-    if (level >= MAX_LEVEL) return MAX_XP
-    return xpForLevel(level + 1)
   })
 
   const xpPercent = computed(() =>
@@ -142,7 +146,6 @@ export function useProfileXp(profileData, stats) {
     titleTierName,
     memberSince,
     xpPercent,
-    nextLevelXp,
     weekData,
     topDay,
     funTimeComparison,

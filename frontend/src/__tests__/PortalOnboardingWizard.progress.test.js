@@ -58,13 +58,14 @@ afterEach(() => {
 
 describe('PortalOnboardingWizard, the progress', () => {
   it('shows the viewer their own rank card, with the title their level carries', async () => {
-    const wrapper = await stepOf(PROGRESS)
+    const wrapper = await stepOf(PROGRESS, member({ level: 12, xp: 8940 }))
 
     const card = rankCard(wrapper)
     expect(card).toContain('Niveau 12')
     // Level 12 wears « Passionné » (server title_for_level).
     expect(card).toContain('Passionné')
-    expect(card).toContain('1 140 / 9 100 XP')
+    // From the start of the level, as in the daily digest that follows and on the profile.
+    expect(card).toContain('1 140 / 1 300 XP')
     expect(wrapper.get('.wz-rank .wz-av').classes()).toContain('wz-av--bronze')
   })
 

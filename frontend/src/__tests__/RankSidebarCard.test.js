@@ -10,7 +10,6 @@ const baseProps = {
   ranking: { position: 12, percentile: 30, movement: 0 },
   memberSince: 4,
   xpPercent: 50,
-  nextLevelXp: 2000,
   trophies: [],
   iconMap: {},
 }
@@ -80,15 +79,20 @@ describe('RankSidebarCard ranking block', () => {
   })
 })
 
-describe('RankSidebarCard level bar without a threshold', () => {
+describe('RankSidebarCard level bar', () => {
   const newcomer = { display_name: 'Alice', avatar_url: null, xp: 50, level: 1 }
 
   it('reads up to the level 2 threshold of a player starting at 0 XP', () => {
-    const w = makeWrapper(newcomer, { nextLevelXp: undefined })
+    const w = makeWrapper(newcomer)
     expect(w.find('.gc-xp-text').text()).toBe('50 / 300 XP')
   })
 
-  it('keeps that threshold inside the settings hero', () => {
+  it('counts from the start of the level, like its bar and the daily digest', () => {
+    const w = makeWrapper({ ...newcomer, level: 3, xp: 790 })
+    expect(w.find('.gc-xp-text').text()).toBe('190 / 400 XP')
+  })
+
+  it('writes it so in the settings too', () => {
     const w = mount(SettingsHero, {
       props: { profileData: newcomer },
       global: { stubs: { MkAvatar: true } },

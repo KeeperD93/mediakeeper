@@ -11,9 +11,12 @@ import {
   levelBarPercent,
   levelFromXp,
   levelFloorXp,
+  levelProgressText,
   useProfileXp,
   xpForLevel,
 } from '@/composables/portal/useProfileXp'
+
+import { localizedNumber } from '@/utils/localizedNumber'
 
 // Monday → Sunday, as the server sends them; Sunday is the busiest day.
 const busySunday = () => ref({ day_stats: [1, 0, 0, 0, 0, 0, 5].map(count => ({ count })) })
@@ -118,9 +121,18 @@ describe('useProfileXp — level bar', () => {
   })
 
   it('moves the bar from the first XP at level 1', () => {
-    const { xpPercent, nextLevelXp } = useProfileXp(ref({ level: 1, xp: 50 }), ref(null))
-    expect(nextLevelXp.value).toBe(300)
+    const { xpPercent } = useProfileXp(ref({ level: 1, xp: 50 }), ref(null))
     expect(xpPercent.value).toBe(17)
+  })
+
+  // The words of the daily digest: xp_into_level, out of xp_next_level - xp_current_level.
+  it.each([
+    [1, 50, '50 / 300 XP'],
+    [3, 790, '190 / 400 XP'],
+    [2, 250, '0 / 300 XP'],
+    [50, 130_000, `${localizedNumber(130_000)} XP`],
+  ])('writes level %i at %i XP from the start of the level: %s', (level, xp, text) => {
+    expect(levelProgressText(level, xp)).toBe(text)
   })
 
   it('measures a higher level from its own floor', () => {

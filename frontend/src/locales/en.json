@@ -3697,7 +3697,6 @@
         "rank": {
           "label": "Your rank card",
           "level": "Level {level}",
-          "xp": "{xp} / {next} XP",
           "xpMaxed": "{xp} XP · max level"
         },
         "xp": {
@@ -5170,6 +5169,7 @@
         "levelConfirm": "Move {name} to level {level}?",
         "trophyRestart": "Restart",
         "trophyNamed": "\"{name}\" ({tier})",
+        "trophyAlone": "\"{name}\"",
         "giveConfirm": "Give {trophy} to {name}?",
         "giveDated": "It joins their profile, dated today.",
         "giveNoXp": "It brings no XP.",
@@ -5192,7 +5192,7 @@
         "catalogueSection": "Trophy catalogue",
         "categoryLabel": "Category",
         "tier": "Tier {n}",
-        "tierAll": "All tiers",
+        "rarityAll": "All rarities",
         "held": {
           "all": "Unlocked or not",
           "held": "Unlocked",
@@ -5217,7 +5217,7 @@
         "rewards": "Reward",
         "rewardTitle": "Title \"{title}\"",
         "secretLabel": "Secret",
-        "tierLabel": "Tier",
+        "rarityLabel": "Rarity",
         "recheckSection": "Recheck all trophies",
         "recheckHint": "Recomputes every non-deactivated Emby account's trophies from its watch history (a local account earns none). Idempotent — no duplicate XP.",
         "recheckApply": "Run recheck",
@@ -5378,7 +5378,7 @@
             "given": "Trophies given",
             "taken": "Trophies taken back",
             "redated": "Dated again",
-            "kept": "Kept in doubt",
+            "kept": "Kept",
             "notReviewed": "Not reviewed",
             "lower": "Progress going down",
             "levels": "Levels",
@@ -5388,7 +5388,7 @@
           "lookFirst": "To look at first: at least one trophy is taken back from more than half of those who hold it.",
           "takenList": "Taken back, trophy by trophy",
           "takenListHint": "How many lose it, out of how many who hold it.",
-          "keptList": "Kept in doubt, and why",
+          "keptList": "Kept, and why",
           "keptListHint": "The history no longer proves them, but nothing says they were wrong: nobody loses them.",
           "notReviewedList": "Not reviewed, trophy by trophy",
           "notReviewedHint": "What it takes to tell is missing today: nothing moves, and another recalculation can review them.",

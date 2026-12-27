@@ -2,7 +2,7 @@
   <li class="rtr">
     <p class="rtr-name">
       {{ $t(trophy.name_key) }}
-      <span class="pt-debug-ach-tag">{{ $t('portal.admin.debug.tier', { n: trophy.tier }) }}</span>
+      <span v-if="tierText(t, trophy)" class="pt-debug-ach-tag">{{ tierText(t, trophy) }}</span>
     </p>
     <div v-if="isSecret" class="rtr-secret">
       <span>{{ $t('portal.admin.debug.recalc.secret') }}</span>
@@ -31,7 +31,9 @@
 
 <script setup>
 import { nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
+import { tierText } from '@/composables/portal/useTrophyCatalogue'
 
 defineProps({
   trophy: { type: Object, required: true },
@@ -45,6 +47,7 @@ defineProps({
 })
 const emit = defineEmits(['reveal', 'keep'])
 
+const { t } = useI18n()
 const textRef = ref(null)
 // The button leaves as it is pressed: the text it was hiding takes the focus.
 async function reveal() {

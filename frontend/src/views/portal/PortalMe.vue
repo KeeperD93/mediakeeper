@@ -17,7 +17,6 @@
             :ranking="ranking"
             :member-since="memberSince"
             :xp-percent="xpPercent"
-            :next-level-xp="nextLevelXp"
             :trophies="displayTrophies"
             :icon-map="ICON_MAP"
             @edit-profile="$router.push({ name: 'portal-settings' })"
@@ -263,16 +262,8 @@ function onRequestDone(payload) {
 // now that the "Because you like {genre}" strip has been retired
 // in favour of the user-driven "Based on your preferences" carousel.
 const { genreName, GENRE_COLOR, GENRE_EMOJI, GENRE_ICON } = useGenreData(recoItems, genreIds)
-const {
-  titleTierName,
-  memberSince,
-  xpPercent,
-  nextLevelXp,
-  weekData,
-  topDay,
-  funTimeComparison,
-  formatTime,
-} = useProfileXp(profileData, stats)
+const { titleTierName, memberSince, xpPercent, weekData, topDay, funTimeComparison, formatTime } =
+  useProfileXp(profileData, stats)
 const {
   showAllTrophies,
   selectedCategory,
