@@ -54,6 +54,9 @@ from tests._closing import close_in_time  # noqa: E402
 from tests._empty_schema import ConnectionWithTables  # noqa: E402
 from tests._tmdb_titles import titles_known_to_tmdb  # noqa: E402,F401
 
+if sys.platform == "win32":
+    from tests._windows_loop import pytest_asyncio_loop_factories  # noqa: F401
+
 
 def _without_lone_surrogates(value):
     if isinstance(value, str):
