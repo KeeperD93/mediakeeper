@@ -154,6 +154,8 @@ This section intentionally has no date so it is not shown to users.
 - Settings — "Save" is no longer hidden by the tabs of a phone, nor by the button at the bottom right.
 - Settings — Account shows the name you sign in with, no longer your username.
 - Settings — on a phone, the text that scrolls no longer shows through the tabs or "Save".
+- Settings — tabs all of the same size; the page no longer moves from one to the next.
+- Public profile and calendar — the page keeps its width, even with next to nothing in it.
 - Button at the bottom right and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".

@@ -151,6 +151,7 @@ import PrivacyTab from '@/components/portal/settings/PrivacyTab.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
 import '@/assets/styles/portal/settings-premium.css'
+import '@/assets/styles/portal/settings-tabs.css'
 
 const ALL_TABS = [
   { id: 'identity', labelKey: 'portal.settings.tabs.identity' },
