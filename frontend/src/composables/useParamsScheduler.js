@@ -13,6 +13,7 @@ const schedLoading = ref(false)
 const schedCachesLoading = ref(false)
 const schedEditValues = reactive({})
 let pollTimer = null
+let pollEvery = 0
 let idleTurns = 0
 let cachesPollTimer = null
 let tabShown = false
@@ -22,8 +23,10 @@ let tabShown = false
 // to spam the API for a panel that's mostly observational.
 const CACHES_POLL_MS = 5000
 const TASKS_POLL_MS = 2000
+// Nothing under way: a task starts by itself, or tries again, minutes later.
+const TASKS_IDLE_POLL_MS = 15_000
 // In a row: between the turn that takes a click and the first step, a task looks idle.
-const IDLE_TURNS_BEFORE_STOP = 2
+const IDLE_TURNS_BEFORE_SLOWING = 2
 const LAUNCH_RELOAD_DELAY_MS = 1500
 const RUN_BUTTON_BUSY_MS = 4000
 const MIN_INTERVAL_SEC = 10
@@ -107,21 +110,26 @@ export function useParamsScheduler() {
     schedLoading.value = false
   }
 
+  /** Follows closely what is under way, until nothing is. */
   function startPolling() {
     // A load answered, or a launch timer firing, after the tab was left must not wake it up.
-    if (pollTimer || !tabShown) return
+    if (!tabShown || pollEvery === TASKS_POLL_MS) return
     idleTurns = 0
+    pollTasks(TASKS_POLL_MS)
+  }
+  function pollTasks(every) {
+    stopTaskPolling()
+    pollEvery = every
     pollTimer = setInterval(async () => {
       await loadSched()
       idleTurns = schedTasks.value.some(isUnderWay) ? 0 : idleTurns + 1
-      if (idleTurns >= IDLE_TURNS_BEFORE_STOP) stopTaskPolling()
-    }, TASKS_POLL_MS)
+      if (pollEvery === TASKS_POLL_MS && idleTurns >= IDLE_TURNS_BEFORE_SLOWING)
+        pollTasks(TASKS_IDLE_POLL_MS)
+    }, every)
   }
   function stopTaskPolling() {
-    if (pollTimer) {
-      clearInterval(pollTimer)
-      pollTimer = null
-    }
+    clearInterval(pollTimer)
+    pollEvery = 0
   }
   function stopPolling() {
     tabShown = false
@@ -244,6 +252,7 @@ export function useParamsScheduler() {
   // load that finds a task running goes back to following it.
   function resumePolling() {
     tabShown = true
+    pollTasks(TASKS_IDLE_POLL_MS)
     loadSched()
     loadCaches()
     // Keep the cache readout fresh while the tab is shown — the
