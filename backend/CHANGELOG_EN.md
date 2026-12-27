@@ -56,7 +56,7 @@ This section intentionally has no date so it is not shown to users.
 - Branding — new logo and banner, app icons redone.
 - Branding — the "MediaKeeper" wordmark takes the banner's two colours.
 - Dashboard — leaderboard widget matches the Leaderboard page.
-- Statistics — day streak from 5 min watched; music and audiobooks left out.
+- Statistics — day streak from 5 min watched; music, audiobooks and live TV left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
 - XP of the day — 10 XP instead of 2, at the first visit to the portal ("First visit of the day" in the XP history).

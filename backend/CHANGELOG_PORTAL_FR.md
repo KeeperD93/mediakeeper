@@ -61,7 +61,7 @@ utilisateurs.
 - Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
 - XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
-- Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
+- Jours d'affilée et Régulier — dès 5 min regardées ; musique, livres audio et direct exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.

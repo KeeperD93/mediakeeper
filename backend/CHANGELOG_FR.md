@@ -56,7 +56,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
 - Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
 - Tableau de bord — widget du classement aligné sur la page Classement.
-- Statistiques — série de jours dès 5 min regardées ; musique et livres audio exclus.
+- Statistiques — série de jours dès 5 min regardées ; musique, livres audio et direct exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
 - XP du jour — 10 XP au lieu de 2, à la première visite du portail (« Première visite du jour » dans l'historique XP).

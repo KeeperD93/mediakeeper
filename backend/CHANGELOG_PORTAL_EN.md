@@ -59,7 +59,7 @@ This section intentionally has no date so it is not shown to users.
 - Help and leaderboard — they speak of your visits, no longer of your sign-ins.
 - Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
 - XP of the day — 10 XP instead of 2, at your first visit of the day, without signing in again.
-- Days in a row and Regular — from 5 min watched; music and audiobooks left out.
+- Days in a row and Regular — from 5 min watched; music, audiobooks and live TV left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
