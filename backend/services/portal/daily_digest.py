@@ -44,7 +44,7 @@ from services.portal.daily_digest_cache import (
     invalidate_cache,
 )
 from services.portal.profiles import get_or_create_profile
-from services.settings import get_user_preferences, upsert_user_preferences
+from services.settings import load_preferences, upsert_user_preferences
 
 _PREF_KEY_DISMISSED_DATE = "portal_daily_digest_dismissed_date"
 _PREF_KEY_DISMISSED_AT = "portal_daily_digest_dismissed_at"
@@ -61,30 +61,20 @@ async def _today_iso(db: AsyncSession) -> str:
     return to_local(datetime.now(timezone.utc), zone).date().isoformat()
 
 
-async def _load_prefs(db: AsyncSession, user_id: int, *, lock_row: bool = False) -> dict:
-    row = await get_user_preferences(db, user_id, lock_row=lock_row)
-    if not row or not row.preferences:
-        return {}
-    try:
-        return json.loads(row.preferences) or {}
-    except (ValueError, TypeError):
-        return {}
-
-
 async def is_dismissed_today(db: AsyncSession, user_id: int) -> bool:
-    prefs = await _load_prefs(db, user_id)
+    prefs = await load_preferences(db, user_id)
     return prefs.get(_PREF_KEY_DISMISSED_DATE) == await _today_iso(db)
 
 
 async def is_compact(db: AsyncSession, user_id: int) -> bool:
     """The view the viewer picked for the overlay; the full one until they choose."""
-    return (await _load_prefs(db, user_id)).get(_PREF_KEY_COMPACT) is True
+    return (await load_preferences(db, user_id)).get(_PREF_KEY_COMPACT) is True
 
 
 async def set_compact(db: AsyncSession, user_id: int, compact: bool) -> bool:
     """Save the picked view, under a row lock so a concurrent locked write to the
     same preferences JSON (a dismissal) is not lost."""
-    prefs = await _load_prefs(db, user_id, lock_row=True)
+    prefs = await load_preferences(db, user_id, lock_row=True)
     prefs[_PREF_KEY_COMPACT] = compact
     await upsert_user_preferences(db, user_id, preferences=json.dumps(prefs))
     return compact
@@ -166,7 +156,7 @@ async def mark_dismissed(
     view write, so neither loses the other. ``release_version`` is the version
     this digest showed, if any: it is not shown again.
     """
-    prefs = await _load_prefs(db, user_id, lock_row=True)
+    prefs = await load_preferences(db, user_id, lock_row=True)
     now = datetime.now(timezone.utc)
     prev = _parse_dt(prefs.get(_PREF_KEY_DISMISSED_AT))
     if prev and now - prev >= timedelta(hours=_GRACE_HOURS):
@@ -213,7 +203,7 @@ async def build_digest(
 
     profile = await get_or_create_profile(db, user)
 
-    prefs = await _load_prefs(db, user.id)
+    prefs = await load_preferences(db, user.id)
     cutoff = _recent_cutoff(prefs, now)
     recent_adds = await sources.recent_adds(db, since=cutoff, lang=lang)
     events = await sources.upcoming_events(db, user.id)

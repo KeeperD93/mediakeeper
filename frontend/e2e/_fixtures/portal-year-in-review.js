@@ -182,8 +182,9 @@ export const RIVAL = Object.freeze({
   duel: { months_ahead: [7, 5], trophies: [23, 26], level: [21, 19] },
 })
 
-/** What My profile and the year in review ask for. */
+/** What My profile and the year in review ask for. The profile invites to the year until it was looked at. */
 export function yearHandlers({ review = YEAR, minutes = YEAR.minutes, rival = RIVAL } = {}) {
+  let invited = review.year
   const at = (name, pathname, handler) => ({
     name,
     match: url => url.pathname === pathname,
@@ -193,6 +194,10 @@ export function yearHandlers({ review = YEAR, minutes = YEAR.minutes, rival = RI
     at('portal-year-in-review', '/api/portal/year-in-review', route => {
       const year = Number(new URL(route.request().url()).searchParams.get('year')) || review.year
       return jsonResponse({ ...review, year, in_progress: year === YEAR.year })(route)
+    }),
+    at('portal-year-seen', '/api/portal/year-in-review/seen', route => {
+      if (route.request().postDataJSON().year === invited) invited = null
+      return jsonResponse({ success: true })(route)
     }),
     at(
       'portal-year-rival',
@@ -204,10 +209,11 @@ export function yearHandlers({ review = YEAR, minutes = YEAR.minutes, rival = RI
       match: url => /^\/api\/emby\/(user-)?image\//.test(url.pathname),
       handler: fromMediaServer,
     },
-    at(
-      'portal-profile-full',
-      '/api/portal/catalog/profile-full',
-      jsonResponse({ stats: { total_plays: 1600, total_minutes: minutes, top_genres: [] } }),
+    at('portal-profile-full', '/api/portal/catalog/profile-full', route =>
+      jsonResponse({
+        stats: { total_plays: 1600, total_minutes: minutes, top_genres: [] },
+        year_in_review: invited,
+      })(route),
     ),
     ...portalSettingsHandlers(),
   ]

@@ -5,6 +5,8 @@ Sensitive keys (API keys, webhooks, passwords — see
 stored and decrypted on read. Callers keep using plaintext — encryption is
 transparent at this layer.
 """
+import json
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -162,6 +164,18 @@ async def get_user_preferences(
         if bind is not None and bind.dialect.name != "sqlite":
             stmt = stmt.with_for_update()
     return (await db.execute(stmt)).scalar_one_or_none()
+
+
+async def load_preferences(db: AsyncSession, user_id: int, *, lock_row: bool = False) -> dict:
+    """What the account keeps in its preferences; nothing when they cannot be read."""
+    row = await get_user_preferences(db, user_id, lock_row=lock_row)
+    if not row or not row.preferences:
+        return {}
+    try:
+        kept = json.loads(row.preferences)
+    except ValueError:
+        return {}
+    return kept if isinstance(kept, dict) else {}
 
 
 async def _ensure_preferences_row(db: AsyncSession, user_id: int) -> None:

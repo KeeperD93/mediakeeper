@@ -42,6 +42,7 @@ This section intentionally has no date so it is not shown to users.
 - Personal data — the export includes your notification choices, your followed or finished series, your poll answers.
 - My profile — "Continue watching": progress and the episode being resumed on each card.
 - My profile — "Year in review": your year in animated scenes (days, months, favorites, records, rival), for your eyes only.
+- Year in review — a card on My profile in December and January, then always in your avatar menu.
 - Settings — Identity: the page says the photo is saved as soon as it is chosen.
 - Series page — "Follow": told once when several episodes land together.
 - Page of a movie to come — "Tell me when it's out", then when it lands in the library.
@@ -270,6 +271,7 @@ This section intentionally has no date so it is not shown to users.
 - Requested titles — anonymous requests: "Requested on…", no more gap where the name was.
 - Holiday trophies — the years you earned them show in the trophy window.
 - Bell, calendar and chat — the background is blurred again: the page behind no longer shows through.
+- Avatar menu — on a short screen, it scrolls down to "Log out".
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

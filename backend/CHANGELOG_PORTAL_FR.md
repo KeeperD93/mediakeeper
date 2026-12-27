@@ -44,6 +44,7 @@ utilisateurs.
 - Données personnelles — l'export inclut tes choix de notifications, tes séries suivies ou finies, tes réponses aux sondages.
 - Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
 - Mon profil — « Rétrospective » : ton année en scènes animées (jours, mois, favoris, records, rival), que toi seul vois.
+- Rétrospective — une carte sur Mon profil en décembre et janvier, puis toujours dans le menu de ton avatar.
 - Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
 - Fiche d'une série — « Suivre » : prévenu une seule fois quand plusieurs épisodes arrivent ensemble.
 - Fiche d'un film à venir — « Me prévenir à la sortie », puis à son arrivée dans la bibliothèque.
@@ -272,6 +273,7 @@ utilisateurs.
 - Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
 - Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.
 - Cloche, calendrier et chat — le fond redevient flou : la page derrière ne se lit plus à travers.
+- Menu de l'avatar — sur un écran peu haut, il défile jusqu'à « Déconnexion ».
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

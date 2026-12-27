@@ -145,6 +145,10 @@
                 {{ $t('portal.avatar.dailyDigest') }}
               </button>
 
+              <button class="pt-avatar-pop-item" type="button" @click="goToYearInReview">
+                {{ $t('portal.wrapped.title') }}
+              </button>
+
               <button class="pt-avatar-pop-item" type="button" @click="openHelp">
                 {{ $t('portal.avatar.help') }}
               </button>
@@ -262,6 +266,7 @@ const {
   toggleMenu,
   doLogout,
   goToChangelog,
+  goToYearInReview,
   openDailyDigest,
   openHelp,
   goToLists,

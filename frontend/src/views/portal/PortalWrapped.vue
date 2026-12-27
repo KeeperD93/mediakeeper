@@ -6,6 +6,7 @@
     :key="review.year"
     :review="review"
     @summary="$router.push(summaryOf(review.year))"
+    @end="markSeen(review.year)"
   />
   <div v-else class="yr mk-page-root">
     <header class="yr-header">
@@ -88,7 +89,7 @@ import { PORTAL_TAB } from '@/constants/portal'
 import { YEAR_VIEW } from '@/constants/yearInReview'
 
 const route = useRoute()
-const { review, years, loading, failed, missing, load } = useYearInReview()
+const { review, years, loading, failed, missing, load, markSeen } = useYearInReview()
 
 const isSummary = computed(() => route.query.view === YEAR_VIEW.SUMMARY)
 const summaryOf = year => ({ query: { year, view: YEAR_VIEW.SUMMARY } })
@@ -101,6 +102,12 @@ watch(
     // Leaving also takes the year off the address: nothing to work out for that.
     if (route.name === PORTAL_TAB.WRAPPED) load(year)
   },
+  { immediate: true },
+)
+// The summary says it all at once: opening it is as good as the last scene.
+watch(
+  () => isSummary.value && !loading.value && review.value?.year,
+  year => year && markSeen(year),
   { immediate: true },
 )
 </script>

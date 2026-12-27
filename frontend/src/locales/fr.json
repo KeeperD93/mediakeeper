@@ -3648,7 +3648,7 @@
           },
           "profile": {
             "title": "Mon profil",
-            "text": "Votre niveau, vos trophées, vos demandes en cours, des idées selon vos goûts et la Rétrospective de votre année.",
+            "text": "Votre niveau, vos trophées, vos demandes en cours et des idées selon vos goûts.",
             "where": "Mon profil"
           },
           "lists": {

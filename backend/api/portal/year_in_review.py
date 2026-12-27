@@ -3,6 +3,7 @@ from datetime import MAXYEAR
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
@@ -14,9 +15,16 @@ from services.portal.year_in_review import (
     EARLIEST_YEAR,
     get_rival,
     get_year_in_review,
+    looked_back,
 )
 
 router = APIRouter(prefix="/year-in-review", tags=["portal-year-in-review"])
+
+
+class LookedBack(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    year: int = Field(ge=EARLIEST_YEAR, lt=MAXYEAR)
 
 
 @router.get("")
@@ -47,3 +55,15 @@ async def year_rival(
     if rival is None:
         raise HTTPException(status_code=404, detail="rival_not_found")
     return rival
+
+
+@router.post("/seen")
+async def year_seen(
+    data: LookedBack,
+    up: Annotated[tuple[User, UserProfile], Depends(get_current_profile)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """The member saw that year to its end: their profile page stops inviting to it."""
+    user, _ = up
+    await looked_back(db, user.id, data.year)
+    return {"success": True}

@@ -65,6 +65,32 @@ for (const [width, height] of [
       expect(tracker.unexpected).toEqual([])
     })
 
+    test('invites above the figures until it was looked at, then waits in the menu', async ({
+      page,
+    }) => {
+      const tracker = await openPortal(page)
+      await page.goto('/portal/me')
+      const card = page.getByRole('link', { name: 'Year in review' })
+      const figures = page.locator('.gc-kpis')
+      await expect(card).toBeVisible()
+      const [above, below] = [await card.boundingBox(), await figures.boundingBox()]
+      expect(above.y + above.height).toBeLessThanOrEqual(below.y)
+
+      await card.click()
+      await expect(page.getByRole('dialog', { name: 'Your 2026 in figures' })).toBeVisible()
+      const told = page.waitForResponse('**/api/portal/year-in-review/seen')
+      await page.keyboard.press('End')
+      await told
+      await page.goto('/portal/me')
+      await expect(figures).toBeVisible()
+      await expect(card).toHaveCount(0)
+
+      await page.getByRole('button', { name: 'Account menu' }).click()
+      await page.getByRole('button', { name: 'Year in review' }).click()
+      await expect(page.getByRole('dialog', { name: 'Your 2026 in figures' })).toBeVisible()
+      expect(tracker.unexpected).toEqual([])
+    })
+
     test('holds in its width, the longest titles included, with targets a finger can hit', async ({
       page,
     }) => {
@@ -85,6 +111,17 @@ for (const [width, height] of [
     })
   })
 }
+
+test('leaves « Log out » within reach on a screen shorter than the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await openPortal(page)
+  await page.goto('/portal/me')
+  await page.getByRole('button', { name: 'Account menu' }).click()
+
+  const last = page.getByRole('button', { name: 'Log out' })
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport({ ratio: 0.98 })
+})
 
 test('counts nothing up for whoever asked for less motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

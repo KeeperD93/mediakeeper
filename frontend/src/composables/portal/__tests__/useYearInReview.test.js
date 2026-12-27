@@ -1,8 +1,8 @@
 /** The year of a member, as the page asks for it. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ apiGet: vi.fn() }))
-vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet: h.apiGet }) }))
+const h = vi.hoisted(() => ({ apiGet: vi.fn(), apiPost: vi.fn() }))
+vi.mock('@/composables/useApi', () => ({ useApi: () => h }))
 
 import { useYearInReview } from '@/composables/portal/useYearInReview'
 
@@ -20,11 +20,23 @@ const state = () => ({
 
 beforeEach(() => {
   h.apiGet.mockReset()
+  h.apiPost.mockReset().mockResolvedValue({ success: true })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   page = useYearInReview()
 })
 
 describe('useYearInReview', () => {
+  it('says once that a year was looked at to its end, and says it again when nobody heard', async () => {
+    h.apiPost.mockRejectedValueOnce(new Error('http_503'))
+    await page.markSeen(2026)
+    await page.markSeen(2026)
+    await page.markSeen(2026)
+    await page.markSeen(2025)
+
+    const seen = year => [`${URL}/seen`, { year }]
+    expect(h.apiPost.mock.calls).toEqual([seen(2026), seen(2026), seen(2025)])
+  })
+
   it('lets the server choose the year, or asks for one', async () => {
     h.apiGet.mockResolvedValueOnce(answer(2026)).mockResolvedValueOnce(answer(2025))
 

@@ -1,7 +1,4 @@
-/**
- * The avatar menu's « What's new » entry: the window it used to open is gone, the
- * new version lives in the daily digest, so the entry leads to the changelog page.
- */
+/** The lines of the avatar menu that lead to a page of their own. */
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
@@ -34,14 +31,17 @@ function setup() {
   return { nav, emit }
 }
 
-describe("usePortalNav, the « What's new » entry", () => {
-  it('closes the menu and opens the changelog page', () => {
+describe('usePortalNav, the avatar menu', () => {
+  it.each([
+    ['goToChangelog', 'portal-changelog'],
+    ['goToYearInReview', 'portal-wrapped'],
+  ])('closes and opens its page: %s', (entry, name) => {
     const { nav, emit } = setup()
     nav.toggleMenu()
 
-    nav.goToChangelog()
+    nav[entry]()
 
-    expect(push).toHaveBeenCalledWith({ name: 'portal-changelog' })
+    expect(push).toHaveBeenLastCalledWith({ name })
     expect(nav.menuOpen.value).toBe(false)
     expect(emit).not.toHaveBeenCalled()
   })
