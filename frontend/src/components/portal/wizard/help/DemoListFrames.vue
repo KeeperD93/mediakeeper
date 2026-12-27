@@ -5,7 +5,7 @@
     <DemoListsPage press-create />
   </div>
 
-  <!-- 2. The « Créer une liste » window: a name, who sees it, « Enregistrer ». -->
+  <!-- 2. The « Créer une liste » window: a name, who sees it, a comment, « Enregistrer ». -->
   <div class="wzh-frame" :class="shown(1)">
     <DemoTopBar lists-on :initial="initial" />
     <DemoListsPage />
@@ -24,12 +24,15 @@
               {{ $t(`portal.lists.privacy.${p}`) }}
             </span>
           </p>
+          <p class="wzh-pv-hint">{{ $t(`portal.lists.privacyHint.${DEMO_LIST_PRIVACY[0]}`) }}</p>
           <span class="wzh-pv-lfl">{{ $t('portal.lists.form.contentTypeLabel') }}</span>
           <p class="wzh-pv-lfp">
             <span v-for="(c, i) in DEMO_LIST_CONTENT" :key="c" :class="{ 'is-on': i === 0 }">
               {{ $t(`portal.lists.contentType.${c}`) }}
             </span>
           </p>
+          <span class="wzh-pv-lfl">{{ $t('portal.lists.form.description') }}</span>
+          <p class="wzh-pv-lfi is-empty">{{ $t('portal.lists.form.descriptionPlaceholder') }}</p>
         </div>
         <div class="wzh-pv-mf">
           <span class="wzh-pv-lfb">{{ $t('portal.lists.form.cancel') }}</span>

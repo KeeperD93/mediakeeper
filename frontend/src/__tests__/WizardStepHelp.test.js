@@ -223,7 +223,7 @@ describe('WizardStepHelp — reduced screens', () => {
     await chips()[3].trigger('click')
     expect(pressed()).toEqual([true, true])
     await chips()[4].trigger('click')
-    expect(pressed()).toEqual([true, true, true])
+    expect(pressed()).toEqual([true, true, true, true])
   })
 
   it('follows a series, then a film to come, up to the bell', async () => {
@@ -246,7 +246,8 @@ describe('WizardStepHelp — reduced screens', () => {
     mountStep()
     await chips()[4].trigger('click')
 
-    const [menu, form, calendar] = wrapper.findAll('.wzh-frame')
+    const [menu, form, end, calendar] = wrapper.findAll('.wzh-frame')
+    expect(captions()).toHaveLength(4)
     expect(menu.findAll('.wzh-pv-quick b').map(one => one.text())).toEqual([
       'Chat',
       'Surprise !',
@@ -255,6 +256,10 @@ describe('WizardStepHelp — reduced screens', () => {
     expect(menu.get('.wzh-prs').text()).toContain('Soirée ciné')
     expect(menu.get('.wzh-pv-owl img').attributes('src')).toBe('/assets/icons/mk-owl-128.png')
     expect(form.text()).toContain('Créer un événement')
+    expect(end.findAll('.wzh-pv-dialog').map(one => one.get('.is-on').text())).toEqual([
+      '🔒 Privé',
+      '🌍 Public',
+    ])
     expect(calendar.text()).toContain('Prochains événements')
     expect(calendar.text()).toContain('Soirée Test Movie')
   })
