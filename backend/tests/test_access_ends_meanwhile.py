@@ -110,6 +110,13 @@ async def _extend(sessions, user_id: int) -> None:
         await extend_access(db, (await _of(db, user_id))[0], months=1, admin_user_id=None)
 
 
+async def _switch(sessions, user_id: int, *each: bool) -> None:
+    """An administrator opens (True) or closes (False) them on the media server, one after the other."""
+    for enabled in each:
+        async with sessions() as db:
+            await set_emby_account(db, (await _of(db, user_id))[0], enabled=enabled, admin_user_id=None)
+
+
 async def _remove_the_end(sessions, user_id: int) -> None:
     async with sessions() as db:
         await set_access_window(db, (await _of(db, user_id))[0], start=None, end=None, admin_user_id=None)
@@ -184,6 +191,54 @@ async def test_the_hourly_check_that_sees_the_closing_does_not_keep_it(sessions,
     assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
 
 
+async def test_whoever_only_uses_the_media_server_is_opened_again_there(sessions, emby):
+    """Their account here was closed long ago, and stays so."""
+    alice, server = await _member(sessions, account_active=False), emby(alice=False)
+    server.during = lambda _name, closed: _extend(sessions, alice) if closed else asyncio.sleep(0)
+
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (False, False))
+
+
+async def test_an_administrator_who_closes_then_opens_them_again_has_the_last_word(sessions, emby):
+    """Said after this call has read the account, and before it closes it."""
+    alice, server = await _member(sessions), emby(alice=False)
+    read = server.get
+
+    async def then_the_administrator(url, **request):
+        answer, server.get = await read(url, **request), read
+        await _extend(sessions, alice)
+        await _switch(sessions, alice, False, True)
+        return answer
+
+    server.get = then_the_administrator
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
+@pytest.mark.parametrize("closed", ["alice, long before", "bob, meanwhile"])
+async def test_only_what_was_said_of_them_since_counts(sessions, emby, closed):
+    alice, server = await _member(sessions), emby(alice=False, bob=False)
+    bob = await _member(sessions, "bob", access_end_date=None)
+    if closed == "alice, long before":
+        await _switch(sessions, alice, False)
+        server.users["alice"]["Policy"]["IsDisabled"] = False  # opened again on the media server itself
+
+    async def extended(name, _closed):
+        if name == "alice":
+            server.during = None
+            await _extend(sessions, alice)
+            if closed == "bob, meanwhile":
+                await _switch(sessions, bob, False)
+
+    server.during = extended
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
 async def test_the_end_of_an_access_makes_one_line_however_many_close_it(sessions, emby):
     alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
 
@@ -236,8 +291,7 @@ async def test_whom_an_administrator_closes_meanwhile_stays_closed(sessions, emb
     async def extended_then_closed(_name, _closed):
         server.during = None
         await _extend(sessions, alice)
-        async with sessions() as db:
-            await set_emby_account(db, (await _of(db, alice))[0], enabled=False, admin_user_id=None)
+        await _switch(sessions, alice, False)
 
     server.during = extended_then_closed
     await _hourly_task(sessions)

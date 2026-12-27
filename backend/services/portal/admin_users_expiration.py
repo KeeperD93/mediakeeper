@@ -12,7 +12,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
@@ -26,7 +26,11 @@ from services.portal import notifications as notifs
 from services.portal.staff_notifications import tell_account_expired
 
 from .admin_users_audit import record_audit
-from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED, ACTION_USER_EMBY_DISABLED
+from .admin_users_constants import (
+    ACTION_USER_ACCESS_EXPIRED,
+    ACTION_USER_EMBY_DISABLED,
+    ACTION_USER_EMBY_ENABLED,
+)
 from .admin_users_serialize import now_utc
 
 logger = logging.getLogger("mediakeeper.portal.expiration")
@@ -96,14 +100,16 @@ async def _deactivate_one(
     )
     just_disabled = emby_disabled and (not already if said_disabled else profile.emby_is_disabled is not True)
     if not _is_over(profile):
-        # Only what this call closed, unless another pass closed the account, or an administrator that
-        # user. The trail tells, not the copy: the hourly check may have written this very closing there.
-        closed_by_hand = await db.scalar(select(exists().where(
-            AdminAuditLog.target_user_id == user.id, AdminAuditLog.id > last_line,
-            AdminAuditLog.action == ACTION_USER_EMBY_DISABLED,
-        )))
-        ours = emby_disabled and not already and profile.account_active and not closed_by_hand
-        await _open_again(db, profile, on_emby=bool(ours))
+        # Only what this call closed, unless another pass, or an administrator, closed it since. The trail
+        # has their last word, not the copy: the hourly check may have written this very closing there.
+        last_word = await db.scalar(
+            select(AdminAuditLog.action).where(
+                AdminAuditLog.target_user_id == user.id, AdminAuditLog.id > last_line,
+                AdminAuditLog.action.in_((ACTION_USER_ACCESS_EXPIRED, ACTION_USER_EMBY_DISABLED, ACTION_USER_EMBY_ENABLED)),
+            ).order_by(AdminAuditLog.id.desc()).limit(1)
+        )
+        ours = emby_disabled and not already and last_word in (None, ACTION_USER_EMBY_ENABLED)
+        await _open_again(db, profile, on_emby=ours)
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
