@@ -43,6 +43,10 @@ const TAP_PX = 8
 // Half the share of the fan the card in front takes.
 const MIDDLE = 0.1
 const FARTHEST = 4
+// How far each card stands from the one before, in hundredths of its width. The two in front change places
+// side by side: closer, one would go through the other. Behind them, the fan is tight.
+const FIRST_STEP = 106
+const NEXT_STEP = 46
 const KEY_MOVES = { ArrowRight: 1, ArrowLeft: -1 }
 
 const props = defineProps({
@@ -78,10 +82,11 @@ const line = computed(() => {
 /** A fan of cards, the farther from the middle the smaller and the darker. */
 function layOf(from) {
   const far = Math.abs(from)
+  const aside = Math.sign(from) * (Math.min(far, 1) * FIRST_STEP + Math.max(far - 1, 0) * NEXT_STEP)
   return {
     zIndex: 20 - Math.round(far * 2),
     opacity: far > FARTHEST ? 0 : 1,
-    transform: `translate3d(${from * 62}%, ${far * 3}%, 0) rotate(${from * 5}deg) scale(${Math.max(0.45, 1.06 - far * 0.13)})`,
+    transform: `translate3d(${aside}%, ${far * 3}%, 0) rotate(${from * 5}deg) scale(${Math.max(0.45, 1.06 - far * 0.13)})`,
     '--shade': Math.min(0.65, far * 0.2),
   }
 }

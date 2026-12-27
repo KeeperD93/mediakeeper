@@ -221,3 +221,33 @@ test('the rival flies in, then stands beside the member', async ({ page }) => {
     /21.*Niveau.*19/,
   ])
 })
+
+test('two months change places side by side, neither going through the other', async ({ page }) => {
+  await openYear(page, { still: false })
+  await page.getByRole('button', { name: /^Scène 4 / }).click()
+  await expect(page.locator('.sm-month')).toContainText('Septembre')
+  await page.waitForTimeout(1500) // the scene has risen
+
+  const closest = page.evaluate(
+    () =>
+      new Promise(resolve => {
+        const cards = [...document.querySelectorAll('.sm-card')].slice(7, 9) // August, September
+        const middle = card => {
+          const { left, width } = card.getBoundingClientRect()
+          return left + width / 2
+        }
+        const began = performance.now()
+        let least = Infinity
+        const look = now => {
+          const apart = Math.abs(middle(cards[0]) - middle(cards[1])) / cards[0].offsetWidth
+          least = Math.min(least, apart)
+          if (now - began < 1200) requestAnimationFrame(look)
+          else resolve(least)
+        }
+        requestAnimationFrame(look)
+      }),
+  )
+  await page.locator('.sm').press('ArrowLeft')
+  await expect(page.locator('.sm-month')).toContainText('Août')
+  expect(await closest).toBeGreaterThan(0.98)
+})
