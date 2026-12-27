@@ -4323,7 +4323,7 @@
       "title": "Help",
       "subtitle": "Everything you need to know to get the most out of MediaKeeper.",
       "searchPlaceholder": "Search the help center…",
-      "searchResults": "{count} result(s)",
+      "searchResults": "{count} result | {count} results",
       "searchEmpty": "No article matches your search.",
       "categoryEmpty": "No article in this category.",
       "errorLoad": "Could not load the help center.",

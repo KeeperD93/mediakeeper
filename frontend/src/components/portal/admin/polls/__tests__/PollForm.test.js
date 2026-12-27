@@ -17,7 +17,8 @@ afterEach(() => wrapper.unmount())
 
 const named = name => wrapper.findAll('label').find(label => label.text().startsWith(name))
 const control = name => wrapper.get(`#${named(name).element.control.id}`)
-const box = name => named(name).get('input')
+const choice = name => named(name).get('input')
+const toggle = name => named(name).get('[role="switch"]')
 const send = () => wrapper.get('.pt-btn--primary')
 const told = () => wrapper.get('.apf-preview').text()
 
@@ -69,7 +70,7 @@ describe('the answers', () => {
     opened()
     await control('Question').setValue('Which movie?')
     expect(send().element.disabled).toBe(true)
-    await box('Ils écrivent').setValue()
+    await choice('Ils écrivent').setValue()
     expect(send().element.disabled).toBe(false)
     expect(wrapper.find('.apo').exists()).toBe(false)
     await send().trigger('click')
@@ -97,12 +98,41 @@ describe('the answers', () => {
 })
 
 describe('the settings', () => {
-  it('shows only the boxes that mean something together', async () => {
+  it('flips a switch from its words as from its button, and sends what they say', async () => {
+    opened()
+    const states = () =>
+      wrapper
+        .findAll('[role="switch"]')
+        .map(s => [s.attributes('aria-label'), s.attributes('aria-checked')])
+    expect(states()).toEqual([
+      ['On peut choisir plusieurs réponses', 'false'],
+      ['Ajouter « Autre, à préciser », où chacun écrit sa réponse', 'false'],
+      ['Anonyme : personne ne voit qui a répondu quoi, pas même vous', 'false'],
+      ['Les membres voient les réponses', 'true'],
+      ['Ils voient aussi qui a répondu quoi', 'true'],
+    ])
+    await named('On peut choisir').trigger('click')
+    await toggle('Ajouter « Autre').trigger('click')
+    await toggle('Ils voient aussi').trigger('click')
+    await control('Question').setValue('Which movie?')
+    for (const [n, input] of wrapper.findAll('.apo-input').entries())
+      await input.setValue(`Movie ${n}`)
+    await send().trigger('click')
+    expect(wrapper.emitted('submit')[0][0]).toMatchObject({
+      multiple: true,
+      free_text: true,
+      anonymous: false,
+      results_visible: true,
+      names_visible: false,
+    })
+  })
+
+  it('shows only the switches that mean something together', async () => {
     opened()
     expect(named('Ils voient aussi')).toBeTruthy()
-    await box('Anonyme').setValue(true)
+    await toggle('Anonyme').trigger('click')
     expect(named('Ils voient aussi')).toBeUndefined()
-    await box('Les membres voient').setValue(false)
+    await toggle('Les membres voient').trigger('click')
     expect(named('Résultat montré')).toBeUndefined()
   })
 
@@ -110,7 +140,7 @@ describe('the settings', () => {
     opened()
     expect(told()).toContain('voient votre nom et votre réponse')
     expect(told()).toContain('100 XP dès votre réponse.')
-    await box('Anonyme').setValue(true)
+    await toggle('Anonyme').trigger('click')
     expect(told()).toContain('Vote anonyme.')
     expect(told()).toContain('100 XP à la fin du sondage.')
     await control('Qui peut répondre').setValue('staff')
@@ -123,7 +153,7 @@ describe('the settings', () => {
     const warning = () => wrapper.find('.apg-warning')
     await control('Qui peut répondre').setValue('admins')
     expect(warning().exists()).toBe(false)
-    await box('Anonyme').setValue(true)
+    await toggle('Anonyme').trigger('click')
     expect(warning().text()).toContain('1 personne seulement')
     await control('Qui peut répondre').setValue('moderators')
     expect(warning().text()).toContain('personne ne verra ce sondage')

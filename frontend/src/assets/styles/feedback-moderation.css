@@ -80,7 +80,7 @@
   border-color: color-mix(in srgb, var(--color-error) 40%, transparent);
 }
 .fbm-type--suggestion {
-  color: var(--accent-500);
+  color: var(--accent-300);
   border-color: color-mix(in srgb, var(--accent-500) 40%, transparent);
 }
 .fbm-title {

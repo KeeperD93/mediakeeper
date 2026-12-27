@@ -251,7 +251,7 @@
 }
 
 .cinema-stats .tool-ico-accent {
-  color: var(--accent-500);
+  color: var(--accent-300);
 }
 .cinema-stats .tool-ico-danger {
   color: var(--color-error);
