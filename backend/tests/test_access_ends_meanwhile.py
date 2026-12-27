@@ -201,15 +201,16 @@ async def test_whoever_only_uses_the_media_server_is_opened_again_there(sessions
     assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (False, False))
 
 
-async def test_an_administrator_who_closes_then_opens_them_again_has_the_last_word(sessions, emby):
+@pytest.mark.parametrize("closed_there, said", [(False, (False, True)), (True, (True,))])
+async def test_an_administrator_who_opens_them_again_has_the_last_word(sessions, emby, closed_there, said):
     """Said after this call has read the account, and before it closes it."""
-    alice, server = await _member(sessions), emby(alice=False)
+    alice, server = await _member(sessions, emby_is_disabled=closed_there), emby(alice=closed_there)
     read = server.get
 
     async def then_the_administrator(url, **request):
         answer, server.get = await read(url, **request), read
         await _extend(sessions, alice)
-        await _switch(sessions, alice, False, True)
+        await _switch(sessions, alice, *said)
         return answer
 
     server.get = then_the_administrator
@@ -237,6 +238,22 @@ async def test_only_what_was_said_of_them_since_counts(sessions, emby, closed):
     await _hourly_task(sessions)
 
     assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
+async def test_nothing_is_opened_again_where_nothing_was_closed(sessions, emby):
+    """The media server refuses the closing: the account is left as it is there."""
+    alice, server = await _member(sessions), emby(alice=False)
+    asked, answer = [], server.post
+
+    async def refused(url, json=None, **request):
+        asked.append(json)
+        await _extend(sessions, alice)
+        return SimpleNamespace(status_code=500, text="") if len(asked) == 1 else await answer(url, json=json, **request)
+
+    server.post = refused
+    await _hourly_task(sessions)
+
+    assert ([one["IsDisabled"] for one in asked], await _state(sessions, alice)) == ([True], (True, False))
 
 
 async def test_the_end_of_an_access_makes_one_line_however_many_close_it(sessions, emby):

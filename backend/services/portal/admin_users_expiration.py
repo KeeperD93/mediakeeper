@@ -108,7 +108,7 @@ async def _deactivate_one(
                 AdminAuditLog.action.in_((ACTION_USER_ACCESS_EXPIRED, ACTION_USER_EMBY_DISABLED, ACTION_USER_EMBY_ENABLED)),
             ).order_by(AdminAuditLog.id.desc()).limit(1)
         )
-        ours = emby_disabled and not already and last_word in (None, ACTION_USER_EMBY_ENABLED)
+        ours = emby_disabled and (last_word == ACTION_USER_EMBY_ENABLED or (last_word is None and not already))
         await _open_again(db, profile, on_emby=ours)
         return None
     await db.refresh(user, attribute_names=["is_active"])
