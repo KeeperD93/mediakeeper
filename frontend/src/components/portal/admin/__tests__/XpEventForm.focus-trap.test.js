@@ -56,6 +56,9 @@ describe('XpEventForm, the actions', () => {
     const { wrapper } = openForm()
     expect(offered(wrapper)).toEqual(PAYING)
     expect(wrapper.find('.pt-action-note').exists()).toBe(false)
+    // By its name alone: « Film regardé », without the « watch_movie » of the code.
+    const film = wrapper.get('input[value="watch_movie"]').element.closest('label')
+    expect(film.textContent.trim()).toBe('portal.admin.xpEvents.actions.watch_movie')
     wrapper.unmount()
   })
 
