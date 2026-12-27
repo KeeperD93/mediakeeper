@@ -4436,8 +4436,9 @@
         },
         "night": {
           "s1": "Touchez le logo MediaKeeper, en bas à droite, puis « Soirée ciné ».",
-          "s2": "Choisissez privé ou public, un ou plusieurs titres, la date et l’heure, puis « Créer ».",
-          "s3": "Elle s’affiche dans le calendrier. La salle ouvre 15 minutes avant la séance."
+          "s2": "Choisissez privé ou public, donnez un titre, ajoutez un ou plusieurs films ou séries, puis la date et l’heure.",
+          "s3": "En privé, ajoutez vos invités ; en public, choisissez le nombre de places. Un commentaire si vous voulez, puis « Créer ».",
+          "s4": "Elle s’affiche dans le calendrier. La salle ouvre 15 minutes avant la séance."
         }
       },
       "screens": {
