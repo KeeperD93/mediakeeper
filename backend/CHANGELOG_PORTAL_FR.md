@@ -156,6 +156,8 @@ utilisateurs.
 - Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton en bas à droite.
 - Paramètres — Compte affiche ton identifiant de connexion, plus ton pseudo.
 - Paramètres — sur téléphone, le texte qui défile ne se lit plus à travers les onglets ni « Enregistrer ».
+- Paramètres — onglets tous de la même taille ; la page ne bouge plus de l'un à l'autre.
+- Profil public — la page garde sa largeur, même presque vide.
 - Bouton en bas à droite et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
@@ -227,6 +229,8 @@ utilisateurs.
 - Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
 - Soirées ciné — marathon : l'étiquette « En retard » se lit en entier.
 - Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
+- Soirées ciné — qui entre dans la salle s'assied chez les autres en trois secondes, plus en quinze.
+- Surprise ! — le halo de la carte choisie n'est plus coupé au bord.
 - Soirées ciné — les invités se cherchent par pseudo.
 - Chat — un signalement donne au modérateur le pseudo de son auteur.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.

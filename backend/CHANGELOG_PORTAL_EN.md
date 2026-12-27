@@ -154,6 +154,8 @@ This section intentionally has no date so it is not shown to users.
 - Settings — "Save" is no longer hidden by the tabs of a phone, nor by the button at the bottom right.
 - Settings — Account shows the name you sign in with, no longer your username.
 - Settings — on a phone, the text that scrolls no longer shows through the tabs or "Save".
+- Settings — tabs all of the same size; the page no longer moves from one to the next.
+- Public profile — the page keeps its width, even with next to nothing in it.
 - Button at the bottom right and its chat — now stay below open windows.
 - Sign-in — the browser fills in the saved username and password.
 - Sign-in — animations stop with "Reduce motion".
@@ -225,6 +227,8 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
 - Movie nights — marathon: the "Behind" tag can be read in full.
 - Movie nights — a public event under way stays in the calendar: you can still join it.
+- Movie nights — whoever enters the room is seated for the others in three seconds, no longer fifteen.
+- Surprise me! — the glow of the chosen card is no longer cut at the edge.
 - Movie nights — guests are searched by username.
 - Chat — a report gives the moderator the username of its author.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.

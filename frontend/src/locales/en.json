@@ -4437,8 +4437,9 @@
         },
         "night": {
           "s1": "Tap the MediaKeeper logo, at the bottom right, then \"Movie night\".",
-          "s2": "Choose private or public, one or more titles, the date and the time, then \"Create\".",
-          "s3": "It shows in the calendar. The room opens 15 minutes before the screening."
+          "s2": "Choose private or public, give it a title, add one or more movies or series, then the date and the time.",
+          "s3": "Private: add your guests. Public: choose the number of seats. A comment if you like, then \"Create\".",
+          "s4": "It shows in the calendar. The room opens 15 minutes before the screening."
         }
       },
       "screens": {
