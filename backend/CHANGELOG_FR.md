@@ -253,6 +253,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Connexion — un refus dit que le compte est peut-être désactivé, et qui contacter.
 - Connexion — un compte s'ouvre avec le compte Emby qui lui est relié.
 - Connexion — un nom à majuscule accentuée se tape aussi en minuscules.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.

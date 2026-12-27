@@ -253,6 +253,7 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
+- Sign-in — a refusal says that the account may be disabled, and whom to contact.
 - Sign-in — an account opens with the Emby account linked to it.
 - Sign-in — a name with an accented capital can also be typed in small letters.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.

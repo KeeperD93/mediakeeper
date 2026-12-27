@@ -479,6 +479,7 @@
       "blockedWait": "Sign-in is blocked for now. Try again in {wait}.",
       "login_rate_limited": "Too many attempts in a short time. Try again in a moment.",
       "rateLimitedWait": "Too many attempts in a short time. Try again in {wait}.",
+      "invalid_credentials": "Invalid credentials, or account disabled. If your password is right, contact the administrator.",
       "account_disabled": "This account is no longer active. Contact the administrator.",
       "account_not_linked": "This Emby account isn't linked to MediaKeeper. Contact the administrator. If you administer MediaKeeper, use your MediaKeeper password.",
       "media_server_not_configured": "Member sign-in is unavailable: no media server is set up.",
