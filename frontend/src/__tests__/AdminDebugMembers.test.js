@@ -35,6 +35,7 @@ const trophyOf = (id, name, fields = {}) => ({
   category: 'watching',
   secondary_category: null,
   tier: 1,
+  tiers: 5,
   rarity: 'common',
   secret: false,
   threshold: 10,
@@ -51,6 +52,7 @@ const TROPHIES = [
   trophyOf('completionist_1', 'completionist', { forgets_series: true }),
   trophyOf('secret_christmas', 'secretChristmas', {
     tier: 3,
+    tiers: 1,
     category: 'secret',
     secondary_category: 'special',
     secret: true,
@@ -219,6 +221,16 @@ describe('AdminDebugMembers', () => {
     )
     expect(api.unlockAchievement).toHaveBeenCalledExactlyOnceWith(1, 'movie_buff_5')
     expect(showToast).toHaveBeenCalledWith('« Cinéphile » (Palier 5) donné à Alice', TOAST_TYPE.OK)
+  })
+
+  it('speaks of no tier for a trophy that stands alone', async () => {
+    api.unlockAchievement.mockResolvedValue({ unlocked: true })
+    const wrapper = await openMember()
+    const alone = wrapper.find('[data-trophy-id="secret_christmas"]')
+    expect(alone.text()).not.toContain('Palier')
+    expect(buttonIn(alone, 'Donner').attributes('aria-label')).toBe('Donner, Esprit de Noël')
+    await press(alone, 'Donner')
+    expect(confirm.mock.calls[0][0].message).toBe('Donner « Esprit de Noël » à Alice ?')
   })
 
   it('says that a trophy was already there, given from elsewhere meanwhile', async () => {

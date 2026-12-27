@@ -30,7 +30,7 @@
 
     <div v-if="isOpen" :id="panelId" class="rme-panel">
       <section v-for="part in parts" :key="part.id" :data-part="part.id">
-        <h5 class="rme-label">{{ $t(`portal.admin.debug.recalc.fact.${part.id}`) }}</h5>
+        <h5 class="rme-label">{{ part.title }}</h5>
         <p v-if="part.id === 'given'" class="pt-debug-sub rme-hint">
           {{ $t('portal.admin.debug.recalc.givenHint') }}
         </p>
@@ -120,6 +120,8 @@ const parts = computed(() =>
     .map(({ id, all, tells = false }) => ({
       id,
       tells,
+      // Why each stays is what this one is read for.
+      title: text(id === 'kept' ? 'keptList' : `fact.${id}`),
       rows: all.map(one => ({ id: one.achievement_id, text: told[id](one) })),
     })),
 )

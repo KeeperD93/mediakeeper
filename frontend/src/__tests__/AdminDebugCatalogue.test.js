@@ -30,6 +30,7 @@ const trophyOf = (id, name, rule, fields = {}) => ({
   category: 'watching',
   secondary_category: null,
   tier: 1,
+  tiers: 5,
   rarity: 'common',
   secret: false,
   threshold: 10,
@@ -58,6 +59,7 @@ const TROPHIES = [
     secondary_category: 'special',
     secret: true,
     tier: 3,
+    tiers: 1,
     rarity: 'rare',
     threshold: 1,
     title_reward: 'portal.titles.santaClaus',
@@ -224,13 +226,22 @@ describe('AdminDebugCatalogue', () => {
     expect(document.activeElement).toBe(secret.find('.ttr-text').element)
   })
 
-  it('narrows the list by category, a secret trophy also under its second one, and by tier', async () => {
+  it('narrows the list by category, a secret trophy also under its second one, and by rarity', async () => {
     const wrapper = await openCatalogue()
     await menu(wrapper, 'Catégorie').setValue('special')
     expect(names(wrapper)).toEqual(['Speed Runner', 'Trick or Treat Secret'])
-    await menu(wrapper, 'Palier').setValue(3)
+    const rarity = menu(wrapper, 'Rareté')
+    expect(rarity.findAll('option').map(one => one.text())).toEqual([
+      'Toutes les raretés',
+      'Commun',
+      'Rare',
+      'Légendaire',
+    ])
+    await rarity.setValue(3)
     expect(names(wrapper)).toEqual(['Trick or Treat Secret'])
     expect(wrapper.text()).toContain('1 trophée')
+    // It stands alone: a tier would say that there are others.
+    expect(wrapper.find('.ttr-tier').text()).toBe('Rare')
   })
 
   it('shows how far the member chosen is, and only what they hold when asked', async () => {

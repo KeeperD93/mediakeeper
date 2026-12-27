@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePortalAdminDebug } from '@/composables/portal/usePortalAdminDebug'
 import { levelFloorXp, levelFromXp } from '@/composables/portal/useProfileXp'
+import { tierText } from '@/composables/portal/useTrophyCatalogue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { TROPHY_CATEGORY } from '@/constants/achievements'
@@ -95,8 +96,11 @@ export function useMemberActions(user, member, onDone) {
     })
   }
 
-  const nameOf = trophy =>
-    text('trophyNamed', { name: t(trophy.name_key), tier: text('tier', { n: trophy.tier }) })
+  const nameOf = trophy => {
+    const name = t(trophy.name_key)
+    const tier = tierText(t, trophy)
+    return tier ? text('trophyNamed', { name, tier }) : text('trophyAlone', { name })
+  }
 
   /** `hidden`: a secret trophy nobody revealed, whose title would say too much. */
   function giveTrophy(trophy, hidden) {

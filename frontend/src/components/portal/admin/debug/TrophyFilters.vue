@@ -20,11 +20,10 @@
     <select
       v-model="tier"
       class="pt-debug-select mk-select-chevron"
-      :aria-label="$t('portal.admin.debug.tierLabel')"
+      :aria-label="$t('portal.admin.debug.rarityLabel')"
     >
-      <option value="">{{ $t('portal.admin.debug.tierAll') }}</option>
+      <option value="">{{ $t('portal.admin.debug.rarityAll') }}</option>
       <option v-for="{ level, rarity } in tiers" :key="level" :value="level">
-        {{ $t('portal.admin.debug.tier', { n: level }) }} ·
         {{ $t(`portal.profile.rarity.${rarity}`) }}
       </option>
     </select>

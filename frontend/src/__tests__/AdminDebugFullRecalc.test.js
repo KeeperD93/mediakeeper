@@ -40,13 +40,22 @@ const READY = {
   gone_series_left: 0,
 }
 const TROPHIES = [
-  ['movie_buff_5', 'movieBuff', 5, false, 'watch_movies', {}],
-  ['secret_classic', 'secretClassic', 3, true, 'secret_classic', { year: '1980' }],
-  ['season_binge_1', 'seasonBinge', 1, false, 'season_binge', { episodes: 3, hours: 24, days: 14 }],
-].map(([id, name, tier, secret, rule, values]) => ({
+  ['movie_buff_5', 'movieBuff', 5, 5, false, 'watch_movies', {}],
+  ['secret_classic', 'secretClassic', 3, 1, true, 'secret_classic', { year: '1980' }],
+  [
+    'season_binge_1',
+    'seasonBinge',
+    1,
+    3,
+    false,
+    'season_binge',
+    { episodes: 3, hours: 24, days: 14 },
+  ],
+].map(([id, name, tier, tiers, secret, rule, values]) => ({
   id,
   name_key: `portal.achievements.${name}`,
   tier,
+  tiers,
   secret,
   threshold: 1,
   how_to: { rule, values },
@@ -246,7 +255,19 @@ describe('AdminDebugFullRecalc', () => {
     await flushPromises()
     expect(secret.text()).toContain('No play meets the condition. Finish a movie')
     expect(document.activeElement).toBe(secret.find('.rtr-text').element)
-    expect(wrapper.find('[data-part="kept"]').text()).toContain('Given by hand')
+    const kept = wrapper.find('[data-part="kept"]')
+    expect(kept.find('h5').text()).toBe('Kept, and why')
+    expect(kept.text()).toContain('Given by hand')
+  })
+
+  it('names the tier of a trophy that has several, and none of one that stands alone', async () => {
+    await card({ found: simulation() })
+    await wrapper.find('.rme-head').trigger('click')
+    const tags = place => wrapper.findAll(place).map(row => row.find('.pt-debug-ach-tag').exists())
+    expect(tags('[data-part="taken"] .rtr')).toEqual([true, false])
+    expect(tags('[data-list="taken"] .rsu-row').sort()).toEqual([false, true])
+    expect(wrapper.text()).toContain('Tier 5')
+    expect(wrapper.text()).not.toContain('Tier 3')
   })
 
   it('leaves a trophy to a member, and says what is counted again', async () => {
