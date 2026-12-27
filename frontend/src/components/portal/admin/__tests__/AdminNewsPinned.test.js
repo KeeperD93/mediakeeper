@@ -57,8 +57,8 @@ const mountList = items => {
   return mount(AdminNews, { global: { stubs: { PortalLoadMore: true } } })
 }
 
-describe('AdminNewsForm.vue — pin checkbox', () => {
-  it('carries pinned false when the box is left alone', async () => {
+describe('AdminNewsForm.vue — pin switch', () => {
+  it('carries pinned false when the switch is left alone', async () => {
     const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
     await wrapper.find('.pt-input').setValue('Test news')
 
@@ -69,10 +69,10 @@ describe('AdminNewsForm.vue — pin checkbox', () => {
     wrapper.unmount()
   })
 
-  it('carries pinned true once the box is ticked', async () => {
+  it('carries pinned true once the switch is on', async () => {
     const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
     await wrapper.find('.pt-input').setValue('Test news')
-    await wrapper.find('.pt-check-row input[type="checkbox"]').setValue(true)
+    await wrapper.get('[role="switch"]').trigger('click')
 
     await wrapper.find('.pt-btn--primary').trigger('click')
 
@@ -89,23 +89,21 @@ describe('AdminNewsForm.vue — pin checkbox', () => {
     wrapper.unmount()
   })
 
-  it('ticks the box for an item already pinned', () => {
+  it('is on for an item already pinned', () => {
     const wrapper = mount(AdminNewsForm, {
       props: { initial: article({ pinned: true }), editingId: 1 },
     })
 
-    const box = wrapper.find('.pt-check-row input[type="checkbox"]')
-    expect(box.element.checked).toBe(true)
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
     wrapper.unmount()
   })
 
-  it('leaves the box clear for an item that is not pinned', () => {
+  it('is off for an item that is not pinned', () => {
     const wrapper = mount(AdminNewsForm, {
       props: { initial: article(), editingId: 1 },
     })
 
-    const box = wrapper.find('.pt-check-row input[type="checkbox"]')
-    expect(box.element.checked).toBe(false)
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('false')
     wrapper.unmount()
   })
 })

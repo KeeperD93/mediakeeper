@@ -79,10 +79,7 @@
             {{ $t('portal.admin.news.endAtLabel') }}
           </label>
           <input :id="`${uid}-end`" v-model="form.end_at" type="datetime-local" class="pt-input" />
-          <label class="pt-check-row">
-            <input v-model="form.pinned" type="checkbox" />
-            <span>{{ $t('portal.admin.news.pinnedLabel') }}</span>
-          </label>
+          <PopupSwitch v-model="form.pinned" :label="$t('portal.admin.news.pinnedLabel')" />
         </div>
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
         <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
@@ -106,6 +103,7 @@ import { reactive, computed, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { NEWS_TYPE } from '@/constants/dailyDigest'
 import '@/assets/styles/portal/admin-popup.css'
@@ -238,7 +236,7 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
   padding: var(--space-2) var(--space-3);
 }
 .pt-field-hint {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--text-xs);
   margin-top: var(--space-1);
 }
