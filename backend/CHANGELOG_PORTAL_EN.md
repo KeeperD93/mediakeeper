@@ -225,6 +225,7 @@ This section intentionally has no date so it is not shown to users.
 - Movie nights — "Next film" moves on one film at a time, and tells you when it fails.
 - Movie nights — marathon: the "Behind" tag can be read in full.
 - Movie nights — a public event under way stays in the calendar: you can still join it.
+- Movie nights — whoever enters the room is seated for the others in three seconds, no longer fifteen.
 - Movie nights — guests are searched by username.
 - Chat — a report gives the moderator the username of its author.
 - Chat — a provisional username keeps the same name, in your language, live as after a reload.
