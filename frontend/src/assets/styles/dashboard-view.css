@@ -305,7 +305,6 @@
 .cinema-dash .widget-inner > .ql-link,
 .cinema-dash .widget-inner > .uc {
   backdrop-filter: var(--blur-md);
-  -webkit-backdrop-filter: var(--blur-md);
   border-color: var(--border-strong) !important;
 }
 .cinema-dash .widget-inner > .tl-root {

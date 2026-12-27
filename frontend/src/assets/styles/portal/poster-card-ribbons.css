@@ -125,7 +125,6 @@
   gap: 3px;
   background: var(--portal-veil-page);
   backdrop-filter: var(--portal-blur-sm);
-  -webkit-backdrop-filter: var(--portal-blur-sm);
   font-size: var(--portal-text-4xs);
   font-weight: var(--portal-font-extrabold);
   letter-spacing: var(--portal-tracking-caps);

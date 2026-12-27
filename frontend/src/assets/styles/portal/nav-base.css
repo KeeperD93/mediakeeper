@@ -1,6 +1,8 @@
 /* PortalNav — top bar shell, brand, tabs, search, quick actions. */
 
 .pt-nav {
+  --pt-nav-blur: none;
+
   position: fixed;
   top: 0;
   left: 0;
@@ -17,10 +19,21 @@
     border-color 0.28s ease,
     box-shadow 0.28s ease;
 }
+/* The blur has a layer of its own. On the bar itself, whatever opens inside it (the menu of
+   the avatar, the search drawer) could no longer blur the page behind. */
+.pt-nav::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  backdrop-filter: var(--pt-nav-blur);
+}
 
 .pt-nav--solid {
   background: rgb(var(--portal-bg-primary-rgb), 0.84);
-  backdrop-filter: var(--portal-blur-nav);
+
+  --pt-nav-blur: var(--portal-blur-nav);
   border-bottom: 1px solid var(--portal-border-default);
   box-shadow: 0 16px 44px rgb(0, 0, 0, 0.28);
 }
@@ -34,7 +47,8 @@
 @media (max-width: 767px) {
   .pt-nav {
     background: rgb(var(--portal-bg-primary-rgb), 0.96);
-    backdrop-filter: var(--portal-blur-nav);
+
+    --pt-nav-blur: var(--portal-blur-nav);
     border-bottom: 1px solid var(--portal-border-default);
     box-shadow: 0 16px 44px rgb(0, 0, 0, 0.28);
   }
@@ -44,7 +58,8 @@
    home nav gets once the user scrolls past the hero. */
 .pt-layout:has(.dp) .pt-nav {
   background: rgb(var(--portal-bg-primary-rgb), 0.84);
-  backdrop-filter: var(--portal-blur-nav);
+
+  --pt-nav-blur: var(--portal-blur-nav);
   border-bottom: 1px solid var(--portal-border-default);
   box-shadow: 0 16px 44px rgb(0, 0, 0, 0.28);
 }

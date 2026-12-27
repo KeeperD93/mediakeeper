@@ -12,7 +12,6 @@
   align-items: flex-end;
   justify-content: center;
   background: var(--fbk-veil);
-  -webkit-backdrop-filter: var(--fbk-veil-blur);
   backdrop-filter: var(--fbk-veil-blur);
 }
 .fbk-panel {

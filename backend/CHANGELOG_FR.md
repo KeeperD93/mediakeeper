@@ -262,6 +262,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.
 - Titre bloqué — quitte aussitôt les tendances et les populaires, sans entraîner la série de même numéro.
 - Fenêtre après une mise à jour — toutes les actions à faire s'affichent, plus seulement les cinq premières.
+- Fenêtres et menus — le fond redevient flou : la page derrière ne se lit plus à travers.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

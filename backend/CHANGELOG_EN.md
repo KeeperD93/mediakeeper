@@ -262,6 +262,7 @@ This section intentionally has no date so it is not shown to users.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
 - Window after an update — everything there is to do is shown, no longer the first five points only.
+- Windows and menus — the background is blurred again: the page behind no longer shows through.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

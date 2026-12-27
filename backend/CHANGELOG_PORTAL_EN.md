@@ -270,6 +270,7 @@ This section intentionally has no date so it is not shown to users.
 - Private profile — your username no longer shows on the titles you request, except to an administrator.
 - Requested titles — anonymous requests: "Requested on…", no more gap where the name was.
 - Holiday trophies — the years you earned them show in the trophy window.
+- Bell, calendar and chat — the background is blurred again: the page behind no longer shows through.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

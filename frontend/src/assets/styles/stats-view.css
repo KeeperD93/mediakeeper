@@ -31,7 +31,6 @@
 .cinema-stats .glass-card {
   background: var(--surface-1);
   backdrop-filter: var(--blur-md);
-  -webkit-backdrop-filter: var(--blur-md);
   border: 0.5px solid var(--border-default);
   border-radius: var(--radius-card);
   transition: border-color var(--duration-base);

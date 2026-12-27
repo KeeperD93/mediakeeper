@@ -18,7 +18,6 @@
   border-radius: var(--portal-radius-circle);
   background: var(--portal-panel-bg);
   backdrop-filter: var(--portal-blur-md);
-  -webkit-backdrop-filter: var(--portal-blur-md);
   border: 1px solid var(--portal-border-default);
   color: var(--text-primary);
   cursor: pointer;
