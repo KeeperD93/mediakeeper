@@ -21,7 +21,6 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-lg);
   backdrop-filter: var(--blur-md);
-  -webkit-backdrop-filter: var(--blur-md);
   color: var(--text-primary);
   font-size: var(--text-base);
 }

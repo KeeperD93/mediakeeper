@@ -167,7 +167,6 @@ useFocusTrap({
   border: 1px solid rgb(255, 255, 255, 0.4);
   background: rgb(0, 0, 0, 0.55);
   backdrop-filter: var(--portal-blur-xs);
-  -webkit-backdrop-filter: var(--portal-blur-xs);
   color: var(--portal-text-primary);
   display: flex;
   align-items: center;
@@ -199,7 +198,6 @@ useFocusTrap({
   border: 1px solid rgb(255, 255, 255, 0.4);
   background: rgb(0, 0, 0, 0.55);
   backdrop-filter: var(--portal-blur-xs);
-  -webkit-backdrop-filter: var(--portal-blur-xs);
   color: var(--portal-text-primary);
   font-size: var(--portal-text-sm);
   font-weight: var(--portal-font-bold);

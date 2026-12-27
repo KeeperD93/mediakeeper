@@ -44,7 +44,6 @@
   flex-direction: column;
   overflow: hidden;
   backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
 }
 
 .pt-cal-popup .pt-cal-head {

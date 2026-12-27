@@ -229,7 +229,6 @@ onBeforeUnmount(() => document.removeEventListener('click', onClick, true))
   border-radius: var(--portal-radius-xl);
   background: var(--portal-panel-bg-dark);
   backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
   box-shadow: var(--portal-shadow-popup);
   color: var(--portal-text-primary);
   transform-origin: 100% 100%;
