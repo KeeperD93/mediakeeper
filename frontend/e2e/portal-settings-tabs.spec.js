@@ -10,14 +10,16 @@ import {
 } from './_fixtures/portal-auth-mocks.js'
 
 const PRIVACY_TAB = { enabled: true, deletion_requested_at: null, pending_deletion_at: null }
+// The tabs on a line when there are seven, then six: « Privacy » is off on a new installation.
 const SIZES = [
-  [320, 568, 2],
-  [360, 640, 3],
-  [375, 667, 3],
-  [768, 1024, 7],
-  [1024, 768, 4],
-  [1366, 768, 7],
-  [2560, 1325, 7],
+  [320, 568, 2, 2],
+  [360, 640, 3, 3],
+  [375, 667, 3, 3],
+  [768, 1024, 7, 6],
+  [1024, 768, 4, 6],
+  [1180, 820, 4, 6],
+  [1366, 768, 7, 6],
+  [2560, 1325, 7, 6],
 ]
 
 const measure = page =>
@@ -39,19 +41,23 @@ const measure = page =>
 test.describe('The tabs of the settings', () => {
   test.skip(({ isMobile }) => isMobile, 'set sizes')
 
-  for (const [width, height, perLine] of SIZES) {
-    for (const language of ['fr', 'en']) {
-      test(`keep their size and place at ${width}px (${language})`, async ({ page }) => {
+  for (const [width, height, seven, six] of SIZES) {
+    for (const [language, count, perLine] of [
+      ['fr', 7, seven],
+      ['en', 7, seven],
+      ['fr', 6, six],
+    ]) {
+      test(`${count} keep their size and place at ${width}px (${language})`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await page.setViewportSize({ width, height })
         await mockAuthenticatedPortal(page, {
           profile: { ...DEFAULT_VIEWER_PROFILE, language },
-          gdpr: PRIVACY_TAB,
+          gdpr: { ...PRIVACY_TAB, enabled: count === 7 },
           pageHandlers: portalSettingsHandlers(),
         })
         await page.goto('/portal/settings#identity')
         const tabs = page.locator('.pt-settings-tab')
-        await expect(tabs).toHaveCount(7)
+        await expect(tabs).toHaveCount(count)
         const first = await measure(page)
         expect(first.perLine).toBe(perLine)
         expect(Math.max(...first.widths) - Math.min(...first.widths)).toBeLessThan(1)
@@ -66,6 +72,52 @@ test.describe('The tabs of the settings', () => {
       })
     }
   }
+
+  test('do not move when the scrollbar comes and goes', async ({ playwright }, { project }) => {
+    // The browser of the tests hides the scrollbars; the one on a computer gives them room.
+    const { launchOptions, baseURL } = project.use
+    const browser = await playwright.chromium.launch({
+      ...launchOptions,
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    })
+    try {
+      const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 } })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await mockAuthenticatedPortal(page, {
+        gdpr: PRIVACY_TAB,
+        pageHandlers: portalSettingsHandlers(),
+      })
+      await page.goto('/portal/settings#identity')
+      const tabs = page.locator('.pt-settings-tab')
+      await expect(tabs).toHaveCount(7)
+      const scrolls = new Set()
+      const places = new Set()
+      for (const tab of await tabs.all()) {
+        await tab.click()
+        await expect(tab).toHaveAttribute('aria-selected', 'true')
+        const { scrollHeight, clientHeight } = await page.evaluate(() => {
+          const root = document.documentElement
+          return { scrollHeight: root.scrollHeight, clientHeight: root.clientHeight }
+        })
+        scrolls.add(scrollHeight > clientHeight)
+        places.add((await page.locator('.pt-settings-tabs').boundingBox()).x)
+      }
+      expect([...scrolls].sort(), 'some tabs scroll and others do not').toEqual([false, true])
+      expect([...places]).toHaveLength(1)
+    } finally {
+      await browser.close()
+    }
+  })
+
+  test('break a name too wide for its tab rather than cut it', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await mockAuthenticatedPortal(page, { pageHandlers: portalSettingsHandlers() })
+    await page.goto('/portal/settings#identity')
+    await expect(page.locator('.pt-settings-tab')).toHaveCount(6)
+    // As with the text of the phone set larger.
+    await page.addStyleTag({ content: '.pt-settings-tab { font-size: 1.1rem !important }' })
+    expect((await measure(page)).cut).toEqual([])
+  })
 
   for (const [path, wide] of [
     ['calendar', 900],

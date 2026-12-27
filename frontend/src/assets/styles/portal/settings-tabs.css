@@ -3,8 +3,13 @@
  * settings-premium.css).
  */
 
+/* The scrollbar keeps its room: from a long tab to a short one, the page would move by half of it. */
+html:has(.pt-settings-tabs) {
+  scrollbar-gutter: stable;
+}
+
 .pt-settings-tabs {
-  --pt-set-tab-min: 6rem; /* the longest tab name, in bold */
+  --pt-set-tab-min: 5.9rem; /* the longest tab name, in bold */
 
   position: sticky;
   top: 64px;
@@ -29,14 +34,15 @@
     inset 0 1px 0 rgb(255, 255, 255, 0.06);
 }
 
-/* Beside the rank card, six fit and leave the seventh alone: two even lines, until all do. */
+/* Beside the rank card, six fit and leave the seventh alone: when there is one (« Privacy »,
+   off on a new installation), two even lines, until all do. */
 @media (min-width: 1024px) {
-  .pt-settings-tabs {
+  .pt-settings-tabs:has(> :nth-child(7)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (min-width: 1280px) {
-  .pt-settings-tabs {
+  .pt-settings-tabs:has(> :nth-child(7)) {
     grid-template-columns: repeat(auto-fit, minmax(var(--pt-set-tab-min), 1fr));
   }
 }
@@ -53,6 +59,7 @@
   font-weight: var(--portal-font-medium);
   cursor: pointer;
   overflow: hidden;
+  overflow-wrap: anywhere; /* a larger text breaks, rather than being cut */
   transition:
     color var(--portal-dur-fast) var(--portal-ease-default),
     background var(--portal-dur-fast) var(--portal-ease-default),

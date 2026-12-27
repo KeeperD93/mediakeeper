@@ -10,7 +10,10 @@ import { openWizard } from './_fixtures/portal-wizard.js'
 const cutOff = page =>
   page.evaluate(() => {
     const inside = (inner, outer) =>
-      inner.top >= outer.top && inner.bottom <= outer.bottom && inner.right <= outer.right + 1
+      inner.top >= outer.top &&
+      inner.bottom <= outer.bottom &&
+      inner.left >= outer.left - 1 &&
+      inner.right <= outer.right + 1
     const scene = document.querySelector('.wzh-stage').getBoundingClientRect()
     return [...document.querySelectorAll('.wzh-frame.is-shown .wzh-pv-dialog')].flatMap(drawn => {
       const window = drawn.getBoundingClientRect()
