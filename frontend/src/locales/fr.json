@@ -2151,22 +2151,65 @@
   },
   "changelog": {
     "title": "Changelog",
-    "subtitle": "Historique des modifications de MediaKeeper",
     "latest": "Dernière",
+    "lastVersion": "Dernière version",
+    "earlierVersion": "Version précédente",
+    "earlierVersions": "Versions précédentes",
     "whatsNew": "Quoi de neuf ?",
-    "viewFull": "Voir tout le changelog",
-    "gotIt": "Compris !",
-    "andMore": "+ {count} autres modifications",
+    "version": "Version {version}",
+    "changes": "{n} changement | {n} changements",
+    "versionsLabel": "Versions",
+    "kindsLabel": "Filtrer par type de changement",
+    "sidesLabel": "Partie de l'application",
+    "topicsLabel": "Rubriques",
+    "search": "Chercher dans les nouveautés",
+    "found": "Recherche",
+    "noMatch": "Aucun changement ne correspond.",
+    "showAll": "Tout afficher",
+    "removeFilter": "Retirer le filtre : {name}",
+    "todoHint": "Ces points attendent un geste de votre part après la mise à jour.",
+    "empty": "Aucune nouveauté publiée pour l'instant.",
+    "loadError": "Impossible de charger les nouveautés. Rechargez la page.",
+    "sides": {
+      "admin": "Administration",
+      "portal": "Portail"
+    },
+    "kinds": {
+      "action": "À faire",
+      "added": "Nouveautés",
+      "changed": "Améliorations",
+      "fixed": "Corrections",
+      "removed": "Retraits"
+    },
+    "topics": {
+      "todo": "À faire d'abord",
+      "all": "Tout",
+      "stats": "Statistiques",
+      "watchlist": "Suivi",
+      "library": "Médiathèque",
+      "subtitles": "Sous-titres",
+      "notifications": "Notifications",
+      "portal": "Portail",
+      "users": "Utilisateurs",
+      "security": "Sécurité",
+      "system": "Système",
+      "home": "Accueil",
+      "titles": "Titres et demandes",
+      "nights": "Soirées ciné",
+      "lists": "Listes",
+      "trophies": "Trophées et XP",
+      "profile": "Profil",
+      "account": "Compte",
+      "help": "Aide et chat",
+      "interface": "Interface",
+      "others": "Autres"
+    },
     "cat": {
       "action": "Action requise",
       "added": "Ajout",
       "fixed": "Correction",
       "changed": "Modification",
       "removed": "Suppression"
-    },
-    "surface": {
-      "admin": "Interface admin",
-      "portal": "Portail utilisateurs"
     }
   },
   "healthCheck": {
@@ -3004,7 +3047,7 @@
       "leaderboard": "Classement",
       "profile": "Profil",
       "tickets": "Problèmes",
-      "changelog": "Nouveautés",
+      "changelog": "Journal des nouveautés",
       "credits": "Crédits",
       "lists": "Listes",
       "media": "Média",
@@ -3302,7 +3345,7 @@
       "settings": "Paramètres",
       "dailyDigest": "Quoi de neuf aujourd'hui ?",
       "help": "Aide",
-      "whatsNew": "Changelog",
+      "whatsNew": "Journal des nouveautés",
       "feedback": "Signaler un bug ou une suggestion",
       "logout": "Déconnexion",
       "admin": "Administrateur",
@@ -3322,9 +3365,7 @@
       "otherBrowser": "Firefox ne sait pas encore installer d’application sur ordinateur : ouvrez le portail dans Chrome ou Edge pour l’installer."
     },
     "changelog": {
-      "title": "Journal des nouveautés",
-      "subtitle": "Toutes les évolutions visibles côté utilisateurs",
-      "empty": "Aucune nouveauté publiée pour l'instant."
+      "title": "Journal des nouveautés"
     },
     "dailyDigest": {
       "title": "Quoi de neuf aujourd'hui ?",

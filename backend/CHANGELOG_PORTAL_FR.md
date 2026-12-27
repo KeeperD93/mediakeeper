@@ -97,6 +97,7 @@ utilisateurs.
 - Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
 - Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
 - Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
+- Journal des nouveautés — nouveau nom et nouvelle présentation : rubriques, recherche, une version à la fois.
 
 ### Fixed
 - Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.

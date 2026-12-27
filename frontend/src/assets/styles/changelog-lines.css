@@ -1,0 +1,189 @@
+/* The lines of the changelog (ChangelogLines). Imported, so not scoped: every class starts with `clg-`. */
+
+.clg-list {
+  min-width: 0;
+  /* The menu above stays in sight: the title stops under it. */
+  scroll-margin-top: calc(var(--clg-stick) + var(--clg-touch) + var(--clg-sp-2) * 2);
+  padding: var(--clg-sp-4) var(--clg-edge) var(--clg-sp-6);
+}
+.clg-list:focus {
+  outline: none;
+}
+.clg-list:focus-visible {
+  outline: var(--clg-focus);
+  outline-offset: calc(var(--clg-focus-offset) * -2);
+}
+.clg-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clg-sp-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--clg-sp-4);
+}
+.clg-list-title {
+  margin: 0;
+  font-size: var(--clg-fs-lg);
+  font-weight: var(--clg-bold);
+  color: var(--clg-text);
+  letter-spacing: var(--clg-tight);
+}
+.clg-list-sum {
+  margin: 0;
+  font-size: var(--clg-fs-sm);
+  color: var(--clg-text-muted);
+}
+
+.clg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clg-sp-2);
+}
+.clg-filter,
+.clg-whole {
+  display: inline-flex;
+  gap: var(--clg-sp-2);
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--clg-touch);
+  padding: 0 var(--clg-sp-3);
+  font-family: inherit;
+  font-size: var(--clg-fs-sm);
+  font-weight: var(--clg-medium);
+  color: var(--clg-kind);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--clg-kind) 12%, transparent);
+  border: 0;
+  border-radius: var(--clg-radius-sm);
+  transition: background var(--clg-fast);
+}
+.clg-filter--words {
+  --clg-kind: var(--clg-accent-light);
+}
+.clg-filter--words span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clg-whole {
+  color: var(--clg-text-muted);
+  background: none;
+}
+.clg-filter:focus-visible,
+.clg-whole:focus-visible {
+  outline: var(--clg-focus);
+  outline-offset: var(--clg-focus-offset);
+}
+
+.clg-kind {
+  margin: 0;
+  font-size: var(--clg-fs-xs);
+  font-weight: var(--clg-bold);
+  color: var(--clg-kind);
+  text-transform: uppercase;
+  letter-spacing: var(--clg-caps);
+}
+.clg-list section + section {
+  margin-top: var(--clg-sp-5);
+}
+.clg-lines,
+.clg-todo {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.clg-lines li {
+  display: flex;
+  gap: var(--clg-sp-3);
+  padding: var(--clg-sp-3) 0;
+}
+.clg-lines li + li {
+  border-top: var(--clg-line-width) solid var(--clg-line-soft);
+}
+.clg-list p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clg-lines p,
+.clg-todo p {
+  margin: 0;
+  font-size: var(--clg-fs-base);
+  line-height: var(--clg-lh-text);
+  color: var(--clg-text-soft);
+}
+.clg-list b {
+  font-weight: var(--clg-bold);
+  color: var(--clg-text);
+}
+.clg-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--clg-sp-6) + var(--clg-sp-1));
+  height: calc(var(--clg-sp-6) + var(--clg-sp-1));
+  color: var(--clg-kind);
+  background: color-mix(in srgb, var(--clg-kind) 14%, transparent);
+  border-radius: var(--clg-radius-sm);
+}
+.clg-none {
+  padding: var(--clg-sp-8) 0;
+  margin: 0;
+  font-size: var(--clg-fs-base);
+  color: var(--clg-text-muted);
+  text-align: center;
+}
+
+.clg-todo {
+  display: grid;
+  gap: var(--clg-sp-3);
+  counter-reset: clg-todo;
+}
+.clg-todo li {
+  display: flex;
+  gap: var(--clg-sp-3);
+  padding: var(--clg-sp-3);
+  counter-increment: clg-todo;
+  background: color-mix(in srgb, var(--clg-action) 6%, transparent);
+  border: var(--clg-line-width) solid color-mix(in srgb, var(--clg-action) 18%, transparent);
+  border-radius: var(--clg-radius);
+}
+.clg-todo li::before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--clg-sp-6) + var(--clg-sp-1));
+  height: calc(var(--clg-sp-6) + var(--clg-sp-1));
+  font-size: var(--clg-fs-sm);
+  font-weight: var(--clg-bold);
+  color: var(--clg-action);
+  content: counter(clg-todo);
+  background: color-mix(in srgb, var(--clg-action) 14%, transparent);
+  border-radius: var(--clg-round);
+}
+.clg-todo b {
+  display: block;
+}
+
+@media (hover: hover) {
+  .clg-filter:hover {
+    background: color-mix(in srgb, var(--clg-kind) 20%, transparent);
+  }
+  .clg-whole:hover {
+    color: var(--clg-text);
+    background: var(--clg-fill-2);
+  }
+}
+@media (min-width: 768px) {
+  .clg-list {
+    scroll-margin-top: var(--clg-stick);
+  }
+  .clg-filter,
+  .clg-whole {
+    min-height: calc(var(--clg-sp-6) + var(--clg-sp-1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clg-filter {
+    transition: none;
+  }
+}
