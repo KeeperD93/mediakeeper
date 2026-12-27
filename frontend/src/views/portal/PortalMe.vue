@@ -32,7 +32,7 @@
               :format-time="formatTime"
             />
             <!-- Nothing watched, nothing to look back on. -->
-            <YearInReviewLink v-if="stats.total_minutes" />
+            <YearInReviewCard v-if="stats.total_minutes" />
           </div>
 
           <div class="gc-bottom">
@@ -206,7 +206,7 @@ import MediaCarousel from '@/components/portal/MediaCarousel.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
 import KpiRow from '@/components/portal/profile/KpiRow.vue'
-import YearInReviewLink from '@/components/portal/profile/YearInReviewLink.vue'
+import YearInReviewCard from '@/components/portal/profile/YearInReviewCard.vue'
 import StatsGenreCard from '@/components/portal/profile/StatsGenreCard.vue'
 import ProfileLeaderboardCard from '@/components/portal/profile/ProfileLeaderboardCard.vue'
 import TrophyGrid from '@/components/portal/profile/TrophyGrid.vue'

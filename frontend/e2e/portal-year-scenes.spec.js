@@ -3,7 +3,8 @@
 
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
-import { SHORT_YEAR, YEAR } from './_fixtures/portal-year-in-review.js'
+import { DEFAULT_VIEWER_PROFILE, mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
+import { SHORT_YEAR, YEAR, yearHandlers } from './_fixtures/portal-year-in-review.js'
 import { expectScene, faults, openYear } from './_fixtures/portal-year-stage.js'
 
 const TITLES = [
@@ -221,3 +222,59 @@ test('the rival flies in, then stands beside the member', async ({ page }) => {
     /21.*Niveau.*19/,
   ])
 })
+
+test('two months change places side by side, neither going through the other', async ({ page }) => {
+  await openYear(page, { still: false })
+  await page.getByRole('button', { name: /^Scène 4 / }).click()
+  await expect(page.locator('.sm-month')).toContainText('Septembre')
+  await page.waitForTimeout(1500) // the scene has risen
+
+  const closest = page.evaluate(
+    () =>
+      new Promise(resolve => {
+        const cards = [...document.querySelectorAll('.sm-card')].slice(7, 9) // August, September
+        const middle = card => {
+          const { left, width } = card.getBoundingClientRect()
+          return left + width / 2
+        }
+        const began = performance.now()
+        let least = Infinity
+        const look = now => {
+          const apart = Math.abs(middle(cards[0]) - middle(cards[1])) / cards[0].offsetWidth
+          least = Math.min(least, apart)
+          if (now - began < 1200) requestAnimationFrame(look)
+          else resolve(least)
+        }
+        requestAnimationFrame(look)
+      }),
+  )
+  await page.locator('.sm').press('ArrowLeft')
+  await expect(page.locator('.sm-month')).toContainText('Août')
+  expect(await closest).toBeGreaterThan(0.98)
+})
+
+for (const width of [320, 390, 1366]) {
+  test(`the card of My profile leads to the year, whole at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockAuthenticatedPortal(page, {
+      profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
+      extraOverrides: yearHandlers(),
+    })
+    await page.goto('/portal/me')
+    const card = page.getByRole('link', { name: /^Rétrospective/ })
+    await expect(card).toBeVisible()
+
+    const seen = await card.evaluate(el => ({
+      cut: [...el.querySelectorAll('.yl-title, .yl-hint')].filter(
+        words => words.scrollWidth > words.clientWidth + 1,
+      ).length,
+      // `reduce` asks for less motion: the light, the fan and the sparks hold still.
+      moving: el.getAnimations({ subtree: true }).length,
+    }))
+    expect(seen).toEqual({ cut: 0, moving: 0 })
+
+    await card.click()
+    await expect(page).toHaveURL(/\/portal\/wrapped/)
+  })
+}
