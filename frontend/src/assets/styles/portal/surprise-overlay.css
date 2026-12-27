@@ -80,9 +80,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Contain the grid so it can't push tabs or footer off-screen. The
-     cells themselves shrink via the `min(Xvw, Yvh, Zpx)` sizing below. */
+  /* Keeps the revealed poster off the tabs and the footer. */
   overflow: hidden;
+}
+
+/* The cards are laid out to fit: only the glow of the chosen one spills over. */
+.so-grid-wrap:has(.so-grid) {
+  overflow: visible;
 }
 
 .so-grid {

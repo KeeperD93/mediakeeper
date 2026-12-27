@@ -228,6 +228,7 @@ utilisateurs.
 - Soirées ciné — marathon : l'étiquette « En retard » se lit en entier.
 - Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
 - Soirées ciné — qui entre dans la salle s'assied chez les autres en trois secondes, plus en quinze.
+- Surprise ! — le halo de la carte choisie n'est plus coupé au bord.
 - Soirées ciné — les invités se cherchent par pseudo.
 - Chat — un signalement donne au modérateur le pseudo de son auteur.
 - Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
