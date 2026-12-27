@@ -112,7 +112,9 @@ async def batch_remove_streams(
     async def _process(op: RemoveStreamsOperation) -> dict:
         streams = [stream.model_dump() for stream in op.streams]
         async with sem, AsyncSessionLocal() as item_db:
-            result = await remove_streams(item_db, op.item_id, streams, op.file_size)
+            result = await remove_streams(
+                item_db, op.item_id, streams, op.file_size, accept_region_loss=req.accept_region_loss,
+            )
         return {"item_id": op.item_id, **result}
 
     return {"results": await asyncio.gather(*(_process(op) for op in req.operations))}

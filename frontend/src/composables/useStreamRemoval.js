@@ -4,8 +4,9 @@ import { resolveApiError, useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSubtitles } from '@/composables/useSubtitles'
 import { useToast } from '@/composables/useToast'
-import { STREAM_TYPE } from '@/constants/subtitles'
+import { REGION_LOST, STREAM_TYPE } from '@/constants/subtitles'
 import { TOAST_TYPE } from '@/constants/toast'
+import { formatLanguage } from '@/utils/formatIntlLabel'
 
 // What the server compares with the file before it removes a track.
 const shownStream = s => ({
@@ -20,7 +21,7 @@ const shownStream = s => ({
  * the tracks of a file at once, and the copies kept of the original files.
  */
 export function useStreamRemoval() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { apiPost } = useApi()
   const { showToast } = useToast()
   const { translateError } = useSubtitles()
@@ -49,6 +50,54 @@ export function useStreamRemoval() {
     }
   }
 
+  /** One result per file, in the order given. */
+  async function send(files, accepted = {}) {
+    const d = await apiPost('/api/subtitles/batch-remove-streams', {
+      operations: files.map(({ itemId, fileSize, streams }) => ({
+        item_id: itemId,
+        file_size: fileSize,
+        streams: streams.map(shownStream),
+      })),
+      ...accepted,
+    })
+    return d?.results || []
+  }
+
+  /**
+   * Some files were left as they are for one thing alone: the other tracks would say « French »
+   * where they say « French (France) ». Asked once for all of them, they then go on. The answers
+   * keep the order of the files, which is how a screen tells whose they are.
+   */
+  async function askForRegions(files, results) {
+    const held = results.filter(r => r.error === REGION_LOST)
+    if (!held.length) return results
+    const tags = [...new Set(held.flatMap(r => r.regions))]
+    const accepted = await mkConfirm({
+      title: t('subtitles.regionLostTitle'),
+      message: t(
+        'subtitles.regionLostMessage',
+        {
+          count: held.length,
+          languages: tags.map(tag => formatLanguage(tag, locale.value)).join(', '),
+        },
+        held.length,
+      ),
+      variant: 'warn',
+      confirmLabel: t('subtitles.regionLostConfirm'),
+    })
+    const again = new Map()
+    if (accepted) {
+      showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
+      const ids = new Set(held.map(r => r.item_id))
+      const theirs = files.filter(file => ids.has(file.itemId))
+      for (const r of await send(theirs, { accept_region_loss: true })) again.set(r.item_id, r)
+    }
+    // Refused, a file is left as it is, as asked: neither done nor failed.
+    return results.map(r =>
+      r.error === REGION_LOST ? (again.get(r.item_id) ?? { item_id: r.item_id }) : r,
+    )
+  }
+
   /**
    * Remove tracks from ``files`` (``{ itemId, fileSize, streams }``) once accepted.
    * ``reload`` gets one result per file (none without an answer) and reads the
@@ -66,14 +115,8 @@ export function useStreamRemoval() {
     showToast(t('subtitles.removingStream'), TOAST_TYPE.INFO)
     let results = []
     try {
-      const d = await apiPost('/api/subtitles/batch-remove-streams', {
-        operations: files.map(({ itemId, fileSize, streams }) => ({
-          item_id: itemId,
-          file_size: fileSize,
-          streams: streams.map(shownStream),
-        })),
-      })
-      results = d?.results || []
+      results = await send(files)
+      results = await askForRegions(files, results)
       report(results)
     } catch (e) {
       console.error('[useStreamRemoval.removeStreams]', e)

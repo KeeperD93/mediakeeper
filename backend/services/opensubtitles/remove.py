@@ -85,12 +85,13 @@ async def _refresh_emby(client: httpx.AsyncClient, url: str, headers: dict, item
 
 
 async def remove_streams(
-    db: AsyncSession, item_id: str, streams: list[dict], file_size: int,
+    db: AsyncSession, item_id: str, streams: list[dict], file_size: int, *, accept_region_loss: bool = False,
 ) -> dict:
     """Delete embedded tracks of one file, all in a single safe FFmpeg remux.
 
     ``streams`` and ``file_size`` are what the screen showed: see
-    :func:`._remux._safe_remux`, which refuses to touch anything else."""
+    :func:`._remux._safe_remux`, which refuses to touch anything else. Refused for the regions of the
+    other tracks alone, the answer says which: asked again with ``accept_region_loss``, it goes on."""
     ctx, err = await _resolve_remove_target(db, item_id)
     if err:
         return err
@@ -106,9 +107,11 @@ async def remove_streams(
         "[opensubtitles] Removing streams %s from %s",
         [stream["index"] for stream in streams], local_path,
     )
-    failure, rollback_path = await _safe_remux(Path(local_path), streams, file_size)
+    failure, rollback_path = await _safe_remux(
+        Path(local_path), streams, file_size, accept_region_loss=accept_region_loss,
+    )
     if failure is not None:
-        return {"error": failure}
+        return {"error": failure.code, **({"regions": failure.regions} if failure.regions else {})}
 
     with contextlib.suppress(OSError):  # Moved since: nothing to find there any more.
         note_rewritten(ctx["emby_path"], ctx["emby_size"], await asyncio.to_thread(os.path.getsize, local_path))

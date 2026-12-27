@@ -81,7 +81,7 @@ def _tracks(movie: Path) -> list[tuple]:
             if not stream["disposition"]["attached_pic"]:
                 found.append(("video", None, None))
         else:
-            found.append((stream["codec_type"], stream["tags"]["language"], stream["tags"][_label_tag(movie)]))
+            found.append((stream["codec_type"], stream["tags"]["language"], stream["tags"].get(_label_tag(movie))))
     return found
 
 
@@ -102,7 +102,7 @@ def film(monkeypatch, tmp_path):
     return make
 
 
-async def _remove(movie: Path, *names: str) -> dict:
+async def _remove(movie: Path, *names: str, **asked: bool) -> dict:
     """What a screen does: read the tracks, then give back the chosen ones as they were listed."""
     chosen = [index for index, track in enumerate(_tracks(movie)) if track[2] in names]
     assert len(chosen) == len(names)
@@ -111,7 +111,16 @@ async def _remove(movie: Path, *names: str) -> dict:
         {key: track[key] for key in ("index", "type", "language", "title")}
         for track in (*listed["audio_streams"], *listed["streams"]) if track["index"] in chosen
     ]
-    return await opensubtitles.remove_streams(AsyncMock(), "item-1", streams, listed["file_size"])
+    return await opensubtitles.remove_streams(AsyncMock(), "item-1", streams, listed["file_size"], **asked)
+
+
+def _name_a_region(movie: Path, title: str, tag: str) -> None:
+    """ffmpeg cannot write a full language tag: this one takes the place of the name of a track, to the byte."""
+    name = b"\x53\x6e" + bytes([0x80 | len(title)]) + title.encode()
+    full = b"\x22\xb5\x9d" + bytes([0x80 | len(tag)]) + tag.encode()
+    content, left = movie.read_bytes(), len(name) - len(full) - 2
+    assert content.count(name) == 1
+    movie.write_bytes(content.replace(name, full + b"\xec" + bytes([0x80 | left]) + bytes(left)))
 
 
 def _without(*names: str) -> list[tuple]:
@@ -180,3 +189,20 @@ async def test_an_mkv_with_a_cover_is_left_as_it_was(film, tmp_path):
     output = tmp_path / "copied.mkv"
     await copy_without(movie, [1], output, set())
     assert what_else_changed(await probe_streams(movie), await probe_streams(output), [1]) is not None
+
+
+async def test_a_region_is_only_lost_once_accepted(film):
+    movie = film("movie.mkv")
+    _name_a_region(movie, "Commentary", "fr-FR")
+    original = movie.read_bytes()
+
+    assert await _remove(movie, "Original") == {"error": "remux_region_lost", "regions": ("fr-FR",)}
+    assert movie.read_bytes() == original
+
+    accepted = await _remove(movie, "Original", accept_region_loss=True)
+
+    assert accepted.get("error") is None
+    kept = [(kind, language, None if title == "Commentary" else title) for kind, language, title in _without("Original")]
+    assert _tracks(movie) == kept
+    assert movie.with_name(accepted["backup"]["file_name"]).read_bytes() == original
+    assert b"fr-FR" not in movie.read_bytes()
