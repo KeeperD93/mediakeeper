@@ -13,7 +13,7 @@ export const STREAM_TYPE = Object.freeze({
 
 export type StreamType = (typeof STREAM_TYPE)[keyof typeof STREAM_TYPE]
 
-// The answer to a removal that would cost the other tracks the country of their language, and nothing else.
+// The answer to a removal that would shorten the language of the other tracks, « fr-FR » to « fre », and nothing else.
 export const REGION_LOST = 'remux_region_lost'
 
 // The answer to a download when a file already carries the subtitle's name.

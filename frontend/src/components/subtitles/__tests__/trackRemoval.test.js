@@ -180,7 +180,7 @@ describe('track search', () => {
     expect(document.querySelector('.ss-batch-del')).toBeNull()
   })
 
-  it('asks before the other tracks lose the country of their language, then goes on', async () => {
+  it('asks before the language of the other tracks is shortened, then goes on', async () => {
     regions = { m1: ['fr-FR', 'en-US'] }
     await openSearch()
 
