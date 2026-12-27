@@ -263,6 +263,7 @@ This section intentionally has no date so it is not shown to users.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
 - Window after an update — everything there is to do is shown, no longer the first five points only.
 - Windows and menus — the background is blurred again: the page behind no longer shows through.
+- Scheduler — the explanation of a switched-off task shows in front of the other rows, easy to read.
 
 ## [1.0.0-rc.10] - 2026-11-11
 
