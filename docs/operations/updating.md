@@ -3,7 +3,7 @@
 This guide explains how to update an existing MediaKeeper installation, switch between the stable and pre-release channels, and roll back if a release misbehaves. It targets self-hosters running the published image (`ghcr.io/keeperd93/mediakeeper`); source-built deployments follow the same shape, replacing the pull step with a rebuild.
 
 > [!NOTE]
-> All updates are non-destructive: the database, configuration and uploads live under `/data/` (or the volume you mounted there). Database migrations run automatically at boot via `alembic upgrade head`.
+> The database, configuration and uploads live under `/data/` (or the volume you mounted there), and an update leaves them in place. Database migrations run automatically at boot via `alembic upgrade head`, and only go forward: a backup taken before the update is the only way back.
 
 ## Channels and tags
 
@@ -29,6 +29,13 @@ To turn it off, use **Settings → General → Updates**, or set `MK_DISABLE_UPD
 ## Updating a running instance
 
 The published image is consumed via `docker-compose.prod.yml`. The procedure is identical regardless of which floating tag you follow.
+
+Before every update, take a backup:
+
+1. In **Settings → Backups**, tick every component, **Full database (PostgreSQL dump)** included, then click **Create backup now**.
+2. Check that the message does not name a missing part, and copy the archive out of the server. It holds your encryption key: keep it somewhere private.
+
+If it fails, backups have no folder yet: set `BACKUP_PATH` as the [README](../../README.md) says.
 
 ```sh
 # 1. Pull the latest image for your channel
@@ -81,7 +88,7 @@ If a release misbehaves, roll back to the previous immutable tag:
 #    https://github.com/KeeperD93/mediakeeper/releases
 
 # 2. Edit docker-compose.prod.yml and pin to that exact tag, e.g.:
-#    image: ghcr.io/keeperd93/mediakeeper:v0.10.2
+#    image: ghcr.io/keeperd93/mediakeeper:v1.0.0-rc.10
 
 # 3. Pull + re-create
 docker compose -f docker-compose.prod.yml pull
@@ -89,7 +96,7 @@ docker compose -f docker-compose.prod.yml up -d
 ```
 
 > [!WARNING]
-> **Downgrades are not officially supported.** Migrations are forward-only by design; rolling back the image to a version older than the data schema can lead to broken behaviour or data loss. Always restore a backup of `/data/` taken **before** the upgrade you are rolling back from. See [`backup-restore.md`](backup-restore.md) for the backup procedure.
+> **Downgrades are not officially supported.** Migrations are forward-only by design; rolling back the image to a version older than the data schema can lead to broken behaviour or data loss. Always restore a backup of `/data/` taken **before** the upgrade you are rolling back from. See [`backup-restore.md`](backup-restore.md) for the restore procedure.
 
 An older version may not read the sign-ins of a newer one: everyone then signs in again, once.
 
@@ -117,7 +124,7 @@ These checks run without a media server, on made-up data: keep taking a backup b
 
 ## Updating a source-built deployment
 
-If you cloned the repository and run `docker compose up -d` (with `build: .` from `docker-compose.yml`), update with:
+If you cloned the repository and run `docker compose up -d` (with `build: .` from `docker-compose.yml`), take a backup as above, then update with:
 
 ```sh
 git pull origin main
