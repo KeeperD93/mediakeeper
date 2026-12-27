@@ -1,7 +1,8 @@
 """Closing the database of a test, without ever waiting for it for good.
 
-Once in a while it never closes: the test keeps the lock of its connection, and the run stayed
-there with nothing to say which test it was. It is now an error, that bears the name of the test.
+Once in a while it never closed, on Windows: the loop no longer heard the thread of the connection
+(``_windows_loop.py`` cures it), and the run stayed there with nothing to say which test it was.
+Whatever else may hold it is now an error, that bears the name of the test.
 """
 import asyncio
 from collections.abc import Awaitable
