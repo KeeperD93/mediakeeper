@@ -60,14 +60,8 @@
 
           <template v-if="!form.written">
             <PollOptionsField v-model="form.options" />
-            <label class="pt-check-row">
-              <input v-model="form.multiple" type="checkbox" />
-              <span>{{ $t('portal.admin.polls.multiple') }}</span>
-            </label>
-            <label class="pt-check-row">
-              <input v-model="form.other" type="checkbox" />
-              <span>{{ $t('portal.admin.polls.addOther') }}</span>
-            </label>
+            <PollSwitch v-model="form.multiple" :label="$t('portal.admin.polls.multiple')" />
+            <PollSwitch v-model="form.other" :label="$t('portal.admin.polls.addOther')" />
           </template>
 
           <PollSettingsFields v-if="!poll" v-model="form" :audiences="audiences" />
@@ -112,6 +106,7 @@ import { X } from 'lucide-vue-next'
 
 import PollOptionsField from '@/components/portal/admin/polls/PollOptionsField.vue'
 import PollSettingsFields from '@/components/portal/admin/polls/PollSettingsFields.vue'
+import PollSwitch from '@/components/portal/admin/polls/PollSwitch.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import {
