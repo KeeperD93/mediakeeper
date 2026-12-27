@@ -21,7 +21,6 @@
         :ranking="ranking"
         :member-since="memberSince"
         :xp-percent="xpPercent"
-        :next-level-xp="nextLevelXp"
         :trophies="displayTrophies"
         :icon-map="ICON_MAP"
         :streak-days="streakDays"
@@ -191,7 +190,7 @@ const {
 } = usePortalSettings()
 
 const { loading, stats, ranking, titleKey, rankTier, trophies, load } = useProfileData()
-const { titleTierName, memberSince, xpPercent, nextLevelXp } = useProfileXp(profileData, stats)
+const { titleTierName, memberSince, xpPercent } = useProfileXp(profileData, stats)
 const { displayTrophies } = useTrophyDisplay(trophies, profileData)
 
 const { activeTab } = useSettingsTabHash(route, router, visibleTabIds)

@@ -48,7 +48,11 @@ import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Crown, Trophy, Zap } from 'lucide-vue-next'
 import { ONBOARDING_WIZARD_KEY } from '@/composables/portal/useOnboardingWizard'
-import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
+import {
+  levelBarPercent,
+  levelProgressText,
+  titleForLevel,
+} from '@/composables/portal/useProfileXp'
 import { MAX_LEVEL, MIN_LEVEL, PORTAL_XP_RATES, RANK_TIER } from '@/constants/portal'
 import { localizedNumber } from '@/utils/localizedNumber'
 import WizardAvatar from './WizardAvatar.vue'
@@ -78,11 +82,9 @@ const titleKey = computed(() => titleForLevel(level.value))
 const percent = computed(() => levelBarPercent(level.value, wz.me.xp || 0))
 // An account that reaches the last level has no « next » to show: its total alone.
 const xpText = computed(() => {
-  const xp = localizedNumber(wz.me.xp || 0)
-  if (level.value >= MAX_LEVEL) return t('portal.wizard.progress.rank.xpMaxed', { xp })
-  return t('portal.wizard.progress.rank.xp', {
-    xp,
-    next: localizedNumber(xpForLevel(level.value + 1)),
-  })
+  const xp = wz.me.xp || 0
+  return level.value >= MAX_LEVEL
+    ? t('portal.wizard.progress.rank.xpMaxed', { xp: localizedNumber(xp) })
+    : levelProgressText(level.value, xp)
 })
 </script>

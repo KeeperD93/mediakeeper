@@ -37,7 +37,6 @@
             :ranking="rankingShape"
             :member-since="data.member_since_months"
             :xp-percent="xpPercent"
-            :next-level-xp="nextLevelXp"
             :trophies="achievementsList"
             :icon-map="ICON_MAP"
             @edit-profile="goEdit"
@@ -140,8 +139,8 @@ import { localizedNumber } from '@/utils/localizedNumber'
 import { useApi } from '@/composables/useApi'
 import { useCopy } from '@/composables/useCopy'
 import { usePortalAchievements } from '@/composables/portal/usePortalAchievements'
-import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
-import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
+import { levelBarPercent, titleForLevel } from '@/composables/portal/useProfileXp'
+import { MIN_LEVEL } from '@/constants/portal'
 
 import '@/assets/styles/portal/settings-premium.css'
 import '@/assets/styles/portal/user-profile.css'
@@ -192,12 +191,6 @@ const rankingShape = computed(() => ({
   movement: 0,
 }))
 
-const nextLevelXp = computed(() => {
-  if (!data.value) return xpForLevel(MIN_LEVEL + 1)
-  const level = Math.max(MIN_LEVEL, data.value.level || MIN_LEVEL)
-  if (level >= MAX_LEVEL) return xpForLevel(MAX_LEVEL)
-  return xpForLevel(level + 1)
-})
 const xpPercent = computed(() =>
   data.value
     ? levelBarPercent(Math.max(MIN_LEVEL, data.value.level || MIN_LEVEL), data.value.xp || 0)

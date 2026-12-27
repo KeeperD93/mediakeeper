@@ -64,7 +64,6 @@ describe('PortalUserProfile.vue, level bar', () => {
     const wrapper = await mountWith({ ...profile, level: 1, xp: 50 })
     const card = wrapper.findComponent(RankSidebarCard)
 
-    expect(card.props('nextLevelXp')).toBe(300)
     expect(card.props('xpPercent')).toBe(17)
     // The title a level carries comes from the shared curve, as the wizard reads it.
     expect(card.props('titleKey')).toBe('spectator')

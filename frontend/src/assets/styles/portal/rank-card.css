@@ -497,13 +497,6 @@
 }
 .gc-xp-text {
   font-size: var(--portal-text-3xs);
-  color: rgb(255, 255, 255, 0.35);
-}
-.gc--gold .gc-xp-text,
-.gc--platinum .gc-xp-text,
-.gc--diamond .gc-xp-text,
-.gc--master .gc-xp-text,
-.gc--legendary .gc-xp-text {
   color: var(--portal-text-secondary);
 }
 .gc--gold .gc-ranking-label,

@@ -3697,7 +3697,6 @@
         "rank": {
           "label": "Votre carte de rang",
           "level": "Niveau {level}",
-          "xp": "{xp} / {next} XP",
           "xpMaxed": "{xp} XP · niveau maximum"
         },
         "xp": {
