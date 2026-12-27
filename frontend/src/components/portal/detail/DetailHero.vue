@@ -106,7 +106,7 @@
 
           <FollowButton :media="media" :in-library="!!availInfo?.emby_url" />
 
-          <button v-if="trailerKey" class="vmd2-btn vmd2-btn--ghost" @click="$emit('open-trailer')">
+          <button v-if="hasTrailer" class="vmd2-btn vmd2-btn--ghost" @click="$emit('open-trailer')">
             <Video :size="16" />
             {{ $t('portal.detail.watchTrailer') }}
           </button>
@@ -158,7 +158,7 @@ const props = defineProps({
   // Non-empty when the viewer may NOT request this title (e.g. adult content
   // while the admin disallows adult requests): disables the button + shows why.
   requestBlockedReason: { type: String, default: '' },
-  trailerKey: { type: String, default: null },
+  hasTrailer: { type: Boolean, default: false },
 })
 
 defineEmits(['request', 'open-trailer', 'add-to-list', 'adult-confirmed'])

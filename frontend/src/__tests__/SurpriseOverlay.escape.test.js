@@ -39,7 +39,7 @@ describe('SurpriseOverlay — Escape', () => {
     const trailer = mount(TrailerLightbox, {
       global,
       attachTo: document.body,
-      props: { trailer: { key: 'test-key', site: 'YouTube' } },
+      props: { trailers: [{ source: 'emby', url: '/api/portal/trailers/emby/1' }] },
     })
     await flushPromises()
 

@@ -275,6 +275,7 @@ utilisateurs.
 - Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.
 - Cloche, calendrier et chat — le fond redevient flou : la page derrière ne se lit plus à travers.
 - Menu de l'avatar — sur un écran peu haut, il défile jusqu'à « Déconnexion ».
+- Bandes-annonces — une vidéo refusée par YouTube laisse la place à la suivante ; un message dit quand aucune ne marche.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

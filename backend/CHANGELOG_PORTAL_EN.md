@@ -273,6 +273,7 @@ This section intentionally has no date so it is not shown to users.
 - Holiday trophies — the years you earned them show in the trophy window.
 - Bell, calendar and chat — the background is blurred again: the page behind no longer shows through.
 - Avatar menu — on a short screen, it scrolls down to "Log out".
+- Trailers — a video that YouTube refuses gives way to the next one; a message says when none can play.
 
 ### Removed
 - "What's new" window after an update — replaced by today's digest.

@@ -129,8 +129,8 @@
     </div>
 
     <TrailerLightbox
-      v-if="lightboxOpen && trailer"
-      :trailer="trailer"
+      v-if="lightboxOpen && trailers.length"
+      :trailers="trailers"
       @close="lightboxOpen = false"
     />
   </Teleport>
@@ -166,7 +166,7 @@ const {
   rolling,
   activeIdx,
   soundOn,
-  trailer,
+  trailers,
   toggleSound,
   selectKind,
   launchRoll,
