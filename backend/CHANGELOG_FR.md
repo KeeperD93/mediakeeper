@@ -224,6 +224,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Utilisateurs — un accès prolongé au moment où il se ferme reste ouvert.
 - Utilisateurs — un accès terminé se ferme même si Emby ne donne pas la liste des appareils.
+- Utilisateurs — « Emby désactivé » suit ce qui est changé dans Emby, où un accès terminé se ferme toujours.
 - Utilisateurs — journal : l'expiration d'un compte n'est plus répétée à chaque vérification.
 - Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
 - Administrateurs — un pseudo réinitialisé avant cette mise à jour est à rechoisir.
@@ -252,6 +253,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
 - Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Connexion — un refus dit que le compte est peut-être désactivé, et qui contacter.
 - Connexion — un compte s'ouvre avec le compte Emby qui lui est relié.
 - Connexion — un nom à majuscule accentuée se tape aussi en minuscules.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
