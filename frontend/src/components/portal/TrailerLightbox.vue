@@ -6,9 +6,8 @@
       when the user moves their mouse) or on backdrop click.
     - Renders either a real <video> tag (Emby local trailer streamed via
       the backend proxy) or a sandboxed iframe (YouTube/Vimeo).
-    - When several candidates are available (``trailers``), a "try another"
-      button cycles through them so a region-blocked YouTube upload can be
-      skipped without leaving the lightbox.
+    - One that YouTube refuses, gone or blocked for the country, gives way to the
+      next by itself; "try another" is for one that plays but is not the right one.
   -->
   <Teleport to="body">
     <div
@@ -28,16 +27,20 @@
         controls
         playsinline
         class="pt-tlb-media"
+        @error="giveWay"
       />
       <iframe
         v-else-if="iframeSrc"
+        ref="frameRef"
         :key="iframeSrc"
         :src="iframeSrc"
         frameborder="0"
         allow="autoplay; encrypted-media; fullscreen"
         sandbox="allow-scripts allow-same-origin allow-presentation"
         class="pt-tlb-media"
+        @load="askForNews"
       />
+      <div v-if="isWaiting" class="pt-tlb-wait"><MkSpinner /></div>
 
       <button v-if="hasAlternatives" v-show="closeVisible" class="pt-tlb-alt" @click="cycle">
         <SkipForward :size="18" :stroke-width="2.5" />
@@ -58,42 +61,30 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount, toRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import MkSpinner from '@/components/common/MkSpinner.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useToast } from '@/composables/useToast'
+import { useTrailerPlayer } from '@/composables/portal/useTrailerPlayer'
+import { TOAST_TYPE } from '@/constants/toast'
 import { TRAILER_SOURCE } from '@/constants/trailers'
-import { safeIframeSrc } from '@/utils/safeUrl'
 import { SkipForward, X } from 'lucide-vue-next'
 
 const props = defineProps({
-  // Preferred: the ranked candidate list (best first). ``trailer`` is kept
-  // for the single-descriptor call sites (detail page, surprise overlay).
-  trailers: { type: Array, default: null },
-  trailer: { type: Object, default: null },
+  // Every trailer of the title, the best first (useTrailer).
+  trailers: { type: Array, required: true },
 })
-
-// One source of truth, whichever prop the caller passed.
-const list = computed(() =>
-  props.trailers?.length ? props.trailers : props.trailer ? [props.trailer] : [],
-)
-const index = ref(0)
-const current = computed(() => list.value[index.value] || null)
-const hasAlternatives = computed(() => list.value.length > 1)
-
-function cycle() {
-  if (list.value.length < 2) return
-  index.value = (index.value + 1) % list.value.length
-}
-
-// Only embed a validated absolute https URL (defence-in-depth: the backend
-// already builds fixed YouTube/Vimeo schemes, but the iframe sink shouldn't
-// trust its input). null -> the iframe simply isn't rendered.
-const iframeSrc = computed(() => {
-  if (!current.value || current.value.source === TRAILER_SOURCE.EMBY) return null
-  const safe = safeIframeSrc(current.value.url)
-  return safe ? `${safe}?autoplay=1&controls=1&rel=0&modestbranding=1&playsinline=1` : null
-})
-
 const emit = defineEmits(['close'])
+
+const { t } = useI18n()
+const { showToast } = useToast()
+const frameRef = ref(null)
+const { current, iframeSrc, isWaiting, hasAlternatives, cycle, giveWay, askForNews } =
+  useTrailerPlayer(toRef(props, 'trailers'), frameRef, () => {
+    showToast(t('portal.detail.noTrailerPlays'), TOAST_TYPE.WARN)
+    close()
+  })
 
 // The close button is visible at mount (a 2.5s hide timer is armed in
 // onMounted) and reappears for a few seconds every time the user moves
@@ -155,6 +146,14 @@ useFocusTrap({
   /* contain so we never crop the trailer in fullscreen — letterboxing
      is acceptable here, the goal is to see the whole image. */
   object-fit: contain;
+}
+/* Over the video, under the buttons. */
+.pt-tlb-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
 }
 .pt-tlb-close {
   position: fixed;

@@ -9,6 +9,7 @@ vi.mock('lucide-vue-next', () => ({
   X: { name: 'XStub', template: '<i />' },
 }))
 
+import i18n from '@/i18n'
 import TrailerLightbox from '@/components/portal/TrailerLightbox.vue'
 
 const trailerEmby = {
@@ -18,11 +19,9 @@ const trailerEmby = {
 
 function buildLightbox(trailer = trailerEmby) {
   return mount(TrailerLightbox, {
-    props: { trailer },
+    props: { trailers: [trailer] },
     attachTo: document.body,
-    global: {
-      mocks: { $t: key => key },
-    },
+    global: { plugins: [i18n] },
   })
 }
 

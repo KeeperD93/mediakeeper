@@ -8,7 +8,7 @@
         :req-status-tooltip="reqStatusTooltip"
         :show-request-btn="showRequestBtn"
         :request-blocked-reason="requestBlockedReason"
-        :trailer-key="trailerKey"
+        :has-trailer="trailers.length > 0"
         @request="onRequestClick"
         @open-trailer="openTrailer"
         @add-to-list="addToList"
@@ -65,11 +65,7 @@
       @done="onRequestDone"
     />
 
-    <TrailerLightbox
-      v-if="trailerOpen && activeTrailer"
-      :trailer="activeTrailer"
-      @close="trailerOpen = false"
-    />
+    <TrailerLightbox v-if="trailerOpen" :trailers="trailers" @close="trailerOpen = false" />
 
     <AddToListOverlay :open="addToListOpen" :media="media" @close="addToListOpen = false" />
   </div>
@@ -103,7 +99,7 @@ import { useI18n } from 'vue-i18n'
 import { MEDIA_TYPE, isTv } from '@/constants/media'
 import { AVAILABILITY, POSTER_STATUS } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
-import { TRAILER_SOURCE } from '@/constants/trailers'
+import { TRAILER_SOURCE, YOUTUBE_EMBED_ORIGIN } from '@/constants/trailers'
 import { USER_ROLE } from '@/constants/auth'
 import { formatDate } from '@/utils/format'
 import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
@@ -116,7 +112,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { apiGet, apiPost } = useApi()
-const { trailer, resolve: resolveTrailer } = useTrailer()
+const { candidates, resolve: resolveTrailer } = useTrailer()
 const { checkAvailability, getAvailability } = useAvailability()
 const { checkStatus: checkRequestStatus, getStatus, markRequested } = useRequestStatus()
 const { presentRequestResult } = usePortalRequestFeedback()
@@ -138,21 +134,19 @@ const tabStripItems = computed(() => [
 ])
 
 const leadActor = computed(() => media.value?.cast?.[0] || null)
-const trailerKey = computed(() => trailer.value?.key || media.value?.videos?.[0]?.key || null)
 
-// Descriptor consumed by TrailerLightbox. Prefer the Emby-cascade
-// resolver's descriptor (includes source=emby when a LocalTrailer was
-// found) and fall back to a YouTube URL built from the first media
-// video so the lightbox can still play something in Emby-less libs.
-const activeTrailer = computed(() => {
-  if (trailer.value?.url) return trailer.value
-  const key = media.value?.videos?.[0]?.key
-  if (!key) return null
-  return { source: TRAILER_SOURCE.YOUTUBE, url: `https://www.youtube.com/embed/${key}`, key }
+// Those found for this title, a local one of Emby first; without any, the videos of its page.
+const trailers = computed(() => {
+  if (candidates.value.length) return candidates.value
+  return (media.value?.videos ?? []).map(({ key }) => ({
+    source: TRAILER_SOURCE.YOUTUBE,
+    url: `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(key)}`,
+    key,
+  }))
 })
 
 function openTrailer() {
-  if (activeTrailer.value) trailerOpen.value = true
+  trailerOpen.value = true
 }
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
 

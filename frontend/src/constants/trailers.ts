@@ -13,4 +13,7 @@ export const TRAILER_SOURCE = Object.freeze({
   TRACKED: 'tracked',
 } as const)
 
+/** Where the embeds of YouTube come from: the only one of its addresses that the pages may frame. */
+export const YOUTUBE_EMBED_ORIGIN = 'https://www.youtube-nocookie.com'
+
 export type TrailerSource = (typeof TRAILER_SOURCE)[keyof typeof TRAILER_SOURCE]

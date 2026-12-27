@@ -95,7 +95,7 @@ describe('a task launched by hand', () => {
     expect(await untilShown()).toEqual({ current: 4, total: 18 })
   })
 
-  it('is not lost between the turn that takes it and its first step, and not followed for ever', async () => {
+  it('is not lost between the turn that takes it and its first step, and not followed closely for ever', async () => {
     answers = [taken, asked, taken, running, taken]
     scheduler.resumePolling()
     await vi.advanceTimersByTimeAsync(0)
@@ -105,7 +105,7 @@ describe('a task launched by hand', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     const asks = () => h.apiGet.mock.calls.filter(([url]) => url.endsWith('/tasks')).length
     const before = asks()
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(asks()).toBe(before)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(asks()).toBe(before + 2)
   })
 })

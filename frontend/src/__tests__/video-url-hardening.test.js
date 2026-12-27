@@ -18,7 +18,7 @@ import DetailExtras from '@/components/portal/detail/DetailExtras.vue'
 
 function mountTrailer(trailer) {
   return mount(TrailerLightbox, {
-    props: { trailer },
+    props: { trailers: [trailer] },
     attachTo: document.body,
     global: { mocks: { $t: k => k } },
   })

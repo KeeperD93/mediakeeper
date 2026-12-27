@@ -18,7 +18,7 @@ export const KINDS = [
 export function useSurpriseOverlay(emit) {
   const { apiGet } = useApi()
   const { showToast } = useToast()
-  const { trailer, resolve: resolveTrailer, clear: clearTrailer } = useTrailer()
+  const { trailer, candidates, resolve: resolveTrailer, clear: clearTrailer } = useTrailer()
 
   const kind = ref('movie')
   const pool = ref([])
@@ -179,7 +179,7 @@ export function useSurpriseOverlay(emit) {
     rolling,
     activeIdx,
     soundOn,
-    trailer,
+    trailers: candidates,
     toggleSound,
     selectKind,
     launchRoll,
