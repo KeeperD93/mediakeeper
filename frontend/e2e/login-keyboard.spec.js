@@ -48,6 +48,8 @@ async function expectNoReload(page, state) {
 }
 
 async function letThePausePass(page, state) {
+  // The pause runs from the moment the page reads the refusal: the button is back by then.
+  await expect(page.locator('button.login-submit')).toBeEnabled()
   state.now += PAST_RETRY_PAUSE_MS
   await page.clock.setFixedTime(state.now)
 }
