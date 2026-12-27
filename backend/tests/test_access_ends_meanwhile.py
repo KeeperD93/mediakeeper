@@ -137,6 +137,50 @@ async def test_an_access_extended_as_it_closes_stays_open_everywhere(sessions, e
     assert server.is_closed("alice") is False
 
 
+async def test_an_access_ends_on_the_media_server_whatever_the_screen_says(sessions, emby):
+    """Closed there once, and opened again there by hand: nothing here knows of it."""
+    alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
+
+    assert (await _hourly_task(sessions))["emby_disabled"] == 1
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (True, (False, True))
+    assert (await _hourly_task(sessions))["processed"] == 0
+
+
+async def test_extended_as_it_closes_it_opens_again_whatever_the_screen_said(sessions, emby):
+    alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
+
+    async def the_administrator_extends(_name, closed):
+        if closed:
+            await _extend(sessions, alice)
+
+    server.during = the_administrator_extends
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (True, False))
+
+
+async def test_a_server_that_could_not_be_asked_is_asked_again(sessions, emby):
+    alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
+    known, server.users["alice"] = server.users["alice"], "busy"
+    await _hourly_task(sessions)
+    assert await _state(sessions, alice) == (False, False)
+
+    server.users["alice"] = known
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (True, (False, True))
+
+
+async def test_a_test_instance_changes_neither_the_server_nor_what_it_knew(sessions, emby, monkeypatch):
+    monkeypatch.setattr(admin_users_expiration, "may_reach_outside", lambda: False)
+    alice, server = await _member(sessions, emby_is_disabled=True), emby(alice=False)
+
+    await _hourly_task(sessions)
+
+    assert (server.is_closed("alice"), await _state(sessions, alice)) == (False, (False, True))
+
+
 async def test_whom_an_administrator_closed_on_the_media_server_stays_closed(sessions, emby):
     """By hand, there: nothing here knows of it."""
     alice, server = await _member(sessions), emby(alice=True)

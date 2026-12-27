@@ -76,11 +76,16 @@ async def _deactivate_one(
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
     emby_result: dict[str, Any] | None = None
-    if profile.emby_user_id and profile.emby_is_disabled is not True and may_reach_outside():
+    # A copy, that a change made on the media server itself leaves behind: it spares the calls
+    # of the next passes, never those of the one that closes the account.
+    said_disabled = profile.emby_is_disabled is True
+    is_open = profile.account_active or user.is_active
+    if profile.emby_user_id and (is_open or not said_disabled) and may_reach_outside():
         emby_result = await set_emby_user_enabled(
             db, profile.emby_user_id, enabled=False
         )
     emby_disabled = bool(emby_result and emby_result.get("ok"))
+    already = bool((emby_result or {}).get("already"))
 
     # Locked and read again: a sign-in and the timer can meet here, and a pass
     # comes back for an account the media server would not disable. Whoever
@@ -88,16 +93,18 @@ async def _deactivate_one(
     await db.refresh(
         profile, attribute_names=["account_active", "emby_is_disabled", "access_end_date"], with_for_update=True,
     )
-    just_disabled = emby_disabled and profile.emby_is_disabled is not True
+    just_disabled = emby_disabled and (not already if said_disabled else profile.emby_is_disabled is not True)
     if not _is_over(profile):
         # Only what this call closed: an administrator, or another pass, may have closed it too.
-        await _open_again(db, profile, on_emby=just_disabled and not (emby_result or {}).get("already"))
+        await _open_again(db, profile, on_emby=just_disabled and not already)
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
     was_open = just_closed or user.is_active
     if just_disabled:
         profile.emby_is_disabled = True
+    elif said_disabled and emby_result and not emby_disabled:
+        profile.emby_is_disabled = None  # the copy may be wrong: the next pass asks again
     if was_open:
         # Stamped once the Emby calls are done: re-activation must not revive a
         # session minted before the deactivation.

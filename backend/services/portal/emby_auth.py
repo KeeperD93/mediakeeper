@@ -134,6 +134,9 @@ async def _complete_account(db: AsyncSession, user: User, profile: UserProfile, 
     # Never clobber an address an admin typed in manually.
     if not profile.email and (emby_email := email_from_emby_user(emby_user)):
         profile.email = emby_email
+    # It has just let them in. An administrator may have done so there, by hand.
+    if profile.emby_is_disabled:
+        profile.emby_is_disabled = False
 
     # Rows created before every account came with its preferences.
     pref_exists = (await db.execute(

@@ -1,4 +1,5 @@
-"""Members the media server no longer lets in: what they have open here closes too.
+"""Members the media server no longer lets in: what they have open here closes too. And what this
+side knows of who is disabled there (``emby_is_disabled``) is brought in line.
 
 Only their sessions, and the notifications of their phones: the account stays as it is, and the
 media server refuses its password from then on. One that lets them in again changes nothing
@@ -14,7 +15,7 @@ from datetime import datetime
 from time import monotonic
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
@@ -34,7 +35,7 @@ from .admin_users_constants import (
     EMBY_USER_BLOCKED,
     EMBY_USER_REMOVED,
 )
-from .emby_link_holders import Account, load_accounts
+from .emby_link_holders import Account, is_disabled, load_accounts
 
 logger = logging.getLogger("mediakeeper.portal.emby_access")
 
@@ -90,16 +91,22 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
         account.user.id: account.profile.emby_user_id for account in accounts
         if _may_be_signed_in(account) and _enters_by_the_media_server(account)
     }
+    # Not those closed here: their access over, one opened again there by hand would be closed once more.
+    copies = {
+        account.user.id: (account.profile.emby_user_id, account.profile.emby_is_disabled) for account in accounts
+        if in_service(account.profile, account.user)
+    }
     await release_connection(db)
     # Empty as well when the server does not answer, or answers something else.
     listed = {user["Id"]: user for user in await list_emby_users(db) if user.get("Id")}
-    if not listed or not concerned:
+    if not listed:
         return {"checked": 0, "signed_out": 0}
 
+    blocked = {emby_user_id: _is_blocked(listed[emby_user_id]) for emby_user_id in linked & listed.keys()}
     reasons, missing = {}, set()
     for user_id, emby_user_id in concerned.items():
         if emby_user_id in listed:
-            if _is_blocked(listed[emby_user_id]):
+            if blocked[emby_user_id]:
                 reasons[user_id] = EMBY_USER_BLOCKED
             continue
         others = linked - {emby_user_id}
@@ -117,7 +124,32 @@ async def check_emby_accounts(db: AsyncSession) -> dict[str, int]:
         except Exception as exc:
             logger.error("[EMBY_ACCESS] user_id=%s not signed out: %s", user_id, exc)
             await db.rollback()
+    await _bring_in_line(db, copies, {
+        # Disabled and not taken for blocked: locked out for a moment, perhaps. That tells nothing.
+        emby_user_id: is_blocked for emby_user_id, is_blocked in blocked.items()
+        if is_blocked or not is_disabled(listed[emby_user_id])
+    })
     return {"checked": len(concerned), "signed_out": signed_out}
+
+
+async def _bring_in_line(
+    db: AsyncSession, copies: dict[int, tuple[str | None, bool | None]], known: dict[str, bool],
+) -> None:
+    """Write who is disabled there where this side had it wrong, unless somebody changed the account,
+    its link or this very copy while the media server was asked."""
+    for user_id, (emby_user_id, copy) in copies.items():
+        if emby_user_id is None or known.get(emby_user_id, bool(copy)) is bool(copy):
+            continue
+        await db.execute(
+            update(UserProfile)
+            .where(
+                UserProfile.user_id == user_id, UserProfile.emby_user_id == emby_user_id,
+                UserProfile.emby_is_disabled.is_(copy), UserProfile.account_active.is_(True),
+            )
+            .values(emby_is_disabled=known[emby_user_id])
+            .execution_options(synchronize_session=False)
+        )
+    await db.commit()
 
 
 async def _sign_out(db: AsyncSession, user_id: int, emby_user_id: str, reason: str) -> bool:
