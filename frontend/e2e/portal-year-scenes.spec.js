@@ -3,7 +3,8 @@
 
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
-import { SHORT_YEAR, YEAR } from './_fixtures/portal-year-in-review.js'
+import { DEFAULT_VIEWER_PROFILE, mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
+import { SHORT_YEAR, YEAR, yearHandlers } from './_fixtures/portal-year-in-review.js'
 import { expectScene, faults, openYear } from './_fixtures/portal-year-stage.js'
 
 const TITLES = [
@@ -251,3 +252,29 @@ test('two months change places side by side, neither going through the other', a
   await expect(page.locator('.sm-month')).toContainText('Août')
   expect(await closest).toBeGreaterThan(0.98)
 })
+
+for (const width of [320, 390, 1366]) {
+  test(`the card of My profile leads to the year, whole at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockAuthenticatedPortal(page, {
+      profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
+      extraOverrides: yearHandlers(),
+    })
+    await page.goto('/portal/me')
+    const card = page.getByRole('link', { name: /^Rétrospective/ })
+    await expect(card).toBeVisible()
+
+    const seen = await card.evaluate(el => ({
+      cut: [...el.querySelectorAll('.yl-title, .yl-hint')].filter(
+        words => words.scrollWidth > words.clientWidth + 1,
+      ).length,
+      // `reduce` asks for less motion: the light, the fan and the sparks hold still.
+      moving: el.getAnimations({ subtree: true }).length,
+    }))
+    expect(seen).toEqual({ cut: 0, moving: 0 })
+
+    await card.click()
+    await expect(page).toHaveURL(/\/portal\/wrapped/)
+  })
+}
