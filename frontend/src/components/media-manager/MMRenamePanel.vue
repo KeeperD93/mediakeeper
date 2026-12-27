@@ -44,7 +44,7 @@
           class="mm-new-row"
           :class="{
             warn: liveEpCheck[i]?.epMismatch || n.mismatch,
-            'warn-strong': liveEpCheck[i]?.seasonMismatch || n.mismatchStrong,
+            'warn-strong': liveEpCheck[i]?.seasonMismatch,
             'drag-over-r': dragOverRight === i,
             selected: selectedNew.has(i),
           }"
@@ -166,6 +166,7 @@ import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
+import { episodeOf } from '@/composables/mediaManagerEpisodes'
 import { numbersInName } from '@/composables/mediaManagerHelpers'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -252,9 +253,10 @@ defineExpose({ rightListRef })
 // Live episode coherence check
 const liveEpCheck = computed(() => {
   return newNames.value.map((n, i) => {
-    const srcFile = filtered.value[i]
-    if (!srcFile || srcFile.type !== FILE_TYPE.FILE) return null
-    const { season: srcSeason, episode: srcEp } = numbersInName(srcFile.name)
+    // Its own file, which another row can show once a name was taken out.
+    const row = filtered.value[i]
+    const source = n.oldName || (row?.type === FILE_TYPE.FILE ? row.name : null)
+    const { season: srcSeason, episode: srcEp } = episodeOf(source)
     const { season: propSeason, episode: propEp } = numbersInName(n.name)
     if (srcEp === null || propEp === null) return null
     return {
