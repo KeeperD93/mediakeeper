@@ -28,7 +28,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
-from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT, RELEASE_SHOWN_DAYS
+from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
@@ -122,20 +122,13 @@ def _recent_cutoff(prefs: dict, now: datetime) -> datetime:
     return max(seen_at, floor) if seen_at else floor
 
 
-def _release_since(prefs: dict, version: str) -> datetime | None:
-    """When the viewer first closed a digest under ``version``: its week starts there."""
-    record = prefs.get(_PREF_KEY_RELEASE)
-    if isinstance(record, dict) and record.get("version") == version:
-        return _parse_dt(record.get("since"))
-    return None
-
-
-def _release_block(release: dict | None, prefs: dict, now: datetime) -> dict | None:
-    """The new Portal version during its week, marked new until the viewer opens it."""
+def _release_block(release: dict | None, prefs: dict) -> dict | None:
+    """The new Portal version until the viewer closes a digest that shows it: the changelog
+    keeps it from then on. Marked new until they open it."""
     if not release:
         return None
-    since = _release_since(prefs, release["version"])
-    if since and now - since >= timedelta(days=RELEASE_SHOWN_DAYS):
+    shown = prefs.get(_PREF_KEY_RELEASE)
+    if isinstance(shown, dict) and shown.get("version") == release["version"]:
         return None
     return {**release, "is_new": prefs.get(PORTAL_SEEN_VERSION_KEY) != release["version"]}
 
@@ -170,8 +163,8 @@ async def mark_dismissed(
     watermark so the catch-up window doesn't reset back to the 30-day
     floor. This is the only place the watermark is persisted, keeping the
     GET read path side-effect free. Read under a row lock, like the compact
-    view write, so neither loses the other. The first close under
-    ``release_version`` starts the week the new version stays in the digest.
+    view write, so neither loses the other. ``release_version`` is the version
+    this digest showed, if any: it is not shown again.
     """
     prefs = await _load_prefs(db, user_id, lock_row=True)
     now = datetime.now(timezone.utc)
@@ -179,8 +172,8 @@ async def mark_dismissed(
     if prev and now - prev >= timedelta(hours=_GRACE_HOURS):
         seen = _parse_dt(prefs.get(_PREF_KEY_SEEN_AT))
         prefs[_PREF_KEY_SEEN_AT] = (max(seen, prev) if seen else prev).isoformat()
-    if release_version and _release_since(prefs, release_version) is None:
-        prefs[_PREF_KEY_RELEASE] = {"version": release_version, "since": now.isoformat()}
+    if release_version:
+        prefs[_PREF_KEY_RELEASE] = {"version": release_version}
     today = await _today_iso(db)
     prefs[_PREF_KEY_DISMISSED_DATE] = today
     prefs[_PREF_KEY_DISMISSED_AT] = now.isoformat()
@@ -234,7 +227,7 @@ async def build_digest(
         **sources.level_info(profile),
         "xp_yesterday": await account.xp_yesterday(db, user.id, now=now, zone=zone),
     }
-    release_block = _release_block(release, prefs, now)
+    release_block = _release_block(release, prefs)
 
     # Already read news or an already opened version alone are not worth opening the overlay for.
     has_content = bool(

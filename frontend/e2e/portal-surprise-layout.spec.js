@@ -65,6 +65,15 @@ for (const [width, height] of [
           }).length
         })
         expect(out).toBe(0)
+        // The glow of the chosen card spills over its edges: nothing cuts it before the window does.
+        const cutters = await page.evaluate(() => {
+          const between = []
+          let box = document.querySelector('.so-cell').parentElement
+          for (; !box.matches('.so'); box = box.parentElement)
+            if (getComputedStyle(box).overflow !== 'visible') between.push(box.className)
+          return between
+        })
+        expect(cutters).toEqual([])
         for (const part of ['.so-tab >> nth=0', '.so-tab >> nth=4', '.so-roll'])
           await expect(page.locator(part)).toBeInViewport({ ratio: 1 })
       })

@@ -7,10 +7,11 @@ day, and the compact or full view the viewer picked for it.
 import asyncio
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
+from constants.changelog import SEEN_VERSION_MAX_CHARS
 from core.database import get_db
 from core.i18n import get_request_locale
 from core.rate_limit import limiter, portal_user_or_ip_key
@@ -26,6 +27,15 @@ class DigestView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     compact: StrictBool
+
+
+class DigestClosed(BaseModel):
+    """``release``: the version the digest showed. A page opened before an update shows the one
+    before, or none, and an older page does not say."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    release: str | None = Field(default=None, max_length=SEEN_VERSION_MAX_CHARS)
 
 
 @router.get("")
@@ -65,15 +75,13 @@ async def get_daily_digest(
 
 @router.post("/dismiss")
 async def dismiss_daily_digest(
+    data: DigestClosed | None = None,
     db: AsyncSession = Depends(get_db),
     up: tuple[User, UserProfile] = Depends(get_current_profile),
 ):
     """Mark today's digest as dismissed for the current user."""
-    # Lazy: api.portal_changelog loads api.portal.deps, so this package is mid-import.
-    from api.portal_changelog import PORTAL_VERSION
-
     user, _ = up
-    date = await dd_svc.mark_dismissed(db, user.id, release_version=PORTAL_VERSION)
+    date = await dd_svc.mark_dismissed(db, user.id, release_version=data.release if data else None)
     return {"success": True, "date": date}
 
 

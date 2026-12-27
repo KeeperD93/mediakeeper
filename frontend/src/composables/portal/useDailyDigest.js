@@ -56,7 +56,8 @@ export function useDailyDigest() {
   async function dismiss() {
     readSeenNews()
     try {
-      await apiPost(`${DIGEST_URL}/dismiss`, {})
+      // The version it showed is not shown again: a page opened before an update shows none.
+      await apiPost(`${DIGEST_URL}/dismiss`, { release: digest.value?.release?.version ?? null })
     } catch {
       /* best effort: the window still closes */
     }
