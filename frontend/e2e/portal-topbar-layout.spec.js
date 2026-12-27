@@ -141,3 +141,20 @@ test.describe('The top bar on a phone', () => {
     })
   }
 })
+
+// Read in the built app: the development server kept a blur that the build dropped. And a bar
+// that blurs is a screen for what opens inside it, which then blurs nothing.
+test('what lies over the page blurs it', async ({ page }) => {
+  await openAt(page, 390, '/portal/tickets')
+  const blurOf = selector =>
+    page.locator(selector).evaluate(one => {
+      const blurs = element => getComputedStyle(element).backdropFilter !== 'none'
+      let screen = one.parentElement
+      while (screen && !blurs(screen)) screen = screen.parentElement
+      return { blurs: blurs(one), screen: screen?.className ?? null }
+    })
+
+  expect(await blurOf('.pt-bottom-nav')).toEqual({ blurs: true, screen: null })
+  await page.locator('.pt-avatar-trigger').click()
+  expect(await blurOf('.pt-avatar-pop')).toEqual({ blurs: true, screen: null })
+})
