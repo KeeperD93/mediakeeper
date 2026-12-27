@@ -142,8 +142,8 @@ class BackgroundTaskManager:
         titles the server recreated, library names, the series and the length of
         titles, the genres of the episodes and the imported films stored without
         any, and the plays whose language is certain. What the libraries hold
-        nothing of is noted for the trophies. Before them, for it needs no library:
-        which titles of the lists are adult.
+        nothing of is noted for the trophies. Last, for it needs no library: which
+        titles of the lists are adult.
 
         The relink runs first: once the rows point at ids the server still
         knows, the next ones can read those titles from it. When it fails, or for a
@@ -163,7 +163,6 @@ class BackgroundTaskManager:
             return said
 
         for name, step in (
-            ("ask_about_listed_titles", ask_about_listed_titles),
             ("read_libraries", read_libraries),
             ("note_what_is_lacking", note_what_is_lacking),
             ("repair_recreated_items", relink),
@@ -172,6 +171,7 @@ class BackgroundTaskManager:
             ("repair_episode_genres", repair_episode_genres),
             ("repair_film_genres", lambda session: repair_film_genres(session, unsure=unsure)),
             ("settle_certain_languages", settle_certain_languages),
+            ("ask_about_listed_titles", ask_about_listed_titles),
         ):
             if name in OF_GONE_FILMS and not relinked:
                 continue

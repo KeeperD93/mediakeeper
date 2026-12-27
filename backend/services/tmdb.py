@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import time
@@ -292,6 +293,8 @@ async def get_adult_signals(
     db: AsyncSession | None = None,
     *,
     strict: bool = False,
+    language: str | None = None,
+    patient: bool = False,
 ) -> dict:
     """Return everything the adult-content nets need about one TMDB item.
 
@@ -308,17 +311,24 @@ async def get_adult_signals(
     ``strict=True`` to raise :class:`TmdbUnavailable` instead, so the
     adult-request guard can fail closed during a TMDB outage rather than
     silently treat an unverifiable item as clean.
+
+    ``language``: the one its words are read in, that of TMDB by default. ``patient``
+    waits as told, once, when too many questions came at once.
     """
     api_key = await _get_tmdb_key(db)
     if not api_key:
         return _EMPTY_ADULT_SIGNALS.copy()
     try:
         client = get_external_client()
-        res = await client.get(
-            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
-            params={"append_to_response": "keywords"},
-            headers=_tmdb_headers_sync(api_key),
-        )
+        for again in (patient, False):
+            res = await client.get(
+                f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+                params={"append_to_response": "keywords", **({"language": language} if language else {})},
+                headers=_tmdb_headers_sync(api_key),
+            )
+            if res.status_code != 429 or not again:
+                break
+            await asyncio.sleep(seconds_to_wait(res))
         if res.status_code != 200:
             if strict:
                 unavailable = TmdbUnknownTitle if res.status_code == 404 else TmdbUnavailable

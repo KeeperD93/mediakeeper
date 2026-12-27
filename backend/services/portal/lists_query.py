@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, true
+from sqlalchemy import ColumnElement, and_, func, not_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.pagination import decode_cursor, encode_cursor
@@ -56,8 +56,9 @@ async def get_list(
     # Who takes part comes with the first page of titles, not again with each.
     serialized = await _serialize_list(db, lst, user_id, lightweight=page > 1, lang=lang)
     if include_items:
+        seen = await shown_to(db, user_id)
         items, total = await _paginated_items(
-            db, lst, user_id, editable=serialized["can_add"], sort=sort, page=page, page_size=page_size,
+            db, lst, user_id, seen, editable=serialized["can_add"], sort=sort, page=page, page_size=page_size,
         )
         if lst.user_id == user_id:
             await _say_who_added(db, list_id, items, user_id, lang)
@@ -65,9 +66,8 @@ async def get_list(
             del item["by"]
         serialized["items"] = await localize_titles(db, items, locale)
         serialized["items_total"] = total
-        if lst.user_id == user_id:
-            # They answer for the list, where others can add: told of what their own setting hides from them.
-            serialized["items_hidden"] = await _held_by(db, list_id) - total
+        # Said to whoever reads it, or a title just added would seem lost.
+        serialized["items_hidden"] = await _held_by(db, list_id, not_(seen))
         serialized["items_page"] = page
         serialized["items_page_size"] = page_size
     return serialized
@@ -189,18 +189,20 @@ async def _serialize_lists_batch(
     constant 6 queries (what the viewer sees of the titles, counts, owners, preview
     posters, the viewer's own standing) instead of as many per row. Single-list /
     per-user callers keep the per-list path. ``count_hidden``: whoever moderates is told
-    how many titles a list holds, whatever they see of them."""
+    how many titles a list holds, whatever they see of them, as its owner always is."""
     if not rows:
         return []
     list_ids = [lst.id for lst in rows]
     owner_ids = {lst.user_id for lst in rows}
     seen = await shown_to(db, user_id)
 
-    counts = dict((await db.execute(
-        select(UserListItem.list_id, func.count(UserListItem.id))
-        .where(UserListItem.list_id.in_(list_ids), true() if count_hidden else seen)
-        .group_by(UserListItem.list_id)
-    )).all())
+    counts = {
+        list_id: (held, visible) for list_id, held, visible in await db.execute(
+            select(UserListItem.list_id, func.count(UserListItem.id), func.count(UserListItem.id).filter(seen))
+            .where(UserListItem.list_id.in_(list_ids))
+            .group_by(UserListItem.list_id)
+        )
+    }
 
     owners = {
         uid: (name, must_set, role)
@@ -242,7 +244,7 @@ async def _serialize_lists_batch(
     return [
         await _serialize_list(
             db, lst, user_id, lightweight=True, lang=lang,
-            count=counts.get(lst.id, 0),
+            count=counts.get(lst.id, (0, 0))[0 if count_hidden or lst.user_id == user_id else 1],
             owner=owners.get(lst.user_id),
             posters=posters.get(lst.id, []),
             shut_out=lst.id in shut_out,
@@ -272,7 +274,7 @@ async def _serialize_list(
     # avoid the 3-queries-per-row N+1.
     seen = await shown_to(db, user_id) if count is _UNSET or posters is _UNSET else true()
     if count is _UNSET:
-        count = await _held_by(db, lst.id, seen)
+        count = await _held_by(db, lst.id, true() if lst.user_id == user_id else seen)
     # Privacy boundary: expose the owner's chosen portal pseudo or the
     # localized anonymous alias — never the raw Emby ``User.username``.
     # Gate on ``account_active``/``deleted_at`` so a soft-deleted or purged
@@ -338,9 +340,9 @@ async def _serialize_list(
     return base
 
 
-async def _held_by(db: AsyncSession, list_id: int, *seen: ColumnElement[bool]) -> int:
-    """How many titles a list holds, or how many of them are ``seen``."""
-    return await db.scalar(select(func.count(UserListItem.id)).where(UserListItem.list_id == list_id, *seen)) or 0
+async def _held_by(db: AsyncSession, list_id: int, which: ColumnElement[bool]) -> int:
+    """How many of these titles a list holds."""
+    return await db.scalar(select(func.count(UserListItem.id)).where(UserListItem.list_id == list_id, which)) or 0
 
 
 async def _say_who_added(
@@ -368,13 +370,12 @@ async def _say_who_added(
 
 
 async def _paginated_items(
-    db: AsyncSession, lst: UserList, user_id: int, *, editable: bool,
+    db: AsyncSession, lst: UserList, user_id: int, seen: ColumnElement[bool], *, editable: bool,
     sort: str, page: int, page_size: int,
 ) -> tuple[list[dict], int]:
     order = _SORT_MAP.get(sort, _SORT_MAP["added_desc"])
     page = max(page, 1)
     page_size = max(1, min(page_size, MAX_PAGE_SIZE))
-    seen = await shown_to(db, user_id)
     total = await _held_by(db, lst.id, seen)
     rows = (await db.execute(
         select(UserListItem)

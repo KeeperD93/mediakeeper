@@ -29,7 +29,11 @@ from models.portal.social import (
 from models.user import User
 from services.portal import notifications as notifs
 from services.portal.account_state import ACTIVE_ACCOUNT
-from services.portal.adult_in_lists import adult_titles, who_shows_adult
+from services.portal.adult_in_lists import (
+    adult_titles,
+    ask_about_listed,
+    who_shows_adult,
+)
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.follows import (
     TitleKey,
@@ -85,6 +89,8 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
         .order_by(EmbyTmdbIndex.id)
         .limit(MAX_TITLES_PER_PASS)
     )).all())
+    if rows:
+        await ask_about_listed(db, {(row.tmdb_id, row.media_type) for row in rows})
     marked = await confirmed_marks(db)
     fans = await _genre_fans(db) if rows else {}
     genres = await _genres_of(db, rows) if fans else {}

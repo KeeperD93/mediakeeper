@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import MARK_REJECTED
 from constants.notifications import NOTIF_LIST_ITEM_AVAILABLE, NOTIF_LIST_TITLE_ADDED
@@ -27,6 +28,7 @@ from services.tmdb import TmdbUnavailable, TmdbUnknownTitle
 from tests import test_lists_collaborative as bench
 from tests._adult_marks_helpers import add_mark
 from tests._follows_helpers import told
+from tests._postgres_database import needs_postgres
 
 pytestmark = pytest.mark.asyncio
 fresh_pace, people, shared = bench.fresh_pace, bench.people, bench.shared
@@ -54,9 +56,11 @@ class Tmdb:
             BARE: _signals(genres=[]),
         }
 
-    async def signals(self, _media_type, tmdb_id, _db, *, strict) -> dict:
+    async def signals(self, _media_type, tmdb_id, db, *, strict, language, patient=False) -> dict:
         assert strict
+        assert not db.in_transaction(), "a connection is held while TMDB answers"
         self.asked.append(tmdb_id)
+        self.language = language
         said = self.films.get(tmdb_id, _signals())
         if isinstance(said, Exception):
             raise said
@@ -72,6 +76,7 @@ def tmdb(monkeypatch) -> Tmdb:
 
     monkeypatch.setattr(adult_in_lists, "get_adult_signals", tmdb.signals)
     monkeypatch.setattr(adult_in_lists, "_get_tmdb_key", key)
+    monkeypatch.setattr(adult_in_lists, "_unanswered", set())
     return tmdb
 
 
@@ -148,19 +153,20 @@ async def test_the_counts_and_the_posters_say_no_more_than_the_page(people, shar
     assert await shown("bob", "/public") == (1, ["/1.jpg"])
     count, posters = await shown("carol", "/public")
     assert (count, sorted(posters)) == (2, ["/1.jpg", "/2.jpg"])
-    assert await shown("alice", "") == (1, ["/1.jpg"])
+    # Next to the button that deletes it, its owner reads how many titles it really holds.
+    assert await shown("alice", "") == (2, ["/1.jpg"])
 
     page = (await people.ask("bob", "GET", f"/{shared}")).json()
     assert (page["item_count"], page["preview_posters"], page["items_total"], len(page["items"])) == (1, ["/1.jpg"], 1, 1)
+    page = (await people.ask("alice", "GET", f"/{shared}")).json()
+    assert (page["item_count"], page["items_total"]) == (2, 1)
 
 
-async def test_only_the_owner_is_told_that_titles_are_hidden(people, shared, carol_shows_them, db_session):
+async def test_whoever_reads_a_list_is_told_how_many_titles_are_hidden_from_them(people, shared, carol_shows_them):
+    """Bob may have just added one: without a word, it would seem lost."""
     await people.add("carol", shared, DRAMA, ADULT, TAGGED)
-
-    assert (await people.ask("alice", "GET", f"/{shared}")).json()["items_hidden"] == 2
-    assert "items_hidden" not in (await people.ask("bob", "GET", f"/{shared}")).json()
-    await _shows_adult(db_session, "alice")
-    assert (await people.ask("alice", "GET", f"/{shared}")).json()["items_hidden"] == 0
+    hidden = {name: (await people.ask(name, "GET", f"/{shared}")).json()["items_hidden"] for name in ("alice", "bob", "carol")}
+    assert hidden == {"alice": 2, "bob": 2, "carol": 0}
 
 
 async def test_the_pages_of_a_list_follow_each_other_without_a_gap(people, shared, db_session):
@@ -202,18 +208,11 @@ async def test_a_copy_holds_what_its_author_saw(people, shared, carol_shows_them
     assert list(held) == [DRAMA]
 
 
-async def test_the_owner_who_hides_them_is_told_of_the_others_only(people, shared, carol_shows_them, db_session):
-    alice = await _id_of(db_session, "alice")
-    await people.add("carol", shared, ADULT)
-    assert await told(db_session, alice) == []
-
-    await people.add("carol", shared, TAGGED, DRAMA)
-    [(kind, line)] = await told(db_session, alice)
-    assert (kind, line["count"]) == (NOTIF_LIST_TITLE_ADDED, 1)
-
-    # Nothing left that they see: the line goes with the title.
-    await people.ask("carol", "DELETE", f"/{shared}/items", items=[bench.film(DRAMA)])
-    assert await told(db_session, alice) == []
+async def test_the_owner_hears_that_their_list_fills_and_of_no_name(people, shared, carol_shows_them, db_session):
+    """They answer for it: whoever shows these titles reads them under their name."""
+    await people.add("carol", shared, ADULT, TAGGED)
+    [(kind, line)] = await told(db_session, await _id_of(db_session, "alice"))
+    assert (kind, line["count"], line["title"]) == (NOTIF_LIST_TITLE_ADDED, 2, "Test list")
 
 
 async def test_a_title_that_lands_is_told_to_whoever_sees_it_in_the_list(people, shared, carol_shows_them, db_session):
@@ -227,6 +226,24 @@ async def test_a_title_that_lands_is_told_to_whoever_sees_it_in_the_list(people,
     await library_notifications.announce_library_arrivals(db_session)
 
     assert [kind for kind, _ in await told(db_session, await _id_of(db_session, "carol"))] == [NOTIF_LIST_ITEM_AVAILABLE]
+    assert [kind for kind, _ in await told(db_session, await _id_of(db_session, "alice"))] == [NOTIF_LIST_TITLE_ADDED]
+
+
+async def test_a_title_that_lands_unasked_about_is_asked_about_before_it_is_named(people, shared, tmdb, db_session):
+    await _from_before(db_session, shared, DRAMA)
+    db_session.add(EmbyTmdbIndex(emby_item_id="movie-0", tmdb_id=900, media_type="movie", title="Test Movie"))
+    await db_session.commit()
+    await library_notifications.announce_library_arrivals(db_session)
+    await _from_before(db_session, shared, ADULT)
+    db_session.add_all(
+        EmbyTmdbIndex(emby_item_id=f"movie-{number}", tmdb_id=number, media_type="movie", title=f"Test Movie {number}")
+        for number in (ADULT, 901)
+    )
+    await db_session.commit()
+
+    await library_notifications.announce_library_arrivals(db_session)
+
+    assert tmdb.asked == [ADULT]  # the other one is in no list
     assert await told(db_session, await _id_of(db_session, "alice")) == []
 
 
@@ -264,13 +281,30 @@ async def test_a_silent_tmdb_keeps_no_title_out(people, shared, tmdb, db_session
 async def test_a_slow_tmdb_makes_nobody_wait(people, shared, monkeypatch, db_session):
     monkeypatch.setattr(adult_in_lists, "ADDING_WAIT_SECONDS", 0.05)
 
-    async def never(*_args, **_kwargs):
-        await adult_in_lists.asyncio.sleep(60)
+    async def slow(_media_type, tmdb_id, *_args, **_kwargs):
+        if tmdb_id == DRAMA:
+            await adult_in_lists.asyncio.sleep(60)
+        return _signals(adult=True)
 
-    monkeypatch.setattr(adult_in_lists, "get_adult_signals", never)
+    monkeypatch.setattr(adult_in_lists, "get_adult_signals", slow)
     async with adult_in_lists.asyncio.timeout(10):
-        assert (await people.add("alice", shared, DRAMA)).json()["added"] == 1
-    assert await _known(db_session) == {}
+        assert (await people.add("alice", shared, DRAMA, ADULT)).json()["added"] == 2
+    assert await _known(db_session) == {ADULT: (True, False)}  # what was answered by then is kept
+
+
+async def test_one_title_tmdb_refuses_keeps_the_others_of_a_gesture(people, shared, tmdb, db_session):
+    tmdb.films[DRAMA] = TmdbUnavailable("tmdb_status_500")
+    await people.add("alice", shared, DRAMA, ADULT)
+    assert set(await people.titles("alice", shared)) == {DRAMA}
+
+
+async def test_the_words_are_read_in_the_language_of_the_portal(people, shared, tmdb, db_session):
+    await set_setting(db_session, "portal.default_language", "fr")
+    await people.add("alice", shared, DRAMA)
+    assert tmdb.language == "fr-FR"
+    await _from_before(db_session, shared, ADULT)
+    await adult_in_lists.ask_about_listed_titles(db_session)
+    assert (tmdb.asked, tmdb.language) == ([DRAMA, ADULT], "fr-FR")
 
 
 async def test_many_titles_at_once_leave_the_rest_to_the_hourly_pass(people, shared, tmdb, db_session):
@@ -282,9 +316,7 @@ async def test_many_titles_at_once_leave_the_rest_to_the_hourly_pass(people, sha
     assert sorted(tmdb.asked) == list(numbers)
 
 
-async def test_the_hourly_pass_starts_with_the_titles_never_asked_about(shared, tmdb, db_session, monkeypatch):
-    monkeypatch.setattr(adult_in_lists, "MAX_TITLES_PER_PASS", 2)
-    monkeypatch.setattr(adult_in_lists, "_ASKED_AT_ONCE", 1)
+async def test_the_hourly_pass_starts_with_the_titles_never_asked_about(shared, tmdb, db_session):
     await _from_before(db_session, shared, 10, 11, 12, 13)
     now = datetime.now(UTC)
     db_session.add_all(
@@ -293,10 +325,47 @@ async def test_the_hourly_pass_starts_with_the_titles_never_asked_about(shared, 
     )
     await db_session.commit()
 
-    for _ in range(3):
+    for _ in range(2):
         await adult_in_lists.ask_about_listed_titles(db_session)
 
     assert tmdb.asked == [13, 11, 10]
+
+
+async def test_a_slow_tmdb_does_not_hold_the_next_pass_for_hours(shared, tmdb, db_session, monkeypatch):
+    await _from_before(db_session, shared, 10, 11, 12)
+    monkeypatch.setattr(adult_in_lists, "PASS_SECONDS", 100)
+    clock = iter((0, 0, 60, 120))
+    monkeypatch.setattr(adult_in_lists, "monotonic", lambda: next(clock))
+
+    await adult_in_lists.ask_about_listed_titles(db_session)
+
+    assert tmdb.asked == [10, 11]
+
+
+async def test_titles_tmdb_always_refuses_hold_none_back(shared, tmdb, db_session):
+    """They came first, hour after hour, and stopped the pass before it reached any other."""
+    await _from_before(db_session, shared, *range(10, 30))
+    for number in range(10, 16):
+        tmdb.films[number] = TmdbUnavailable("tmdb_status_500")
+
+    await adult_in_lists.ask_about_listed_titles(db_session)
+    assert tmdb.asked == [10, 11, 12, 13, 14]  # that many silences in a row: it is down
+
+    await adult_in_lists.ask_about_listed_titles(db_session)
+    assert sorted(await _known(db_session)) == list(range(16, 30))
+
+
+async def test_a_title_without_genre_is_asked_about_again_the_next_day(shared, tmdb, db_session):
+    await _from_before(db_session, shared, DRAMA, BARE)
+    await adult_in_lists.ask_about_listed_titles(db_session)
+    await db_session.execute(update(AdultSignal).values(asked_at=datetime.now(UTC) - timedelta(days=2)))
+    await db_session.commit()
+    tmdb.films[BARE] = _signals()
+
+    await adult_in_lists.ask_about_listed_titles(db_session)
+
+    assert tmdb.asked == [DRAMA, BARE, BARE]
+    assert await _known(db_session) == {DRAMA: (False, False), BARE: (False, False)}
 
 
 async def test_what_no_list_names_any_more_is_forgotten(shared, tmdb, db_session):
@@ -345,6 +414,20 @@ async def test_without_a_tmdb_key_nothing_is_taken_as_known(people, shared, monk
     await people.add("alice", shared, ADULT)
     await adult_in_lists.ask_about_listed_titles(db_session)
     assert (tmdb.asked, await _known(db_session)) == ([], {})
+
+
+@needs_postgres
+async def test_members_adding_the_same_titles_in_any_order_never_wait_for_each_other(db_session, tmdb):
+    """Written in the order each brought them, two of them held what the other wanted."""
+    async def answered(numbers: list[int]) -> None:
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            await adult_in_lists._keep(db, {(number, "movie"): {"is_adult": False, "genreless": False} for number in numbers})
+
+    async with adult_in_lists.asyncio.timeout(60):
+        for turn in range(15):
+            numbers = list(range(turn * 40, turn * 40 + 40))
+            await adult_in_lists.asyncio.gather(*(answered(numbers[::way]) for way in (1, -1) * 4))
+    assert len(await _known(db_session)) == 600
 
 
 async def test_the_owner_keeps_every_title(people, shared, db_session):

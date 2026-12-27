@@ -3,7 +3,7 @@
 ``adult_signals`` keeps what TMDB said of each title some list holds, for the lists to hide the adult ones from the
 members who hide them everywhere else. One row per title, about nobody.
 
-Nothing to fill in: the server asks TMDB within the hour that follows its first start.
+Nothing to fill in: once started, the server asks TMDB about these titles, a few minutes every hour.
 
 Revision ID: 110_the_lists_know_adult_titles
 Revises: 109_a_recalculation_can_be_undone

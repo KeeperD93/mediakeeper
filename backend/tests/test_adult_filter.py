@@ -165,6 +165,54 @@ async def test_get_adult_signals_lenient_swallows_non_200(monkeypatch):
     assert (await tmdb.get_adult_signals("movie", 1, None))["keyword_ids"] == frozenset()
 
 
+class _AnswersInTurn:
+    """TMDB answering each status in turn. ``asked``: the language of each question."""
+
+    def __init__(self, *statuses):
+        self.statuses, self.asked = list(statuses), []
+
+    async def get(self, _url, params, **_kwargs):
+        self.asked.append(params.get("language"))
+        return SimpleNamespace(
+            status_code=self.statuses.pop(0), headers={"Retry-After": "0"}, json=lambda: {"adult": True, "genres": [{"id": 18}]},
+        )
+
+
+async def _signals_of(monkeypatch, client, **how):
+    from services import tmdb
+
+    async def _key(db=None):
+        return "tmdb-key"
+
+    monkeypatch.setattr(tmdb, "_get_tmdb_key", _key)
+    monkeypatch.setattr(tmdb, "get_external_client", lambda: client)
+    return await tmdb.get_adult_signals("movie", 1, None, strict=True, **how)
+
+
+@pytest.mark.asyncio
+async def test_a_title_tmdb_does_not_have_is_told_from_an_outage(monkeypatch):
+    from services.tmdb import TmdbUnavailable, TmdbUnknownTitle
+
+    with pytest.raises(TmdbUnknownTitle):
+        await _signals_of(monkeypatch, _AnswersInTurn(404))
+    with pytest.raises(TmdbUnavailable) as outage:
+        await _signals_of(monkeypatch, _AnswersInTurn(500))
+    assert not isinstance(outage.value, TmdbUnknownTitle)
+
+
+@pytest.mark.asyncio
+async def test_too_many_questions_are_asked_again_once_by_whoever_can_wait(monkeypatch):
+    from services.tmdb import TmdbUnavailable
+
+    client = _AnswersInTurn(429, 200)
+    assert (await _signals_of(monkeypatch, client, patient=True, language="fr-FR"))["adult"] is True
+    assert client.asked == ["fr-FR", "fr-FR"]
+
+    for how, statuses in (({}, (429, 200)), ({"patient": True}, (429, 429, 200))):
+        with pytest.raises(TmdbUnavailable):
+            await _signals_of(monkeypatch, _AnswersInTurn(*statuses), **how)
+
+
 @pytest.mark.asyncio
 async def test_get_adult_signals_no_key_never_blocks(monkeypatch):
     # No TMDB key is a permanent config state, not an outage: the check is
@@ -329,13 +377,14 @@ def test_adult_signals_shape_feeds_the_predicate():
 
 def test_hide_genreless_flag_registered_and_on_by_default():
     from services.portal.admin_settings import (
-        HIDE_GENRELESS_SETTING, PORTAL_SETTING_FLAGS,
+        HIDE_GENRELESS_SETTING,
+        PORTAL_SETTING_FLAGS,
     )
     assert PORTAL_SETTING_FLAGS.get(HIDE_GENRELESS_SETTING) is True
 
 
 def test_patch_schema_accepts_hide_genreless_titles():
-    from api.portal.admin import PortalSettingsUpdate, _SETTING_OF_FIELD
+    from api.portal.admin import _SETTING_OF_FIELD, PortalSettingsUpdate
     from services.portal.admin_settings import HIDE_GENRELESS_SETTING
 
     payload = PortalSettingsUpdate(hide_genreless_titles=False)
@@ -348,7 +397,9 @@ async def test_turning_the_net_off_brings_genreless_titles_back(db_session):
     """End to end on the stored setting: write it, read it, and check the
     predicate follows."""
     from services.portal.admin_settings import (
-        HIDE_GENRELESS_SETTING, get_portal_flag, update_portal_settings,
+        HIDE_GENRELESS_SETTING,
+        get_portal_flag,
+        update_portal_settings,
     )
 
     assert await get_portal_flag(db_session, HIDE_GENRELESS_SETTING) is True
