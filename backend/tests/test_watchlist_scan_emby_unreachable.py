@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
 from services.settings import get_watchlist_data, set_watchlist_data
@@ -81,6 +82,11 @@ def _stored_payload(missing: int = 120) -> dict:
         "total_upcoming": 0,
         "scan_time": 1_700_000_000.0,
     }
+
+
+def _own_sessions(monkeypatch, db) -> None:
+    """The scan a page asks for opens its own: on the database of the test."""
+    monkeypatch.setattr(scan_mod, "AsyncSessionLocal", async_sessionmaker(db.bind, expire_on_commit=False))
 
 
 async def _seed_previous_scan(db) -> dict:
@@ -212,16 +218,7 @@ async def test_the_background_scan_swallows_the_outage_without_a_stack_trace(db_
         raise EmbyUnavailable(EMBY_UNREACHABLE)
 
     monkeypatch.setattr(scan_mod, "incremental_scan", _refuse)
-    monkeypatch.setattr(_state, "engine_ref", [object()])
-
-    class _Session:
-        async def __aenter__(self):
-            return db_session
-
-        async def __aexit__(self, *exc):
-            return False
-
-    monkeypatch.setattr(scan_mod, "AsyncSession", lambda engine: _Session())
+    _own_sessions(monkeypatch, db_session)
 
     with caplog.at_level("WARNING"):
         await scan_mod.run_background_scan()
@@ -250,7 +247,7 @@ async def _admin_client(raw_client, admin_user):
 async def test_the_screen_reads_why_the_scan_it_asked_for_stopped(raw_client, admin_user, db_session, monkeypatch, route):
     """The toast reads this code: pin it, or the screen quietly goes generic."""
     client = await _admin_client(raw_client, admin_user)
-    monkeypatch.setattr(_state, "engine_ref", [db_session.bind])
+    _own_sessions(monkeypatch, db_session)
     asked, answers = asyncio.Event(), asyncio.Event()
 
     async def out_of_reach(*_, **__):
@@ -275,6 +272,22 @@ async def test_the_screen_reads_why_the_scan_it_asked_for_stopped(raw_client, ad
     ended = await status()
     assert (ended["running"], ended["error"]) == (False, EMBY_UNREACHABLE)
     assert ended["finished_at"]
+
+
+@pytest.mark.asyncio
+async def test_the_scan_asked_by_a_page_runs_where_the_pages_are_served(raw_client, admin_user, db_session, monkeypatch):
+    """That process has no background tasks: nothing they prepare is there for the scan to use."""
+    client = await _admin_client(raw_client, admin_user)
+    _own_sessions(monkeypatch, db_session)
+    before = (await _seed_previous_scan(db_session))["scan_time"]
+    monkeypatch.setattr(scan_mod, "_get_all_emby_series", AsyncMock(return_value=[]))
+
+    assert (await client.post("/api/watchlist/scan/refresh", headers=_csrf_headers(client))).status_code == 200
+    await _state._launched
+
+    ended = (await client.get("/api/watchlist/scan/status")).json()
+    assert (ended["running"], ended["error"], bool(ended["finished_at"])) == (False, None, True)
+    assert (await client.get("/api/watchlist/scan")).json()["scan_time"] > before
 
 
 # --- The incremental re-stamping, until now uncovered ----------------------

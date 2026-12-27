@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.background_jobs import SCAN_FAILED
 from constants.watchlist import SCAN_RESULTS_KEY
+from core.database import AsyncSessionLocal
 from models.library_title import LibraryTitle
 from services.settings import set_watchlist_data
 
@@ -209,10 +210,8 @@ async def incremental_scan(db: AsyncSession) -> dict:
 
 
 async def run_background_scan(*, full: bool = False):
-    if not _state.engine_ref[0]:
-        return
     try:
-        async with AsyncSession(_state.engine_ref[0]) as db:
+        async with AsyncSessionLocal() as db:
             existing = None if full else await _state._load_from_db(db)
             if existing and existing.get("series"):
                 await incremental_scan(db)

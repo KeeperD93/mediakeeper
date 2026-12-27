@@ -13,7 +13,6 @@ from ._emby import (
     get_series_libraries,
 )
 from ._state import (
-    engine_ref,
     ensure_cache_loaded,
     get_scan_results,
     get_scan_status,
@@ -40,7 +39,6 @@ __all__ = [
     "_get_emby_episodes",
     "_h",
     "ask_tmdb",
-    "engine_ref",
     "ensure_cache_loaded",
     "full_scan",
     "get_calendar",

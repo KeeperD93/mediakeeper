@@ -1,4 +1,4 @@
-"""Shared mutable state of the watchlist scanner (scan cache + calendar + engine ref)."""
+"""Shared mutable state of the watchlist scanner (scan cache + calendar)."""
 import asyncio
 import json
 import logging
@@ -13,9 +13,6 @@ from core.async_utils import safe_create_task
 from models.watchlist_scans import WatchlistScan
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
-
-# engine reference injected from main.py
-engine_ref: list = [None]
 
 # In-memory cache (DB mirror, loaded at startup)
 _cache: dict | None = None   # {"series": [...], "total_missing": N, "total_upcoming": N}
