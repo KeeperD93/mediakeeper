@@ -94,6 +94,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-out — closes the session of this device; your other devices stay signed in.
 - Settings — Account: the page says that a password changed in Emby signs out no device.
 - Maintenance — the waiting page opens by itself, then the portal comes back on its own.
+- What's new — new name and new layout: topics, search, one version at a time.
 
 ### Fixed
 - Language trophies — they count the language you listen to and the subtitles you turn on.

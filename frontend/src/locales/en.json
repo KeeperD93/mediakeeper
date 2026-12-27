@@ -2151,22 +2151,65 @@
   },
   "changelog": {
     "title": "Changelog",
-    "subtitle": "MediaKeeper change history",
     "latest": "Latest",
-    "whatsNew": "What's new?",
-    "viewFull": "View full changelog",
-    "gotIt": "Got it!",
-    "andMore": "+ {count} more changes",
+    "lastVersion": "Latest version",
+    "earlierVersion": "Earlier version",
+    "earlierVersions": "Earlier versions",
+    "whatsNew": "What's new",
+    "version": "Version {version}",
+    "changes": "{n} change | {n} changes",
+    "versionsLabel": "Versions",
+    "kindsLabel": "Filter by type of change",
+    "sidesLabel": "Part of the application",
+    "topicsLabel": "Topics",
+    "search": "Search the changes",
+    "found": "Search",
+    "noMatch": "No change matches.",
+    "showAll": "Show all",
+    "removeFilter": "Remove the filter: {name}",
+    "todoHint": "These points need something from you after the update.",
+    "empty": "No release notes yet.",
+    "loadError": "What's new could not be loaded. Reload the page.",
+    "sides": {
+      "admin": "Administration",
+      "portal": "Portal"
+    },
+    "kinds": {
+      "action": "To do",
+      "added": "New",
+      "changed": "Improvements",
+      "fixed": "Fixes",
+      "removed": "Removals"
+    },
+    "topics": {
+      "todo": "To do first",
+      "all": "All",
+      "stats": "Statistics",
+      "watchlist": "Watchlist",
+      "library": "Library",
+      "subtitles": "Subtitles",
+      "notifications": "Notifications",
+      "portal": "Portal",
+      "users": "Users",
+      "security": "Security",
+      "system": "System",
+      "home": "Home",
+      "titles": "Titles and requests",
+      "nights": "Movie nights",
+      "lists": "Lists",
+      "trophies": "Trophies and XP",
+      "profile": "Profile",
+      "account": "Account",
+      "help": "Help and chat",
+      "interface": "Interface",
+      "others": "Others"
+    },
     "cat": {
       "action": "Action required",
       "added": "Added",
       "fixed": "Fixed",
       "changed": "Changed",
       "removed": "Removed"
-    },
-    "surface": {
-      "admin": "Admin interface",
-      "portal": "User portal"
     }
   },
   "healthCheck": {
@@ -3302,7 +3345,7 @@
       "settings": "Settings",
       "dailyDigest": "Today's digest",
       "help": "Help",
-      "whatsNew": "Changelog",
+      "whatsNew": "What's new",
       "feedback": "Report a bug or suggestion",
       "logout": "Log out",
       "admin": "Administrator",
@@ -3322,9 +3365,7 @@
       "otherBrowser": "Firefox cannot install apps on a computer yet: open the portal in Chrome or Edge to install it."
     },
     "changelog": {
-      "title": "What's new",
-      "subtitle": "All user-facing updates",
-      "empty": "No release notes yet."
+      "title": "What's new"
     },
     "dailyDigest": {
       "title": "Today's digest",
