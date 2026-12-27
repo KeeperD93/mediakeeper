@@ -10,7 +10,6 @@ This file re-exports everything for backwards compatibility of existing imports.
 
 # --- Scanner ---
 from services.watchlist_scanner import (  # noqa: F401
-    engine_ref,
     get_series_libraries,
     full_scan,
     incremental_scan,
