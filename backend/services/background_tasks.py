@@ -37,7 +37,6 @@ from services.stats_collector import (
     WATCH_XP_CATCH_UP_SECONDS,
     catch_up_watch_xp,
 )
-from services.watchlist import engine_ref as wl_engine_ref
 
 logger = logging.getLogger("mediakeeper")
 
@@ -348,7 +347,6 @@ class BackgroundTaskManager:
         self._started = True
 
     async def _start_loops(self):
-        wl_engine_ref[0] = self._engine
         # Before Emby is asked anything: the days just spent down are paused without waiting for it.
         self._tasks = [asyncio.create_task(self._supervised("heartbeat", self._periodic_heartbeat))]
 
