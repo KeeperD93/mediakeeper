@@ -157,7 +157,7 @@ utilisateurs.
 - Paramètres — Compte affiche ton identifiant de connexion, plus ton pseudo.
 - Paramètres — sur téléphone, le texte qui défile ne se lit plus à travers les onglets ni « Enregistrer ».
 - Paramètres — onglets tous de la même taille ; la page ne bouge plus de l'un à l'autre.
-- Profil public et calendrier — la page garde sa largeur, même presque vide.
+- Profil public — la page garde sa largeur, même presque vide.
 - Bouton en bas à droite et son chat — passent sous les fenêtres ouvertes.
 - Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
 - Connexion — animations coupées avec « Réduire les animations ».
