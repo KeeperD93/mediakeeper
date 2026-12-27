@@ -12,11 +12,12 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from core.instance_role import may_reach_outside, unattended_work
+from models.portal.audit import AdminAuditLog
 from models.portal.profile import UserProfile
 from models.user import User
 from services.auth_sessions import revoke_sessions
@@ -25,7 +26,11 @@ from services.portal import notifications as notifs
 from services.portal.staff_notifications import tell_account_expired
 
 from .admin_users_audit import record_audit
-from .admin_users_constants import ACTION_USER_ACCESS_EXPIRED
+from .admin_users_constants import (
+    ACTION_USER_ACCESS_EXPIRED,
+    ACTION_USER_EMBY_DISABLED,
+    ACTION_USER_EMBY_ENABLED,
+)
 from .admin_users_serialize import now_utc
 
 logger = logging.getLogger("mediakeeper.portal.expiration")
@@ -76,11 +81,16 @@ async def _deactivate_one(
     transaction per profile (we already commit inside the helper to
     keep partial progress on error)."""
     emby_result: dict[str, Any] | None = None
-    if profile.emby_user_id and profile.emby_is_disabled is not True and may_reach_outside():
+    # A copy, that a change made on the media server itself leaves behind for a while.
+    said_disabled = profile.emby_is_disabled is True
+    trail = select(func.max(AdminAuditLog.id)).where(AdminAuditLog.target_user_id == user.id)
+    last_line = await db.scalar(trail) or 0
+    if profile.emby_user_id and may_reach_outside():
         emby_result = await set_emby_user_enabled(
             db, profile.emby_user_id, enabled=False
         )
     emby_disabled = bool(emby_result and emby_result.get("ok"))
+    already = bool((emby_result or {}).get("already"))
 
     # Locked and read again: a sign-in and the timer can meet here, and a pass
     # comes back for an account the media server would not disable. Whoever
@@ -88,16 +98,26 @@ async def _deactivate_one(
     await db.refresh(
         profile, attribute_names=["account_active", "emby_is_disabled", "access_end_date"], with_for_update=True,
     )
-    just_disabled = emby_disabled and profile.emby_is_disabled is not True
+    just_disabled = emby_disabled and (not already if said_disabled else profile.emby_is_disabled is not True)
     if not _is_over(profile):
-        # Only what this call closed: an administrator, or another pass, may have closed it too.
-        await _open_again(db, profile, on_emby=just_disabled and not (emby_result or {}).get("already"))
+        # Only what this call closed, unless another pass, or an administrator, closed it since. The trail
+        # has their last word, not the copy: the hourly check may have written this very closing there.
+        last_word = await db.scalar(
+            select(AdminAuditLog.action).where(
+                AdminAuditLog.target_user_id == user.id, AdminAuditLog.id > last_line,
+                AdminAuditLog.action.in_((ACTION_USER_ACCESS_EXPIRED, ACTION_USER_EMBY_DISABLED, ACTION_USER_EMBY_ENABLED)),
+            ).order_by(AdminAuditLog.id.desc()).limit(1)
+        )
+        ours = emby_disabled and (last_word == ACTION_USER_EMBY_ENABLED or (last_word is None and not already))
+        await _open_again(db, profile, on_emby=ours)
         return None
     await db.refresh(user, attribute_names=["is_active"])
     just_closed = profile.account_active
     was_open = just_closed or user.is_active
     if just_disabled:
         profile.emby_is_disabled = True
+    elif said_disabled and emby_result and not emby_disabled:
+        profile.emby_is_disabled = None  # the copy may be wrong: the next pass asks again
     if was_open:
         # Stamped once the Emby calls are done: re-activation must not revive a
         # session minted before the deactivation.
@@ -105,7 +125,7 @@ async def _deactivate_one(
         profile.account_active = user.is_active = False
 
     # A pass that changed nothing leaves no line: the next one comes minutes later.
-    if was_open or just_disabled:
+    if was_open or (just_disabled and not said_disabled):
         payload: dict[str, Any] = {
             "reason": reason,
             "access_end_date": assume_utc(profile.access_end_date).isoformat()

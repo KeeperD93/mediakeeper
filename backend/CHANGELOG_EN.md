@@ -224,6 +224,7 @@ This section intentionally has no date so it is not shown to users.
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Users — an access extended as it closes stays open.
 - Users — an ended access closes even when Emby does not give the list of devices.
+- Users — "Emby disabled" follows what is changed in Emby, where an ended access always closes.
 - Users — audit trail: the expiry of an account is no longer repeated at each check.
 - Administrators — display name kept everywhere, followed by an "Administrator" icon; if never confirmed, the portal asks for it.
 - Administrators — a display name reset before this update has to be picked again.
@@ -252,6 +253,7 @@ This section intentionally has no date so it is not shown to users.
 - Browser's Back — an account's page no longer returns once it is signed out.
 - Sign-out — announced only once the server has confirmed it, otherwise a message says to try again.
 - Sign-in — also works when the browser's storage is full.
+- Sign-in — a refusal says that the account may be disabled, and whom to contact.
 - Sign-in — an account opens with the Emby account linked to it.
 - Sign-in — a name with an accented capital can also be typed in small letters.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.

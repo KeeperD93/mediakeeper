@@ -128,7 +128,7 @@ utilisateurs.
 - Cloche — depuis un problème ouvert, elle mène bien à un autre.
 - Cloche et calendrier — sur téléphone, le bouton en bas à droite passe dessous et ne cache plus rien.
 - Problèmes — dates : deux-points à la bonne place en français et en anglais.
-- Problèmes et trophées — boutons et textes en couleur plus lisibles.
+- Aide, Problèmes et trophées — boutons, icônes et textes en couleur plus lisibles.
 - Aide — puces et numéros d'étape affichés, plus de texte sous la croix ; toutes les catégories visibles sur téléphone.
 - Problèmes — le mot « ticket » laisse la place à « problème » sur tous les écrans.
 - Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
@@ -251,6 +251,7 @@ utilisateurs.
 - Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
 - Application installée — hors connexion, elle garde la dernière version ouverte.
 - Connexion — réussit aussi quand la mémoire du navigateur est pleine.
+- Connexion — un refus dit que le compte est peut-être désactivé, et qui contacter.
 - Connexion — le refus d'un compte Emby non relié à MediaKeeper dit pourquoi et qui contacter.
 - Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
 - Session — un serveur occupé un instant n'oblige plus à se reconnecter.

@@ -14,13 +14,13 @@
 
 /* The Help Center uses the global indigo accent — same hue as the
    product's primary surface (admin badges, FAB, accent-shadow tokens).
-   ``c1`` is the principal stop, ``c2`` a darker shade for gradients;
-   child selectors throughout this file consume the local variables so
+   ``c1`` is for fills and edges, ``c2`` the light shade every word and
+   icon takes: ``c1`` cannot be read on this dark surface. Child selectors throughout this file consume the local variables so
    the accent can be swapped in one place if it ever moves. */
 
 .pt-help-panel {
   --pt-help-c1: var(--accent-500);
-  --pt-help-c2: var(--accent-700);
+  --pt-help-c2: var(--portal-accent-light);
   --pt-help-rgb1: var(--accent-rgb);
   --pt-help-rgb2: 67, 56, 202;
 }

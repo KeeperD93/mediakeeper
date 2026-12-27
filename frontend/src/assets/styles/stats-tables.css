@@ -351,7 +351,7 @@
 @media (hover: hover) {
   .cinema-stats .pag-btn:hover:not(:disabled) {
     border-color: var(--accent-500);
-    color: var(--accent-500);
+    color: var(--accent-300);
   }
 }
 .cinema-stats .pag-btn:disabled {

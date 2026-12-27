@@ -286,7 +286,7 @@ const {
   line-height: 1.45;
 }
 .tc-attribution-note a {
-  color: var(--accent-500);
+  color: var(--accent-300);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

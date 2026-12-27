@@ -102,3 +102,55 @@ test('numbers the steps and marks the lines of a list', async ({ page }) => {
     [],
   )
 })
+
+/** How each of them stands out of what is behind it: words in a gradient, by its last colour. */
+const contrasts = (page, selectors) =>
+  page.evaluate(wanted => {
+    const read = colour => {
+      const [r, g, b, a = 1] = colour.match(/[\d.]+/g).map(Number)
+      return [r, g, b, a]
+    }
+    const behind = el => {
+      const layers = []
+      for (let at = el; at; at = at.parentElement) {
+        const layer = read(getComputedStyle(at).backgroundColor)
+        if (layer[3]) layers.push(layer)
+        if (layer[3] === 1) break
+      }
+      return layers.reduceRight((under, [r, g, b, a]) =>
+        [r, g, b].map((one, n) => one * a + under[n] * (1 - a)),
+      )
+    }
+    const light = colour => {
+      const [r, g, b] = colour.map(one => {
+        const part = one / 255
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    return wanted.map(selector => {
+      const el = document.querySelector(selector)
+      const { color, backgroundImage } = getComputedStyle(el)
+      const words = backgroundImage.match(/rgba?\([^)]*\)/g)?.at(-1) ?? color
+      const [low, high] = [light(read(words)), light(behind(el))].sort((a, b) => a - b)
+      return (high + 0.05) / (low + 0.05)
+    })
+  }, selectors)
+
+test('the category, the icon and the title of what a search finds can be read', async ({
+  page,
+}) => {
+  await openHelp(page)
+  await page.locator('.pt-help-search input').fill('rather long')
+  await expect(page.locator('.pt-help-card-cat').first()).toBeVisible()
+  const each = ['.pt-help-card-cat', '.pt-help-card-icon', '.pt-help-card-title']
+  for (const [n, contrast] of (await contrasts(page, each)).entries())
+    expect(contrast, each[n]).toBeGreaterThan(4.5)
+
+  const count = page.getByRole('heading', { name: '2 results', exact: true })
+  const [words, card] = [
+    await count.boundingBox(),
+    await page.locator('.pt-help-card').first().boundingBox(),
+  ]
+  expect(card.y - words.y - words.height).toBeGreaterThan(8)
+})

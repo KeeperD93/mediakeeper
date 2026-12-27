@@ -126,7 +126,7 @@ This section intentionally has no date so it is not shown to users.
 - Bell — from an open issue, it does lead to another one.
 - Bell and calendar — on a phone, the button at the bottom right goes under them and hides nothing any more.
 - Issues — dates: colons placed right in English and French.
-- Issues and trophies — coloured buttons and texts easier to read.
+- Help, issues and trophies — coloured buttons, icons and texts easier to read.
 - Help — bullets and step numbers shown, no more text under the close button; every category in view on a phone.
 - Issues — the word "ticket" gives way to "issue" on every screen.
 - Today's digest — Top 3 of the month matches the leaderboard ("YOU" label).
@@ -249,6 +249,7 @@ This section intentionally has no date so it is not shown to users.
 - Requests — the window also opens for a portal administrator without dashboard access.
 - Installed app — offline, it keeps the version last opened.
 - Sign-in — also works when the browser's storage is full.
+- Sign-in — a refusal says that the account may be disabled, and whom to contact.
 - Sign-in — refusing an Emby account that isn't linked to MediaKeeper says why and whom to contact.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.

@@ -190,7 +190,7 @@ function ancestryText(d) {
   flex-shrink: 0;
 }
 .rlo-ico {
-  color: var(--accent-500);
+  color: var(--accent-300);
   flex-shrink: 0;
 }
 .rlo-spin {

@@ -30,18 +30,13 @@
     </div>
   </div>
 
-  <label class="pt-check-row">
-    <input v-model="form.anonymous" type="checkbox" />
-    <span>{{ $t('portal.admin.polls.anonymous') }}</span>
-  </label>
-  <label class="pt-check-row">
-    <input v-model="form.visible" type="checkbox" />
-    <span>{{ $t('portal.admin.polls.resultsVisible') }}</span>
-  </label>
-  <label v-if="form.visible && !form.anonymous" class="pt-check-row">
-    <input v-model="form.named" type="checkbox" />
-    <span>{{ $t('portal.admin.polls.namesVisible') }}</span>
-  </label>
+  <PollSwitch v-model="form.anonymous" :label="$t('portal.admin.polls.anonymous')" />
+  <PollSwitch v-model="form.visible" :label="$t('portal.admin.polls.resultsVisible')" />
+  <PollSwitch
+    v-if="form.visible && !form.anonymous"
+    v-model="form.named"
+    :label="$t('portal.admin.polls.namesVisible')"
+  />
   <p v-if="warning" class="apg-warning" role="status">{{ warning }}</p>
 
   <template v-if="form.visible">
@@ -64,6 +59,7 @@
 <script setup>
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PollSwitch from '@/components/portal/admin/polls/PollSwitch.vue'
 import { POLL_AUDIENCE, POLL_FEW_PEOPLE, POLL_HOURS, POLL_RESULT_DAYS } from '@/constants/polls'
 import { localizedNumber } from '@/utils/localizedNumber'
 

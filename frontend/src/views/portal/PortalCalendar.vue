@@ -131,7 +131,7 @@ onMounted(async () => {
 .pt-cal-nav button {
   background: none;
   border: none;
-  color: var(--portal-accent);
+  color: var(--portal-accent-light);
   font-size: var(--portal-text-xl);
   cursor: pointer;
 }
