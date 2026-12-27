@@ -35,6 +35,8 @@ Before every update, take a backup:
 1. In **Settings → Backups**, tick every component, **Full database (PostgreSQL dump)** included, then click **Create backup now**.
 2. Check that the message does not name a missing part, and copy the archive out of the server. It holds your encryption key: keep it somewhere private.
 
+If it fails, backups have no folder yet: set `BACKUP_PATH` as the [README](../../README.md) says.
+
 ```sh
 # 1. Pull the latest image for your channel
 docker compose -f docker-compose.prod.yml pull
@@ -122,7 +124,7 @@ These checks run without a media server, on made-up data: keep taking a backup b
 
 ## Updating a source-built deployment
 
-If you cloned the repository and run `docker compose up -d` (with `build: .` from `docker-compose.yml`), update with:
+If you cloned the repository and run `docker compose up -d` (with `build: .` from `docker-compose.yml`), take a backup as above, then update with:
 
 ```sh
 git pull origin main

@@ -224,11 +224,15 @@ export function dDrop(toI) {
   const rows = newNames.value.map(n => ({ path: n.path, name: n.oldName }))
   const names = [...newNames.value]
   names.splice(toI, 0, ...names.splice(from, 1))
-  newNames.value = names.map((n, i) => ({
-    ...(rows[i].path ? _givenTo(n, rows[i]) : { ...n, path: '', oldName: '' }),
-    mismatch: false,
-    mismatchStrong: false,
-  }))
+  // Whoever moves a name vouches for the rows it passes, not for the others.
+  newNames.value = names.map((n, i) =>
+    n === newNames.value[i]
+      ? n
+      : {
+          ...(rows[i].path ? _givenTo(n, rows[i]) : { ...n, path: '', oldName: '' }),
+          mismatch: false,
+        },
+  )
 }
 export function removeRight(i) {
   newNames.value.splice(i, 1)

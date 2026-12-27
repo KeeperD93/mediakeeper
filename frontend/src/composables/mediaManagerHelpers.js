@@ -5,7 +5,7 @@ import {
   releaseTags,
 } from './mediaManagerState'
 import { DIFF_TYPE } from '@/constants/mediaManager'
-import { EPISODE_WORDS, SEASON_WORDS } from '@/constants/tmdbLangs'
+import { SEASON_WORDS } from '@/constants/tmdbLangs'
 
 export const baseName = path => path.slice(path.lastIndexOf('/') + 1)
 
@@ -104,29 +104,6 @@ const SEASON_X_EPISODE = /(?:^|\D)(\d{1,2})x(\d{2,3})(?!\d)/
 export function numbersInName(name) {
   const [, season, episode] = name?.match(SEASON_EPISODE) ?? name?.match(SEASON_X_EPISODE) ?? []
   return season ? { season: +season, episode: +episode } : { season: null, episode: null }
-}
-
-// The surest first: "Episode 10", "E10", " - 10", a name that ends or starts with it.
-const EPISODE_ALONE = [
-  new RegExp(`(?<!\\p{L})(?:(?:${EPISODE_WORDS})[\\s._-]*|e)(\\d{1,4})(?!\\d)`, 'iu'),
-  /\s-\s(\d{1,4})(?=\s|$)/,
-  /[\s_-](?!(?:19|20)\d{2}$)(\d{1,4})$/,
-  /^(\d{1,4})(?=[\s._-]|$)/,
-  /e(\d{1,4})/i,
-]
-
-/** As `numbersInName`, but for a name that only gives its episode: the season is null then. */
-export function episodeOf(name) {
-  const both = numbersInName(name)
-  if (!name || both.season !== null) return both
-  // Some systems write "é" as two characters. What is in brackets is about the picture or the sound.
-  const bare = name
-    .normalize('NFC')
-    .replace(/\.[^.\s]+$/, '')
-    .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
-    .trim()
-  const found = EPISODE_ALONE.map(pattern => bare.match(pattern)).find(Boolean)
-  return { season: null, episode: found ? +found[1] : null }
 }
 
 const WHOLE_SEASON = new RegExp(`^(?:${SEASON_WORDS})\\s*(\\d{1,2})$`, 'i')

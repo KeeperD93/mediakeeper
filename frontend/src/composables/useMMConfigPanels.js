@@ -112,7 +112,6 @@ export function useMMConfigPanels() {
       ext: r.ext || '',
       path: '',
       mismatch: false,
-      mismatchStrong: false,
     }))
     csvPreview.value = []
     showAdvancedModal.value = false
