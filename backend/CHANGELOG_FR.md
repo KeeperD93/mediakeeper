@@ -11,6 +11,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ## [Unreleased]
 
 ### Action
+- Avant la mise à jour — faites une sauvegarde complète : la base de données change beaucoup.
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
 - Portail — un administrateur entre avec son mot de passe MediaKeeper.
 - Connexion — tout le monde se reconnecte une fois après cette mise à jour.

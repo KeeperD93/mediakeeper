@@ -11,6 +11,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Action
+- Before updating — make a full backup: the database changes a lot.
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
 - Portal — an administrator enters with their MediaKeeper password.
 - Sign-in — everyone signs in once more after this update.
