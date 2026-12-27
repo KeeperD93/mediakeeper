@@ -138,4 +138,15 @@ describe('useDailyDigest', () => {
       '/api/portal/daily-digest/dismiss',
     ])
   })
+
+  it.each([
+    ['1.2.3', { version: '1.2.3', is_new: true }],
+    [null, null],
+  ])('says on close which version it showed: %s', async (release, shown) => {
+    const api = await setup({ news: [], release: shown })
+
+    await api.dismiss()
+
+    expect(apiPost).toHaveBeenCalledExactlyOnceWith('/api/portal/daily-digest/dismiss', { release })
+  })
 })

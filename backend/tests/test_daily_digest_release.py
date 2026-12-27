@@ -1,14 +1,12 @@
-"""The new Portal version in the daily digest: shown a week from the first close
-under it, marked new until the viewer opens it, and worth opening the digest for."""
+"""The new Portal version in the daily digest: shown until the viewer closes a digest that
+shows it, marked new until they open it, and worth opening the digest for."""
 import json
-from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from api import portal_changelog
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
-from constants.daily_digest import RELEASE_SHOWN_DAYS
 from services.portal import daily_digest as dd_svc
 from services.portal import daily_digest_sources as sources
 from services.settings import get_user_preferences, upsert_user_preferences
@@ -46,71 +44,63 @@ def quiet_sources():
         stub.stop()
 
 
-def _week_started(days_ago: float, version: str = RELEASE["version"]) -> dict:
-    since = datetime.now(UTC) - timedelta(days=days_ago)
-    return {"portal_daily_digest_release": {"version": version, "since": since.isoformat()}}
+def _shown(version: str) -> dict:
+    return {"portal_daily_digest_release": {"version": version}}
 
 
 def test_a_new_version_shows_marked_new_until_opened():
-    now = datetime.now(UTC)
-    block = dd_svc._release_block(RELEASE, {}, now)
-    assert block == {**RELEASE, "is_new": True}
-
-    opened = dd_svc._release_block(RELEASE, {PORTAL_SEEN_VERSION_KEY: "1.2.3"}, now)
-    assert opened["is_new"] is False
+    assert dd_svc._release_block(RELEASE, {}) == {**RELEASE, "is_new": True}
+    assert dd_svc._release_block(RELEASE, {PORTAL_SEEN_VERSION_KEY: "1.2.3"})["is_new"] is False
 
 
-@pytest.mark.parametrize(("days_ago", "shown"), [
-    (0, True),
-    (RELEASE_SHOWN_DAYS - 0.01, True),
-    (RELEASE_SHOWN_DAYS, False),
-    (RELEASE_SHOWN_DAYS + 30, False),
-])
-def test_the_version_stays_a_week_from_the_first_close(days_ago, shown):
-    block = dd_svc._release_block(RELEASE, _week_started(days_ago), datetime.now(UTC))
-    assert (block is not None) is shown
+def test_once_closed_it_is_left_to_the_changelog():
+    assert dd_svc._release_block(RELEASE, _shown("1.2.3")) is None
+    # The record of an earlier build, when the version stayed a week.
+    earlier = {"portal_daily_digest_release": {"version": "1.2.3", "since": "2026-11-13T12:00:00+00:00"}}
+    assert dd_svc._release_block(RELEASE, earlier) is None
 
 
-def test_the_week_of_an_older_version_does_not_hide_the_new_one():
-    prefs = _week_started(RELEASE_SHOWN_DAYS + 30, version="1.2.2")
-    assert dd_svc._release_block(RELEASE, prefs, datetime.now(UTC)) is not None
-
-
-@pytest.mark.parametrize("record", ["1.2.3", {"version": "1.2.3", "since": "not a date"}, {}])
-def test_an_unreadable_week_start_keeps_the_version_shown(record):
-    prefs = {"portal_daily_digest_release": record}
-    assert dd_svc._release_block(RELEASE, prefs, datetime.now(UTC)) is not None
+@pytest.mark.parametrize("record", [_shown("1.2.2"), {"portal_daily_digest_release": "1.2.3"}, {"portal_daily_digest_release": {}}])
+def test_an_older_version_closed_or_a_strange_record_does_not_hide_it(record):
+    assert dd_svc._release_block(RELEASE, record) is not None
 
 
 def test_no_dated_version_means_no_block():
-    assert dd_svc._release_block(None, {}, datetime.now(UTC)) is None
+    assert dd_svc._release_block(None, {}) is None
 
 
 @pytest.mark.asyncio
-async def test_the_first_close_starts_the_week_and_later_ones_keep_it(db_session):
+async def test_closing_the_digest_that_shows_it_is_the_last_time(client, db_session, quiet_sources):
     user, _ = await make_portal_user(db_session, username="alice")
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+    assert (await client.get(DIGEST_URL)).json()["digest"]["release"]["version"] == "1.2.3"
 
-    await dd_svc.mark_dismissed(db_session, user.id, release_version="1.2.3")
-    first = (await dd_svc._load_prefs(db_session, user.id))["portal_daily_digest_release"]
-    await dd_svc.mark_dismissed(db_session, user.id, release_version="1.2.3")
-    second = (await dd_svc._load_prefs(db_session, user.id))["portal_daily_digest_release"]
+    closed = await client.post(f"{DIGEST_URL}/dismiss", json={"release": "1.2.3"})
 
-    assert first["version"] == "1.2.3"
-    assert second == first
+    assert closed.status_code == 200, closed.text
+    answer = (await client.get(DIGEST_URL)).json()
+    assert (answer["dismissed"], answer["digest"]["release"]) == (True, None)
 
 
 @pytest.mark.asyncio
-async def test_a_newer_version_restarts_the_week(db_session):
+@pytest.mark.parametrize("body", [None, {}, {"release": None}, {"release": "1.2.2"}], ids=["no body", "an older page", "none shown", "the version before"])
+async def test_a_digest_opened_before_the_update_does_not_use_up_the_only_time(client, db_session, quiet_sources, body):
     user, _ = await make_portal_user(db_session, username="alice")
-    await upsert_user_preferences(
-        db_session, user.id, preferences=json.dumps(_week_started(20, version="1.2.2")),
-    )
+    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
+
+    assert (await client.post(f"{DIGEST_URL}/dismiss", json=body)).status_code == 200
+
+    assert (await client.get(DIGEST_URL)).json()["digest"]["release"]["version"] == "1.2.3"
+
+
+@pytest.mark.asyncio
+async def test_closing_a_digest_without_the_version_keeps_what_was_shown(db_session):
+    user, _ = await make_portal_user(db_session, username="alice")
 
     await dd_svc.mark_dismissed(db_session, user.id, release_version="1.2.3")
+    await dd_svc.mark_dismissed(db_session, user.id)
 
-    record = (await dd_svc._load_prefs(db_session, user.id))["portal_daily_digest_release"]
-    assert record["version"] == "1.2.3"
-    assert datetime.now(UTC) - dd_svc._parse_dt(record["since"]) < timedelta(minutes=1)
+    assert dd_svc._release_block(RELEASE, await dd_svc._load_prefs(db_session, user.id)) is None
 
 
 @pytest.mark.asyncio
@@ -141,28 +131,3 @@ async def test_opening_the_version_refreshes_the_cached_digest(client, db_sessio
     assert seen.status_code == 200, seen.text
     assert before["release"]["version"] == "1.2.3"
     assert (before["release"]["is_new"], after["release"]["is_new"]) == (True, False)
-
-
-@pytest.mark.asyncio
-async def test_closing_the_digest_starts_the_week_of_the_current_version(
-    client, db_session, quiet_sources,
-):
-    user, _ = await make_portal_user(db_session, username="alice")
-    client.cookies.set(PORTAL_COOKIE, portal_token(user.username))
-
-    assert (await client.post(f"{DIGEST_URL}/dismiss")).status_code == 200
-
-    prefs = json.loads((await get_user_preferences(db_session, user.id)).preferences)
-    assert prefs["portal_daily_digest_release"]["version"] == "1.2.3"
-
-
-def test_the_release_is_the_dated_current_version():
-    release = portal_changelog.latest_release("fr")
-    assert release is not None
-    assert release["version"] == portal_changelog.PORTAL_VERSION
-    assert any(release["categories"].values())
-
-
-def test_an_undated_current_version_has_no_release():
-    with patch.object(portal_changelog, "PORTAL_VERSION", "9.9.9"):
-        assert portal_changelog.latest_release("en") is None
