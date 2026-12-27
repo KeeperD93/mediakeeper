@@ -9,7 +9,7 @@ from api import portal_changelog
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
 from services.portal import daily_digest as dd_svc
 from services.portal import daily_digest_sources as sources
-from services.settings import get_user_preferences, upsert_user_preferences
+from services.settings import upsert_user_preferences
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 
 DIGEST_URL = "/api/portal/daily-digest"
