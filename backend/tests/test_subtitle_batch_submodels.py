@@ -52,10 +52,13 @@ def test_available_count_item_validates_inner_object():
 
 
 @pytest.mark.asyncio
-async def test_batch_remove_streams_answers_in_the_order_received(authed_client):
+@pytest.mark.parametrize("asked", [{}, {"accept_region_loss": True}])
+async def test_batch_remove_streams_answers_in_the_order_received(authed_client, asked):
     """One call per operation, whichever ends first, each with its own outcome."""
-    async def fake_remove(db, item_id, streams, file_size):
+    async def fake_remove(db, item_id, streams, file_size, *, accept_region_loss):
         assert (streams, file_size) == ([TRACK], 9)
+        # Never lost without being asked for.
+        assert accept_region_loss is bool(asked)
         if item_id == "slow":
             await asyncio.sleep(0.02)
             return {"error": "stream_changed"}
@@ -64,7 +67,7 @@ async def test_batch_remove_streams_answers_in_the_order_received(authed_client)
     with patch("api.subtitles._discovery.remove_streams", new=fake_remove):
         r = await authed_client.post(
             "/api/subtitles/batch-remove-streams",
-            json={"operations": [OPERATION | {"item_id": "slow"}, OPERATION | {"item_id": "fast"}]},
+            json={"operations": [OPERATION | {"item_id": "slow"}, OPERATION | {"item_id": "fast"}], **asked},
         )
     assert r.status_code == 200
     assert r.json() == {"results": [

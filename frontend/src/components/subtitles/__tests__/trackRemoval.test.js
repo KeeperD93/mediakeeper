@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { QUEUED_PROMPT_GUARD_MS } from '@/composables/useConfirm'
 import i18n from '@/i18n'
 import { useToast } from '@/composables/useToast'
 import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
@@ -24,6 +25,7 @@ const MOVIE = [
 let files
 let removals
 let refusal
+let regions
 let unreadable
 let noAnswer
 let mounted
@@ -61,7 +63,9 @@ function search() {
   return { items, total: items.length }
 }
 
-function remove({ item_id: id, file_size: size, streams }) {
+function remove({ item_id: id, file_size: size, streams }, accepted) {
+  if (regions[id] && !accepted)
+    return { item_id: id, error: 'remux_region_lost', regions: regions[id] }
   removals.push({ id, size, streams })
   if (refusal) return { item_id: id, error: refusal }
   files[id].tracks = files[id].tracks.filter((_, i) => !streams.some(s => s.index === i))
@@ -99,6 +103,7 @@ beforeEach(async () => {
   files = { m1: { size: 1000, tracks: [...MOVIE] } }
   removals = []
   refusal = null
+  regions = {}
   unreadable = false
   noAnswer = false
   mounted = []
@@ -110,7 +115,10 @@ beforeEach(async () => {
       if (route === 'search-streams') body = search()
       else if (route === 'batch-remove-streams')
         if (noAnswer) return new Response('<html>504</html>', { status: 504 })
-        else body = { results: JSON.parse(options.body).operations.map(remove) }
+        else {
+          const { operations, accept_region_loss: accepted } = JSON.parse(options.body)
+          body = { results: operations.map(one => remove(one, accepted)) }
+        }
       else if (route.startsWith('existing/'))
         if (unreadable) throw new TypeError('Failed to fetch')
         else body = existing(route.replace('existing/', ''))
@@ -170,6 +178,65 @@ describe('track search', () => {
     expect(held('m1')).toEqual(['video', 'subtitle eng'])
     expect(toasts()).toContain('6 track(s) removed')
     expect(document.querySelector('.ss-batch-del')).toBeNull()
+  })
+
+  it('asks before the other tracks lose the country of their language, then goes on', async () => {
+    regions = { m1: ['fr-FR', 'en-US'] }
+    await openSearch()
+
+    await click(rowOf('ENG').querySelector('.ss-del-btn'))
+    await accept()
+
+    const question = document.querySelector('[role="dialog"], [role="alertdialog"]').textContent
+    expect(question).toContain('French (France), American English')
+    expect(question).toContain('Remove anyway')
+    expect(removals).toEqual([])
+    expect(held('m1')).toHaveLength(MOVIE.length)
+
+    // The second click of a double click answers nothing: this one comes later.
+    await new Promise(resolve => setTimeout(resolve, QUEUED_PROMPT_GUARD_MS + 20))
+    await accept()
+    await vi.waitFor(() => expect(toasts()).toContain('1 track(s) removed'))
+    expect(removals).toHaveLength(1)
+    expect(held('m1')).toHaveLength(MOVIE.length - 1)
+  })
+
+  it('leaves the file as it is when that is refused, and calls it no failure', async () => {
+    regions = { m1: ['fr-CA'] }
+    await openSearch()
+
+    await click(rowOf('ENG').querySelector('.ss-del-btn'))
+    await accept()
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
+
+    expect(removals).toEqual([])
+    expect(held('m1')).toHaveLength(MOVIE.length)
+    expect(toasts().join()).not.toContain('left as it was')
+    expect(rowOf('ENG')).toBeTruthy()
+  })
+
+  it('tells apart the files of one removal, whichever was held back', async () => {
+    files.m2 = { size: 2000, tracks: [...MOVIE] }
+    regions = { m1: ['fr-CA'] }
+    await openSearch()
+    for (const row of all('.ss-stream-row').filter(one => one.textContent.includes('ENG')))
+      await click(row.querySelector('input'))
+    const listed = id =>
+      all('.ss-stream-item')
+        .find(card => card.textContent.includes(`Test Movie ${id}`))
+        .querySelectorAll('.ss-stream-row').length
+    const [first, second] = [listed('m1'), listed('m2')]
+
+    await click(document.querySelector('.ss-batch-del'))
+    await accept()
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
+
+    // The second film lost its tracks, on the screen too; the first one kept its own.
+    expect(removals.map(one => one.id)).toEqual(['m2'])
+    expect(held('m1')).toHaveLength(MOVIE.length)
+    expect(held('m2')).toHaveLength(MOVIE.length - removals[0].streams.length)
+    await vi.waitFor(() => expect(listed('m2')).toBe(second - removals[0].streams.length))
+    expect(listed('m1')).toBe(first)
   })
 
   it('a refusal says why and leaves the track listed and selected', async () => {

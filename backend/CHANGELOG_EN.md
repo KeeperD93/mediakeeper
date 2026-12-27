@@ -118,6 +118,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.
 - Duplicates — the last version of a title always stays; a refusal says why, and what to set.
 - Subtitles — removing several tracks only takes the chosen ones; the backup copy is named.
+- Subtitles — a question warns when a removal erases the country of a language you keep, such as "French (France)".
 - Duplicates and track removal — a file being moved or renamed is no longer touched.
 - Subtitles — replacing or deleting a subtitle file asks first.
 - Subtitles — a film no longer lists the subtitle files of another title.

@@ -10,11 +10,14 @@ _FFPROBE_TIMEOUT_S = 30
 
 
 class RemuxError(Exception):
-    """A remux that stops, named by the short code the client may see."""
+    """A remux that stops, named by the short code the client may see.
 
-    def __init__(self, code: str):
+    ``regions``: the full language tags it would shorten, when that is all it would lose."""
+
+    def __init__(self, code: str, regions: tuple[str, ...] = ()):
         super().__init__(code)
         self.code = code
+        self.regions = regions
 
 
 async def _run_subprocess(cmd: list[str], timeout: int) -> tuple[int, bytes, bytes]:

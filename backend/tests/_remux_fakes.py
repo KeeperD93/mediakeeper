@@ -150,6 +150,7 @@ class RemuxBench(SimpleNamespace):
         """Ask for these tracks of the movie, as listed before anything happened to it."""
         return await opensubtitles.remove_streams(
             AsyncMock(), "item-1", kwargs.get("streams") or shown(*indices), kwargs.get("size", self.size),
+            accept_region_loss=kwargs.get("accept_region_loss", False),
         )
 
     def read_again(self) -> None:

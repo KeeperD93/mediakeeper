@@ -118,6 +118,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — épisodes, parties ou durées différents : signalés, les règles n'y touchent pas.
 - Doublons — la dernière version d'un titre reste toujours ; un refus dit pourquoi, et quoi régler.
 - Sous-titres — retirer plusieurs pistes n'enlève que les pistes choisies ; la copie de secours est indiquée.
+- Sous-titres — une question prévient si le retrait efface le pays d'une langue gardée, comme « français (France) ».
 - Doublons et retrait de pistes — un fichier en cours de déplacement ou de renommage n'est plus touché.
 - Sous-titres — remplacer ou supprimer un fichier de sous-titres demande confirmation.
 - Sous-titres — un film ne liste plus les fichiers de sous-titres d'un autre titre.

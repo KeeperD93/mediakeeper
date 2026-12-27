@@ -136,3 +136,5 @@ class AuditRequest(BaseModel):
 class BatchRemoveStreamsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operations: list[RemoveStreamsOperation] = Field(min_length=1, max_length=1000)
+    # Told that the other tracks keep their language without its region, « fr-CA » read « fre ».
+    accept_region_loss: bool = False

@@ -5,6 +5,7 @@ ffmpeg 7.1 knows nothing of the element that holds a full language tag
 cover, an attached image, into a video track.
 """
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
@@ -23,6 +24,17 @@ _TRACKS_MAX_BYTES = 16 * 1024 * 1024
 
 class _Unreadable(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class Loss:
+    """What a remux would lose, for the journal.
+
+    ``regions``: the full tags it comes down to, « fr-CA » left as « fre », when nothing else
+    would go. Whoever asks may then accept it."""
+
+    what: str
+    regions: tuple[str, ...] = ()
 
 
 def _number(file: BinaryIO, *, keep_marker: bool) -> int:
@@ -69,7 +81,7 @@ def _read_tracks(file: BinaryIO) -> list[tuple[str, str]]:
     return languages
 
 
-def lost_by_ffmpeg(path: Path, probe: dict, dropped: list[int]) -> str | None:
+def lost_by_ffmpeg(path: Path, probe: dict, dropped: list[int]) -> Loss | None:
     """What a remux of *path* would lose besides the *dropped* tracks, ``None`` if nothing."""
     with path.open("rb") as file:
         if file.read(4) != _EBML:
@@ -78,14 +90,24 @@ def lost_by_ffmpeg(path: Path, probe: dict, dropped: list[int]) -> str | None:
         try:
             languages = _read_tracks(file)
         except _Unreadable:
-            return "its description of the tracks, which could not be read"
+            return Loss("its description of the tracks, which could not be read")
     covers = [s for s in probe.get("streams", []) if s.get("disposition", {}).get("attached_pic")]
     tracks = [s for s in probe.get("streams", []) if s not in covers and s.get("codec_type") != "attachment"]
     # ffprobe skips a track of a kind it does not know: its numbers are then not
     # those of the file, and the track that leaves cannot be told from the others.
     leaving = dropped if len(tracks) == len(languages) else []
-    for index, (language, tag) in enumerate(languages):
-        # Only the plain language stays: "fre" says less than "fr-CA".
-        if index not in leaving and one_code(tag) not in ("", one_code(language)):
-            return f"the language of track {index} ({tag})"
-    return "its cover" if covers else None
+    # Only the plain language stays: "fre" says less than "fr-CA".
+    shortened = {
+        index: (language, tag) for index, (language, tag) in enumerate(languages)
+        if index not in leaving and one_code(tag) not in ("", one_code(language))
+    }
+    for index, (language, tag) in shortened.items():
+        # Said nowhere else, or as another one: more than its region would go.
+        if one_code(tag.split("-")[0]) != one_code(language):
+            return Loss(f"the language of track {index} ({tag})")
+    if covers:
+        return Loss("its cover")
+    if not shortened:
+        return None
+    regions = tuple(dict.fromkeys(tag for _, tag in shortened.values()))
+    return Loss(f"the region of tracks {', '.join(map(str, shortened))} ({', '.join(regions)})", regions)
