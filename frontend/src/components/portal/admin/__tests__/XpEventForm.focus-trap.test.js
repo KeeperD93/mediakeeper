@@ -85,6 +85,14 @@ describe('XpEventForm, the actions', () => {
 })
 
 describe('XpEventForm, the window', () => {
+  it('switches the bonus off from the words of its switch', async () => {
+    const { wrapper } = openForm()
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
+    await wrapper.get('.pt-switch-row').trigger('click')
+    expect(wrapper.props('form').enabled).toBe(false)
+    wrapper.unmount()
+  })
+
   it('names itself and every one of its fields', () => {
     const { wrapper } = openForm({ libraries: [{ id: 'lib-films', name: 'Films' }] })
     const dialog = wrapper.get('[role="dialog"]')

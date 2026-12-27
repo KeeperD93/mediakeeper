@@ -30,9 +30,9 @@
     </div>
   </div>
 
-  <PollSwitch v-model="form.anonymous" :label="$t('portal.admin.polls.anonymous')" />
-  <PollSwitch v-model="form.visible" :label="$t('portal.admin.polls.resultsVisible')" />
-  <PollSwitch
+  <PopupSwitch v-model="form.anonymous" :label="$t('portal.admin.polls.anonymous')" />
+  <PopupSwitch v-model="form.visible" :label="$t('portal.admin.polls.resultsVisible')" />
+  <PopupSwitch
     v-if="form.visible && !form.anonymous"
     v-model="form.named"
     :label="$t('portal.admin.polls.namesVisible')"
@@ -59,7 +59,7 @@
 <script setup>
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import PollSwitch from '@/components/portal/admin/polls/PollSwitch.vue'
+import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
 import { POLL_AUDIENCE, POLL_FEW_PEOPLE, POLL_HOURS, POLL_RESULT_DAYS } from '@/constants/polls'
 import { localizedNumber } from '@/utils/localizedNumber'
 

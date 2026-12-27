@@ -60,8 +60,8 @@
 
           <template v-if="!form.written">
             <PollOptionsField v-model="form.options" />
-            <PollSwitch v-model="form.multiple" :label="$t('portal.admin.polls.multiple')" />
-            <PollSwitch v-model="form.other" :label="$t('portal.admin.polls.addOther')" />
+            <PopupSwitch v-model="form.multiple" :label="$t('portal.admin.polls.multiple')" />
+            <PopupSwitch v-model="form.other" :label="$t('portal.admin.polls.addOther')" />
           </template>
 
           <PollSettingsFields v-if="!poll" v-model="form" :audiences="audiences" />
@@ -104,9 +104,9 @@ import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
 import PollOptionsField from '@/components/portal/admin/polls/PollOptionsField.vue'
 import PollSettingsFields from '@/components/portal/admin/polls/PollSettingsFields.vue'
-import PollSwitch from '@/components/portal/admin/polls/PollSwitch.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import {

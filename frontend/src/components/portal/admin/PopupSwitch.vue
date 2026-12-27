@@ -1,6 +1,7 @@
 <template>
-  <!-- The row is the label of the switch: its words flip it too. -->
-  <label class="pt-check-row aps">
+  <!-- A setting of a form window (admin-popup.css). The row is the label of the switch:
+       its words flip it too. -->
+  <label class="pt-check-row pt-switch-row">
     <span>{{ label }}</span>
     <MkToggle v-model="on" :aria-label="label" />
   </label>
@@ -16,7 +17,7 @@ defineProps({
 </script>
 
 <style scoped>
-.aps {
+.pt-switch-row {
   justify-content: space-between;
 }
 </style>
