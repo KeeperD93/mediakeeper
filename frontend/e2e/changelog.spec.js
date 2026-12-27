@@ -7,6 +7,9 @@ import AxeBuilder from '@axe-core/playwright'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import { ADMIN_SIGN_IN_ANSWER, mockAuthenticatedPortal } from './_fixtures/portal-auth-mocks.js'
 
+// Whole in sight: a scroll stops within a pixel, not on it.
+const WHOLE = { ratio: 0.98 }
+
 const lines = (page, count) => Array.from({ length: count }, (_, n) => `${page} — line ${n + 1}`)
 const VERSIONS = Array.from({ length: 24 }, (_, n) => ({
   version: `1.${24 - n}.0`,
@@ -61,10 +64,10 @@ test('the window after an update shows all there is to do, and stays within the 
   await dialog.locator('.clg-topic').filter({ hasText: 'System' }).click()
   await expect(dialog.locator('.clg-lines li')).toHaveCount(30)
   const close = dialog.locator('.wn-foot').getByRole('button', { name: 'Close' })
-  await expect(close).toBeInViewport({ ratio: 1 })
+  await expect(close).toBeInViewport(WHOLE)
   const last = dialog.locator('.clg-lines li').last()
   await last.scrollIntoViewIfNeeded()
-  await expect(last).toBeInViewport({ ratio: 1 })
+  await expect(last).toBeInViewport(WHOLE)
   // The foot does not cover the last line.
   const [line, foot] = [await last.boundingBox(), await dialog.locator('.wn-foot').boundingBox()]
   expect(line.y + line.height).toBeLessThanOrEqual(foot.y + 1)
@@ -83,19 +86,19 @@ test('the page keeps the version picked, and the menu, in sight', async ({ page 
   await versions.first().focus()
   await page.keyboard.press('End')
   await expect(versions.last()).toBeFocused()
-  await expect(versions.last()).toBeInViewport({ ratio: 1 })
+  await expect(versions.last()).toBeInViewport(WHOLE)
   await expect(page.locator('h1')).toHaveText(/Version 1\.1\.0/)
 
   const menu = page.locator('.clg-topic').filter({ hasText: 'All' })
   await menu.click()
   await page.locator('.clg-lines li').last().scrollIntoViewIfNeeded()
-  await expect(menu).toBeInViewport({ ratio: 1 })
+  await expect(menu).toBeInViewport(WHOLE)
 
   // Another topic is read from its first line, however far down the page was.
   await page.locator('.clg-topic').filter({ hasText: 'System' }).click()
   await expect(page.locator('.clg-lines li')).toHaveCount(30)
   const [title, bar] = [page.locator('.clg-list-title'), page.locator('.clg-menu')]
-  await expect(title).toBeInViewport({ ratio: 1 })
+  await expect(title).toBeInViewport(WHOLE)
   const [text, stuck] = [await title.boundingBox(), await bar.boundingBox()]
   const isBeside = stuck.x + stuck.width <= text.x
   expect(text.y).toBeGreaterThanOrEqual(isBeside ? 0 : stuck.y + stuck.height)
