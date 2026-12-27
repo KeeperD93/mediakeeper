@@ -4322,7 +4322,7 @@
       "title": "Aide",
       "subtitle": "Tout ce qu'il faut savoir pour bien utiliser MediaKeeper.",
       "searchPlaceholder": "Rechercher dans l'aide…",
-      "searchResults": "{count} résultat(s)",
+      "searchResults": "{count} résultat | {count} résultats",
       "searchEmpty": "Aucun article ne correspond à votre recherche.",
       "categoryEmpty": "Aucun article dans cette catégorie.",
       "errorLoad": "Impossible de charger l'aide.",

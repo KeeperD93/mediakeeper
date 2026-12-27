@@ -90,7 +90,7 @@
 @media (hover: hover) {
   .pt-help-card-edit:hover {
     background: rgb(var(--pt-help-rgb1), 0.2);
-    color: var(--pt-help-c1);
+    color: var(--pt-help-c2);
   }
 }
 

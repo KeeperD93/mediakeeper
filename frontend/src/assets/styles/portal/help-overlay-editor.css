@@ -56,7 +56,7 @@
 .pt-help-tb-btn.active {
   background: rgb(var(--pt-help-rgb1), 0.2);
   border-color: rgb(var(--pt-help-rgb1), 0.45);
-  color: var(--pt-help-c1);
+  color: var(--pt-help-c2);
 }
 
 .pt-help-tb-sep {

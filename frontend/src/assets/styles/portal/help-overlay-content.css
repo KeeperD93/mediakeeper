@@ -91,7 +91,7 @@
   background: rgb(var(--pt-help-rgb1), 0.14);
   border: 1px solid rgb(var(--pt-help-rgb1), 0.35);
   border-radius: var(--portal-radius-pill);
-  color: var(--pt-help-c1);
+  color: var(--pt-help-c2);
 }
 
 .pt-help-card-body {
@@ -111,7 +111,7 @@
   font-size: var(--portal-text-md);
   font-weight: var(--portal-font-bold);
   letter-spacing: -0.01em;
-  background: linear-gradient(135deg, var(--portal-text-primary) 0%, var(--pt-help-c1) 70%);
+  background: linear-gradient(135deg, var(--portal-text-primary) 0%, var(--pt-help-c2) 70%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -139,7 +139,7 @@
     color 160ms ease;
 }
 .pt-help-card--open .pt-help-card-chev {
-  color: var(--pt-help-c1);
+  color: var(--pt-help-c2);
   transform: rotate(180deg);
 }
 
@@ -214,7 +214,7 @@
   padding-left: 0.2rem;
 }
 .pt-help-article-body li::marker {
-  color: var(--pt-help-c1, var(--accent-500));
+  color: var(--pt-help-c2, var(--portal-accent-light));
   font-weight: var(--portal-font-bold);
 }
 /* The editor puts a paragraph in each line of a list. */

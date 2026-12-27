@@ -173,7 +173,7 @@ onMounted(() => fetchParties())
   text-align: center;
   font-size: var(--portal-text-xs);
   font-weight: var(--portal-font-bold);
-  color: var(--portal-accent);
+  color: var(--portal-accent-light);
   min-width: 60px;
 }
 .pt-party-info {

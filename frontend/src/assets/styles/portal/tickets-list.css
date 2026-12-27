@@ -129,7 +129,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--portal-accent-400);
 }
 .ptl-empty-title {
   font-size: var(--portal-text-md);
