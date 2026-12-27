@@ -27,6 +27,7 @@ describe('topicOf', () => {
     [PORTAL, "Fiche d'un titre", 'Title page', 'titles'],
     [PORTAL, 'Données personnelles', 'Personal data', 'account'],
     [PORTAL, 'Pseudos', 'Usernames', 'profile'],
+    [PORTAL, 'Rétrospective', 'Year in review', 'profile'],
     [PORTAL, 'Mes listes', 'My lists', 'lists'],
     [PORTAL, 'Problèmes', 'Issues', 'help'],
     [PORTAL, 'Nombres', 'Numbers', 'interface'],
