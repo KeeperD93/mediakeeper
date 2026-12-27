@@ -47,21 +47,18 @@ async def test_the_server_goes_on_meanwhile(db_session, monkeypatch):
     """A calculation that never gives its turn back: here it would stop everything."""
     await _alice(db_session)
     real, where, answered = full_recalc._plan.plan_player, [], []
-    server_answers = threading.Event()
+    server, signal = asyncio.get_running_loop(), threading.Event()
 
     async def long(db, ctx, user_id):
         where.append(threading.current_thread())
-        answered.append(server_answers.wait(10))
+        server.call_soon_threadsafe(signal.set)
+        answered.append(signal.wait(10))
         return await real(db, ctx, user_id)
 
     monkeypatch.setattr(full_recalc._plan, "plan_player", long)
 
     async with asyncio.timeout(60):
-        plan = asyncio.create_task(plan_apart(NOW))
-        while not where and not plan.done():
-            await asyncio.sleep(0.005)
-        server_answers.set()
-        await plan
+        await plan_apart(NOW)
 
     assert threading.main_thread() not in where
     assert answered == [True]
