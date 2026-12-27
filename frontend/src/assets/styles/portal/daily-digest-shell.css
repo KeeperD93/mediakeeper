@@ -26,7 +26,6 @@
   /* The gradients span a tenth past each edge, which sets where the light falls. */
   background-position: center;
   background-size: 120% 120%;
-  -webkit-backdrop-filter: var(--portal-blur-md);
   backdrop-filter: var(--portal-blur-md);
   -webkit-tap-highlight-color: transparent;
   animation: dd-fade-in var(--portal-dur-base) var(--portal-ease-out) both;

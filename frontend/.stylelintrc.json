@@ -18,6 +18,12 @@
     "color-function-notation": null,
     "media-feature-range-notation": null,
     "property-no-vendor-prefix": null,
+    "property-disallowed-list": [
+      ["-webkit-backdrop-filter"],
+      {
+        "message": "Write backdrop-filter alone: the build adds the prefix. Both by hand, it keeps the last one only, which Chrome ignores."
+      }
+    ],
     "value-no-vendor-prefix": null,
     "selector-no-vendor-prefix": null,
     "at-rule-no-vendor-prefix": null,

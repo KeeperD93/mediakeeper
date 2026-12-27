@@ -271,6 +271,7 @@ utilisateurs.
 - Profil privé — ton pseudo ne s'affiche plus sur les titres que tu demandes, sauf pour un administrateur.
 - Titres demandés — demandes anonymes : « Demandé le… », plus de vide à la place du nom.
 - Trophées de fête — les années où tu les as gagnés s'affichent dans la fenêtre des trophées.
+- Cloche, calendrier et chat — le fond redevient flou : la page derrière ne se lit plus à travers.
 
 ### Removed
 - Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».

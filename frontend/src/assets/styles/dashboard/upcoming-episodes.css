@@ -195,7 +195,6 @@
   border-radius: var(--radius-pill);
   background: rgb(var(--bg-primary-rgb), 0.55);
   backdrop-filter: var(--blur-xs);
-  -webkit-backdrop-filter: var(--blur-xs);
   font-size: 9px;
   font-weight: var(--font-extrabold);
   letter-spacing: var(--tracking-widest);

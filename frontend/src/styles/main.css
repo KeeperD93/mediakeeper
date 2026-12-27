@@ -91,7 +91,6 @@ main#main-content:focus-visible {
 @media (min-width: 768px) {
   body.mk-portal-video-playing .pt-nav:not(.pt-nav--solid) {
     backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
     background: linear-gradient(to bottom, rgb(0, 0, 0, 0.55) 0%, transparent 100%) !important;
   }
 }

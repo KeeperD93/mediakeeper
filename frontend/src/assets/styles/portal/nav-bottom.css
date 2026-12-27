@@ -15,7 +15,6 @@
   padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
   background: rgb(var(--portal-bg-primary-rgb), 0.9);
   backdrop-filter: var(--portal-blur-solid);
-  -webkit-backdrop-filter: var(--portal-blur-solid);
   border-top: 1px solid var(--portal-border-default);
   box-shadow: 0 -10px 30px rgb(0, 0, 0, 0.35);
 }

@@ -54,7 +54,6 @@
   flex-direction: column;
   overflow: hidden;
   backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
 }
 @media (max-width: 640px) {
   /* Lock the panel to both viewport edges so it never gets clipped by

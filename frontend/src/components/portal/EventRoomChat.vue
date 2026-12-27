@@ -145,7 +145,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   z-index: 11;
   backdrop-filter: var(--portal-blur-md);
-  -webkit-backdrop-filter: var(--portal-blur-md);
   transition: transform var(--portal-dur-slow);
 }
 .pt-erc--collapsed {

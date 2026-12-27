@@ -260,6 +260,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — two accounts whose names differ only by a capital can sign in again.
 - Session — a server busy for a moment no longer makes you sign in again.
 - Blocked title — leaves trending and popular at once, without the series carrying the same number.
+- Windows and menus — the background is blurred again: the page behind no longer shows through.
 
 ## [1.0.0-rc.10] - 2026-11-11
 

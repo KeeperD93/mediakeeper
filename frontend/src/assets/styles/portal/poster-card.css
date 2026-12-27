@@ -83,7 +83,6 @@
     rgb(8, 10, 16, 0.94) 100%
   );
   backdrop-filter: var(--portal-blur-md) saturate(1.1);
-  -webkit-backdrop-filter: var(--portal-blur-md) saturate(1.1);
   transform: translateY(100%);
   opacity: 0;
   transition:

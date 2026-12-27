@@ -36,7 +36,6 @@
   justify-content: center;
   padding: 24px;
   background: var(--portal-overlay-modal);
-  -webkit-backdrop-filter: var(--portal-blur-md);
   backdrop-filter: var(--portal-blur-md);
 }
 @media (max-width: 860px) {

@@ -21,7 +21,6 @@
   max-width: 100%;
   background: var(--overlay-bg);
   backdrop-filter: var(--blur-lg);
-  -webkit-backdrop-filter: var(--blur-lg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   box-shadow: 0 8px 32px rgb(0, 0, 0, 0.4);

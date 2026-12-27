@@ -52,7 +52,6 @@
     rgb(255, 255, 255, 0.05) 100%
   );
   backdrop-filter: var(--portal-blur-lg);
-  -webkit-backdrop-filter: var(--portal-blur-lg);
   border: 1px solid var(--portal-border-intense);
   box-shadow:
     inset 0 1px 0 rgb(255, 255, 255, 0.15),
