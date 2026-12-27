@@ -3870,6 +3870,7 @@
       "tabPublic": "Public",
       "tabAdmin": "Admin",
       "itemCount": "{count} title | {count} titles",
+      "itemsHidden": "{n} title hidden by your \"Hide adult content\" setting | {n} titles hidden by your \"Hide adult content\" setting",
       "ownedBy": "by {name}",
       "privacy": {
         "private": "Private",
@@ -5595,7 +5596,7 @@
         "errorGeneric": "Action failed"
       },
       "adultMarks": {
-        "intro": "A confirmed title leaves the search, the home page and the suggestions of members who hide adult content, and they can no longer request it. While adult content requests are off in the settings, no member can request it. A rejected title stays visible and cannot be reported again.",
+        "intro": "A confirmed title leaves the search, the home page, the suggestions and the lists for members who hide adult content, and they can no longer request it. While adult content requests are off in the settings, no member can request it. A rejected title stays visible and cannot be reported again.",
         "tabPending": "Pending",
         "tabConfirmed": "Confirmed",
         "tabRejected": "Rejected",

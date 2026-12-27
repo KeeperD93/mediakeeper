@@ -1,6 +1,14 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from constants.adult_marks import MARK_PENDING
 from models.base import Base
@@ -55,3 +63,22 @@ class AdultMarkReport(Base):
     created_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
+
+class AdultSignal(Base):
+    """What TMDB said of a title some list holds, or held: the lists hide the adult ones without
+    asking it each time (``adult_in_lists``). One row per title, about nobody.
+    """
+
+    __tablename__ = "adult_signals"
+    __table_args__ = (
+        UniqueConstraint("tmdb_id", "media_type", name="uq_adult_signals_media"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    tmdb_id = Column(Integer, nullable=False)
+    media_type = Column(String(20), nullable=False)
+    is_adult = Column(Boolean, nullable=False)
+    # No genre at all: hides the title too, while the administrator keeps that rule on.
+    genreless = Column(Boolean, nullable=False)
+    asked_at = Column(DateTime(timezone=True), nullable=False)

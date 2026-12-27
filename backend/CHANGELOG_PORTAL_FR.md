@@ -112,7 +112,7 @@ utilisateurs.
 - Mes listes — le commentaire d'une liste dit qu'il est lu par ceux qui la voient, plus « Note personnelle ».
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
-- Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
+- Masquer les contenus adultes — cache aussi ceux que TMDB n'étiquette pas, et ceux des listes.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.

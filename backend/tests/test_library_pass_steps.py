@@ -1,4 +1,4 @@
-"""The hourly pass over the libraries: eight steps, and none holds the next ones back when it fails,
+"""The hourly pass over the libraries: nine steps, and none holds the next ones back when it fails,
 but for two: what TMDB says of the films that left waits until the recreated ones are known.
 
 They were in one session and one ``try``: the third one failing every hour, the last five never
@@ -23,7 +23,7 @@ from services.stats_aggregator.libraries import _refresh, refresh_library_cache
 from tests._answering_services import services, shelf  # noqa: F401 -- fixture
 
 STEPS = (
-    "read_libraries", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
+    "ask_about_listed_titles", "read_libraries", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
     "give_lengths_of_gone_films", "repair_episode_genres", "repair_film_genres", "settle_certain_languages",
 )
 RELINK = "repair_recreated_items"
@@ -100,12 +100,12 @@ async def test_what_fails_together_is_announced_together(db_session, told, steps
 
 
 async def test_a_step_that_starts_to_fail_later_is_announced_too(db_session, told, steps):
-    steps[STEPS[3]].side_effect = ValueError
-    steps[STEPS[5]].side_effect = [None, KeyError, KeyError, None, KeyError]
+    steps[STEPS[4]].side_effect = ValueError
+    steps[STEPS[6]].side_effect = [None, KeyError, KeyError, None, KeyError]
     await _hours(db_session, 5)
-    both = f"{STEPS[3]}, {STEPS[5]}"
+    both = f"{STEPS[4]}, {STEPS[6]}"
     assert [(alert["step"], alert["error"]) for alert in told] == [
-        (STEPS[3], "ValueError"), (both, "ValueError, KeyError"), (both, "ValueError, KeyError"),
+        (STEPS[4], "ValueError"), (both, "ValueError, KeyError"), (both, "ValueError, KeyError"),
     ]
 
 
@@ -141,9 +141,9 @@ async def test_one_that_says_nothing_of_any_library_is_announced(db_session, ser
 
 
 async def test_a_step_that_works_again_then_fails_is_announced_again(db_session, told, steps):
-    steps[STEPS[3]].side_effect = [ValueError, ValueError, None, ValueError]
+    steps[STEPS[4]].side_effect = [ValueError, ValueError, None, ValueError]
     await _hours(db_session, 4)
-    assert [alert["step"] for alert in told] == [STEPS[3]] * 2
+    assert [alert["step"] for alert in told] == [STEPS[4]] * 2
 
 
 async def test_what_a_failed_step_left_half_done_goes_with_it(db_session, told, steps):
@@ -156,12 +156,12 @@ async def test_what_a_failed_step_left_half_done_goes_with_it(db_session, told, 
         session.add(Setting(key="test.done", value="1"))
         await session.commit()
 
-    steps[STEPS[2]].side_effect = half_done
-    steps[STEPS[3]].side_effect = next_step
+    steps[STEPS[3]].side_effect = half_done
+    steps[STEPS[4]].side_effect = next_step
     await _hours(db_session, 1)
 
     assert list(await db_session.scalars(select(Setting.key).where(Setting.key.startswith("test.")))) == ["test.done"]
-    assert [alert["step"] for alert in told] == [STEPS[2]]
+    assert [alert["step"] for alert in told] == [STEPS[3]]
 
 
 async def test_reading_the_libraries_tells_the_pass_what_a_page_only_logs(db_session, services, told, monkeypatch, caplog):  # noqa: F811

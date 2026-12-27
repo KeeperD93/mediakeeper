@@ -11,16 +11,18 @@ from constants.notifications import NOTIF_LIST_TITLE_ADDED
 from models.portal.event import MKNotification
 from models.portal.social import UserList, UserListItem
 from services.portal import notifications as notif_svc
+from services.portal.adult_in_lists import shown_to
 
 _NEWS = "titles in a shared list"
 
 
 async def _others_put_in(db: AsyncSession, lst: UserList, first: int) -> int:
-    """How many titles of the others the list holds, from the one numbered ``first`` on."""
+    """How many titles of the others its owner sees in the list, from the one numbered ``first`` on."""
     return await db.scalar(select(func.count(UserListItem.id)).where(
         UserListItem.list_id == lst.id,
         UserListItem.id >= first,
         UserListItem.added_by_user_id != lst.user_id,
+        await shown_to(db, cast(int, lst.user_id)),
     )) or 0
 
 
@@ -47,10 +49,9 @@ async def tell_owner(db: AsyncSession, lst: UserList, first: int) -> None:
     """Somebody else put titles in a list that is held, the one numbered ``first`` before the
     others. A phone rings for the first line only: what follows joins it until it is read."""
     async with notif_svc.best_effort(db, _NEWS):
-        if not await recount(db, lst):
+        if not await recount(db, lst) and (count := await _others_put_in(db, lst, first)):
             await notif_svc.create(db, cast(int, lst.user_id), NOTIF_LIST_TITLE_ADDED, {
-                "list_id": lst.id, "title": lst.name, "first": first,
-                "count": await _others_put_in(db, lst, first),
+                "list_id": lst.id, "title": lst.name, "first": first, "count": count,
             })
 
 

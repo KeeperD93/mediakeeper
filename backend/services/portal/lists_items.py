@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.tmdb_media import TMDB_MEDIA_TYPES
 from models.portal.social import PRIVACY_PRIVATE, UserList, UserListItem
 from services.portal import strip_tags_and_trim
+from services.portal.adult_in_lists import shown_to
 from services.portal.image_urls import safe_image_url
 from services.portal.lists import MAX_NAME_LEN, _log, can_view, may_remove
 from services.portal.lists_entry import brought, held, paced, put_in, take_out
@@ -167,8 +168,9 @@ async def copy_list(
     db.add(new_list)
     await db.flush()
 
+    # What they do not see stays there: nothing tells them of it.
     items = (await db.execute(
-        select(UserListItem).where(UserListItem.list_id == source_id)
+        select(UserListItem).where(UserListItem.list_id == source_id, await shown_to(db, user_id))
     )).scalars().all()
     for row in items:
         db.add(UserListItem(

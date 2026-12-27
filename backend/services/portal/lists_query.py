@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.pagination import decode_cursor, encode_cursor
@@ -18,6 +18,7 @@ from models.portal.social import (
 from services.portal._display_name import public_display_name, staff_badge
 from services.portal._leaderboard_helpers import UNNAMED
 from services.portal.account_state import is_open
+from services.portal.adult_in_lists import shown_to
 from services.portal.lists import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -64,6 +65,9 @@ async def get_list(
             del item["by"]
         serialized["items"] = await localize_titles(db, items, locale)
         serialized["items_total"] = total
+        if lst.user_id == user_id:
+            # They answer for the list, where others can add: told of what their own setting hides from them.
+            serialized["items_hidden"] = await _held_by(db, list_id) - total
         serialized["items_page"] = page
         serialized["items_page_size"] = page_size
     return serialized
@@ -134,13 +138,13 @@ async def get_moderation_lists(
         )
     )
     return await _paginate_lists_by_activity(
-        db, base, user_id, limit=limit, cursor=cursor, lang=lang
+        db, base, user_id, limit=limit, cursor=cursor, lang=lang, count_hidden=True,
     )
 
 
 async def _paginate_lists_by_activity(
     db: AsyncSession, base, user_id: int, *,
-    limit: int, cursor: str | None, lang: str = "fr",
+    limit: int, cursor: str | None, lang: str = "fr", count_hidden: bool = False,
 ) -> dict:
     """Keyset-paginate a list query by ``(updated_at, id)`` descending.
 
@@ -168,7 +172,7 @@ async def _paginate_lists_by_activity(
     rows = (await db.execute(
         q.order_by(UserList.updated_at.desc(), UserList.id.desc()).limit(limit)
     )).scalars().all()
-    items = await _serialize_lists_batch(db, rows, user_id, lang=lang)
+    items = await _serialize_lists_batch(db, rows, user_id, lang=lang, count_hidden=count_hidden)
     has_more = len(rows) >= limit
     next_cursor = (
         encode_cursor({"updated_at": rows[-1].updated_at.isoformat(), "id": rows[-1].id})
@@ -179,19 +183,22 @@ async def _paginate_lists_by_activity(
 
 
 async def _serialize_lists_batch(
-    db: AsyncSession, rows, user_id: int, *, lang: str = "fr",
+    db: AsyncSession, rows, user_id: int, *, lang: str = "fr", count_hidden: bool = False,
 ) -> list[dict]:
     """Serialize a page of lists with batched lookups so the feed costs a
-    constant 4 queries (counts, owners, preview posters, the viewer's own
-    standing) instead of 4 per row. Single-list / per-user callers keep the per-list path."""
+    constant 6 queries (what the viewer sees of the titles, counts, owners, preview
+    posters, the viewer's own standing) instead of as many per row. Single-list /
+    per-user callers keep the per-list path. ``count_hidden``: whoever moderates is told
+    how many titles a list holds, whatever they see of them."""
     if not rows:
         return []
     list_ids = [lst.id for lst in rows]
     owner_ids = {lst.user_id for lst in rows}
+    seen = await shown_to(db, user_id)
 
     counts = dict((await db.execute(
         select(UserListItem.list_id, func.count(UserListItem.id))
-        .where(UserListItem.list_id.in_(list_ids))
+        .where(UserListItem.list_id.in_(list_ids), true() if count_hidden else seen)
         .group_by(UserListItem.list_id)
     )).all())
 
@@ -221,7 +228,7 @@ async def _serialize_lists_batch(
     ).label("rn")
     poster_sub = (
         select(UserListItem.list_id, UserListItem.poster_url, rn)
-        .where(UserListItem.list_id.in_(list_ids), UserListItem.poster_url.isnot(None))
+        .where(UserListItem.list_id.in_(list_ids), UserListItem.poster_url.isnot(None), seen)
         .subquery()
     )
     posters: dict[int, list[str]] = {}
@@ -263,10 +270,9 @@ async def _serialize_list(
     # count / owner / posters / shut_out are queried per-list, unless a batched caller
     # (the public + moderation feeds) prefetched them for the whole page to
     # avoid the 3-queries-per-row N+1.
+    seen = await shown_to(db, user_id) if count is _UNSET or posters is _UNSET else true()
     if count is _UNSET:
-        count = (await db.execute(
-            select(func.count(UserListItem.id)).where(UserListItem.list_id == lst.id)
-        )).scalar() or 0
+        count = await _held_by(db, lst.id, seen)
     # Privacy boundary: expose the owner's chosen portal pseudo or the
     # localized anonymous alias — never the raw Emby ``User.username``.
     # Gate on ``account_active``/``deleted_at`` so a soft-deleted or purged
@@ -291,7 +297,7 @@ async def _serialize_list(
     if posters is _UNSET:
         posters = (await db.execute(
             select(UserListItem.poster_url)
-            .where(UserListItem.list_id == lst.id, UserListItem.poster_url.isnot(None))
+            .where(UserListItem.list_id == lst.id, UserListItem.poster_url.isnot(None), seen)
             .order_by(UserListItem.added_at.desc())
             .limit(4)
         )).scalars().all()
@@ -332,6 +338,11 @@ async def _serialize_list(
     return base
 
 
+async def _held_by(db: AsyncSession, list_id: int, *seen: ColumnElement[bool]) -> int:
+    """How many titles a list holds, or how many of them are ``seen``."""
+    return await db.scalar(select(func.count(UserListItem.id)).where(UserListItem.list_id == list_id, *seen)) or 0
+
+
 async def _say_who_added(
     db: AsyncSession, list_id: int, items: list[dict], owner_id: int, lang: str,
 ) -> None:
@@ -363,12 +374,11 @@ async def _paginated_items(
     order = _SORT_MAP.get(sort, _SORT_MAP["added_desc"])
     page = max(page, 1)
     page_size = max(1, min(page_size, MAX_PAGE_SIZE))
-    total = (await db.execute(
-        select(func.count(UserListItem.id)).where(UserListItem.list_id == lst.id)
-    )).scalar() or 0
+    seen = await shown_to(db, user_id)
+    total = await _held_by(db, lst.id, seen)
     rows = (await db.execute(
         select(UserListItem)
-        .where(UserListItem.list_id == lst.id)
+        .where(UserListItem.list_id == lst.id, seen)
         .order_by(order)
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -386,4 +396,4 @@ async def _paginated_items(
             "added_at": r.added_at.isoformat() if r.added_at else None,
         }
         for r in rows
-    ], int(total)
+    ], total

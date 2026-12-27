@@ -110,7 +110,7 @@ This section intentionally has no date so it is not shown to users.
 - My lists — the comment of a list says that whoever sees it reads it, no longer "Personal note".
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Title page and calendar — the release date is no longer shown a day early in America.
-- Hide adult content — also hides films TMDB does not flag.
+- Hide adult content — also hides what TMDB does not flag, and what the lists hold.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.

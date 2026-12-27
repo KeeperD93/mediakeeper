@@ -19,6 +19,7 @@ from services.monitoring import (
     outage_over,
     send_alert,
 )
+from services.portal.adult_in_lists import ask_about_listed_titles
 from services.portal.emby_index import ask_about_all_watched
 from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
@@ -141,7 +142,8 @@ class BackgroundTaskManager:
         titles the server recreated, library names, the series and the length of
         titles, the genres of the episodes and the imported films stored without
         any, and the plays whose language is certain. What the libraries hold
-        nothing of is noted for the trophies.
+        nothing of is noted for the trophies. Before them, for it needs no library:
+        which titles of the lists are adult.
 
         The relink runs first: once the rows point at ids the server still
         knows, the next ones can read those titles from it. When it fails, or for a
@@ -161,6 +163,7 @@ class BackgroundTaskManager:
             return said
 
         for name, step in (
+            ("ask_about_listed_titles", ask_about_listed_titles),
             ("read_libraries", read_libraries),
             ("note_what_is_lacking", note_what_is_lacking),
             ("repair_recreated_items", relink),

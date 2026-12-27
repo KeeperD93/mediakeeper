@@ -274,6 +274,10 @@ class TmdbUnavailable(Exception):
     instead of treating an unverifiable item as clean."""
 
 
+class TmdbUnknownTitle(TmdbUnavailable):
+    """TMDB answered, and has no such title."""
+
+
 # No usable signal: no flag, no wording, and "genres" absent on purpose so
 # the no-genre net stays silent on an item TMDB never answered for.
 _EMPTY_ADULT_SIGNALS: dict = {
@@ -317,7 +321,8 @@ async def get_adult_signals(
         )
         if res.status_code != 200:
             if strict:
-                raise TmdbUnavailable(f"tmdb_status_{res.status_code}")
+                unavailable = TmdbUnknownTitle if res.status_code == 404 else TmdbUnavailable
+                raise unavailable(f"tmdb_status_{res.status_code}")
             return _EMPTY_ADULT_SIGNALS.copy()
         d = res.json() or {}
         # Movies expose keywords under ``keywords``, TV shows under ``results``.
