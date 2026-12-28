@@ -81,7 +81,7 @@ test.describe('The tabs of the settings', () => {
       ignoreDefaultArgs: ['--hide-scrollbars'],
     })
     try {
-      const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 } })
+      const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 1400 } })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await mockAuthenticatedPortal(page, {
         gdpr: PRIVACY_TAB,
@@ -90,6 +90,10 @@ test.describe('The tabs of the settings', () => {
       await page.goto('/portal/settings#identity')
       const tabs = page.locator('.pt-settings-tab')
       await expect(tabs).toHaveCount(7)
+      // Every tab fits this screen but the second one, made longer: how high each really is
+      // depends on the fonts of the machine.
+      const second = `.pt-settings-tabs:has(> :nth-child(2)[aria-selected='true']) + *`
+      await page.addStyleTag({ content: `${second} { min-height: 2000px }` })
       const scrolls = new Set()
       const places = new Set()
       for (const tab of await tabs.all()) {
