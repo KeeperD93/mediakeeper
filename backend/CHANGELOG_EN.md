@@ -10,6 +10,8 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+## [1.0.0-rc.11] - 2026-12-28
+
 ### Action
 - Before updating — make a full backup: the database changes a lot.
 - Users — run "Sync Emby IDs" once more, then settle "Emby links to check" if it opens.
