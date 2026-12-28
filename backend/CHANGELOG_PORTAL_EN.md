@@ -14,6 +14,10 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Fixed
+- Notifications — turning them on shows it is on its way, and tells what failed.
+- Notifications — pressing "Turn on" twice no longer adds the same device twice.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Added

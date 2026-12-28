@@ -3785,7 +3785,12 @@
         "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
         "unsupported": "This browser does not offer notifications here. On iPhone or iPad, first add the portal to the home screen (Share, then \"Add to Home Screen\"), then open it from its icon.",
         "instanceOff": "Notifications on devices are switched off on this server. The portal's bell still lets you know.",
-        "failed": "Notifications could not be turned on for this device. Try again, or turn them on later in your Settings.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute. You can go on meanwhile.",
+        "failed": {
+          "browser": "Your browser could not turn notifications on. Try again, or turn them on later in your Settings, Notifications tab.",
+          "portal": "The portal did not answer. Try again, or turn notifications on later in your Settings, Notifications tab."
+        },
         "confirmTitle": "Are you sure?",
         "confirmText": "Nothing will reach this device while the portal is closed: you will have to open it and look at the bell.",
         "continueWithout": "Continue without",
@@ -4973,7 +4978,12 @@
         "on": "Notifications are on for this device.",
         "off": "Notifications are off for this device.",
         "enable": "Turn notifications on",
-        "enableFailed": "Notifications could not be turned on for this device. Try again.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute.",
+        "enableFailed": {
+          "browser": "Your browser could not turn notifications on. Reload the page, then try again. If it goes on, an ad blocker or a VPN may be the cause.",
+          "portal": "The portal did not answer. Try again in a moment."
+        },
         "disable": "Turn off here",
         "test": "Send a test",
         "testSent": "Test sent to {n} device | Test sent to {n} devices",
