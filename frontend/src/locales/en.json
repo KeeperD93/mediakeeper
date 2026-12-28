@@ -3870,7 +3870,7 @@
       "tabPublic": "Public",
       "tabAdmin": "Admin",
       "itemCount": "{count} title | {count} titles",
-      "itemsHidden": "{n} title hidden by your \"Hide adult content\" setting | {n} titles hidden by your \"Hide adult content\" setting",
+      "itemsHidden": "{n} title hidden by your \"Hide adult content\" setting (adult, or with no known genre) | {n} titles hidden by your \"Hide adult content\" setting (adult, or with no known genre)",
       "ownedBy": "by {name}",
       "privacy": {
         "private": "Private",

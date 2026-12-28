@@ -3870,7 +3870,7 @@
       "tabPublic": "Publiques",
       "tabAdmin": "Admin",
       "itemCount": "{count} titre | {count} titres",
-      "itemsHidden": "{n} titre caché par votre réglage « Masquer les contenus adultes » | {n} titres cachés par votre réglage « Masquer les contenus adultes »",
+      "itemsHidden": "{n} titre caché par votre réglage « Masquer les contenus adultes » (adulte, ou sans genre connu) | {n} titres cachés par votre réglage « Masquer les contenus adultes » (adultes, ou sans genre connu)",
       "ownedBy": "par {name}",
       "privacy": {
         "private": "Privée",

@@ -82,3 +82,5 @@ class AdultSignal(Base):
     # No genre at all: hides the title too, while the administrator keeps that rule on.
     genreless = Column(Boolean, nullable=False)
     asked_at = Column(DateTime(timezone=True), nullable=False)
+    # Its words were judged in this language: another one of the portal asks about it again.
+    asked_in = Column(String(20), nullable=False)

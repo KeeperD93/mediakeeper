@@ -35,6 +35,7 @@ def upgrade() -> None:
             sa.Column("is_adult", sa.Boolean(), nullable=False),
             sa.Column("genreless", sa.Boolean(), nullable=False),
             sa.Column("asked_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("asked_in", sa.String(20), nullable=False),
             sa.UniqueConstraint("tmdb_id", "media_type", name="uq_adult_signals_media"),
         )
 

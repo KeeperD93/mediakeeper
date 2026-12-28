@@ -1,5 +1,6 @@
 """Adult-content filtering for TMDB catalog responses."""
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -166,19 +167,22 @@ async def test_get_adult_signals_lenient_swallows_non_200(monkeypatch):
 
 
 class _AnswersInTurn:
-    """TMDB answering each status in turn. ``asked``: the language of each question."""
+    """TMDB answering in turn: a status, or the overview it has. ``asked``: the language of each question."""
 
-    def __init__(self, *statuses):
-        self.statuses, self.asked = list(statuses), []
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
 
     async def get(self, _url, params, **_kwargs):
         self.asked.append(params.get("language"))
+        answer = self.answers.pop(0)
+        status, overview = (200, answer) if isinstance(answer, str) else (answer, "A story.")
         return SimpleNamespace(
-            status_code=self.statuses.pop(0), headers={"Retry-After": "0"}, json=lambda: {"adult": True, "genres": [{"id": 18}]},
+            status_code=status, headers={"Retry-After": "2"},
+            json=lambda: {"adult": True, "overview": overview, "genres": [{"id": 18}]},
         )
 
 
-async def _signals_of(monkeypatch, client, **how):
+async def _signals_of(monkeypatch, client, *, strict=True, **how):
     from services import tmdb
 
     async def _key(db=None):
@@ -186,7 +190,7 @@ async def _signals_of(monkeypatch, client, **how):
 
     monkeypatch.setattr(tmdb, "_get_tmdb_key", _key)
     monkeypatch.setattr(tmdb, "get_external_client", lambda: client)
-    return await tmdb.get_adult_signals("movie", 1, None, strict=True, **how)
+    return await tmdb.get_adult_signals("movie", 1, None, strict=strict, **how)
 
 
 @pytest.mark.asyncio
@@ -202,15 +206,45 @@ async def test_a_title_tmdb_does_not_have_is_told_from_an_outage(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_too_many_questions_are_asked_again_once_by_whoever_can_wait(monkeypatch):
-    from services.tmdb import TmdbUnavailable
+    from services import tmdb
 
+    waited = AsyncMock()
+    monkeypatch.setattr(tmdb.asyncio, "sleep", waited)
     client = _AnswersInTurn(429, 200)
     assert (await _signals_of(monkeypatch, client, patient=True, language="fr-FR"))["adult"] is True
     assert client.asked == ["fr-FR", "fr-FR"]
+    waited.assert_awaited_once_with(2)  # as long as TMDB says
 
-    for how, statuses in (({}, (429, 200)), ({"patient": True}, (429, 429, 200))):
-        with pytest.raises(TmdbUnavailable):
-            await _signals_of(monkeypatch, _AnswersInTurn(*statuses), **how)
+    for how, answers in (({}, (429, 200)), ({"patient": True}, (429, 429, 200))):
+        with pytest.raises(tmdb.TmdbUnavailable):
+            await _signals_of(monkeypatch, _AnswersInTurn(*answers), **how)
+
+
+@pytest.mark.asyncio
+async def test_a_summary_nobody_translated_is_read_in_english(monkeypatch):
+    """TMDB leaves it empty, and the page of the title shows the English one: they must judge the same words."""
+    client = _AnswersInTurn("", "A pornographic film.")
+    assert (await _signals_of(monkeypatch, client, language="fr-FR"))["overview"] == "A pornographic film."
+    assert client.asked == ["fr-FR", "en-US"]
+
+    for language, overview in (("fr-FR", "Une histoire."), ("en-US", ""), (None, "")):
+        client = _AnswersInTurn(overview)
+        assert (await _signals_of(monkeypatch, client, language=language))["overview"] == overview
+        assert client.asked == [language]
+
+
+@pytest.mark.asyncio
+async def test_a_summary_that_could_not_be_read_in_english_is_no_empty_one(monkeypatch):
+    from services import tmdb
+
+    with pytest.raises(tmdb.TmdbUnavailable):
+        await _signals_of(monkeypatch, _AnswersInTurn("", 500), language="fr-FR")
+    lenient = await _signals_of(monkeypatch, _AnswersInTurn("", 500), language="fr-FR", strict=False)
+    assert "genres" not in lenient
+
+    monkeypatch.setattr(tmdb.asyncio, "sleep", AsyncMock())
+    client = _AnswersInTurn("", 429, "A pornographic film.")
+    assert (await _signals_of(monkeypatch, client, language="fr-FR", patient=True))["overview"] == "A pornographic film."
 
 
 @pytest.mark.asyncio

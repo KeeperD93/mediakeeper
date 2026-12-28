@@ -168,7 +168,7 @@ async def copy_list(
     db.add(new_list)
     await db.flush()
 
-    # What they do not see stays there: nothing tells them of it.
+    # What they do not see stays there.
     items = (await db.execute(
         select(UserListItem).where(UserListItem.list_id == source_id, await shown_to(db, user_id))
     )).scalars().all()
