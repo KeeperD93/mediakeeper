@@ -154,6 +154,7 @@ This section intentionally has no date so it is not shown to users.
 - Button at the bottom right — announced by screen readers (unread messages), menu reachable by keyboard.
 - Phone tab bar — full labels on small screens.
 - Settings — "Save" is no longer hidden by the tabs of a phone, nor by the button at the bottom right.
+- Settings — the "Save" bar only appears when there is something to save.
 - Settings — Account shows the name you sign in with, no longer your username.
 - Settings — on a phone, the text that scrolls no longer shows through the tabs or "Save".
 - Settings — tabs all of the same size; the page no longer moves from one to the next.

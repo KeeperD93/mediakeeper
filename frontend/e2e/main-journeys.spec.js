@@ -139,7 +139,8 @@ test('changes tab in the settings', async ({ page }) => {
   await page.getByRole('tab', { name: 'Preferences' }).click()
   await expect(page).toHaveURL(/#preferences$/)
   await expect(page.getByRole('heading', { name: 'Interface language' })).toBeVisible()
-  await expect(page.locator('.pt-settings-savebar')).toBeVisible()
+  // Nothing to save yet.
+  await expect(page.locator('.pt-settings-savebar')).toHaveCount(0)
   expect(unexpected).toEqual([])
 })
 

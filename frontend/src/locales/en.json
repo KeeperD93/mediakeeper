@@ -4996,8 +4996,7 @@
         "saving": "Saving…",
         "saved": "Changes saved",
         "dirty": "Unsaved changes",
-        "error": "Could not save",
-        "noChanges": "No changes"
+        "error": "Could not save"
       },
       "identity": {
         "section": "Identity",
@@ -5005,7 +5004,7 @@
         "avatarUpload": "Choose an image",
         "avatarReplace": "Replace",
         "avatarRemove": "Remove",
-        "avatarSavedNow": "The image is saved as soon as you choose it: the \"Save\" button at the foot of the page does not apply to it.",
+        "avatarSavedNow": "The image is saved as soon as you choose it, without going through \"Save\".",
       "avatarHint": "JPG, PNG, WebP or GIF. 5 MB max.",
         "avatarOverride": "This avatar overrides the Emby one.",
         "avatarEmby": "Avatar synced from Emby.",

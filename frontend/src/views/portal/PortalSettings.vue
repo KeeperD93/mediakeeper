@@ -27,7 +27,7 @@
       />
     </div>
 
-    <section v-if="!loading" class="pt-settings-body">
+    <section v-if="!loading" ref="bodyRef" class="pt-settings-body">
       <header class="pt-settings-header dp-reveal-item dp-reveal-item--d1">
         <h1 class="pt-settings-h1">{{ $t('portal.settings.title') }}</h1>
         <p class="pt-settings-sub">{{ $t('portal.settings.subtitle') }}</p>
@@ -89,41 +89,42 @@
         <PrivacyTab v-else-if="activeTab === 'privacy'" />
       </div>
 
-      <!-- The notifications are saved as they are chosen: the bar would say the opposite,
-           unless another tab left something to save. -->
-      <footer
-        v-if="dirty || activeTab !== 'notifications'"
-        class="pt-settings-savebar dp-reveal-item dp-reveal-item--d4"
-        :class="{ 'pt-settings-savebar--dirty': dirty }"
-      >
-        <span class="pt-settings-savebar-status" :class="statusClass">
-          {{ statusLabel }}
-        </span>
-        <div class="pt-settings-savebar-actions">
-          <button
-            type="button"
-            class="pt-settings-btn"
-            :disabled="!dirty || saving"
-            @click="discard"
+      <Transition name="pt-settings-savebar">
+        <footer v-if="dirty" class="pt-settings-savebar">
+          <span
+            class="pt-settings-savebar-status"
+            :class="{ 'pt-settings-savebar-status--err': lastSaveError }"
+            role="status"
           >
-            {{ $t('portal.settings.save.discardBtn') }}
-          </button>
-          <button
-            type="button"
-            class="pt-settings-btn pt-settings-btn--primary"
-            :disabled="!dirty || saving || usernameCheck.pending"
-            @click="onSave"
-          >
-            {{ saving ? $t('portal.settings.save.saving') : $t('portal.settings.save.saveBtn') }}
-          </button>
-        </div>
-      </footer>
+            {{ statusLabel }}
+          </span>
+          <div class="pt-settings-savebar-actions">
+            <!-- Still there, fading, once nothing is left to save. -->
+            <button
+              type="button"
+              class="pt-settings-btn"
+              :disabled="!dirty || saving"
+              @click="discard"
+            >
+              {{ $t('portal.settings.save.discardBtn') }}
+            </button>
+            <button
+              type="button"
+              class="pt-settings-btn pt-settings-btn--primary"
+              :disabled="!dirty || saving || usernameCheck.pending"
+              @click="onSave"
+            >
+              {{ saving ? $t('portal.settings.save.saving') : $t('portal.settings.save.saveBtn') }}
+            </button>
+          </div>
+        </footer>
+      </Transition>
     </section>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -150,6 +151,7 @@ import PrivacyTab from '@/components/portal/settings/PrivacyTab.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
 import '@/assets/styles/portal/settings-premium.css'
+import '@/assets/styles/portal/settings-savebar.css'
 import '@/assets/styles/portal/settings-tabs.css'
 
 const ALL_TABS = [
@@ -208,17 +210,19 @@ const livePreview = computed(() => ({
 
 const streakDays = computed(() => stats.value?.streak || 0)
 
-const statusClass = computed(() => {
-  if (lastSaveError.value) return 'pt-settings-savebar-status--err'
-  if (dirty.value) return 'pt-settings-savebar-status--dirty'
-  return 'pt-settings-savebar-status--ok'
-})
-
 const statusLabel = computed(() => {
   if (lastSaveError.value) return t('portal.settings.save.error')
   if (saving.value) return t('portal.settings.save.saving')
-  if (dirty.value) return t('portal.settings.save.dirty')
-  return t('portal.settings.save.noChanges')
+  return t('portal.settings.save.dirty')
+})
+
+// The save bar comes over the bottom of the page: the field being filled stays in sight.
+const bodyRef = ref(null)
+watch(dirty, async shown => {
+  if (!shown) return
+  await nextTick()
+  const field = document.activeElement
+  if (bodyRef.value?.contains(field)) field.scrollIntoView({ block: 'nearest' })
 })
 
 async function onSave() {
