@@ -31,15 +31,18 @@ npm install
 cp .env.example .env
 npm run dev            # http://localhost:5173
 
-# Backend (locally, no Docker)
-cd ../backend
-pip install -r requirements.txt
-uvicorn main:app --reload
-
-# OR backend in Docker
-cd ..
+# In another terminal: the backend in Docker, from the root of the clone
 docker compose up -d
+
+# OR the backend locally, no Docker
+cd backend
+pip install -r requirements-dev.txt
+export DATABASE_URL=sqlite+aiosqlite:///./dev.db
+export JWT_SECRET_KEY=any-text-of-at-least-32-characters
+uvicorn main:app --reload --port 8888
 ```
+
+The interface looks for the backend on port 8888 (`API_TARGET` in `frontend/.env`). SQLite is enough to start; the application runs on PostgreSQL 16, which Docker brings along. The password of the `admin` account is shown once, in the logs or in the terminal.
 
 Activate the commit hooks (Husky + commitlint):
 
@@ -83,13 +86,20 @@ mediakeeper/
 │       ├── assets/styles/     # CSS files per domain
 │       ├── constants/         # shared magic strings (status, slugs, event names)
 │       └── utils/             # pure utilities
-├── docs/                      # operations and deployment runbooks
+├── docs/                      # deployment and operations guides, how to add a trophy
 ├── .github/                   # CI workflows + Issue/PR templates + Dependabot config
 ├── .husky-templates/          # hooks to activate locally (pre-commit, commit-msg)
 └── docker-compose.yml + Dockerfile + entrypoint.sh
 ```
 
 The project is a **monolith on purpose**. Two surfaces (admin + portal) live in the same FastAPI app and the same Vue SPA, but use distinct JWT cookies (`mk_token` for admin, `rq_token` for portal) and distinct route trees.
+
+| Layer    | Tech                                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------- |
+| Frontend | Vue, Vue Router, vue-i18n, Vite, Chart.js, lucide-vue-next, Tiptap                                 |
+| Backend  | FastAPI (Python), SQLAlchemy (async), Alembic, PyJWT, bcrypt, httpx, slowapi, cryptography, bleach |
+| Database | PostgreSQL, embedded in the image; SQLite for most tests                                           |
+| Quality  | ESLint, stylelint, Prettier, Vitest, Playwright, pytest, ruff, basedpyright, bandit, semgrep       |
 
 ---
 
@@ -107,8 +117,8 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 - **Four-layer pattern** — split work between:
   - **Component** (Vue SFC) — presentation, props, events, scoped style
   - **Composable** (`use*.js`) — reusable logic + shared state
-  - **`useApi`** — the only HTTP boundary (handles JWT refresh, CSRF, 401 redirect). Never call `fetch()` directly from a component. `npm run api:check`, also run by CI, fails when an address or its method does not exist on the server; it needs the backend dependencies in the environment that `python` points to.
-  - **Constants** (`frontend/src/constants/*.js`) — every shared string (status, slug, event name)
+  - **`useApi`** — the only HTTP boundary (handles CSRF, the language of the reader, 401 redirect). Never call `fetch()` directly from a component. `npm run api:check`, also run by CI, fails when an address or its method does not exist on the server; it needs the backend dependencies in the environment that `python` points to.
+  - **Constants** (`frontend/src/constants/*.ts`) — every shared string (status, slug, event name)
 - **Vue scoped CSS** — when extracting styles from a component into `assets/styles/...`, prefix every selector with the component's root class (e.g. `.pt-help-…`) to simulate scoping. Tokens-only values.
 - **Icons** — single source `lucide-vue-next`; no inline `<svg>` or hand-drawn `<path>` for an icon already exposed by Lucide.
 
@@ -117,14 +127,16 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 - One router = one domain. Business logic lives in a service; a router never talks directly to the database.
 - DB migration → a new Alembic file. Do **not** modify an existing migration once it has been applied.
 - A request schema refuses the fields it does not know: `model_config = ConfigDict(extra="forbid")`. `backend/tests/test_request_schemas.py` fails on a new one without it; the older ones are listed there, and the list only shrinks.
-- Errors surfaced to the user are **i18n codes** (e.g. `errors.embyUnreachable`), not full sentences; the frontend translates them.
+- Errors surfaced to the user are **i18n codes** (e.g. `backup_failed`), not full sentences; the frontend translates them (`common.apiError` in the locales).
 - Raise `HTTPException` for error paths. Do **not** return `200 OK + {"error": "..."}` from a router — it breaks observability and the frontend's `!res.ok` check.
 - Use the `core/async_utils.safe_create_task` helper for fire-and-forget background tasks instead of raw `asyncio.create_task` — it logs unhandled exceptions instead of swallowing them.
+
+- Adding or changing a trophy: follow [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md).
 
 ### Cross-cutting
 
 - **File size** — every applicative file (Vue, JS/TS, Python, CSS, tests included) targets **300 lines or less** as the soft limit. A file may legitimately reach **up to 400 lines** when it covers a tightly coupled widget or test scenario that cannot be split cleanly — flag the exception explicitly in the PR description. **500 lines is the hard ceiling**, checked by the commit hook and CI; migrations are the only exception. The files that were already longer are listed with their size in `file-size-baseline.json`: they may shrink, never grow. After splitting one, run `npm run sizes:check -- --update` from `frontend/` and commit the baseline.
-- **Code language** — comments, docstrings, log messages, identifiers are written in English. The `*.fr.json` locales and the `CHANGELOG_FR.md` files are the only French-by-design surfaces.
+- **Code language** — comments, docstrings, log messages, identifiers are written in English. The `fr.json` locale, the `CHANGELOG_*FR.md` files and the `-fr.md` documents are the only French-by-design surfaces.
 - **Dates / timezones** — store UTC with timezone, transmit ISO 8601, format on the frontend with `Intl.DateTimeFormat` and the user locale. Never hardcode a timezone or `'fr-FR'`.
 
 ---
@@ -132,6 +144,8 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 ## Development workflow
 
 ### 1. Working branch
+
+Fork the repository on GitHub, clone your fork, then create a branch:
 
 ```sh
 git checkout -b feat/my-feature   # or fix/..., refactor/..., docs/..., chore/...
@@ -186,7 +200,7 @@ npm run test:coverage           # + coverage report
 npm run test:e2e                # whole suite, on Chromium
 npm run test:e2e:engines        # main journeys, on the engines of Safari and Firefox
 
-# Backend tests
+# Backend tests (first: pip install -r backend/requirements-dev.txt)
 cd backend
 pytest                          # full suite
 pytest -n auto                  # full suite, in parallel (much faster)
@@ -259,7 +273,20 @@ In the PR description:
 - **Screenshots** if UI changes
 - **Breaking changes** if any
 
-CI runs lint + tests on every PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). A check that has nothing to do with your changes shows up as skipped. Every PR must pass before review.
+Every PR must pass CI before review. A check that has nothing to do with your changes shows up as skipped.
+
+### What CI checks
+
+| Workflow            | What it runs, and how to run it yourself |
+| ------------------- | ---------------------------------------- |
+| `frontend.yml`      | From `frontend/`: `npm run i18n:check`, `npm run lint`, `npm run stylelint`, `npx prettier --check <your files>`, `npm run typecheck`, `npm run test:coverage`, `npm run build` |
+| `frontend-e2e.yml`  | From `frontend/`: `npm run test:e2e`, `npm run test:e2e:engines` |
+| `backend.yml`       | `python backend/scripts/ruff_baseline.py`, `python backend/scripts/type_baseline.py`, `pytest -n auto --cov`, the same tests on PostgreSQL, and the migrations (`backend/scripts/check_migration_drift.py`) |
+| `repository.yml`    | From `frontend/`: `npm run sizes:check`, `npm run api:check` |
+| `security.yml`      | `bandit` as above, `ruff check backend --isolated --select S --exclude backend/tests`, `pip-audit`, semgrep and, from `frontend/`, `npm audit --omit=dev --audit-level=high` |
+| `image.yml`         | The checks of the Docker image, see _Tests_ |
+| `commitlint.yml`, `pr-title.yml` | The commit messages and the title of the PR follow _Conventional Commits_ |
+| `lint-extras.yml`   | `npx markdownlint-cli2` on the documents, and advice on the `Dockerfile` that blocks nothing |
 
 ---
 
@@ -270,7 +297,7 @@ The project currently ships **2 locales**: `fr.json` (source) and `en.json` (mir
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` (e.g. `de.json`, `es.json`).
 2. Translate **all values** without touching the keys.
 3. Register the code in `frontend/src/i18n.js` (loaded locales + native name shown in the picker).
-4. Run `node frontend/scripts/check-integrity.mjs` and make sure it reports no missing keys.
+4. From `frontend/`, run `npm run i18n:check` and make sure it reports no missing keys.
 5. Open a PR titled `feat(i18n): add <language> locale`.
 
 Translation contributions are welcome.

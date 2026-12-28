@@ -31,15 +31,18 @@ npm install
 cp .env.example .env
 npm run dev            # http://localhost:5173
 
-# Backend (en local, sans Docker)
-cd ../backend
-pip install -r requirements.txt
-uvicorn main:app --reload
-
-# OU backend dans Docker
-cd ..
+# Dans un autre terminal : le backend dans Docker, depuis la racine du clone
 docker compose up -d
+
+# OU le backend en local, sans Docker
+cd backend
+pip install -r requirements-dev.txt
+export DATABASE_URL=sqlite+aiosqlite:///./dev.db
+export JWT_SECRET_KEY=un-texte-d-au-moins-32-caracteres
+uvicorn main:app --reload --port 8888
 ```
+
+L'interface cherche le backend sur le port 8888 (`API_TARGET` dans `frontend/.env`). SQLite suffit pour démarrer ; l'application tourne sur PostgreSQL 16, que Docker apporte. Le mot de passe du compte `admin` s'affiche une seule fois, dans les journaux ou dans le terminal.
 
 Activez les hooks de commit (Husky + commitlint) :
 
@@ -83,13 +86,20 @@ mediakeeper/
 │       ├── assets/styles/     # Fichiers CSS par domaine
 │       ├── constants/         # Magic strings partagés (statuts, slugs, noms d'événements)
 │       └── utils/             # Utilitaires purs
-├── docs/                      # Runbooks d'opération et de déploiement
+├── docs/                      # Guides de déploiement et d'exploitation, ajouter un trophée
 ├── .github/                   # Workflows CI + templates Issue/PR + config Dependabot
 ├── .husky-templates/          # Hooks à activer localement (pre-commit, commit-msg)
 └── docker-compose.yml + Dockerfile + entrypoint.sh
 ```
 
 Le projet est un **monolithe assumé**. Deux surfaces (admin + portail) vivent dans la même app FastAPI et la même SPA Vue, mais utilisent des cookies JWT distincts (`mk_token` pour admin, `rq_token` pour portail) et des arbres de routes distincts.
+
+| Couche          | Technique                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Frontend        | Vue, Vue Router, vue-i18n, Vite, Chart.js, lucide-vue-next, Tiptap                                 |
+| Backend         | FastAPI (Python), SQLAlchemy (async), Alembic, PyJWT, bcrypt, httpx, slowapi, cryptography, bleach |
+| Base de données | PostgreSQL, embarqué dans l'image ; SQLite pour la plupart des tests                               |
+| Qualité         | ESLint, stylelint, Prettier, Vitest, Playwright, pytest, ruff, basedpyright, bandit, semgrep       |
 
 ---
 
@@ -107,8 +117,8 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 - **Pattern à quatre couches** — répartissez le travail entre :
   - **Composant** (Vue SFC) — présentation, props, events, style scoped
   - **Composable** (`use*.js`) — logique réutilisable + état partagé
-  - **`useApi`** — l'unique frontière HTTP (gère refresh JWT, CSRF, redirection 401). Ne jamais appeler `fetch()` directement depuis un composant. `npm run api:check`, aussi lancé par la CI, échoue quand une adresse ou sa méthode n'existe pas sur le serveur ; il lui faut les dépendances du backend dans l'environnement vers lequel pointe `python`.
-  - **Constantes** (`frontend/src/constants/*.js`) — chaque chaîne partagée (statut, slug, nom d'événement)
+  - **`useApi`** — l'unique frontière HTTP (gère le CSRF, la langue du lecteur, la redirection 401). Ne jamais appeler `fetch()` directement depuis un composant. `npm run api:check`, aussi lancé par la CI, échoue quand une adresse ou sa méthode n'existe pas sur le serveur ; il lui faut les dépendances du backend dans l'environnement vers lequel pointe `python`.
+  - **Constantes** (`frontend/src/constants/*.ts`) — chaque chaîne partagée (statut, slug, nom d'événement)
 - **Vue scoped CSS** — quand vous extrayez des styles d'un composant vers `assets/styles/...`, préfixez chaque sélecteur avec la classe racine du composant (par ex. `.pt-help-…`) pour simuler le scoping. Valeurs uniquement par tokens.
 - **Icônes** — source unique `lucide-vue-next` ; pas de `<svg>` inline ni de `<path>` à la main pour une icône déjà exposée par Lucide.
 
@@ -117,14 +127,16 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 - Un router = un domaine. La logique métier vit dans un service ; un router ne parle jamais directement à la base de données.
 - Migration DB → un nouveau fichier Alembic. **Ne pas** modifier une migration existante une fois qu'elle a été appliquée.
 - Un schéma de requête refuse les champs qu'il ne connaît pas : `model_config = ConfigDict(extra="forbid")`. `backend/tests/test_request_schemas.py` échoue sur un nouveau schéma qui ne l'a pas ; les plus anciens y sont listés, et la liste ne fait que raccourcir.
-- Les erreurs remontées à l'utilisateur sont des **codes i18n** (par ex. `errors.embyUnreachable`), pas des phrases complètes ; le frontend les traduit.
+- Les erreurs remontées à l'utilisateur sont des **codes i18n** (par ex. `backup_failed`), pas des phrases complètes ; le frontend les traduit (`common.apiError` dans les locales).
 - Levez `HTTPException` pour les chemins d'erreur. **Ne pas** retourner `200 OK + {"error": "..."}` depuis un router — ça casse l'observabilité et la vérif `!res.ok` côté frontend.
 - Utilisez le helper `core/async_utils.safe_create_task` pour les tâches d'arrière-plan fire-and-forget au lieu d'un `asyncio.create_task` brut — il logue les exceptions non gérées au lieu de les avaler.
+
+- Ajouter ou modifier un trophée : suivez [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md) (en anglais).
 
 ### Transverse
 
 - **Taille des fichiers** — chaque fichier applicatif (Vue, JS/TS, Python, CSS, tests inclus) vise **300 lignes ou moins** comme limite souple. Un fichier peut légitimement atteindre **jusqu'à 400 lignes** quand il couvre un widget fortement couplé ou un scénario de test qui ne peut pas être splitté proprement — signalez l'exception explicitement dans la description de la PR. **500 lignes est le plafond dur**, vérifié par le hook de commit et la CI ; seules les migrations en sont exclues. Les fichiers qui étaient déjà plus longs sont listés avec leur taille dans `file-size-baseline.json` : ils peuvent raccourcir, jamais grossir. Après en avoir découpé un, lancez `npm run sizes:check -- --update` depuis `frontend/` et committez la base.
-- **Langue du code** — les commentaires, docstrings, messages de log, identifiants sont écrits en anglais. Les locales `*.fr.json` et les fichiers `CHANGELOG_FR.md` sont les seules surfaces françaises par design.
+- **Langue du code** — les commentaires, docstrings, messages de log, identifiants sont écrits en anglais. La locale `fr.json`, les fichiers `CHANGELOG_*FR.md` et les documents `-fr.md` sont les seules surfaces françaises par design.
 - **Dates / fuseaux horaires** — stockez en UTC avec timezone, transmettez en ISO 8601, formatez côté frontend avec `Intl.DateTimeFormat` et la locale utilisateur. Ne jamais hardcoder un fuseau horaire ou `'fr-FR'`.
 
 ---
@@ -132,6 +144,8 @@ Ces règles que chaque PR doit suivre. Elles s'appliquent aussi bien aux feature
 ## Workflow de développement
 
 ### 1. Branche de travail
+
+Forkez le dépôt sur GitHub, clonez votre fork, puis créez une branche :
 
 ```sh
 git checkout -b feat/ma-feature   # ou fix/..., refactor/..., docs/..., chore/...
@@ -186,7 +200,7 @@ npm run test:coverage           # + rapport de couverture
 npm run test:e2e                # toute la suite, sur Chromium
 npm run test:e2e:engines        # parcours principaux, sur les moteurs de Safari et de Firefox
 
-# Tests backend
+# Tests backend (avant : pip install -r backend/requirements-dev.txt)
 cd backend
 pytest                          # suite complète
 pytest -n auto                  # suite complète, en parallèle (bien plus rapide)
@@ -259,7 +273,20 @@ Dans la description de la PR :
 - **Captures d'écran** si changements UI
 - **Breaking changes** s'il y en a
 
-La CI lance lint + tests sur chaque PR (`backend.yml`, `frontend.yml`, `frontend-e2e.yml`, `repository.yml`, `commitlint.yml`, `security.yml`, `image.yml`). Un contrôle sans rapport avec vos changements s'affiche comme ignoré. Chaque PR doit passer avant relecture.
+Chaque PR doit passer la CI avant relecture. Un contrôle sans rapport avec vos changements s'affiche comme ignoré.
+
+### Ce que la CI vérifie
+
+| Workflow            | Ce qu'il lance, et comment le lancer vous-même |
+| ------------------- | ---------------------------------------------- |
+| `frontend.yml`      | Depuis `frontend/` : `npm run i18n:check`, `npm run lint`, `npm run stylelint`, `npx prettier --check <vos fichiers>`, `npm run typecheck`, `npm run test:coverage`, `npm run build` |
+| `frontend-e2e.yml`  | Depuis `frontend/` : `npm run test:e2e`, `npm run test:e2e:engines` |
+| `backend.yml`       | `python backend/scripts/ruff_baseline.py`, `python backend/scripts/type_baseline.py`, `pytest -n auto --cov`, les mêmes tests sur PostgreSQL, et les migrations (`backend/scripts/check_migration_drift.py`) |
+| `repository.yml`    | Depuis `frontend/` : `npm run sizes:check`, `npm run api:check` |
+| `security.yml`      | `bandit` comme plus haut, `ruff check backend --isolated --select S --exclude backend/tests`, `pip-audit`, semgrep et, depuis `frontend/`, `npm audit --omit=dev --audit-level=high` |
+| `image.yml`         | Les contrôles de l'image Docker, voir _Tests_ |
+| `commitlint.yml`, `pr-title.yml` | Les messages de commit et le titre de la PR suivent _Conventional Commits_ |
+| `lint-extras.yml`   | `npx markdownlint-cli2` sur les documents, et des conseils sur le `Dockerfile` qui ne bloquent rien |
 
 ---
 
@@ -270,7 +297,7 @@ Le projet livre actuellement **2 locales** : `fr.json` (source) et `en.json` (mi
 1. Copiez `frontend/src/locales/en.json` vers `frontend/src/locales/<code>.json` (par ex. `de.json`, `es.json`).
 2. Traduisez **toutes les valeurs** sans toucher aux clés.
 3. Enregistrez le code dans `frontend/src/i18n.js` (locales chargées + nom natif affiché dans le sélecteur).
-4. Lancez `node frontend/scripts/check-integrity.mjs` et vérifiez qu'il ne signale aucune clé manquante.
+4. Depuis `frontend/`, lancez `npm run i18n:check` et vérifiez qu'il ne signale aucune clé manquante.
 5. Ouvrez une PR titrée `feat(i18n): add <langue> locale`.
 
 Les contributions de traduction sont les bienvenues.
