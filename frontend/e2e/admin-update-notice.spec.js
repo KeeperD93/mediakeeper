@@ -51,12 +51,17 @@ test('moves above the version until its notes are opened', async ({ page }, test
   const card = await openBackoffice(page)
 
   await expect(card).toContainText('v9.9.9 is available')
+  // It slides in from below: its place is the one it has once it stopped.
+  await card.evaluate(el => Promise.all(el.getAnimations().map(one => one.finished)))
   const version = await page.locator('.sb-version-link').boundingBox()
   const box = await card.boundingBox()
   expect(box.y + box.height).toBeLessThanOrEqual(version.y)
   expect(await moving(card)).toHaveLength(1)
-  // Nothing cut: the longest line fits in the card.
-  expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  // Nothing cut: the words fit in the card, whatever the gleam does around them.
+  const spills = await card
+    .locator('.sb-update-text')
+    .evaluate(el => el.scrollWidth - el.clientWidth)
+  expect(spills).toBeLessThanOrEqual(0)
 
   const [notes] = await Promise.all([page.waitForEvent('popup'), card.click()])
   await notes.close()
