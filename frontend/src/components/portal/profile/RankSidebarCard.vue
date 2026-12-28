@@ -50,10 +50,10 @@
         <div class="gc-ranking-pos">#{{ ranking.position || '—' }}</div>
         <template v-if="ranking.position">
           <div v-if="ranking.movement > 0" class="gc-ranking-move gc-ranking-move--up">
-            +{{ ranking.movement }} {{ $t('portal.profile.places') }}
+            +{{ ranking.movement }} {{ $t('portal.profile.places', Math.abs(ranking.movement)) }}
           </div>
           <div v-else-if="ranking.movement < 0" class="gc-ranking-move gc-ranking-move--down">
-            {{ ranking.movement }} {{ $t('portal.profile.places') }}
+            {{ ranking.movement }} {{ $t('portal.profile.places', Math.abs(ranking.movement)) }}
           </div>
           <div v-else class="gc-ranking-move gc-ranking-move--same">=</div>
           <div class="gc-ranking-pct-row">

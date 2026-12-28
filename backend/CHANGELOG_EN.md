@@ -115,6 +115,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a failed move, rename or deletion now says why.
 - Media manager — "Information" recognises Dolby Vision.
 - Appearance — saving it no longer clears your portal choices (digest already seen) or your language.
+- Appearance — the description no longer speaks of an accent color.
 - Scheduler — a task cut short by a stop no longer stays "running": it can be launched again.
 - Duplicates — the rules list the files before deleting and first check the version kept.
 - Duplicates — different episodes, parts or lengths are pointed out, the rules leave them alone.

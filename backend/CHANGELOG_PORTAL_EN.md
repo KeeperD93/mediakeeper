@@ -195,6 +195,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile and "Recent watches" — two titles of one name each have their card, one barely opened has none.
 - "Recent watches" — the same "watched" marks as My profile, without the titles left out of the statistics.
 - My profile — series: the right poster, the right page, and "Most rewatched" counts series too.
+- My profile — ranking: "+1 place" instead of "+1 places".
 - Portal home — the page no longer drops all at once when the banner appears.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.
@@ -267,6 +268,7 @@ This section intentionally has no date so it is not shown to users.
 - Titles and synopses — in your language, even when Emby keeps them in another.
 - Title page — runtime written properly: "2h08" instead of "2h8".
 - Title page — original language written properly: "Cantonese" instead of "Cn".
+- Title page — "Details": labels and values line up on a computer.
 - Title page — always the right title, even when going back while another one loads.
 - Personal data — the export also works with a name written in Russian, Japanese or else.
 - Private profile — your username no longer shows on the titles you request, except to an administrator.
