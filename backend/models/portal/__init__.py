@@ -1,6 +1,6 @@
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.achievement import Achievement, UserAchievement
-from models.portal.adult_mark import AdultMark, AdultMarkReport
+from models.portal.adult_mark import AdultMark, AdultMarkReport, AdultSignal
 from models.portal.audit import AdminAuditLog
 from models.portal.chat import ChatMessage, ChatMute, ChatReport, ChatRoom
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -45,7 +45,7 @@ from models.portal.xp_boost import XpBoostEvent
 from models.portal.xp_ledger import XpLedger
 
 __all__ = [
-    "UserProfile", "FeedbackReport", "AdultMark", "AdultMarkReport", "AdminAuditLog",
+    "UserProfile", "FeedbackReport", "AdultMark", "AdultMarkReport", "AdultSignal", "AdminAuditLog",
     "UserLoginHistory", "EmbyTmdbIndex", "RemovedTitle", "SeriesOutline", "AccountSignIn",
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",

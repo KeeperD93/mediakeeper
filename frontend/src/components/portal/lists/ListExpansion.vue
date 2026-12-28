@@ -23,6 +23,9 @@
           />
         </ul>
         <PortalLoadMore :show="hasMoreItems" :loading="loadingMore" @load="loadMoreItems" />
+        <p v-if="detail?.items_hidden && !loadingItems" class="ale-hidden">
+          {{ $t('portal.lists.itemsHidden', { n: detail.items_hidden }, detail.items_hidden) }}
+        </p>
       </div>
 
       <!-- Contributors + history column -->
@@ -263,6 +266,11 @@ function actionLabel(h) {
   font-size: var(--portal-text-xs);
   padding: 12px 0;
   text-align: center;
+}
+.ale-hidden {
+  margin: 10px 0 0;
+  color: var(--portal-text-body-muted);
+  font-size: var(--portal-text-xs);
 }
 .ale-loading {
   display: flex;

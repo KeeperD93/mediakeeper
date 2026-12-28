@@ -61,7 +61,7 @@ utilisateurs.
 - Aide et classement — ils parlent de tes visites, plus de tes connexions.
 - XP de visionnage — 20 XP par heure de titre vu en entier, au lieu de 10 par film et 3 par épisode.
 - XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
-- Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
+- Jours d'affilée et Régulier — dès 5 min regardées ; musique, livres audio et direct exclus.
 - Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
 - Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
 - Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
@@ -112,7 +112,7 @@ utilisateurs.
 - Mes listes — le commentaire d'une liste dit qu'il est lu par ceux qui la voient, plus « Note personnelle ».
 - Boutons « Copier » — ils marchent aussi en http, ou disent que la copie a échoué.
 - Page d'un titre et calendrier — la date de sortie n'est plus affichée un jour trop tôt en Amérique.
-- Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
+- Masquer les contenus adultes — cache aussi ceux que TMDB n'étiquette pas, et ceux des listes.
 - Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
 - Demander un titre — sur une très grande bibliothèque, un titre déjà là n'est plus dit absent.
 - XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.

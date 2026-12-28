@@ -292,6 +292,7 @@ ROWS: dict[str, list[dict]] = {
     ],
     "adult_marks": [{"id": 101, "tmdb_id": 99, "media_type": "movie", "title": "Test Refused", "status": "confirmed", "created_at": ago(9)}],
     "adult_mark_reports": [{"mark_id": 101, "user_id": 101, "created_at": ago(9)}],
+    "adult_signals": [{"tmdb_id": 99, "media_type": "movie", "is_adult": True, "genreless": False, "asked_at": ago(1), "asked_in": "fr-FR"}],
 }
 
 # Written by a server as it starts, from its own code but for the pace an administrator gives a

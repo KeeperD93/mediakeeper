@@ -1,4 +1,4 @@
-"""The hourly pass over the libraries: eight steps, and none holds the next ones back when it fails,
+"""The hourly pass over the libraries: nine steps, and none holds the next ones back when it fails,
 but for two: what TMDB says of the films that left waits until the recreated ones are known.
 
 They were in one session and one ``try``: the third one failing every hour, the last five never
@@ -25,6 +25,7 @@ from tests._answering_services import services, shelf  # noqa: F401 -- fixture
 STEPS = (
     "read_libraries", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
     "give_lengths_of_gone_films", "repair_episode_genres", "repair_film_genres", "settle_certain_languages",
+    "ask_about_listed_titles",
 )
 RELINK = "repair_recreated_items"
 HOUR = 3600

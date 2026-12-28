@@ -96,6 +96,13 @@ describe('the owner of a shared list', () => {
     expect(h.apiDelete.mock.calls[0][0]).toContain('/contributors/72')
   })
 
+  it.each([0, 1, 3])('reads that %i titles are hidden by their setting', async hidden => {
+    detail = { ...detail, items_hidden: hidden }
+    const lines = (await open()).findAll('.ale-hidden').map(line => line.text())
+    expect(lines).toEqual(hidden ? [t('portal.lists.itemsHidden', { n: hidden }, hidden)] : [])
+    if (hidden) expect(lines[0]).toContain(`${hidden} title${hidden > 1 ? 's' : ''} hidden`)
+  })
+
   it('lets back in whoever was taken off, and sees it at once', async () => {
     detail = { ...detail, contributors: [{ ...BOB, muted: true }] }
     const page = await open()

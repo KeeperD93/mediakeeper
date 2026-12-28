@@ -29,6 +29,11 @@ from models.portal.social import (
 from models.user import User
 from services.portal import notifications as notifs
 from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.adult_in_lists import (
+    adult_titles,
+    ask_about_listed,
+    who_shows_adult,
+)
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.follows import (
     TitleKey,
@@ -84,6 +89,8 @@ async def announce_library_arrivals(db: AsyncSession) -> int:
         .order_by(EmbyTmdbIndex.id)
         .limit(MAX_TITLES_PER_PASS)
     )).all())
+    if rows:
+        await ask_about_listed(db, {(row.tmdb_id, row.media_type) for row in rows})
     marked = await confirmed_marks(db)
     fans = await _genre_fans(db) if rows else {}
     genres = await _genres_of(db, rows) if fans else {}
@@ -140,7 +147,8 @@ async def _tell_list_readers(
     title is the one waiting for it, as long as the list is still theirs to
     read. Several titles landing in the same pass
     are told in one line that says how many — a batch add must not fill a
-    bell with one row per title.
+    bell with one row per title. An adult title is only told to whoever sees it
+    in the list.
 
     ``heard`` holds, per member, the titles something else tells them about,
     left out here. The ones really told are added to it, so the genre sweep
@@ -156,6 +164,7 @@ async def _tell_list_readers(
             UserList.user_id,
             UserList.privacy,
             UserListContributor.muted,
+            (await adult_titles(db, UserListItem)).label("adult"),
         )
         .join(UserList, UserList.id == UserListItem.list_id)
         .outerjoin(UserListContributor, and_(
@@ -168,6 +177,10 @@ async def _tell_list_readers(
         )
     )).all()
 
+    adult_lists = [item for item in items if item.adult]
+    sees_adult = await who_shows_adult(
+        db, {user_id for item in adult_lists for user_id in (item.user_id, item.added_by_user_id)},
+    ) if adult_lists else set()
     waiting: dict[int, dict[TitleKey, Row]] = {}
     for item in items:
         key = (item.tmdb_id, item.media_type)
@@ -178,7 +191,7 @@ async def _tell_list_readers(
         if item.privacy != PRIVACY_PRIVATE and not item.muted:
             readers.add(item.added_by_user_id)
         for user_id in readers - {None}:
-            if key not in heard.get(user_id, ()):
+            if key not in heard.get(user_id, ()) and (not item.adult or user_id in sees_adult):
                 waiting.setdefault(user_id, {})[key] = row
     if not waiting:
         return 0
