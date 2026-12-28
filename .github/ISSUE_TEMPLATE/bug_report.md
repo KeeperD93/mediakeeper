@@ -21,7 +21,11 @@ labels: bug
 
 ## Environment
 
-- MediaKeeper version:
+- MediaKeeper version (under the menu of the administration):
+- Image tag (`:beta`, `:vX.Y.Z`…) or built from source:
+- Host (Synology, Raspberry Pi, PC…) and architecture (amd64 or arm64):
+- Emby version:
+- Reverse proxy, if any:
 - Browser / OS:
 - Admin or portal:
 

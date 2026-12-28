@@ -30,7 +30,7 @@ Out of scope on purpose:
   restarts it; an alert sent from inside a dying process is unreliable.
 - Login failures, intrusion attempts and other security events — these
   belong to the security pipeline, not the runtime monitor.
-- Business-level events (new request, new media, new ticket) — those
+- Business-level events (new request, new media, new issue) — those
   already use the configurable Discord channel exposed in the admin UI.
 
 ---
@@ -163,11 +163,23 @@ inside the runtime layer to avoid an authenticated path that would let
 an attacker probe arbitrary URLs). The simplest end-to-end check is:
 
 1. Set `MK_DISCORD_ALERT_WEBHOOK` to a webhook you own.
-2. Stop the database container while the application is running.
+2. Stop PostgreSQL inside the container, at a time when nobody uses it:
+   the pages stop answering.
+
+   ```bash
+   docker exec mediakeeper su - postgres -c \
+     "/usr/lib/postgresql/16/bin/pg_ctl -D /data/pg stop -m fast"
+   ```
+
 3. Within ~10 minutes (`HEALTH_MONITOR_INTERVAL_SEC` × `HEALTH_MONITOR_FAILURES_BEFORE_ALERT`)
    a `Database unavailable` alert lands in the channel.
-4. Start the database again. A `Database recovered` alert lands within
+4. Start PostgreSQL again. A `Database recovered` alert lands within
    five minutes.
+
+   ```bash
+   docker exec mediakeeper su - postgres -c \
+     "/usr/lib/postgresql/16/bin/pg_ctl -D /data/pg -l /tmp/postgresql.log -w start"
+   ```
 
 If you do not see either alert, follow the troubleshooting checklist
 above.

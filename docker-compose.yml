@@ -30,11 +30,12 @@ services:
       - TZ=Europe/Paris
       # Language of the portal until an administrator picks one: fr (default) or en.
       # - MK_DEFAULT_LOCALE=en
+      # Owner of your media and backup folders on the host ("id <user>" prints both).
       - PUID=1024
       - PGID=100
       - MK_SEPARATE_BACKGROUND_WORKER=true
       # ── DB schema bootstrap mode ──
-      # validate   : refuses to start if the expected schema is not present.
+      # validate   : the application stays closed when a table is missing.
       # create_all : only for one-off bootstrap/dev, never for a stable release.
       - MK_DB_SCHEMA_MODE=validate
       # ── Second instance on a copy of the data (dev, preprod, test) ──
