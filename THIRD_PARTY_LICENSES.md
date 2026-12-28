@@ -36,11 +36,11 @@ The list is built from `frontend/package.json`, `backend/requirements.in` and `b
 | `@vue/test-utils` | MIT | Vue testing utilities. |
 | `vue-tsc` | MIT | Vue type checker. |
 | `typescript` | Apache-2.0 | TypeScript compiler. |
-| `eslint` and `@eslint/js`, `eslint-plugin-vue`, `eslint-config-prettier`, `eslint-plugin-prettier`, `vue-eslint-parser` | MIT | Linting toolchain. |
+| `eslint` and `@eslint/js`, `eslint-plugin-vue`, `eslint-config-prettier`, `eslint-plugin-prettier`, `typescript-eslint`, `vue-eslint-parser` | MIT | Linting toolchain. |
 | `prettier` | MIT | Code formatter. |
 | `stylelint` and `stylelint-config-recommended-vue`, `stylelint-config-standard` | MIT | Stylesheet linter and shared configs. |
 | `postcss`, `postcss-html` | MIT | CSS post-processor and HTML adapter. |
-| `tailwindcss` | MIT | Utility-first CSS framework (planned to be phased out in a post-1.0 frontend modernisation; see [`.github/dependabot.yml`](.github/dependabot.yml) for the deferred majors). |
+| `tailwindcss` | MIT | Utility-first CSS framework (planned to be phased out in a post-1.0 frontend modernisation). |
 | `@tailwindcss/postcss` | MIT | Tailwind CSS plugin for PostCSS. |
 | `globals` | MIT | Globals reference data for ESLint. |
 | `husky` | MIT | Git hooks runner. |
@@ -93,19 +93,20 @@ Installed in CI and for local test runs only, never shipped in the Docker image.
 | `bandit` | Apache-2.0 | Security linter for Python, run in CI. |
 | `basedpyright` | MIT | Python type checker, run in CI. |
 | `PyYAML` | MIT | Lets the test suite read the CI workflows. |
+| `tzdata` | Apache-2.0 | Time zones for the systems that ship none, such as Windows. |
 
 ---
 
 ## External tools and runtimes
 
-These are not Python or npm packages, but MediaKeeper relies on them at runtime or in containerised builds. They are not redistributed in source form by this repository.
+These are not Python or npm packages, but MediaKeeper relies on them at runtime or in containerised builds. This repository holds none of them. The published Docker image does hold Python, PostgreSQL 16, FFmpeg and the Debian packages they need, installed as they are from the `python` base image and from the Debian and PostgreSQL repositories. The licence of each package is in the image, in `/usr/share/doc/<package>/copyright`.
 
 | Tool | Licence | How MediaKeeper uses it |
 |---|---|---|
-| **Python** | PSF License | Backend runtime. The repository does not redistribute the Python interpreter. |
-| **Node.js** | MIT (and bundled components) | Frontend build tooling. Not redistributed by this repository. |
-| **PostgreSQL 16** | PostgreSQL Licence (BSD-style) | Database engine bundled with the official Docker image used at boot. |
-| **FFmpeg** | LGPL v2.1-or-later, or GPL v2-or-later, depending on the build | Invoked as an external binary for media probing and processing. The Docker image used in deployment installs FFmpeg from the distribution package; whether that build is LGPL or GPL depends on the package and configure flags chosen by the distribution maintainer. **Verify the licence of the specific FFmpeg build you ship before redistribution.** This repository does not vendor FFmpeg sources or binaries. |
+| **Python** | PSF License | Backend runtime, in the image. |
+| **Node.js** | MIT (and bundled components) | Frontend build tooling. Used to build the image, absent from the result. |
+| **PostgreSQL 16** | PostgreSQL Licence (BSD-style) | Database engine, in the image. |
+| **FFmpeg** | GPL v2-or-later for the build of the image; LGPL v2.1-or-later or GPL v2-or-later elsewhere, depending on the build | Invoked as an external binary for media probing and processing. The image installs the Debian package, built with `--enable-gpl`. **Verify the licence of the specific FFmpeg build you ship before redistribution.** This repository does not vendor FFmpeg sources or binaries. |
 | **Docker** images / `entrypoint.sh` / `Dockerfile` | Project-specific (GPL-3.0-or-later, see `LICENSE`) | The Dockerfile and helper scripts are part of MediaKeeper. The base images they `FROM` carry their own licences (see the corresponding upstream Docker Hub pages). |
 
 ## Data copied into the source
@@ -120,10 +121,13 @@ MediaKeeper queries external APIs at runtime. These services are **not** distrib
 
 | Service | Terms |
 |---|---|
-| **The Movie Database (TMDB) API** | TMDB API terms of use. MediaKeeper uses TMDB as a data source but is not endorsed or certified by TMDB. An attribution notice is shown in the application footer. |
+| **The Movie Database (TMDB) API** | TMDB API terms of use. MediaKeeper uses TMDB as a data source but is not endorsed or certified by TMDB. An attribution notice is shown on the **Credits** page of the portal. |
 | **OpenSubtitles** | OpenSubtitles API terms of use. |
 | **Discord webhooks** | Discord developer terms. |
 | **Imgur** (when configured) | Imgur API terms. |
+| **Emby** | Emby terms of service. Emby is a trademark of Emby LLC; MediaKeeper is not affiliated with or endorsed by Emby LLC. |
+| **YouTube** and **Vimeo** | Terms of each service. Trailers are played in their own players, loaded by the browser. |
+| **Google Fonts** | Google terms of service. The browser loads the Montserrat font (SIL Open Font License 1.1) from there. |
 
 These services are integration points, not redistributed assets, and their licence does not propagate to MediaKeeper itself.
 
