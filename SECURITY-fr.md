@@ -98,10 +98,11 @@ Quelques choix défensifs déjà documentés dans le code :
 
 - Les mots de passe sont hachés avec bcrypt (facteur de coût 12 par défaut).
 - Les secrets JWT doivent faire ≥ 32 octets ; l'application refuse de démarrer sinon.
-- Les paramètres sensibles stockés en base (clés API, webhooks, tokens OAuth) sont chiffrés au repos avec Fernet.
+- Les paramètres sensibles stockés en base (clés API, mots de passe, webhooks) sont chiffrés au repos avec Fernet.
 - La protection CSRF utilise un pattern double-submit cookie sur toute route mutante.
 - Les tentatives de connexion sont rate-limitées et suivies dans une table dédiée.
-- Un workflow `Security` dédié lance `pip-audit`, `npm audit`, `bandit`, `ruff S`, `semgrep` et `CodeQL` (Python + JavaScript) à chaque push et chaque semaine.
-- Le trafic HTTP sortant côté serveur (TMDB, OpenSubtitles, webhooks Discord) passe par un transport à DNS épinglé qui résout et valide l'hôte dans le chemin du connect : les adresses privées/loopback/link-local sont refusées, et le connect cible une IP littérale validée pour qu'un DNS rebinding ne puisse pas rediriger la requête entre la validation et l'ouverture TCP. Le hostname d'origine est conservé pour la vérification TLS SNI / certificat.
+- Un workflow `Security` dédié lance `pip-audit`, `npm audit`, `bandit`, `ruff S` et `semgrep` sur `main` après chaque fusion, sur les pull requests qui touchent le serveur ou les dépendances, et chaque semaine. Une pull request qui échoue à l'un d'eux ne peut pas être fusionnée. `CodeQL` (Python, JavaScript et workflows) tourne à part, sur les pull requests et chaque semaine.
+- Une image n'est publiée qu'une fois analysée : une vulnérabilité critique ou haute qui a un correctif arrête la publication.
+- Le trafic HTTP sortant côté serveur (TMDB, OpenSubtitles, webhooks Discord, Imgur, notifications envoyées aux téléphones et aux navigateurs) passe par un transport à DNS épinglé qui résout et valide l'hôte dans le chemin du connect : les adresses privées/loopback/link-local sont refusées, et le connect cible une IP littérale validée pour qu'un DNS rebinding ne puisse pas rediriger la requête entre la validation et l'ouverture TCP. Le hostname d'origine est conservé pour la vérification TLS SNI / certificat.
 - La vérification des nouvelles versions envoie une requête anonyme à l'API des releases GitHub au plus toutes les six heures, sans aucune donnée d'instance ni d'utilisateur ; elle se désactive dans **Paramètres → Général** ou avec `MK_DISABLE_UPDATE_CHECK=true` (voir [`docs/operations/updating.md`](docs/operations/updating.md#new-version-notice)).
 - La confidentialité du transport n'est **pas** assurée par l'application : servie en HTTP simple, les identifiants de connexion et le cookie de session circulent en clair. Mettre en place TLS revient à l'opérateur — voir [`docs/operations/tls-deployment.md`](docs/operations/tls-deployment.md).

@@ -42,7 +42,7 @@ describe('AdminAboutView', () => {
     expect(labels).toEqual(shown)
   })
 
-  it('renders the FFmpeg LGPL license credit with the official legal URL', () => {
+  it('credits FFmpeg under the license it has in the image, with the official legal URL', () => {
     const link = mountAbout().find('[data-test="ab-ffmpeg"] a')
     expect(link.exists()).toBe(true)
     expect(link.attributes('href')).toBe('https://ffmpeg.org/legal.html')
@@ -57,13 +57,13 @@ describe('AdminAboutView', () => {
   it.each([
     [
       'fr',
-      'MediaKeeper utilise des outils du projet FFmpeg sous licence LGPLv2.1+. Voir ffmpeg.org/legal.html.',
+      'MediaKeeper utilise des outils du projet FFmpeg sous licence GPLv2+. Voir ffmpeg.org/legal.html.',
       "Voir requirements.txt et package.json pour l'arborescence complète des dépendances open-source sur GitHub.",
       'Les attributions visibles pour TMDB, OpenSubtitles, Emby, Imgur et YouTube sont listées sur /portal/credits.',
     ],
     [
       'en',
-      'MediaKeeper uses tools from the FFmpeg project under the LGPLv2.1+ license. See ffmpeg.org/legal.html.',
+      'MediaKeeper uses tools from the FFmpeg project under the GPLv2+ license. See ffmpeg.org/legal.html.',
       'See requirements.txt and package.json for the full open-source dependency tree on GitHub.',
       'User-facing attributions for TMDB, OpenSubtitles, Emby, Imgur and YouTube are listed on /portal/credits.',
     ],
