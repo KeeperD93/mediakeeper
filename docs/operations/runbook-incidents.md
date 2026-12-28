@@ -161,8 +161,8 @@ post-recovery logs.
 If — and only if — a ZIP from an off-site target is available:
 
 1. Provision a new host (replacement NAS, temporary Docker server,
-   spare hardware) and follow the standard
-   [`README.md` quick start](../../README.md).
+   spare hardware) and install MediaKeeper on it as
+   [`README.md`](../../README.md) says.
 2. Retrieve the most recent off-site ZIP onto the new host, treat it
    as a secret (see
    [`backup-restore.md` §3 warning](backup-restore.md)).
@@ -379,5 +379,5 @@ they each have their own home.
   policy, supported versions, scope and safe-harbour.
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — project structure
   overview, coding conventions and contributor workflow.
-- [`README.md`](../../README.md) — quick start for provisioning a
-  fresh deployment after §3.3.
+- [`README.md`](../../README.md) — how to install a fresh deployment,
+  for a recovery on a new host.

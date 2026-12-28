@@ -1,6 +1,6 @@
 # Recovering admin access
 
-This guide covers the case where the backoffice admin account is locked out and you can no longer sign in: the bootstrap password printed on first boot was missed, the new password chosen on first login was forgotten, or the account was disabled by mistake. It targets self-hosters running the published image (`ghcr.io/keeperd93/mediakeeper`).
+This guide covers the case where the backoffice admin account is locked out and you can no longer sign in: the bootstrap password printed on first boot was missed, or the new password chosen on first login was forgotten. It targets self-hosters running the published image (`ghcr.io/keeperd93/mediakeeper`).
 
 > [!IMPORTANT]
 > The initial admin password is printed **once** on `stdout` during the first container boot and is never persisted anywhere on the volume. Capture it immediately. If you missed it, follow the procedure below — it works at any time, not just on first boot.
@@ -31,6 +31,8 @@ Copy the password immediately — it is never written to a file and is gone from
 > [!NOTE]
 > The container name is `mediakeeper` if you started it through `docker-compose.prod.yml` as shipped. Replace it with whatever you set under `container_name:` if you customised the compose file.
 
+After three wrong passwords in five minutes, the name or the address you type from is blocked for ten minutes: wait for the end of the block before you try the new password.
+
 ## Exit codes
 
 | Code | Meaning                                                                                          |
@@ -44,7 +46,7 @@ The script writes to `stderr` on the non-zero paths so a wrapper script can dist
 ## After the reset
 
 1. Open the web UI and sign in as the admin with the freshly printed password.
-2. The "you must change your password" screen is forced — pick a new strong password (the same complexity rules as a first-boot reset apply: 12+ characters, mix of cases, digits, special characters, 12+ distinct characters).
+2. The "you must change your password" screen is forced — pick a new strong password (the same complexity rules as a first-boot reset apply: 12+ characters, an uppercase letter, a digit, a special character, 12+ distinct characters).
 3. The previous JWT cookies from any active browser session are invalidated by the `tokens_invalidated_at` stamp the script writes — every other tab is logged out automatically on its next API call.
 
 ## Reset a different admin account
@@ -57,6 +59,10 @@ docker exec -w /app/backend mediakeeper \
 ```
 
 The script refuses to reset a portal-only account (exit code `2`). Use the regular **Users** admin page for those.
+
+## An account that was disabled
+
+The command changes the password only: a disabled account is still refused at sign-in. Another administrator turns it back on under **Users**.
 
 ## Why no persistent password file?
 
