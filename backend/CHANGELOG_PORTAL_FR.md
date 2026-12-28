@@ -156,6 +156,7 @@ utilisateurs.
 - Bouton en bas à droite — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
 - Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
 - Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton en bas à droite.
+- Paramètres — la barre « Enregistrer » n'apparaît que s'il y a quelque chose à enregistrer.
 - Paramètres — Compte affiche ton identifiant de connexion, plus ton pseudo.
 - Paramètres — sur téléphone, le texte qui défile ne se lit plus à travers les onglets ni « Enregistrer ».
 - Paramètres — onglets tous de la même taille ; la page ne bouge plus de l'un à l'autre.

@@ -267,6 +267,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Fenêtres et menus — le fond redevient flou : la page derrière ne se lit plus à travers.
 - Planificateur — l'explication d'une tâche éteinte s'affiche devant les autres lignes, bien lisible.
 - Planificateur — la page se met à jour seule quand une tâche démarre ou réessaie.
+- À propos — licence de FFmpeg corrigée (GPLv2+).
 
 ## [1.0.0-rc.10] - 2026-11-11
 

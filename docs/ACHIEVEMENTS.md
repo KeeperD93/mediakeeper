@@ -474,10 +474,10 @@ When a placeholder is implemented for real:
 
 ## 9. Antipatterns to avoid
 
-- **Frontend-side trigger**: the frontend detects unlocks via
-  `unlocked_at < 5 minutes` at profile load time. No WebSocket, no
-  polling. If a real-time use case becomes necessary, it is a dedicated
-  effort to be decided as a future architecture change.
+- **Frontend-side trigger**: the frontend never decides that a trophy is
+  won. The server keeps the ones still to announce and gives each to one
+  page alone (`/api/portal/achievements/unlocks`); the regular check of
+  the bell says how many wait, and `useTrophyWindow.js` shows them.
 - **Internal EventBus**: considered then deferred. For ~10 trigger
   callsites, the indirection costs more than the benefits. Reassess
   post-v1.0 if the number of subscribers (Discord notifications per

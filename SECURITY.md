@@ -98,10 +98,11 @@ A few defensive choices already documented in the code base:
 
 - Passwords are hashed with bcrypt (cost factor 12 by default).
 - JWT secrets must be ≥ 32 bytes; the application refuses to start otherwise.
-- Sensitive settings stored in the database (API keys, webhooks, OAuth tokens) are encrypted at rest with Fernet.
+- Sensitive settings stored in the database (API keys, passwords, webhooks) are encrypted at rest with Fernet.
 - CSRF protection uses a double-submit cookie pattern on every state-changing route.
 - Login attempts are rate-limited and tracked in a dedicated table.
-- A dedicated `Security` workflow runs `pip-audit`, `npm audit`, `bandit`, `ruff S`, `semgrep` and `CodeQL` (Python + JavaScript) on every push and weekly.
-- Server-side outbound HTTP (TMDB, OpenSubtitles, Discord webhooks) routes through a DNS-pinned transport that resolves and validates the host inside the connect path: private/loopback/link-local addresses are refused, and the connect targets a validated IP literal so DNS rebinding cannot redirect the request between validation and TCP open. The original hostname is preserved for TLS SNI / certificate verification.
+- A dedicated `Security` workflow runs `pip-audit`, `npm audit`, `bandit`, `ruff S` and `semgrep` on `main` after every merge, on the pull requests that touch the server or the dependencies, and every week. A pull request that fails one of them cannot be merged. `CodeQL` (Python, JavaScript and workflows) runs apart, on pull requests and every week.
+- An image is only published once scanned: a critical or high vulnerability that has a fix stops the release.
+- Server-side outbound HTTP (TMDB, OpenSubtitles, Discord webhooks, Imgur, the notifications sent to phones and browsers) routes through a DNS-pinned transport that resolves and validates the host inside the connect path: private/loopback/link-local addresses are refused, and the connect targets a validated IP literal so DNS rebinding cannot redirect the request between validation and TCP open. The original hostname is preserved for TLS SNI / certificate verification.
 - The new-version check sends one anonymous request to the GitHub releases API at most every six hours, with no instance or user data; it can be turned off in **Settings → General** or with `MK_DISABLE_UPDATE_CHECK=true` (see [`docs/operations/updating.md`](docs/operations/updating.md#new-version-notice)).
 - Transport confidentiality is **not** provided by the application: served over plain HTTP, sign-in credentials and the session cookie travel in the clear. Terminating TLS is the operator's part — see [`docs/operations/tls-deployment.md`](docs/operations/tls-deployment.md).

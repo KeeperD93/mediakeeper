@@ -311,7 +311,7 @@
       "backendLabel": "Backend :",
       "frontendLabel": "Frontend :",
       "licensesTitle": "Licences open-source",
-      "ffmpegText": "MediaKeeper utilise des outils du projet FFmpeg sous licence LGPLv2.1+. Voir {link}.",
+      "ffmpegText": "MediaKeeper utilise des outils du projet FFmpeg sous licence GPLv2+. Voir {link}.",
       "dependenciesText": "Voir requirements.txt et package.json pour l'arborescence complète des dépendances open-source sur {link}.",
       "thirdPartyTitle": "Attributions API tierces",
       "thirdPartyText": "Les attributions visibles pour TMDB, OpenSubtitles, Emby, Imgur et YouTube sont listées sur {link}."
@@ -4996,8 +4996,7 @@
         "saving": "Enregistrement…",
         "saved": "Modifications enregistrées",
         "dirty": "Modifications non enregistrées",
-        "error": "Impossible d'enregistrer",
-        "noChanges": "Aucune modification"
+        "error": "Impossible d'enregistrer"
       },
       "identity": {
         "section": "Identité",
@@ -5005,7 +5004,7 @@
         "avatarUpload": "Choisir une image",
         "avatarReplace": "Remplacer",
         "avatarRemove": "Retirer",
-        "avatarSavedNow": "L'image est enregistrée dès que vous la choisissez : le bouton « Enregistrer » en bas de page ne la concerne pas.",
+        "avatarSavedNow": "L'image est enregistrée dès que vous la choisissez, sans passer par « Enregistrer ».",
       "avatarHint": "JPG, PNG, WebP ou GIF. 5 Mo maximum.",
         "avatarOverride": "Cet avatar remplace celui d'Emby.",
         "avatarEmby": "Avatar synchronisé depuis Emby.",
