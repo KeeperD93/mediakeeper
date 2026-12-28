@@ -311,7 +311,7 @@
       "backendLabel": "Backend:",
       "frontendLabel": "Frontend:",
       "licensesTitle": "Open-source licenses",
-      "ffmpegText": "MediaKeeper uses tools from the FFmpeg project under the LGPLv2.1+ license. See {link}.",
+      "ffmpegText": "MediaKeeper uses tools from the FFmpeg project under the GPLv2+ license. See {link}.",
       "dependenciesText": "See requirements.txt and package.json for the full open-source dependency tree on {link}.",
       "thirdPartyTitle": "Third-party API attributions",
       "thirdPartyText": "User-facing attributions for TMDB, OpenSubtitles, Emby, Imgur and YouTube are listed on {link}."

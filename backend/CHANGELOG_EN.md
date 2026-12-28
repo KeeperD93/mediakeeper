@@ -266,6 +266,7 @@ This section intentionally has no date so it is not shown to users.
 - Windows and menus — the background is blurred again: the page behind no longer shows through.
 - Scheduler — the explanation of a switched-off task shows in front of the other rows, easy to read.
 - Scheduler — the page updates by itself when a task starts or tries again.
+- About — license of FFmpeg corrected (GPLv2+).
 
 ## [1.0.0-rc.10] - 2026-11-11
 
