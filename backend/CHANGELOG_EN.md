@@ -10,6 +10,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Changed
+- Sidebar — a new version shows as an animated card, until its notes are opened.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Action

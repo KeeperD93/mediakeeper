@@ -14,6 +14,8 @@ export const STORAGE_KEYS = Object.freeze({
   PUSH_PAUSED: 'mk_push_paused',
   /** localStorage — the requests queue's "hide available" switch, per browser. */
   ADMIN_REQUESTS_HIDE_AVAILABLE: 'mk_admin_requests_hide_available',
+  /** localStorage — the new version whose release notes were opened from here. */
+  UPDATE_SEEN: 'mk_update_seen',
   /** localStorage — trophies the profile had celebrated: the server keeps it now, only removed. */
   OLD_SHOWN_TROPHIES: 'portal_shown_trophy_unlocks_v1',
   /** localStorage — followed by an account: the key that proves its anonymous poll answers. */

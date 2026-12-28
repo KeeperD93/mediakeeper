@@ -10,6 +10,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Changed
+- Barre latérale — une nouvelle version s'annonce par une carte animée, jusqu'à l'ouverture de ses notes.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Action

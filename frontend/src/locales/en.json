@@ -350,8 +350,9 @@
     "scheduler": "Scheduler",
     "expand": "Expand",
     "collapse": "Collapse",
-    "updateAvailable": "v{version} available",
-    "updateAvailableTitle": "New version v{version} available — view the release notes on GitHub"
+    "updateAvailable": "New version",
+    "updateAvailableVersion": "v{version} is available",
+    "updateAvailableTitle": "New version v{version} is available: see the release notes on GitHub"
   },
   "toastModule": {
     "app": "MediaKeeper"
