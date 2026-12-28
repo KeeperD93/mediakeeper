@@ -37,6 +37,8 @@ vi.mock('@/composables/useToast', async () => {
 const device = {
   state: ref('default'),
   registered: ref(false),
+  enabling: ref(false),
+  failure: ref(null),
   instanceReady: ref(true),
   checkInstance: vi.fn(async () => true),
   refresh: vi.fn(async () => false),
@@ -54,6 +56,8 @@ async function step({ state = 'default', registered = false, instanceReady = tru
   device.state.value = state
   device.registered.value = registered
   device.instanceReady.value = instanceReady
+  device.enabling.value = false
+  device.failure.value = null
   serverAnswers({ verdicts: { Alice: { reason: 'current', available: true } } })
   const wrapper = await openWizard(member())
   wrappers.push(wrapper)
@@ -116,29 +120,79 @@ describe('turning the notifications on in the wizard', () => {
   })
 
   it.each([
-    ['refuses the device', async () => false],
-    [
-      'cannot be reached',
-      async () => {
-        throw new Error('http_502')
-      },
-    ],
-  ])('says it failed when the portal %s, and lets the person go on', async (_label, outcome) => {
+    ['browser', 'Votre navigateur n’a pas réussi à activer les notifications.'],
+    ['portal', 'Le portail n’a pas répondu.'],
+  ])('says it was the %s that failed, and lets the person go on', async (who, reason) => {
     device.enable.mockImplementation(async () => {
       device.state.value = 'granted'
-      return outcome()
+      device.failure.value = who
+      return false
     })
     const wrapper = await step()
 
     await ask(wrapper)
 
-    expect(wrapper.get('[role="alert"].wz-msg--err').text()).toContain('n’ont pas pu être activées')
+    expect(wrapper.get('[role="alert"].wz-msg--err').text()).toContain(reason)
     expect(wrapper.find('.wz-note--ok').exists()).toBe(false)
     await next(wrapper)
     await wrapper.findAll('.wz-confirm .wz-ghost').at(-1).trigger('click')
     expect(heading(wrapper)).toBe(AFTER)
     await walkTo(wrapper, DONE)
     expect(recap(wrapper)).toBe('Désactivées sur cet appareil')
+  })
+
+  it('shows that it is on its way, and takes no other press meanwhile', async () => {
+    let finish
+    device.enable.mockImplementation(() => {
+      device.state.value = 'granted'
+      device.enabling.value = true
+      return new Promise(resolve => {
+        finish = () => {
+          device.enabling.value = false
+          device.registered.value = true
+          resolve(true)
+        }
+      })
+    })
+    const wrapper = await step()
+
+    await ask(wrapper)
+
+    const button = wrapper.get('.wz-ask')
+    expect(button.text()).toBe('Activation en cours…')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.wz-msg[role="status"]').text()).toContain('une demi-minute')
+
+    finish()
+    await flushPromises()
+    expect(wrapper.find('.wz-note--ok').exists()).toBe(true)
+    expect(wrapper.find('.wz-msg').exists()).toBe(false)
+  })
+
+  it('lets the person go on while it is on its way, without « are you sure? »', async () => {
+    const wrapper = await step({ state: 'granted' })
+    device.enabling.value = true
+
+    await next(wrapper)
+
+    expect(heading(wrapper)).toBe(AFTER)
+    await walkTo(wrapper, DONE)
+    expect(recap(wrapper)).toBe('Activation en cours…')
+    device.enabling.value = false
+    device.registered.value = true
+    await flushPromises()
+    expect(recap(wrapper)).toBe('Activées sur cet appareil')
+  })
+
+  it('puts « are you sure? » away while it tries again', async () => {
+    const wrapper = await step()
+    await next(wrapper)
+    expect(wrapper.find('.wz-confirm').exists()).toBe(true)
+
+    device.enabling.value = true
+    await flushPromises()
+
+    expect(wrapper.find('.wz-confirm').exists()).toBe(false)
   })
 
   it('offers no other try once the browser refused for good', async () => {

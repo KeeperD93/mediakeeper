@@ -1,5 +1,6 @@
 /** Handing this browser's push box to the portal, taking it back, and the list. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PUSH_ANSWER_TIMEOUT_MS } from '@/constants/portalOnboarding'
 import { BOX, api, box, browser, load, portal, resetBench } from './_pushDeviceBench'
 
 vi.mock('@/composables/useApi', () => ({ useApi: () => api }))
@@ -100,6 +101,124 @@ describe('turning notifications on for this device', () => {
 
     expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(apiPost).toHaveBeenCalledWith(SUBSCRIBE, expect.any(Object))
+  })
+})
+
+describe('while the browser has not answered yet', () => {
+  /** A browser that answers when told to: the first time, it may take half a minute. */
+  function slowBrowser() {
+    const { pushManager, made } = browser()
+    const answer = {}
+    pushManager.subscribe.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer.yes = () => resolve(made)
+          answer.no = reject
+        }),
+    )
+    return { pushManager, answer }
+  }
+
+  it('says that it is being turned on, until it is', async () => {
+    const { pushManager, answer } = slowBrowser()
+    const push = await load()
+
+    const asked = push.enable()
+    await vi.waitFor(() => expect(pushManager.subscribe).toHaveBeenCalled())
+    expect(push.enabling.value).toBe(true)
+
+    answer.yes()
+    expect(await asked).toBe(true)
+    expect(push.enabling.value).toBe(false)
+  })
+
+  it('opens one box, not two, however many times it is asked', async () => {
+    const { pushManager, answer } = slowBrowser()
+    const push = await load()
+
+    const asked = [push.enable(), push.enable()]
+    await vi.waitFor(() => expect(pushManager.subscribe).toHaveBeenCalled())
+    asked.push(push.enable())
+    answer.yes()
+
+    expect(await Promise.all(asked)).toEqual([true, true, true])
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1)
+    expect(apiPost.mock.calls.filter(([url]) => url === SUBSCRIBE)).toHaveLength(1)
+  })
+
+  it('lets the person try again when it never does', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { pushManager } = slowBrowser()
+    const push = await load()
+
+    const asked = push.enable()
+    await vi.advanceTimersByTimeAsync(PUSH_ANSWER_TIMEOUT_MS)
+
+    expect(await asked).toBe(false)
+    expect(push.failure.value).toBe('browser')
+    expect(push.enabling.value).toBe(false)
+    push.enable()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
+  it('forgets what went wrong before, and starts afresh', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { pushManager, answer } = slowBrowser()
+    const push = await load()
+    const first = push.enable()
+    await vi.waitFor(() => expect(pushManager.subscribe).toHaveBeenCalled())
+    answer.no(new Error('push service error'))
+    expect(await first).toBe(false)
+    expect(push.failure.value).toBe('browser')
+
+    const second = push.enable()
+    await vi.waitFor(() => expect(pushManager.subscribe).toHaveBeenCalledTimes(2))
+    expect(push.failure.value).toBeNull()
+    answer.yes()
+
+    expect(await second).toBe(true)
+    expect(push.failure.value).toBeNull()
+  })
+})
+
+describe('who failed, once the person said yes', () => {
+  const down = () => Promise.reject(new Error('http_502'))
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it.each([
+    [
+      'browser',
+      'its push service does not answer',
+      ({ pushManager }) => pushManager.subscribe.mockRejectedValue(new Error('push service error')),
+    ],
+    ['browser', 'the page runs no worker', () => browser({ worker: false })],
+    ['portal', 'its key cannot be read', () => apiFetch.mockImplementation(down)],
+    ['portal', 'it holds no key', () => portal({ key: '' })],
+    ['portal', 'it cannot take the box', () => apiPost.mockImplementation(down)],
+  ])('the %s: %s', async (who, _label, breaks) => {
+    breaks(browser())
+    const push = await load()
+
+    expect(await push.enable()).toBe(false)
+
+    expect(push.failure.value).toBe(who)
+    expect(push.registered.value).toBe(false)
+    expect([push.busy.value, push.enabling.value]).toEqual([false, false])
+  })
+
+  it('nobody, when the person says no', async () => {
+    browser({ permission: 'denied' })
+    const push = await load()
+
+    await push.enable()
+
+    expect(push.failure.value).toBeNull()
   })
 })
 

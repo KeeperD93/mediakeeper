@@ -16,6 +16,10 @@ utilisateurs.
 
 ## [Unreleased]
 
+### Fixed
+- Notifications — l'activation montre qu'elle est en cours, et dit d'où vient un échec.
+- Notifications — un double appui sur « Activer » n'inscrit plus deux fois le même appareil.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Added

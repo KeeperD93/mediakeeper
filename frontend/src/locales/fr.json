@@ -3786,7 +3786,12 @@
         "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
         "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), puis ouvrez-le depuis son icône.",
         "instanceOff": "Les notifications sur les appareils sont coupées sur ce serveur. La cloche du portail, elle, vous prévient toujours.",
-        "failed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez, ou activez-les plus tard dans vos Paramètres.",
+        "enabling": "Activation en cours…",
+        "enablingHint": "La première fois, cela peut prendre une demi-minute. Vous pouvez continuer pendant ce temps.",
+        "failed": {
+          "browser": "Votre navigateur n’a pas réussi à activer les notifications. Réessayez, ou activez-les plus tard dans vos Paramètres, onglet Notifications.",
+          "portal": "Le portail n’a pas répondu. Réessayez, ou activez les notifications plus tard dans vos Paramètres, onglet Notifications."
+        },
         "confirmTitle": "Êtes-vous sûr ?",
         "confirmText": "Vous ne serez prévenu de rien sur cet appareil quand le portail est fermé : il faudra l’ouvrir et regarder la cloche.",
         "continueWithout": "Continuer sans",
@@ -4974,7 +4979,12 @@
         "on": "Notifications activées sur cet appareil.",
         "off": "Notifications désactivées sur cet appareil.",
         "enable": "Activer les notifications",
-        "enableFailed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez.",
+        "enabling": "Activation en cours…",
+        "enablingHint": "La première fois, cela peut prendre une demi-minute.",
+        "enableFailed": {
+          "browser": "Votre navigateur n’a pas réussi à activer les notifications. Rechargez la page, puis réessayez. Si cela continue, un bloqueur de publicités ou un VPN peut en être la cause.",
+          "portal": "Le portail n’a pas répondu. Réessayez dans un instant."
+        },
         "disable": "Désactiver ici",
         "test": "Envoyer un essai",
         "testSent": "Essai envoyé à {n} appareil | Essai envoyé à {n} appareils",
