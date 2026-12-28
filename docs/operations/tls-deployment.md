@@ -253,7 +253,8 @@ the startup warning above is informational and expected. Setting
 `COOKIE_SECURE=false` acknowledges the trade-off
 and silences the warning at every subsequent boot — the cookies
 remain non-Secure, which is the only behaviour HTTP-only can
-support. Do **not** use this on any host reachable from outside
+support. The **Security** tab of the settings keeps its own notice,
+**Unencrypted access**, for as long as the page is opened over HTTP. Do **not** use this on any host reachable from outside
 the LAN: an HTTP MITM there can replay session cookies.
 
 **Browser blocks scripts/styles/images with a Content-Security-Policy
@@ -296,3 +297,5 @@ to TLS — inspect `docker logs mediakeeper`.
 - [`runbook-incidents.md`](runbook-incidents.md) — incident response
   procedures.
 - [`monitoring.md`](monitoring.md) — runtime webhook alerts.
+- [`web-app.md`](web-app.md) — the portal as an app, with notifications
+  on phones: both need HTTPS.
