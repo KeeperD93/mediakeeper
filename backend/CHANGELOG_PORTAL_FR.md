@@ -16,6 +16,8 @@ utilisateurs.
 
 ## [Unreleased]
 
+## [1.0.0-rc.11] - 2026-12-28
+
 ### Added
 - Notifications — trophées, niveaux, bonus d'XP, classement du mois, rétrospective du 1er janvier ; série de jours en danger, à activer.
 - Trophées — « Trophée débloqué ! » s'affiche sur toutes les pages, un appui ouvre le trophée ; se coupe avec la cloche.

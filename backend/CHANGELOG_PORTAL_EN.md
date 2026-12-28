@@ -14,6 +14,8 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+## [1.0.0-rc.11] - 2026-12-28
+
 ### Added
 - Notifications — trophies, levels, XP boosts, the month's ranking, your year in review on January 1; a run of days at stake, to turn on.
 - Trophies — "Trophy unlocked!" shows on every page, one tap opens the trophy; turned off along with the bell.

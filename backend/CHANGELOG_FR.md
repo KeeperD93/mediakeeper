@@ -10,6 +10,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+## [1.0.0-rc.11] - 2026-12-28
+
 ### Action
 - Avant la mise à jour — faites une sauvegarde complète : la base de données change beaucoup.
 - Utilisateurs — « Synchroniser les ID Emby » à relancer une fois, puis « Liens Emby à vérifier » à régler s'il s'ouvre.
