@@ -196,6 +196,7 @@ utilisateurs.
 - Mon profil et « Dernières lectures » — deux titres du même nom ont chacun leur carte, un titre à peine ouvert n'en a plus.
 - « Dernières lectures » — mêmes marques « vu » que Mon profil, sans les titres exclus des statistiques.
 - Mon profil — séries : la bonne affiche, la bonne page, et « Le plus revu » compte aussi les séries.
+- Mon profil — classement : « +1 place » au lieu de « +1 places ».
 - Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
 - Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
 - Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.

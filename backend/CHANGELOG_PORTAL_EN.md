@@ -194,6 +194,7 @@ This section intentionally has no date so it is not shown to users.
 - My profile and "Recent watches" — two titles of one name each have their card, one barely opened has none.
 - "Recent watches" — the same "watched" marks as My profile, without the titles left out of the statistics.
 - My profile — series: the right poster, the right page, and "Most rewatched" counts series too.
+- My profile — ranking: "+1 place" instead of "+1 places".
 - Portal home — the page no longer drops all at once when the banner appears.
 - Portal home — rows keep their place while loading: nothing jumps if you scroll.
 - Portal home — less work while loading: rows are built as you reach them.

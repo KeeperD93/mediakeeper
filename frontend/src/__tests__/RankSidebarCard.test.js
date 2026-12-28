@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
 import SettingsHero from '@/components/portal/settings/SettingsHero.vue'
 
@@ -29,6 +30,25 @@ function makeWrapper(profileData, overrides = {}) {
     },
   })
 }
+
+describe('RankSidebarCard movement', () => {
+  it.each([
+    [1, '+1 place'],
+    [3, '+3 places'],
+    [-1, '-1 place'],
+    [-2, '-2 places'],
+  ])('writes a move of %i as « %s »', (movement, written) => {
+    const wrapper = mount(RankSidebarCard, {
+      props: {
+        ...baseProps,
+        profileData: { display_name: 'Alice', xp: 1000, level: 4 },
+        ranking: { position: 2, percentile: 30, movement },
+      },
+      global: { stubs: { MkAvatar: true }, mocks: { $t: i18n.global.t } },
+    })
+    expect(wrapper.find('.gc-ranking-move').text()).toBe(written)
+  })
+})
 
 describe('RankSidebarCard avatar delegation', () => {
   it('renders the MkAvatar silhouette when no avatar_url is supplied', () => {

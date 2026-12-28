@@ -115,6 +115,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire — un déplacement, un renommage ou une suppression en échec dit pourquoi.
 - Gestionnaire — « Informations » reconnaît le Dolby Vision.
 - Apparence — l'enregistrer n'efface plus vos choix du portail (résumé déjà vu) ni votre langue.
+- Apparence — la description ne parle plus d'une couleur d'accent.
 - Planificateur — une tâche coupée par un arrêt ne reste plus « en cours » : elle peut être relancée.
 - Doublons — les règles listent les fichiers avant de supprimer et vérifient d'abord la version gardée.
 - Doublons — épisodes, parties ou durées différents : signalés, les règles n'y touchent pas.
