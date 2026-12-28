@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.social import UserList, UserListContributor, UserListItem
+from services.portal.adult_in_lists import ask_as_they_come_in
 from services.portal.lists import (
     MAX_ITEMS_PER_CONTRIBUTOR,
     MAX_ITEMS_PER_GESTURE,
@@ -35,9 +36,13 @@ async def brought(
     db: AsyncSession, list_id: int, user_id: int, entries: list[dict],
 ) -> tuple[list[dict], str | None]:
     """What somebody brings to the list of another: at their pace, and under the name TMDB gives
-    each title. Their own list takes it as it comes. Before anything is held."""
+    each title. Their own list takes it as it comes. Before anything is held: TMDB is asked which
+    are adult, too."""
     lst = await db.get(UserList, list_id)
-    if not lst or lst.user_id == user_id:
+    if not lst:
+        return entries, None
+    if lst.user_id == user_id:
+        await ask_as_they_come_in(db, [(one["tmdb_id"], one["media_type"]) for one in entries])
         return entries, None
     reason = (await can_edit_items(db, lst, user_id))[1] or paced(lst, user_id)
     if reason:
@@ -48,6 +53,7 @@ async def brought(
     for entry in entries:
         if title := await title_from_tmdb(db, entry["tmdb_id"], entry["media_type"]):
             named.append(entry | title)
+    await ask_as_they_come_in(db, [(one["tmdb_id"], one["media_type"]) for one in named])
     return named, None if named or not entries else "title_unavailable"
 
 

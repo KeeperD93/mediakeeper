@@ -23,6 +23,7 @@ from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
 from services.portal._leaderboard_helpers import IS_CLOSED, UNNAMED
 from services.portal._rank_tiers import tier_for_level
+from services.portal.adult_in_lists import shown_to
 from services.portal.avatars import resolve_avatar_url
 from services.portal.lists import (
     MAX_CONTRIBUTORS_SHOWN,
@@ -207,7 +208,7 @@ async def get_history(
     if not lst or not await can_view(db, lst, user_id):
         return []
     is_owner = lst.user_id == user_id
-    readable = [UserListHistory.list_id == list_id]
+    readable = [UserListHistory.list_id == list_id, await shown_to(db, user_id, UserListHistory)]
     if not is_owner:
         contributor = await _contributor_row(db, list_id, user_id)
         if contributor is None or contributor.muted:
@@ -270,7 +271,7 @@ async def export_list(
         return None
     items = (await db.execute(
         select(UserListItem)
-        .where(UserListItem.list_id == list_id)
+        .where(UserListItem.list_id == list_id, await shown_to(db, user_id))
         .order_by(UserListItem.added_at)
     )).scalars().all()
 

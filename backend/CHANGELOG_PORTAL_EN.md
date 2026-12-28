@@ -59,7 +59,7 @@ This section intentionally has no date so it is not shown to users.
 - Help and leaderboard — they speak of your visits, no longer of your sign-ins.
 - Watch XP — 20 XP per hour of a title watched to the end, instead of 10 a movie and 3 an episode.
 - XP of the day — 10 XP instead of 2, at your first visit of the day, without signing in again.
-- Days in a row and Regular — from 5 min watched; music and audiobooks left out.
+- Days in a row and Regular — from 5 min watched; music, audiobooks and live TV left out.
 - Live TV — does not count toward watch time, XP or day streaks.
 - Days in a row — the days the server was down no longer break the run.
 - Secret trophies — name and icon shown, description and progress hidden until unlocked.
@@ -110,7 +110,7 @@ This section intentionally has no date so it is not shown to users.
 - My lists — the comment of a list says that whoever sees it reads it, no longer "Personal note".
 - "Copy" buttons — they work over http too, or say that the copy failed.
 - Title page and calendar — the release date is no longer shown a day early in America.
-- Hide adult content — also hides films TMDB does not flag.
+- Hide adult content — also hides what TMDB does not flag, and what the lists hold.
 - Requesting a title — an unflagged pornographic film is refused too.
 - Requesting a title — on a very large library, a title already there is no longer said to be missing.
 - XP of the day, monthly quota and Top 20 — days and months start at midnight, on the clock of the instance.

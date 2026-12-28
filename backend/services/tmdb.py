@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import time
@@ -274,6 +275,10 @@ class TmdbUnavailable(Exception):
     instead of treating an unverifiable item as clean."""
 
 
+class TmdbUnknownTitle(TmdbUnavailable):
+    """TMDB answered, and has no such title."""
+
+
 # No usable signal: no flag, no wording, and "genres" absent on purpose so
 # the no-genre net stays silent on an item TMDB never answered for.
 _EMPTY_ADULT_SIGNALS: dict = {
@@ -282,12 +287,32 @@ _EMPTY_ADULT_SIGNALS: dict = {
 }
 
 
+async def _title_with_keywords(
+    media_type: str, tmdb_id: int, api_key: str, *, language: str | None, patient: bool,
+) -> dict:
+    client = get_external_client()
+    for again in (patient, False):
+        res = await client.get(
+            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
+            params={"append_to_response": "keywords", **({"language": language} if language else {})},
+            headers=_tmdb_headers_sync(api_key),
+        )
+        if res.status_code != 429 or not again:
+            break
+        await asyncio.sleep(seconds_to_wait(res))
+    if res.status_code != 200:
+        raise (TmdbUnknownTitle if res.status_code == 404 else TmdbUnavailable)(f"tmdb_status_{res.status_code}")
+    return res.json() or {}
+
+
 async def get_adult_signals(
     media_type: str,
     tmdb_id: int,
     db: AsyncSession | None = None,
     *,
     strict: bool = False,
+    language: str | None = None,
+    patient: bool = False,
 ) -> dict:
     """Return everything the adult-content nets need about one TMDB item.
 
@@ -304,22 +329,19 @@ async def get_adult_signals(
     ``strict=True`` to raise :class:`TmdbUnavailable` instead, so the
     adult-request guard can fail closed during a TMDB outage rather than
     silently treat an unverifiable item as clean.
+
+    ``language``: the one its words are read in, that of TMDB by default. A summary nobody
+    translated is read in English, as on the page of the title. ``patient`` waits as told,
+    once, when too many questions came at once.
     """
     api_key = await _get_tmdb_key(db)
     if not api_key:
         return _EMPTY_ADULT_SIGNALS.copy()
     try:
-        client = get_external_client()
-        res = await client.get(
-            f"{TMDB_BASE}/{media_type}/{tmdb_id}",
-            params={"append_to_response": "keywords"},
-            headers=_tmdb_headers_sync(api_key),
-        )
-        if res.status_code != 200:
-            if strict:
-                raise TmdbUnavailable(f"tmdb_status_{res.status_code}")
-            return _EMPTY_ADULT_SIGNALS.copy()
-        d = res.json() or {}
+        d = await _title_with_keywords(media_type, tmdb_id, api_key, language=language, patient=patient)
+        if language and not language.startswith("en") and not (d.get("overview") or "").strip():
+            english = await _title_with_keywords(media_type, tmdb_id, api_key, language="en-US", patient=patient)
+            d["overview"] = english.get("overview")
         # Movies expose keywords under ``keywords``, TV shows under ``results``.
         kw_payload = d.get("keywords") or {}
         raw_kw = kw_payload.get("keywords") or kw_payload.get("results") or []
@@ -337,11 +359,11 @@ async def get_adult_signals(
                 if isinstance(k, dict) and isinstance(k.get("id"), int)
             },
         }
-    except TmdbUnavailable:
-        raise
     except Exception as e:
         logger.debug("[TMDB] adult signals fetch failed for %s/%s: %s", media_type, tmdb_id, e)
         if strict:
+            if isinstance(e, TmdbUnavailable):
+                raise
             raise TmdbUnavailable("tmdb_request_failed") from e
         return _EMPTY_ADULT_SIGNALS.copy()
 
