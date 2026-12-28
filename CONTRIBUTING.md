@@ -130,7 +130,6 @@ These are the rules every PR must follow. They apply equally to features, fixes 
 - Errors surfaced to the user are **i18n codes** (e.g. `backup_failed`), not full sentences; the frontend translates them (`common.apiError` in the locales).
 - Raise `HTTPException` for error paths. Do **not** return `200 OK + {"error": "..."}` from a router — it breaks observability and the frontend's `!res.ok` check.
 - Use the `core/async_utils.safe_create_task` helper for fire-and-forget background tasks instead of raw `asyncio.create_task` — it logs unhandled exceptions instead of swallowing them.
-
 - Adding or changing a trophy: follow [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md).
 
 ### Cross-cutting
