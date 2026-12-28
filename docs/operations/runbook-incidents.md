@@ -2,8 +2,8 @@
 
 > **Audience.** This runbook is for the operator on the keyboard at 3 a.m.
 > when the application is on fire. It assumes you have shell access to the
-> deployment host, the latest code checkout, and the most recent backup
-> ZIP within reach.
+> deployment host, your compose file, and the most recent backup ZIP
+> within reach.
 >
 > **Scope.** Three critical disaster-recovery scenarios:
 > (1) database corruption, (2) loss or theft of the host running the
@@ -12,7 +12,7 @@
 > **Out of scope.** Restore *commands* (those live in
 > [`backup-restore.md`](backup-restore.md), already validated end-to-end).
 > Vulnerability disclosure (see [`SECURITY.md`](../../SECURITY.md)).
-> Off-site recovery flow — **not operational at this stage**, see
+> Off-site copies: MediaKeeper makes none by itself, see
 > [`backup-restore.md` §8](backup-restore.md).
 
 ---
@@ -35,8 +35,8 @@ mix scenarios.
                        ▼                    ▼
         ┌──────────────────────┐   ┌─────────────────────┐
         │ Did the symptoms     │   │ Go to §3 — Host     │
-        │ start right after a  │   │ loss / theft.       │
-        │ rebuild or a merge?  │   └─────────────────────┘
+        │ start right after an │   │ loss / theft.       │
+        │ update?              │   └─────────────────────┘
         └──────────────────────┘
             │             │
            YES            NO
@@ -67,17 +67,20 @@ mix scenarios.
 
 ### 2.1 Symptoms
 
-- Application container fails to boot (non-zero exit code in `docker ps -a`).
+- Application container fails to boot (non-zero exit code in `docker ps -a`),
+  or restarts in a loop.
 - `alembic upgrade head` errors with schema-level messages.
 - `[ENCRYPTION] Failed to decrypt a value` floods the logs.
-- `/api/health` returns 5xx persistently; Docker healthcheck flips
-  the container to **UNHEALTHY**.
+- `/api/health` answers 503 for good and Docker calls the container
+  **unhealthy**: the schema is incomplete, and the application stays closed.
+- `/api/health` answers 200 but says `"database": "error"`: PostgreSQL
+  stopped after the start. Docker still calls the container healthy.
 - `psql: FATAL: database "mediakeeper_db" does not exist` or
   `relation "users" does not exist`.
 
-If the database itself looks healthy (the app starts, `/api/health`
-answers), a flood of `[ENCRYPTION] Failed to decrypt a value` points to
-the encryption key, not to corruption: read
+If the database itself looks healthy (`/api/health` says
+`"database": "ok"`), a flood of `[ENCRYPTION] Failed to decrypt a value`
+points to the encryption key, not to corruption: read
 [`backup-restore.md` §7](backup-restore.md) before restoring anything.
 
 ### 2.2 Immediate mitigation
@@ -112,8 +115,9 @@ The two paths:
   [`backup-restore.md` §4](backup-restore.md). Recommended whenever you
   are not sure the ZIP is intact.
 - **Real recovery into production** — use
-  [`backup-restore.md` §5](backup-restore.md). The Fernet key must
-  land on disk *before* the application boots.
+  [`backup-restore.md` section 5](backup-restore.md). It needs a container that
+  runs: start yours again if it still starts, or an empty one on another
+  volume, as its first step says.
 
 ### 2.4 Post-recovery validation
 
@@ -145,14 +149,12 @@ post-recovery logs.
    password, third-party API keys configured in the application).
    These rotations happen on the upstream services, not in
    MediaKeeper.
-3. **Check whether an off-site backup target was configured.**
+3. **Look for a copy of the backups on another machine.**
 
-> ⚠️ **Off-site is not operational at this stage.** Until v1.0,
-> the database is intentionally treated as disposable and no off-site
-> replication target is in place. See
-> [`backup-restore.md` §8](backup-restore.md). If the host is gone and
-> the only ZIPs were on it, the data is **not recoverable** from
-> within MediaKeeper. Be transparent with the affected users.
+> ⚠️ **MediaKeeper sends its backups nowhere.** Copying them to another
+> machine is up to you, see [`backup-restore.md` section 8](backup-restore.md).
+> If the host is gone and the only ZIPs were on it, the data is **not
+> recoverable**. Be transparent with the affected users.
 
 ### 3.3 Recovery procedure (only if an off-site copy exists)
 
@@ -176,9 +178,9 @@ from `README.md` with an empty database.
 ### 3.4 Post-recovery validation
 
 [`backup-restore.md` §6](backup-restore.md) plus one host-specific
-check: confirm the new endpoint is announced to users and that any
-external service (Emby, OAuth providers) accepts the new origin if
-relevant.
+check: confirm the new endpoint is announced to users, that the new host
+reaches Emby, and that `FRONTEND_ORIGIN` and `TRUSTED_PROXIES` match the
+new address and its proxy, when you set them.
 
 ---
 
@@ -186,12 +188,15 @@ relevant.
 
 ### 4.1 Symptoms
 
-- Right after a rebuild or a `docker compose up -d`:
-  `/api/health` returns 5xx.
+- Right after an update or a `docker compose up -d`:
+  `/api/health` answers 503, or nothing at all.
 - The frontend renders blank or shows a JS error referencing a route
   that no longer exists.
-- `alembic upgrade head` fails at boot with a schema mismatch error
-  (often when `MK_DB_SCHEMA_MODE=validate` rejects the schema).
+- `alembic upgrade head` fails at boot, and the container exits:
+  `Alembic migrations failed — aborting` in the logs.
+- The migrations passed but a table is missing (`Incomplete DB schema`
+  in the logs): with `MK_DB_SCHEMA_MODE=validate`, the application stays
+  closed.
 - A user-facing feature regressed visibly.
 - A partial restore was run without putting the encryption key
   back: a restore never writes it (see
@@ -204,32 +209,35 @@ relevant.
    ```bash
    docker logs --tail 200 mediakeeper
    ```
-2. **Identify the last known-good commit on `origin/main`** using the
-   public history:
-   ```bash
-   git log --oneline origin/main
-   ```
+2. **Identify the version you ran before**, in the list of
+   [releases](https://github.com/KeeperD93/mediakeeper/releases). On a
+   source-built deployment, look for the last known-good commit with
+   `git log --oneline origin/main`.
 3. **Decide between three rollback paths** before touching anything
-   else:
-   - **Case A — code only.** Migration did not run, or ran cleanly
-     and is forward-compatible. Re-deploy the previous tag.
-   - **Case B — code + database.** A destructive migration ran and
-     needs to be undone. Requires a backup ZIP taken *before* the
-     deployment.
-   - **Case C — non-recoverable without backup.** A destructive
-     migration ran and no pre-deployment ZIP exists. Stop, escalate
-     to §5.1, and weigh whether to restore from the most recent ZIP
-     (accepting data loss) or to forward-fix.
+   else. A migration that ran shows as `Running upgrade` in the logs of
+   the first start after the update:
+   - **Case A — code only.** No migration ran. Re-deploy the previous
+     version.
+   - **Case B — code + database.** A migration ran: the previous version
+     does not know that database, and stops at start. Requires a backup
+     ZIP taken *before* the deployment.
+   - **Case C — non-recoverable without backup.** A migration ran and
+     no pre-deployment ZIP exists. Stop, escalate to section 5.1, and weigh
+     whether to restore from the most recent ZIP (accepting data loss)
+     or to wait for a fix.
 
 ### 4.3 Rollback procedure
 
 **Case A — code only:**
 
 ```bash
-# On the build host:
+# In docker-compose.prod.yml, pin the previous version:
+#   image: ghcr.io/keeperd93/mediakeeper:<previous-tag>
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+
+# On a source-built deployment instead:
 git checkout <last-good-commit>
-# Sync to the deployment host (deployment is not automatic, see
-# backup-restore.md §8), then:
 docker compose build && docker compose up -d
 ```
 
@@ -238,13 +246,14 @@ you may need out of the folder.
 
 **Case B — code + database:**
 
-1. Stop the container (`docker stop mediakeeper`).
-2. Restore the pre-deployment ZIP using
-   [`backup-restore.md` §5](backup-restore.md) (full procedure: SQL
-   dump replay + Fernet key in place + optional applicative restore).
-3. Roll back the code as in Case A.
-4. Start the container; the next `alembic upgrade head` should be a
-   no-op against the restored schema.
+1. Follow [`backup-restore.md` section 5](backup-restore.md) with the
+   pre-deployment ZIP, up to its last line (`docker restart`).
+2. In place of that line, roll back the code as in Case A: the start
+   that follows finds the database of its own version, and migrates
+   nothing.
+
+If the new version does not even start, begin with Case A on an empty
+volume, then restore there: section 5 says how.
 
 **Case C — non-recoverable without backup:**
 
@@ -253,12 +262,12 @@ choose between two equally lossy options:
 
 - Restore the most recent ZIP available (accepts the data loss
   between the ZIP and the failed deployment).
-- Keep the broken deployment and forward-fix with a corrective
-  migration (accepts the time-to-fix as user-facing downtime).
+- Keep the new version until a release fixes it (accepts the
+  time-to-fix as user-facing downtime).
 
 ### 4.4 Post-recovery validation
 
-- `/api/health` returns 200 within the healthcheck timeout.
+- `/api/health` returns 200 and says `"database": "ok"`.
 - Admin login works and the affected feature behaves as before.
 - For Case B: `alembic_version` matches the code being deployed.
 - No `[ENCRYPTION] Failed to decrypt a value` lines in the post-restart
@@ -350,18 +359,14 @@ they each have their own home.
   [`SECURITY.md`](../../SECURITY.md). Do not improvise public
   communication during an exploitation event; coordinate with the
   disclosure channel.
-- **User account compromise** without server-side compromise. Reset
-  the affected account through the admin UI; if the breach was
+- **User account compromise** without server-side compromise. Change
+  the password in Emby, then use **Force MediaKeeper logout** in the
+  Security tab of the member, under **Users**; if the breach was
   caused by a flaw in MediaKeeper, route the report through
   [`SECURITY.md`](../../SECURITY.md).
-- **Off-site recovery.** Off-site replication is reported as
-  intentionally not configured pre-v1.0
-  ([`backup-restore.md` §8](backup-restore.md)). Once it is in place
-  in a future version, the §3.3 flow will be updated to reference
-  the actual procedure.
 - **Performance incidents** (slowness without crash). Outside the
-  three DR scenarios this runbook covers; see future monitoring
-  documentation when it lands.
+  three DR scenarios this runbook covers; [`monitoring.md`](monitoring.md)
+  lists what MediaKeeper reports by itself.
 
 ---
 
