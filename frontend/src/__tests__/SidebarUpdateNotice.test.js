@@ -1,11 +1,11 @@
 /**
- * The sidebar notice renders only when a newer release exists, opens the
- * release page in a new tab, and falls back to an icon with an accessible
- * label when the sidebar is collapsed.
+ * The sidebar card renders only when a newer release exists, opens the release page in a
+ * new tab, falls back to an icon with an accessible label when the sidebar is collapsed,
+ * and moves until its notes were opened from this browser.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 const status = ref(null)
 const load = vi.fn()
@@ -24,6 +24,7 @@ const UPDATE = {
 
 describe('SidebarUpdateNotice', () => {
   beforeEach(() => {
+    localStorage.clear()
     status.value = null
     load.mockClear()
   })
@@ -41,7 +42,45 @@ describe('SidebarUpdateNotice', () => {
     expect(link.attributes('href')).toBe(UPDATE.release_url)
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toBe('noopener noreferrer')
-    expect(link.text()).toBe('sidebar.updateAvailable:1.0.1')
+    expect(link.text()).toContain('sidebar.updateAvailable')
+    expect(link.text()).toContain('sidebar.updateAvailableVersion:1.0.1')
+  })
+
+  it.each([
+    ['a click', 'click', {}],
+    ['a middle click, which opens it in the background', 'auxclick', { button: 1 }],
+  ])(
+    'moves until the notes are opened by %s, there and at the next visits',
+    async (_by, on, how) => {
+      status.value = UPDATE
+      const link = mount(SidebarUpdateNotice).get('a')
+      expect(link.classes()).toContain('sb-update--new')
+
+      await link.trigger(on, how)
+
+      expect(link.classes()).not.toContain('sb-update--new')
+      expect(mount(SidebarUpdateNotice).get('a').classes()).not.toContain('sb-update--new')
+    },
+  )
+
+  it('goes on moving when the menu of the browser is opened on it', async () => {
+    status.value = UPDATE
+    const link = mount(SidebarUpdateNotice).get('a')
+
+    await link.trigger('auxclick', { button: 2 })
+
+    expect(link.classes()).toContain('sb-update--new')
+  })
+
+  it('moves again for the version after', async () => {
+    status.value = UPDATE
+    const link = mount(SidebarUpdateNotice).get('a')
+    await link.trigger('click')
+
+    status.value = { ...UPDATE, latest_version: '1.0.2' }
+    await nextTick()
+
+    expect(link.classes()).toContain('sb-update--new')
   })
 
   it('shows only the icon with an accessible label when collapsed', () => {

@@ -187,6 +187,7 @@
     </nav>
 
     <div class="sb-footer">
+      <SidebarUpdateNotice :collapsed="collapsed" />
       <router-link to="/changelog" class="sb-version-link" :title="$t('changelog.title')">
         <span class="sb-version">
           <Package
@@ -200,7 +201,6 @@
         </span>
         <span v-if="hasNewChangelog" class="sb-version-dot" />
       </router-link>
-      <SidebarUpdateNotice :collapsed="collapsed" />
       <router-link
         v-if="!collapsed"
         to="/about"
