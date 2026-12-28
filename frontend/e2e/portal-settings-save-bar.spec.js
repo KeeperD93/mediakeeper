@@ -12,6 +12,8 @@ import {
 } from './_fixtures/portal-auth-mocks.js'
 
 const HOME_INDICATOR = 34
+// Out of sight, it must not stay over what it covered: its glow lasts 2.4 s.
+const SOON = { timeout: 1500 }
 
 const places = page =>
   page.evaluate(() => {
@@ -25,11 +27,8 @@ const places = page =>
     }
   })
 
-// Its entrance is over: the glow that goes on around it never ends.
-const settled = bar =>
-  bar.evaluate(el =>
-    Promise.all(el.getAnimations().map(a => a.effect.getTiming().iterations === 1 && a.finished)),
-  )
+// Its entrance is over. Asking for the animations misses the one that has not begun yet.
+const settled = bar => expect(bar).not.toHaveClass(/-enter-/)
 
 async function openSettings(page, { width, height, inset = 0 }) {
   await page.setViewportSize({ width, height })
@@ -100,12 +99,12 @@ test('comes with the first change, and leaves once it is undone or saved', async
   await bio.fill('A few words')
   await expect(bar).toContainText('Unsaved changes')
   await bar.getByRole('button', { name: 'Discard' }).click()
-  await expect(bar).toHaveCount(0)
+  await expect(bar).toHaveCount(0, SOON)
   await expect(bio).toHaveValue('')
 
   await bio.fill('Other words')
   await bar.getByRole('button', { name: 'Save' }).click()
-  await expect(bar).toHaveCount(0)
+  await expect(bar).toHaveCount(0, SOON)
   await expect(bio).toHaveValue('Other words')
 })
 

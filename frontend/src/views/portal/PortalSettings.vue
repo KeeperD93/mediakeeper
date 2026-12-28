@@ -89,7 +89,8 @@
         <PrivacyTab v-else-if="activeTab === 'privacy'" />
       </div>
 
-      <Transition name="pt-settings-savebar">
+      <!-- Its glow never ends: without the type, Vue would wait for it. -->
+      <Transition name="pt-settings-savebar" type="transition">
         <footer v-if="dirty" class="pt-settings-savebar">
           <span
             class="pt-settings-savebar-status"

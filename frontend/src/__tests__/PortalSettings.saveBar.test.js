@@ -103,6 +103,11 @@ describe('The save bar of the portal settings', () => {
     expect(bar().exists()).toBe(false)
   })
 
+  it('does not wait for its glow, which never ends, to leave', () => {
+    // Without the type, Vue keeps it 2.4 s, out of sight, over what it covered.
+    expect(page.find('[name="pt-settings-savebar"]').attributes('type')).toBe('transition')
+  })
+
   it('leaves once saved, and stays with the reason when it was refused', async () => {
     await write('refused')
     await bar().findAll('button')[1].trigger('click')
