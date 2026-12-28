@@ -396,5 +396,5 @@ Quand une convention de workflow change (nouveau hook activé, nouveau test runn
 ## Questions
 
 - **Rapports de bug & demandes de fonctionnalité** — ouvrir une issue GitHub via les templates dans `.github/ISSUE_TEMPLATE/`.
-- **Discussions, aide, idées** — utiliser [GitHub Discussions](https://github.com/KeeperD93/mediakeeper/discussions) ou le Discord du projet (lien dans le [README](README-fr.md)).
+- **Aide, questions** — [Discord](https://discord.gg/A2hyNUUn6a) est le plus rapide. Les [GitHub Discussions](https://github.com/KeeperD93/mediakeeper/discussions) sont ouvertes aussi.
 - **Signalements de sécurité** — voir [`SECURITY-fr.md`](SECURITY-fr.md).

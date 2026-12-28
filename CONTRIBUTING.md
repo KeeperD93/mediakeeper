@@ -396,5 +396,5 @@ When a workflow convention changes (a new hook is activated, a test runner chang
 ## Questions
 
 - **Bug reports & feature requests** — open a GitHub issue using the templates in `.github/ISSUE_TEMPLATE/`.
-- **Discussions, help, ideas** — use [GitHub Discussions](https://github.com/KeeperD93/mediakeeper/discussions) or the project's Discord (link in the [README](README.md)).
+- **Help, questions** — [Discord](https://discord.gg/A2hyNUUn6a) is the quickest. [GitHub Discussions](https://github.com/KeeperD93/mediakeeper/discussions) are open too.
 - **Security disclosures** — see [`SECURITY.md`](SECURITY.md).
