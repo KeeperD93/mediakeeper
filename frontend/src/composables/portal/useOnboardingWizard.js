@@ -95,7 +95,6 @@ export function useOnboardingWizard(mode, onDone) {
   const notifyOn = computed(
     () => notifyState.value === NOTIFY_STATE.GRANTED && push.registered.value,
   )
-  const notifyFailed = ref(false)
   const notifyConfirm = ref(false)
 
   const save = useOnboardingSave({
@@ -161,20 +160,16 @@ export function useOnboardingWizard(mode, onDone) {
   // « Next » on notifications not turned on: an « are you sure? » first, inside the step.
   function notifyNeedsConfirm() {
     if (notifyOn.value || notifyImpossible.value || notifyConfirm.value) return false
+    // On its way: it goes on without them, and the last step tells how it ended.
+    if (push.enabling.value) return false
     notifyConfirm.value = true
     return true
   }
 
   async function askNotifications() {
-    let on = false
-    try {
-      on = await push.enable()
-    } catch (err) {
-      console.error('[useOnboardingWizard.askNotifications]', err)
-    }
-    // The browser said yes and the portal did not follow: not the person's refusal.
-    notifyFailed.value = !on && push.state.value === NOTIFY_STATE.GRANTED
-    notifyConfirm.value = !on && !notifyFailed.value
+    const on = await push.enable()
+    // Failed is not refused: nothing to be sure about.
+    notifyConfirm.value = !on && !push.failure.value
   }
 
   function next() {
@@ -266,7 +261,8 @@ export function useOnboardingWizard(mode, onDone) {
       state: notifyState,
       on: notifyOn,
       impossible: notifyImpossible,
-      failed: notifyFailed,
+      enabling: push.enabling,
+      failure: push.failure,
       confirm: notifyConfirm,
       ask: askNotifications,
     },

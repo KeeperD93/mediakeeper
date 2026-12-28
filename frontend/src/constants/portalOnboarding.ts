@@ -92,3 +92,14 @@ export const NOTIFY_STATE = Object.freeze({
 } as const)
 
 export type NotifyState = (typeof NOTIFY_STATE)[keyof typeof NOTIFY_STATE]
+
+/** Who failed when a device could not be turned on, the person having said yes. */
+export const PUSH_FAILURE = Object.freeze({
+  BROWSER: 'browser',
+  PORTAL: 'portal',
+} as const)
+
+/** Twice what a browser was seen to take the first time it turns notifications on. */
+export const PUSH_ANSWER_TIMEOUT_MS = 60_000
+
+export type PushFailure = (typeof PUSH_FAILURE)[keyof typeof PUSH_FAILURE]
