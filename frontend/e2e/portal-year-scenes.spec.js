@@ -16,7 +16,7 @@ const TITLES = [
   'Vos records',
   'Votre plus grand rival',
   'Vos genres, à attraper',
-  '9 décennies, 6 langues',
+  '9 décennies, 6\u00a0langues d’origine',
   '23 trophées',
   'Oiseau de nuit',
 ]

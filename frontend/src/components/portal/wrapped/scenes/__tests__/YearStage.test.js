@@ -77,7 +77,7 @@ describe('YearStage, the scenes', () => {
         'Vos records',
         'Votre plus grand rival',
         'Vos genres, à attraper',
-        '2 décennies, 2 langues',
+        '2 décennies, 2\u00a0langues d’origine',
         '23 trophées',
         'Oiseau de nuit',
       ].map((title, i) => `Scène ${i + 1} sur 11 : ${title}`),
@@ -150,9 +150,14 @@ describe('YearStage, the scenes', () => {
       'ciné organisées avec les autres9 soirées',
     ])
 
-    await goTo('2 décennies, 2 langues')
+    await goTo('2 décennies, 2\u00a0langues d’origine')
     expect(text()).toContain('Années 2020 : 9 titresLe plus ancien : Test Classic, 1942.')
     expect(languages()).toEqual(['Anglais 80 %', 'Français 20 %'])
+    // Not the language they were heard in: said to the eye, and to a screen reader.
+    const list = wrapper.get('.srt-languages')
+    expect(wrapper.get(`[id="${list.attributes('aria-labelledby')}"]`).text()).toBe(
+      'Langue d’origine de vos titres',
+    )
 
     await goTo('Vos genres, à attraper')
     expect(wrapper.findAll('.sg-bubble').map(one => one.text())).toEqual([
@@ -392,7 +397,7 @@ describe('YearStage, its buttons', () => {
     expect(play().attributes('title')).toBe('Play by itself')
     expect(text()).toContain('Alice, here is your year')
 
-    await goTo('2 decades, 2 languages')
+    await goTo('2 decades, 2\u00a0original languages')
     expect(languages()).toEqual(['English 80%', 'French 20%'])
   })
 })

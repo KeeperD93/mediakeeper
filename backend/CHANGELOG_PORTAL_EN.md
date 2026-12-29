@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Notifications — turning them on shows it is on its way, and tells what failed.
+- Year in review — the decades scene says it: the original language of your titles, not the one heard.
 - Notifications — pressing "Turn on" twice no longer adds the same device twice.
 
 ## [1.0.0-rc.11] - 2026-12-28
