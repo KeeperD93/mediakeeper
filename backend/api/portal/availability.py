@@ -6,11 +6,12 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
 from constants.portal_availability import AVAILABILITY_FULL, AVAILABILITY_PARTIAL
+from constants.tmdb_media import TMDB_MEDIA_TV
 from constants.tmdb_status import TMDB_TERMINAL_STATUSES
 from core.database import AsyncSessionLocal, get_db, release_connection
 from core.http_client import get_internal_client
@@ -41,6 +42,12 @@ from services.watchlist_tracking import get_ignored
 def _ignored_key(tmdb_id: int, season: int, episode: int) -> str:
     """Same shape the Watchlist UI stores: ``{tmdb}_s{N}_e{M}``."""
     return f"{tmdb_id}_s{season}_e{episode}"
+
+
+def _title_key(media_type: str, tmdb_id: int) -> str:
+    """TMDB numbers movies and series apart: a number alone may name one of each."""
+    return f"{media_type}:{tmdb_id}"
+
 
 router = APIRouter(prefix="/availability", tags=["portal-availability"])
 logger = logging.getLogger("mediakeeper.portal.availability")
@@ -90,13 +97,13 @@ async def check_availability(
 ):
     """
     Batch check availability for a list of {tmdb_id, media_type}.
-    Returns {tmdb_id: {availability, emby_item_id, emby_url}}.
+    Returns {"media_type:tmdb_id": {availability, emby_item_id, emby_url}}.
     """
     if not query.items:
         return {"results": {}}
 
-    tmdb_ids = [it.tmdb_id for it in query.items if it.tmdb_id]
-    if not tmdb_ids:
+    titles = {(it.media_type, it.tmdb_id) for it in query.items if it.tmdb_id}
+    if not titles:
         return {"results": {}}
 
     # Fetch all matching index entries, freshest first so the deep link
@@ -104,18 +111,18 @@ async def check_availability(
     # past re-import sort last and won't be picked).
     result = await db.execute(
         select(EmbyTmdbIndex)
-        .where(EmbyTmdbIndex.tmdb_id.in_(tmdb_ids))
+        .where(tuple_(EmbyTmdbIndex.media_type, EmbyTmdbIndex.tmdb_id).in_(titles))
         .order_by(EmbyTmdbIndex.updated_at.desc())
     )
     entries = result.scalars().all()
 
-    # A single tmdb_id can have multiple index rows when an Emby item is
+    # A single title can have multiple index rows when an Emby item is
     # deleted and re-imported (new ItemId, old row stays until the next
     # sync). We keep the full list here so completeness checks can union
     # episodes across all instances; the deep link uses the first one.
-    index_map: dict[int, list[EmbyTmdbIndex]] = {}
+    index_map: dict[tuple[str, int], list[EmbyTmdbIndex]] = {}
     for e in entries:
-        index_map.setdefault(e.tmdb_id, []).append(e)
+        index_map.setdefault((e.media_type, e.tmdb_id), []).append(e)
 
     # public_url is used to build user-facing "Watch" deep links (HTTPS
     # preferred, falls back to internal URL when not configured). The
@@ -132,34 +139,28 @@ async def check_availability(
     # _AVAILABILITY_CONCURRENCY) so a page with ~20 series doesn't serialise
     # 20 × (Emby + TMDB) calls, nor fan out without bound. Movies and
     # non-indexed items skip the check entirely.
-    tv_jobs: dict[int, list[str]] = {}
-    for it in query.items:
-        entries_for_tmdb = index_map.get(it.tmdb_id)
-        if entries_for_tmdb and it.media_type == "tv":
-            tv_jobs[it.tmdb_id] = [e.emby_item_id for e in entries_for_tmdb]
+    tv_jobs = {
+        tmdb_id: [e.emby_item_id for e in held]
+        for (media_type, tmdb_id), held in index_map.items() if media_type == TMDB_MEDIA_TV
+    }
 
     tv_status = await _gather_tv_completeness(tv_jobs, ignored_set)
 
     results = {}
-    for it in query.items:
-        tmdb_id = it.tmdb_id
-        media_type = it.media_type
-        if not tmdb_id:
-            continue
-
-        entries_for_tmdb = index_map.get(tmdb_id)
-        if entries_for_tmdb:
-            entry = entries_for_tmdb[0]
+    for media_type, tmdb_id in titles:
+        held = index_map.get((media_type, tmdb_id))
+        if held:
+            entry = held[0]
             avail = (
                 tv_status.get(tmdb_id, AVAILABILITY_FULL)
-                if media_type == "tv"
+                if media_type == TMDB_MEDIA_TV
                 else AVAILABILITY_FULL
             )
             # User-facing deep link uses the public URL + serverId.
             # Emby 4.9+ requires the serverId query param to render the
             # item page; without it the SPA loads but stays blank.
             emby_link = build_emby_deep_link(emby_url, entry.emby_item_id, server_id)
-            results[str(tmdb_id)] = {
+            results[_title_key(media_type, tmdb_id)] = {
                 "availability": avail,
                 "emby_item_id": entry.emby_item_id,
                 "emby_url": emby_link,
@@ -172,7 +173,7 @@ async def check_availability(
             # on freshly added Emby items. Returning an all-null object
             # previously looked like a real hit and silently erased the
             # "Dispo" badge ~0.5 s after page load.
-            results[str(tmdb_id)] = None
+            results[_title_key(media_type, tmdb_id)] = None
 
     return {"results": results}
 
@@ -313,7 +314,9 @@ async def tv_available_episodes(
     # and union their episode lists below so a stale orphan with 0
     # episodes can't make a fully-stocked series look incomplete.
     result = await db.execute(
-        select(EmbyTmdbIndex).where(EmbyTmdbIndex.tmdb_id == tmdb_id)
+        select(EmbyTmdbIndex).where(
+            EmbyTmdbIndex.tmdb_id == tmdb_id, EmbyTmdbIndex.media_type == TMDB_MEDIA_TV,
+        )
     )
     entries = result.scalars().all()
 

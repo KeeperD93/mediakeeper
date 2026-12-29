@@ -7,9 +7,10 @@ vi.mock('vue-i18n', () => ({
 }))
 
 const mockAvailability = { value: null }
+const getAvailability = vi.fn(() => mockAvailability.value)
 vi.mock('@/composables/portal/useAvailability', () => ({
   useAvailability: () => ({
-    getAvailability: vi.fn(() => mockAvailability.value),
+    getAvailability: (...asked) => getAvailability(...asked),
   }),
 }))
 
@@ -31,6 +32,8 @@ describe('useMediaCardState — availData fallback chain', () => {
     const { availData } = useMediaCardState({ item })
     expect(availData.value.availability).toBe('partial')
     expect(availData.value.emby_url).toBe('/emby/123')
+    // The whole title: its number alone may be that of a movie and of a series.
+    expect(getAvailability).toHaveBeenCalledWith(item)
   })
 
   it('falls back to inline emby_url/availability when cache miss returns null', () => {

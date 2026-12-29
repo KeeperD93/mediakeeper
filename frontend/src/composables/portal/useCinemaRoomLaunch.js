@@ -75,7 +75,7 @@ export function useCinemaRoomLaunch({
 
   function resolveLaunchUrl(media) {
     if (!media?.tmdb_id) return null
-    const info = getAvailability(media.tmdb_id)
+    const info = getAvailability(media)
     return info?.emby_url || null
   }
 

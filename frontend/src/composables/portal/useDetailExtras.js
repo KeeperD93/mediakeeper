@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { titleKey } from '@/utils/portal/titleKey'
 
 /**
  * Fetches the "by director", "with actor" and "in franchise" carousels
@@ -28,8 +29,8 @@ export function useDetailExtras() {
         ? apiGet(`/api/portal/catalog/collection/${collectionId}`).catch(() => null)
         : null,
     ])
-    const currentId = media.tmdb_id || media.id
-    const isSameAsCurrent = it => (it.tmdb_id || it.id) === currentId
+    const current = titleKey(media)
+    const isSameAsCurrent = it => titleKey(it) === current
     if (dir?.items) directorFilmo.value = { items: dir.items.filter(i => !isSameAsCurrent(i)) }
     if (act?.items) actorFilmo.value = { items: act.items.filter(i => !isSameAsCurrent(i)) }
     if (col)

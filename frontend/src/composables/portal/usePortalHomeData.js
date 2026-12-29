@@ -12,6 +12,7 @@ import { useApi } from '@/composables/useApi'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
+import { titleKey } from '@/utils/portal/titleKey'
 import { homeCacheKey, readHomeCache, writeHomeCache } from '@/composables/portal/portalHomeCache'
 import { usePortalHeroRotation } from '@/composables/portal/usePortalHeroRotation'
 
@@ -83,7 +84,7 @@ export function usePortalHomeData() {
     const cap = heroTrendCount.value
     if (cap <= 0) return []
     const manual = featured.value.filter(f => f.active !== false)
-    const auto = trending.value.filter(tr => !manual.some(m => m.tmdb_id === (tr.tmdb_id || tr.id)))
+    const auto = trending.value.filter(tr => !manual.some(m => titleKey(m) === titleKey(tr)))
     return [...manual, ...auto].slice(0, cap)
   })
 
@@ -110,12 +111,11 @@ export function usePortalHomeData() {
 
   // Back-fill emby_url / availability on a list after its availability
   // check has resolved. Hero strips read these fields directly instead
-  // of going through `getAvailability(id)` on every render.
+  // of going through `getAvailability(item)` on every render.
   function stampAvailability(list) {
     list.forEach(it => {
-      const id = it.tmdb_id || it.id
-      if (!id) return
-      const av = getAvailability(id)
+      if (!(it.tmdb_id || it.id)) return
+      const av = getAvailability(it)
       if (av) {
         it.emby_url = av.emby_url || it.emby_url
         it.availability = av.availability || it.availability

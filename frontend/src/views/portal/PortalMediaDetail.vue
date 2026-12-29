@@ -150,10 +150,7 @@ function openTrailer() {
 }
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
 
-const availInfo = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  return id ? getAvailability(id) : null
-})
+const availInfo = computed(() => (media.value ? getAvailability(media.value) : null))
 const reqStatus = computed(() => {
   const id = media.value?.tmdb_id || media.value?.id
   const status = id ? getStatus(id) : null

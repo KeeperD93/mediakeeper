@@ -170,7 +170,7 @@ async def _get_emby_episodes(
                     continue
                 out[(sn, en)] = _extract_audio_languages(ep.get("MediaStreams"))
             return out
-        logger.error("_get_emby_episodes: Emby answered HTTP %s", r.status_code)
+        logger.error("_get_emby_episodes: Emby answered HTTP %s for series %s", r.status_code, series_id)
     except Exception as e:
         logger.error("_get_emby_episodes: %s", e)
         if strict:
