@@ -6255,7 +6255,7 @@
           "rival": "Your greatest rival",
           "genres": "Your genres, up for grabs",
           "decades": "{n} decade | {n} decades",
-          "languages": "{n} original language | {n} original languages",
+          "languages": "{n} language heard | {n} languages heard",
           "trophies": "{n} trophy | {n} trophies"
         },
         "count": {
@@ -6336,7 +6336,7 @@
           "pick": "Decades of your titles",
           "decade": "{decade}s: {titles}",
           "oldest": "The oldest one: {title}, {year}.",
-          "origin": "Original language of your titles"
+          "heard": "Your titles, by language heard"
         },
         "trophies": {
           "word": "trophy | trophies",

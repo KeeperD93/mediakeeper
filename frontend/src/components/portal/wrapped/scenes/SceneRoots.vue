@@ -29,9 +29,9 @@
         }}
       </template>
     </p>
-    <div v-if="roots.languages.length > 1" class="yst-rise" :style="{ '--i': 5 }">
-      <p :id="originId" class="yst-text">{{ $t('portal.wrapped.scenes.roots.origin') }}</p>
-      <ul class="srt-languages" :aria-labelledby="originId">
+    <div v-if="roots.languages.length" class="yst-rise" :style="{ '--i': 5 }">
+      <p :id="heardId" class="yst-text">{{ $t('portal.wrapped.scenes.roots.heard') }}</p>
+      <ul class="srt-languages" :aria-labelledby="heardId">
         <li v-for="one in languages" :key="one.language" class="yst-glass">
           {{ formatLanguage(one.language, locale) }}
           {{ $t('portal.wrapped.scenes.percent', { n: one.share }) }}
@@ -57,7 +57,7 @@ const props = defineProps({
 
 const { t, locale } = useI18n()
 const { counted } = useYearWords()
-const originId = useId()
+const heardId = useId()
 
 const roots = computed(() => props.review.roots)
 const most = computed(() => Math.max(...roots.value.decades.map(one => one.titles)))
