@@ -17,6 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Fixed
+- Application installée — sur téléphone, elle pouvait s'ouvrir sur un écran blanc après une mise à jour. Elle affiche maintenant toujours la dernière version.
 - Disponibilité — une série absente pouvait s'afficher « Partiellement disponible », avec un bouton qui ouvrait un film sans rapport. Un film et une série de même numéro au catalogue ne sont plus confondus.
 - Notifications — l'activation montre qu'elle est en cours, et dit d'où vient un échec.
 - Rétrospective — elle montrait la langue d'origine des films, pas celle que tu écoutes. Tes vraies langues s'afficheront à partir de la rétrospective 2027.

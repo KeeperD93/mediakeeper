@@ -55,11 +55,11 @@ def test_spa_fallback_serves_index_for_client_routes(tmp_path):
 
 
 @pytest.mark.parametrize("path", ["/", "/portal/lists", "/index.html"])
-def test_the_app_page_is_checked_for_a_newer_version_each_time(tmp_path, path):
-    """Otherwise a browser reuses its copy after an update, and the files it names are gone."""
+def test_the_app_page_is_never_kept_by_a_browser(tmp_path, path):
+    """Its copy would come back after an update, and the files it names are gone: a white screen."""
     client = TestClient(_build_spa_app(tmp_path))
 
-    assert client.get(path).headers["cache-control"] == "no-cache"
+    assert client.get(path).headers["cache-control"] == "no-store"
 
 
 def test_other_files_keep_the_browser_s_own_caching(tmp_path):

@@ -30,12 +30,19 @@ beforeEach(() => {
   }
   const self = {
     location: { origin: ORIGIN },
+    skipWaiting: () => {},
     addEventListener: (type, listener) => {
       listeners[type] = listener
     },
   }
   new Function('self', 'caches', 'fetch', source)(self, caches, fetchMock)
 })
+
+async function install() {
+  let installed
+  listeners.install({ waitUntil: work => (installed = work) })
+  await installed
+}
 
 async function open(path) {
   let answered
@@ -51,6 +58,22 @@ async function open(path) {
   await Promise.all(pending)
   return response.body
 }
+
+describe('service worker — the page it opens', () => {
+  it('is asked of the server, never taken from the copy the browser kept', async () => {
+    fetchMock.mockResolvedValue(page('version 2'))
+    await open('/portal/tickets')
+    await install()
+
+    const asked = fetchMock.mock.calls.map(([request, how]) => [request.url ?? request, how?.cache])
+    expect(asked).toEqual([
+      [`${ORIGIN}/portal/tickets`, 'no-cache'],
+      ['/portal', 'no-cache'],
+      ['/manifest.json', 'no-cache'],
+    ])
+    expect(kept.get('/portal').body).toBe('version 2')
+  })
+})
 
 describe('service worker — the page kept for offline use', () => {
   it('follows the version last opened, whatever the address', async () => {
