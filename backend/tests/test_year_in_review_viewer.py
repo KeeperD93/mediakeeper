@@ -34,7 +34,7 @@ def _week(**at: int) -> list[list[int]]:
 
 def _roots(decades: dict[int, int] | None = None, languages: int = 1) -> Roots:
     told = Counter(decades or {2010: 9})
-    return Roots(told, Counter({f"l{n}": 1 for n in range(languages)}), None, told.total())
+    return Roots(told, frozenset(f"l{n}" for n in range(languages)), Counter(), None, told.total())
 
 
 # Afternoons, half movies and half series, of one kind: nothing to set them apart.
@@ -74,7 +74,7 @@ def test_a_short_year_does_not_tell():
 
 
 def test_what_nobody_knows_makes_no_kind():
-    unknown = replace(NOBODY, hours=[], roots=Roots(Counter(), Counter(), None, 0), movie_minutes=0, series_minutes=0, genres=[])
+    unknown = replace(NOBODY, hours=[], roots=Roots(Counter(), frozenset(), Counter(), None, 0), movie_minutes=0, series_minutes=0, genres=[])
     assert viewer_kind(unknown) is ViewerKind.OWN_PACE
 
 

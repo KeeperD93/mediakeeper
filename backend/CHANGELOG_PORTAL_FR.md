@@ -18,6 +18,7 @@ utilisateurs.
 
 ### Fixed
 - Notifications — l'activation montre qu'elle est en cours, et dit d'où vient un échec.
+- Rétrospective — elle montrait la langue d'origine des films, pas celle que tu écoutes. Tes vraies langues s'afficheront à partir de la rétrospective 2027.
 - Notifications — un double appui sur « Activer » n'inscrit plus deux fois le même appareil.
 
 ## [1.0.0-rc.11] - 2026-12-28

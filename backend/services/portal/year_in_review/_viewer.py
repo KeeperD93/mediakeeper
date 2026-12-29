@@ -72,7 +72,7 @@ _RULES: tuple[tuple[ViewerKind, Callable[[Habits], bool]], ...] = (
     (ViewerKind.EARLY_BIRD, _mostly_at("morning")),
     (ViewerKind.MARATHONER, lambda habits: habits.long_days >= _LONG_DAYS),
     (ViewerKind.NOSTALGIC, _old_titles),
-    (ViewerKind.GLOBETROTTER, lambda habits: len(habits.roots.languages) >= _LANGUAGES),
+    (ViewerKind.GLOBETROTTER, lambda habits: len(habits.roots.originals) >= _LANGUAGES),
     (ViewerKind.MOVIE_LOVER, _in_movies),
     (ViewerKind.SERIES_FAN, _in_series),
     (ViewerKind.EXPLORER, lambda habits: bool(habits.genres) and habits.genres[0] <= _WIDEST_GENRE),

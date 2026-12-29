@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Notifications — turning them on shows it is on its way, and tells what failed.
+- Year in review — it showed the original language of the movies, not the one you listen in. Your real languages will show from the 2027 review on.
 - Notifications — pressing "Turn on" twice no longer adds the same device twice.
 
 ## [1.0.0-rc.11] - 2026-12-28

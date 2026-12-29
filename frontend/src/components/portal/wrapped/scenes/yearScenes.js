@@ -83,7 +83,7 @@ const SCENES = [
     title: (t, { roots: { decades, languages } }) =>
       [
         t(`${words}.decades`, { n: decades.length }, decades.length),
-        languages.length > 1 && t(`${words}.languages`, { n: languages.length }, languages.length),
+        languages.length > 0 && t(`${words}.languages`, { n: languages.length }, languages.length),
       ]
         .filter(Boolean)
         .join(', '),

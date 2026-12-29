@@ -77,7 +77,7 @@ describe('YearStage, the scenes', () => {
         'Vos records',
         'Votre plus grand rival',
         'Vos genres, à attraper',
-        '2 décennies, 2 langues',
+        '2 décennies, 2\u00a0langues écoutées',
         '23 trophées',
         'Oiseau de nuit',
       ].map((title, i) => `Scène ${i + 1} sur 11 : ${title}`),
@@ -150,9 +150,14 @@ describe('YearStage, the scenes', () => {
       'ciné organisées avec les autres9 soirées',
     ])
 
-    await goTo('2 décennies, 2 langues')
+    await goTo('2 décennies, 2\u00a0langues écoutées')
     expect(text()).toContain('Années 2020 : 9 titresLe plus ancien : Test Classic, 1942.')
     expect(languages()).toEqual(['Anglais 80 %', 'Français 20 %'])
+    // Not the language they were made in: said to the eye, and to a screen reader.
+    const list = wrapper.get('.srt-languages')
+    expect(wrapper.get(`[id="${list.attributes('aria-labelledby')}"]`).text()).toBe(
+      'Vos titres, par langue écoutée',
+    )
 
     await goTo('Vos genres, à attraper')
     expect(wrapper.findAll('.sg-bubble').map(one => one.text())).toEqual([
@@ -165,6 +170,19 @@ describe('YearStage, the scenes', () => {
 
     await goTo('Oiseau de nuit')
     expect(text()).toContain('Au moins un tiers de votre temps entre 23 h et 6 h.')
+  })
+
+  it('leaves the languages out while too few are known, and tells the only one heard', async () => {
+    await open({ ...FULL, roots: { ...FULL.roots, languages: [] } })
+    await goTo('2 décennies')
+    expect(text()).toContain('Le plus ancien : Test Classic, 1942.')
+    expect(text()).not.toContain('langue')
+    expect(languages()).toEqual([])
+
+    wrapper.unmount()
+    await open({ ...FULL, roots: { ...FULL.roots, languages: [{ language: 'fr', titles: 10 }] } })
+    await goTo('2 décennies, 1\u00a0langue écoutée')
+    expect(languages()).toEqual(['Français 100 %'])
   })
 
   it('goes round a dial, a week and a fan by the sideways keys, without leaving the scene', async () => {
@@ -392,7 +410,7 @@ describe('YearStage, its buttons', () => {
     expect(play().attributes('title')).toBe('Play by itself')
     expect(text()).toContain('Alice, here is your year')
 
-    await goTo('2 decades, 2 languages')
+    await goTo('2 decades, 2\u00a0languages heard')
     expect(languages()).toEqual(['English 80%', 'French 20%'])
   })
 })
