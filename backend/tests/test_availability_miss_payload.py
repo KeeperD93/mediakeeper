@@ -23,7 +23,7 @@ from services.portal.profiles import get_or_create_profile
 async def test_unknown_tmdb_id_returns_null_under_key(
     client, admin_user, db_session, portal_login,
 ):
-    """Unindexed tmdb_id → ``results[id]`` is exactly ``None``.
+    """Unindexed title → its entry is exactly ``None``.
 
     Pinning the contract so a future change can't silently revert to
     an all-null object (which the frontend cache mis-classifies as a
@@ -37,4 +37,4 @@ async def test_unknown_tmdb_id_returns_null_under_key(
     })
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["results"] == {"999999999": None}
+    assert body["results"] == {"movie:999999999": None}

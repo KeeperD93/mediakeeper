@@ -67,7 +67,7 @@ async def test_the_cards_of_the_home_are_checked_without_a_connection(services, 
 
     # What was read of the library before waiting is still there after.
     assert {number: card["emby_item_id"] for number, card in answer.json()["results"].items()} == {
-        "11": "i1", "12": "s1", "14": "s2",
+        "movie:11": "i1", "tv:12": "s1", "tv:14": "s2",
     }
     assert services.asked
     assert services.held == set()
