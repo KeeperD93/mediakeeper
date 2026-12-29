@@ -60,9 +60,14 @@ jobs:
         # OSV parser with ``KeyError: 'ranges'``. The PyPI service goes
         # through pip-audit's own deduped database and is unaffected.
         # The file holds every version the image installs: nothing is left for pip to pick.
+        #
+        # GHSA-g75f-g53v-794x: a slow search for email addresses in ``bleach.linkify``.
+        # Only ``bleach.clean`` is called here, and no fixed version is published.
+        # test_ci_checks.py turns red if the function is ever used.
         run: |
           pip-audit \
             --vulnerability-service pypi \
+            --ignore-vuln GHSA-g75f-g53v-794x \
             --requirement backend/requirements.txt \
             --require-hashes \
             --disable-pip \
