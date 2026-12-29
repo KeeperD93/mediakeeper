@@ -90,9 +90,9 @@ def register_spa(app: FastAPI, dist_dir: Path | None = None) -> None:
         ):
             candidate = _resolve_spa_file(frontend_dir, request.url.path.lstrip("/"))
             page = candidate or frontend_dir / "index.html"
-            # Left to guess, a browser reuses its copy for days: after an update that
-            # copy names files the server no longer has.
-            headers = {"Cache-Control": "no-cache"} if page.name == "index.html" else None
+            # A browser that keeps a copy shows it again where the app was left, without asking:
+            # after an update that copy names files the server no longer has.
+            headers = {"Cache-Control": "no-store"} if page.name == "index.html" else None
             return FileResponse(page, headers=headers)
         return JSONResponse(
             status_code=404,

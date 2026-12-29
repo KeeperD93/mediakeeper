@@ -17,6 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Fixed
+- Application installée — sur téléphone, elle pouvait s'ouvrir sur un écran blanc après une mise à jour. Elle affiche maintenant toujours la dernière version.
 - Notifications — l'activation montre qu'elle est en cours, et dit d'où vient un échec.
 - Rétrospective — elle montrait la langue d'origine des films, pas celle que tu écoutes. Tes vraies langues s'afficheront à partir de la rétrospective 2027.
 - Notifications — un double appui sur « Activer » n'inscrit plus deux fois le même appareil.

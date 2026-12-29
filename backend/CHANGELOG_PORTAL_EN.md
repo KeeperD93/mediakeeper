@@ -15,6 +15,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Fixed
+- Installed app — on a phone, it could open on a white screen after an update. It now always shows the latest version.
 - Notifications — turning them on shows it is on its way, and tells what failed.
 - Year in review — it showed the original language of the movies, not the one you listen in. Your real languages will show from the 2027 review on.
 - Notifications — pressing "Turn on" twice no longer adds the same device twice.
