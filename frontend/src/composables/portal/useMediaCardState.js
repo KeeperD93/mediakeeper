@@ -23,12 +23,12 @@ export function useMediaCardState(props) {
 
   const availData = computed(() => {
     // Single source of truth: always consult the canonical availability
-    // cache when a tmdb_id is known. The backend `/availability` endpoint
+    // cache when the title has a number. The backend `/availability` endpoint
     // computes partial-vs-full for series properly, so a series that's
     // missing episodes correctly resolves to 'partial' even when the row
     // payload (e.g. /top20) pre-stamped 'full' as a hint.
     const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getAvailability(id) : null
+    const cached = id ? getAvailability(props.item) : null
     if (cached) return cached
     // Fallback: items that carry an inline `emby_url` / `availability`
     // (Top20, hero strips) render their pre-stamped value until the

@@ -24,7 +24,7 @@
       <div class="pt-search-grid">
         <MediaCard
           v-for="item in items"
-          :key="`${item.media_type || 'movie'}-${item.tmdb_id || item.id}`"
+          :key="titleKey(item)"
           :item="item"
           fill
           @select="openDetail(item)"
@@ -78,6 +78,7 @@ import MediaCard from '@/components/portal/MediaCard.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { ChevronLeft } from 'lucide-vue-next'
 import { USER_ROLE } from '@/constants/auth'
+import { titleKey } from '@/utils/portal/titleKey'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
 import '@/assets/styles/portal/search-results.css'
@@ -138,7 +139,7 @@ async function loadMore() {
 
     const batch = Array.isArray(res?.items) ? res.items : []
     const fresh = batch.filter(item => {
-      const key = `${item.media_type || 'movie'}:${item.tmdb_id || item.id}`
+      const key = titleKey(item)
       if (seen.has(key)) return false
       seen.add(key)
       return true

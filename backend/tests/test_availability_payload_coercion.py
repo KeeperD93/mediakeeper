@@ -31,7 +31,7 @@ async def test_availability_accepts_int_tmdb_id(client, admin_user, db_session, 
     assert r.status_code == 200, r.text
     body = r.json()
     assert "results" in body
-    assert "162617" in body["results"]
+    assert "movie:162617" in body["results"]
 
 
 @pytest.mark.asyncio
@@ -47,7 +47,7 @@ async def test_availability_accepts_string_tmdb_id(client, admin_user, db_sessio
     assert r.status_code == 200, r.text
     body = r.json()
     assert "results" in body
-    assert "162617" in body["results"]
+    assert "movie:162617" in body["results"]
 
 
 @pytest.mark.asyncio
