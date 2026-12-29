@@ -25,6 +25,7 @@ from services.portal.achievements_required import (
 )
 from services.portal.achievements_seasonal import _compute_seasonal_years
 from services.portal.achievements_utils import _load_user_achievement_map
+from services.portal.trophy_details import has_details
 
 # Until whoever reads has unlocked it, a secret hides how it is earned (description, theme, seasonal
 # years) and how close they are.
@@ -118,6 +119,7 @@ async def get_achievements_for_profile(
                 ach.id.rsplit("_", 1)[0] if ach.id.rsplit("_", 1)[-1].isdigit() else ach.id
             ),
             "seasonal_years": seasonal_years.get(ach.id, []),
+            "has_details": has_details(ach),
         }
         if ach.secret and not is_unlocked:
             item.update(_UNTOLD)

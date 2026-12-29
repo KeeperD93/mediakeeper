@@ -106,7 +106,7 @@ HELP_EN: dict[str, dict[str, str]] = {
   <li><strong>+10 XP</strong> for your first visit to the portal, once a day.</li>
   <li><strong>+5 XP</strong> per new request, up to 25 XP a day.</li>
   <li><strong>+100 XP</strong> per poll open to everyone, only once: right away if everybody can see who answered what, at the end of the poll otherwise.</li>
-  <li><strong>Trophies</strong>: each one gives its XP only once, when you unlock it. The amount shows in <strong>“See all trophies”</strong>, on <strong>“My profile”</strong>.</li>
+  <li><strong>Trophies</strong>: each one gives its XP only once, when you unlock it. The amount shows in <strong>“See all trophies”</strong>, on <strong>“My profile”</strong>. There, a click on a trophy such as <strong>“Globe-Trotter”</strong> shows the languages counted so far, and how many are left.</li>
 </ul>
 <p><strong>What gives nothing:</strong> watching the same title again within 24 hours, a title left paused or fast-forwarded, a title played at the same time as another one on your account. A player that does not report where it is (some file players) gives no watch XP. Other actions (creating an event or a public list, writing in the chat…) give no XP, but they move some trophies forward.</p>
 <p><strong>Bonus periods:</strong> the administrator can start a period during which the XP you earn is multiplied.</p>

@@ -1,7 +1,7 @@
 """Portal achievement and leaderboard endpoints."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +20,7 @@ from services.portal.profile_stats_ranking import (
     LEADERBOARD_FULL_DEFAULT,
     compute_leaderboard_only,
 )
+from services.portal.trophy_details import get_trophy_details
 
 router = APIRouter(prefix="/achievements", tags=["portal-achievements"])
 
@@ -54,12 +55,31 @@ async def unlocks_to_show(
     return {"items": await unlock_window.list_due(db, user.id)}
 
 
+# Spelled as the catalogue does: the database refuses some characters, a null one first.
+_ID_PATTERN = r"^\w{1,50}$"
+
+
+@router.get("/{achievement_id}/details")
+@limiter.shared_limit("30/minute", scope="trophy-details", key_func=portal_user_or_ip_key)
+async def trophy_details(
+    request: Request,
+    achievement_id: Annotated[str, Path(pattern=_ID_PATTERN)],
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The languages, genres, decades or libraries a trophy has counted for the caller, and nobody else."""
+    user, _ = up
+    details = await get_trophy_details(db, user.id, achievement_id)
+    if details is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return details
+
+
 class ShownUnlocks(BaseModel):
     """The trophies a page is about to show. No more than there are."""
 
     model_config = ConfigDict(extra="forbid")
-    # Spelled as the catalogue does: the database refuses some characters, a null one first.
-    achievement_ids: list[Annotated[str, Field(pattern=r"^\w{1,50}$")]] = Field(
+    achievement_ids: list[Annotated[str, Field(pattern=_ID_PATTERN)]] = Field(
         ..., min_length=1, max_length=len(ACHIEVEMENT_DEFS),
     )
 

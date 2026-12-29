@@ -14,6 +14,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Added
+- Trophies — a click on a trophy such as "Globe-Trotter" shows the languages counted so far, and how many are left. Genres, decades and libraries read the same way.
+
 ### Fixed
 - Installed app — on a phone, it could open on a white screen after an update. It now always shows the latest version.
 - Notifications — turning them on shows it is on its way, and tells what failed.

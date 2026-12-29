@@ -16,6 +16,9 @@ utilisateurs.
 
 ## [Unreleased]
 
+### Added
+- Trophées — un clic sur un trophée comme « Globe-Trotter » montre les langues déjà comptées, et combien il en manque. Les genres, les décennies et les bibliothèques se lisent de la même façon.
+
 ### Fixed
 - Application installée — sur téléphone, elle pouvait s'ouvrir sur un écran blanc après une mise à jour. Elle affiche maintenant toujours la dernière version.
 - Notifications — l'activation montre qu'elle est en cours, et dit d'où vient un échec.
