@@ -27,6 +27,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — turning them on could fail without a word. The screen shows what is going on and explains what failed.
 - Notifications — two quick presses on "Turn on" registered the same device twice. It is registered once.
 - Requests — a request for more than 14 seasons only showed 14 of them. They are now all there, in order.
+- Title page — without a poster, the text of the banner was squeezed into a narrow column. It now takes the full width.
 
 ## [1.0.0-rc.11] - 2026-12-28
 

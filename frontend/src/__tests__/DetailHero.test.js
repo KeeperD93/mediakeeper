@@ -117,3 +117,11 @@ describe('DetailHero viewers', () => {
     expect(opened).toEqual(['movie 100', 'tv 100', 'movie 200'])
   })
 })
+
+describe('DetailHero without a poster', () => {
+  it('gives its place to the text', () => {
+    const wide = media => mountHero({ media }).find('.vmd2-hero-content--no-poster').exists()
+    expect(wide({ title: 'Show', media_type: 'tv' })).toBe(true)
+    expect(wide({ title: 'Show', media_type: 'tv', poster: '/poster.jpg' })).toBe(false)
+  })
+})
