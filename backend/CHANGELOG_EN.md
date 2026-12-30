@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Movie nights — the announcement of a night open to everyone also went to disabled or deleted accounts. Only open accounts receive it.
+- What's new today? — a disabled or deleted member stayed on the podium for up to an hour. They now leave it at once.
 
 ## [1.0.0-rc.11] - 2026-12-28
 
