@@ -14,6 +14,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Barre latérale — une nouvelle version de MediaKeeper passait inaperçue. Une carte animée l'annonce maintenant, jusqu'à l'ouverture de ses nouveautés.
 - Changelog — toutes les lignes ont été réécrites pour plus de compréhension.
 
+### Fixed
+- Soirées ciné — l'annonce d'une soirée ouverte à tous partait aussi aux comptes désactivés ou supprimés. Seuls les comptes ouverts la reçoivent.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Action
