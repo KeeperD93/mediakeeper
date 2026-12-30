@@ -168,6 +168,18 @@
   color: var(--portal-text-muted);
   padding: 2.5rem 1rem;
 }
+.pt-lb-retry {
+  min-height: var(--portal-touch-target);
+  margin-top: var(--portal-space-3);
+  padding: 0 var(--portal-space-4);
+  border: none;
+  border-radius: var(--portal-radius-btn);
+  background: var(--portal-surface-4);
+  color: var(--portal-text-primary);
+  font: inherit;
+  font-size: var(--portal-text-sm);
+  cursor: pointer;
+}
 
 @media (max-width: 640px) {
   .pt-leaderboard {

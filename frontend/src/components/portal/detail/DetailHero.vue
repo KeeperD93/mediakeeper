@@ -5,7 +5,7 @@
       :style="media.backdrop ? { backgroundImage: `url(${media.backdrop})` } : null"
     />
 
-    <div class="vmd2-hero-content">
+    <div class="vmd2-hero-content" :class="{ 'vmd2-hero-content--no-poster': !media.poster }">
       <div v-if="media.poster" class="vmd2-poster-wrap">
         <img class="vmd2-poster" :src="media.poster" :alt="media.title" />
         <PremiumRibbon

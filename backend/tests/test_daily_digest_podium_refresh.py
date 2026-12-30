@@ -7,7 +7,12 @@ import pytest
 
 from api.auth import ensure_portal_admin_profile
 from models.portal.xp_ledger import XpLedger
-from services.portal import admin_users, admin_users_actions, admin_users_security
+from services.portal import (
+    admin_users,
+    admin_users_actions,
+    admin_users_lifecycle,
+    admin_users_security,
+)
 from services.portal import daily_digest as dd_svc
 from services.portal._pseudo_words import generate_pseudo
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
@@ -95,3 +100,27 @@ async def test_the_role_a_sign_in_gives_back_rebuilds_every_digest_once(db_sessi
     assert cleared == [True]
     await ensure_portal_admin_profile(olivia, db_session)
     assert cleared == [True]
+
+
+async def test_the_podium_loses_a_closed_account_at_once(client, db_session):
+    """Open again, it is back: each step asks the page of a reader who had already opened theirs."""
+    alice, profile = await make_portal_user(db_session, username="alice", display_name="Alice")
+    bob, _ = await make_portal_user(db_session, username="bob", display_name="Bob")
+    carol, _ = await make_portal_user(db_session, username="carol", display_name="Carol")
+    db_session.add_all([
+        XpLedger(user_id=alice.id, action="watch_movie", reference="12345", xp=100),
+        XpLedger(user_id=bob.id, action="watch_movie", reference="12345", xp=50),
+    ])
+    await db_session.commit()
+    assert await _first_of_the_podium(client, carol) == "Alice"
+
+    for close, reopen in (
+        (lambda: admin_users_actions.set_account_active(db_session, profile, alice, active=False, admin_user_id=None),
+         lambda: admin_users_actions.set_account_active(db_session, profile, alice, active=True, admin_user_id=None)),
+        (lambda: admin_users_lifecycle.soft_delete_user(db_session, profile, alice, admin_user_id=None),
+         lambda: admin_users_lifecycle.restore_user(db_session, profile, alice, admin_user_id=None)),
+    ):
+        assert (await close()).get("ok")
+        assert await _first_of_the_podium(client, carol) == "Bob"
+        assert (await reopen()).get("ok")
+        assert await _first_of_the_podium(client, carol) == "Alice"

@@ -248,6 +248,7 @@ async def set_account_active(
         commit=False,
     )
     await db.commit()
+    dd_svc.clear_cache()  # the digest podiums leave out a closed account
     return {"ok": True}
 
 

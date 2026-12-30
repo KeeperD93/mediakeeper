@@ -194,7 +194,7 @@ const hasSeasons = computed(
   () => Array.isArray(props.req.requested_seasons) && props.req.requested_seasons.length > 0,
 )
 const visibleSeasons = computed(() =>
-  (props.req.requested_seasons || []).map(s => s.season ?? s).slice(0, 14),
+  (props.req.requested_seasons || []).map(s => s.season ?? s).sort((a, b) => a - b),
 )
 const seasonLabel = computed(() =>
   (props.req.requested_seasons || []).length > 1

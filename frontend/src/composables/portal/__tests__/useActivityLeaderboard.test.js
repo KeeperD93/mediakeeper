@@ -180,7 +180,7 @@ describe('useActivityLeaderboard', () => {
   })
 
   it('leaves the page empty after a failure, keeps nothing and asks again next time', async () => {
-    apiGet.mockRejectedValueOnce({ data: { detail: 'nope' } })
+    apiGet.mockRejectedValueOnce(new Error('nope'))
     const { fetchTop, entries, error, loading } = await freshComposable()
 
     await fetchTop()

@@ -24,6 +24,7 @@ from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import RECALCULATION_RUNNING
+from constants.playback import AUDIO_ITEM_TYPES
 from constants.stats_repair import LOOKUP_FAILED
 from core.http_client import get_internal_client
 from models.playback_stats import (
@@ -48,7 +49,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 async def _history_rows(db: AsyncSession) -> list:
     """Everything the playback history knows of each item id: several rows for an id whose
-    file was replaced, whose title was corrected, or that some plays name better."""
+    file was replaced, whose title was corrected, or that some plays name better. Neither music nor
+    audiobooks: no chart shows them, and nothing tells one theme song from another."""
     return (await db.execute(
         select(
             PlaybackSession.item_id,
@@ -60,7 +62,9 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.episode_number,
             PlaybackSession.file_name,
             PlaybackSession.duration_ticks.label("runtime_ticks"),
-        ).distinct()
+        )
+        .where(PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES))
+        .distinct()
     )).all()
 
 
