@@ -62,10 +62,10 @@ async def _requested_by(client, viewer: User, tmdb_id: int, locale: str = "fr") 
         "rq_token", session_token(viewer.username, "portal"),
     )
     resp = await client.post(
-        ROUTE, json={"tmdb_ids": [tmdb_id]}, headers={"x-mk-locale": locale},
+        ROUTE, json={"items": [{"media_type": "movie", "tmdb_id": tmdb_id}]}, headers={"x-mk-locale": locale},
     )
     assert resp.status_code == 200
-    return resp.json()["results"][str(tmdb_id)]["requested_by"]
+    return resp.json()["results"][f"movie:{tmdb_id}"]["requested_by"]
 
 
 @pytest.mark.asyncio

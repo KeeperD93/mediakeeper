@@ -20,6 +20,7 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
 from models.user import User
 from services.emby import _get_emby_config
+from services.portal.title_key import title_key
 from services.settings import (
     build_emby_deep_link,
     get_active_media_source,
@@ -42,11 +43,6 @@ from services.watchlist_tracking import get_ignored
 def _ignored_key(tmdb_id: int, season: int, episode: int) -> str:
     """Same shape the Watchlist UI stores: ``{tmdb}_s{N}_e{M}``."""
     return f"{tmdb_id}_s{season}_e{episode}"
-
-
-def _title_key(media_type: str, tmdb_id: int) -> str:
-    """TMDB numbers movies and series apart: a number alone may name one of each."""
-    return f"{media_type}:{tmdb_id}"
 
 
 router = APIRouter(prefix="/availability", tags=["portal-availability"])
@@ -160,7 +156,7 @@ async def check_availability(
             # Emby 4.9+ requires the serverId query param to render the
             # item page; without it the SPA loads but stays blank.
             emby_link = build_emby_deep_link(emby_url, entry.emby_item_id, server_id)
-            results[_title_key(media_type, tmdb_id)] = {
+            results[title_key(media_type, tmdb_id)] = {
                 "availability": avail,
                 "emby_item_id": entry.emby_item_id,
                 "emby_url": emby_link,
@@ -173,7 +169,7 @@ async def check_availability(
             # on freshly added Emby items. Returning an all-null object
             # previously looked like a real hit and silently erased the
             # "Dispo" badge ~0.5 s after page load.
-            results[_title_key(media_type, tmdb_id)] = None
+            results[title_key(media_type, tmdb_id)] = None
 
     return {"results": results}
 

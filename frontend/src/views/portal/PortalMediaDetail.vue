@@ -151,19 +151,14 @@ function openTrailer() {
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
 
 const availInfo = computed(() => (media.value ? getAvailability(media.value) : null))
-const reqStatus = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  const status = id ? getStatus(id) : null
-  return status?.status || null
-})
+const reqStatus = computed(() => getStatus(media.value)?.status || null)
 
 // Tooltip for the hero status ribbon — mirrors the formatting used by
 // `useMediaCardState` so the detail page and the grids surface the same
 // date hint on hover. Falls back to '' when the request payload is
 // missing the relevant date (the ribbon just shows no tooltip then).
 const reqStatusTooltip = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  const r = id ? getStatus(id) : null
+  const r = getStatus(media.value)
   if (!r?.status) return ''
   const when = r.updated_at || r.requested_at
   if (!when) return ''
@@ -215,12 +210,11 @@ async function handleCarouselRequest(item) {
     }
     return
   }
-  const id = item.tmdb_id || item.id
   let res = null
   let errorCode = null
   try {
     res = await apiPost('/api/portal/requests', {
-      tmdb_id: id,
+      tmdb_id: item.tmdb_id || item.id,
       media_type: MEDIA_TYPE.MOVIE,
       title: item.title,
       year: item.year ? parseInt(item.year) : null,
@@ -229,16 +223,15 @@ async function handleCarouselRequest(item) {
   } catch (e) {
     errorCode = e?.message || null
   }
-  if (res?.success && id) {
-    markRequested(id, { request_id: res.id || null })
+  if (res?.success) {
+    markRequested(item, { request_id: res.id || null })
   }
   presentRequestResult(res, errorCode)
 }
 
 function onRequestDone(payload) {
-  const id = requestItem.value?.tmdb_id || requestItem.value?.id
-  if (id) {
-    markRequested(id, {
+  if (requestItem.value) {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })

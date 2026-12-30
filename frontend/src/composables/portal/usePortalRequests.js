@@ -53,7 +53,7 @@ export function usePortalRequests() {
     // the "statut desync accueil ↔ profil" bug.
     const target = requests.value.find(r => r.id === requestId)
     if (target?.tmdb_id) {
-      markStatus(target.tmdb_id, status, { request_id: requestId })
+      markStatus(target, status, { request_id: requestId })
     }
     return res
   }
@@ -64,7 +64,7 @@ export function usePortalRequests() {
     // Drop the row from local state + invalidate the batch-status cache
     // so the user can re-submit a fresh request immediately.
     requests.value = requests.value.filter(r => r.id !== requestId)
-    if (target?.tmdb_id) invalidate(target.tmdb_id)
+    if (target?.tmdb_id) invalidate(target)
     return res
   }
 

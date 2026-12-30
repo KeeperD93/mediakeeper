@@ -25,6 +25,7 @@ utilisateurs.
 ### Fixed
 - Application — sur téléphone, elle pouvait s'ouvrir sur un écran blanc après une mise à jour. Elle affiche maintenant toujours la dernière version.
 - Disponibilité — une série absente pouvait s'afficher « Partiellement disponible », avec un bouton qui ouvrait un film sans rapport. Un film et une série de même numéro au catalogue ne sont plus confondus.
+- Demandes — quand un film était demandé, la série de même numéro au catalogue semblait l'être aussi, et ne pouvait plus être demandée. Chacun a maintenant son propre état.
 - Rétrospective — elle montrait la langue d'origine des films, et non la langue écoutée. Les langues écoutées s'afficheront à partir de la rétrospective 2027.
 - Notifications — l'activation pouvait échouer sans rien dire. L'écran montre ce qui se passe et explique d'où vient un échec.
 - Notifications — deux appuis rapides sur « Activer » inscrivaient deux fois le même appareil. Il n'est inscrit qu'une fois.

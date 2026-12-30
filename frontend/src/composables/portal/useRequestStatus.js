@@ -1,8 +1,10 @@
 import { reactive } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { MEDIA_TYPE } from '@/constants/media'
 import { BATCH_STATUS_MAX_IDS, REQUEST_STATUS } from '@/constants/requests'
+import { titleKey } from '@/utils/portal/titleKey'
 
-// Global cache: tmdb_id -> { status, requested_at, requested_by, request_id, _ts }
+// Global cache: title (`titleKey`) -> { status, requested_at, requested_by, request_id, _ts }
 // (``requested_by_self`` instead of ``requested_by`` right after the viewer files a request)
 // Mirrors useAvailability so MediaCard can simply lookup both caches
 // without firing per-card requests.
@@ -48,18 +50,18 @@ export function useRequestStatus() {
       // id (e.g. from a TMDB credits payload) used to trigger a silent 422
       // that wiped the entire batch — now we drop only the malformed entry.
       const id = Number(raw)
-      if (!Number.isInteger(id) || seen.has(id)) continue
-      const key = String(id)
-      // Only skip IDs whose cache entry is still fresh. Stale or
+      const key = titleKey(it)
+      if (!Number.isInteger(id) || seen.has(key)) continue
+      // Only skip titles whose cache entry is still fresh. Stale or
       // missing entries get re-queried so the admin's latest
       // anonymize_requests toggle takes effect without a hard reload.
       if (key in cache && _isFresh(cache[key])) continue
-      seen.add(id)
-      toCheck.push(id)
+      seen.add(key)
+      toCheck.push({ media_type: it.media_type || MEDIA_TYPE.MOVIE, tmdb_id: id })
     }
     if (!toCheck.length) return
 
-    // The backend rejects more than BATCH_STATUS_MAX_IDS unique ids per call
+    // The backend rejects more than BATCH_STATUS_MAX_IDS titles per call
     // (422 too_many_tmdb_ids). Large views (multi-carousel home, infinite
     // scroll, cold cache) blow past it, so split into capped chunks run in
     // parallel — allSettled keeps a transient failure on one chunk from
@@ -70,7 +72,7 @@ export function useRequestStatus() {
       chunks.push(toCheck.slice(i, i + BATCH_STATUS_MAX_IDS))
     }
     const settled = await Promise.allSettled(
-      chunks.map(ids => apiPost('/api/portal/requests/batch-status', { tmdb_ids: ids })),
+      chunks.map(titles => apiPost('/api/portal/requests/batch-status', { items: titles })),
     )
     settled.forEach((outcome, i) => {
       if (outcome.status !== 'fulfilled') return // chunk failed → retry next call
@@ -82,8 +84,8 @@ export function useRequestStatus() {
       }
       // Stamp this chunk's misses (no request, or only archived ones) so they
       // aren't re-queried until the TTL lapses — same shape as populated entries.
-      for (const id of chunks[i]) {
-        const key = String(id)
+      for (const title of chunks[i]) {
+        const key = titleKey(title)
         if (!(key in cache) || cache[key] === null) {
           cache[key] = { _ts: now, _empty: true }
         }
@@ -92,7 +94,7 @@ export function useRequestStatus() {
   }
 
   /**
-   * Lookup the cached status for a single tmdb_id. Returns null if
+   * Lookup the cached status for a title: tmdb_id (or id) and media_type. Returns null if
    * not yet checked, if the cached entry is stale, or if the item has
    * no request left (none, or only archived ones). Otherwise returns
    * { status, requested_at, requested_by?, request_id }, the status being
@@ -101,9 +103,9 @@ export function useRequestStatus() {
    * ``requested_by`` is optional: when the admin has enabled
    * ``anonymize_requests``, the backend strips it from the response.
    */
-  function getStatus(tmdbId) {
-    if (!tmdbId) return null
-    const entry = cache[String(tmdbId)]
+  function getStatus(item) {
+    if (!item) return null
+    const entry = cache[titleKey(item)]
     if (!entry || entry._empty) return null
     if (!_isFresh(entry)) return null
     return entry
@@ -114,9 +116,9 @@ export function useRequestStatus() {
    * RequestModal submit, so the UI updates without waiting for the
    * next batch refresh.
    */
-  function markRequested(tmdbId, payload = {}) {
-    if (!tmdbId) return
-    cache[String(tmdbId)] = {
+  function markRequested(item, payload = {}) {
+    if (!item) return
+    cache[titleKey(item)] = {
       status: REQUEST_STATUS.PENDING,
       requested_at: new Date().toISOString(),
       // Filed by the viewer: the tooltip says "you", not a name.
@@ -134,9 +136,9 @@ export function useRequestStatus() {
    * surface the "Rejected" sash + "Re-request" CTA instead of the
    * neutral "Request" default that a cleared cache would show.
    */
-  function markStatus(tmdbId, newStatus, extra = {}) {
-    if (!tmdbId) return
-    const key = String(tmdbId)
+  function markStatus(item, newStatus, extra = {}) {
+    if (!item) return
+    const key = titleKey(item)
     const prev = cache[key] || {}
     cache[key] = {
       ...prev,
@@ -152,9 +154,9 @@ export function useRequestStatus() {
    * refetches it from the backend. Useful after operations whose exact
    * final state is non-trivial (batch updates, server-side cascades…).
    */
-  function invalidate(tmdbId) {
-    if (!tmdbId) return
-    delete cache[String(tmdbId)]
+  function invalidate(item) {
+    if (!item) return
+    delete cache[titleKey(item)]
   }
 
   /**

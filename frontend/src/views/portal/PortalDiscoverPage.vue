@@ -117,7 +117,7 @@ function onRequest(item) {
 
 function onRequestDone(payload) {
   if (requestItem.value) {
-    markRequested(requestItem.value.tmdb_id || requestItem.value.id, {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })
