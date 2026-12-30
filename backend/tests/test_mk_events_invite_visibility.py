@@ -116,3 +116,25 @@ def test_the_screens_promise_a_private_profile_no_more_than_that(language, priva
 
     for screen in (portal["wizard"], portal["settings"]):
         assert re.search(rf"{private_event}\.( |$)", screen["visibility"]["privateHint"])
+
+
+@pytest.mark.asyncio
+async def test_a_public_event_is_not_announced_to_a_closed_account(db_session):
+    """Switched off or deleted: nothing waits for them, on the bell or on a phone."""
+    creator, _ = await make_portal_user(db_session, username="pc-creator")
+    open_one, _ = await make_portal_user(db_session, username="pc-open")
+    for name, deleted in (("pc-off", None), ("pc-deleted", datetime.now(timezone.utc))):
+        user, profile = await make_portal_user(db_session, username=name)
+        user.is_active = profile.account_active = False
+        profile.deleted_at = deleted
+    await db_session.commit()
+
+    await create_event(
+        db_session, creator.id,
+        title="Test Night", kind="public",
+        tmdb_ids=[{"tmdb_id": 1, "media_type": "movie", "title": "Solo"}],
+        scheduled_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        comment=None, invitees=[], max_participants=10,
+    )
+
+    assert list(await db_session.scalars(select(MKNotification.user_id))) == [open_one.id]

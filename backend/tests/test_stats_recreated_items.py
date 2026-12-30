@@ -270,3 +270,18 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
         "refresh", "lacking", "relink", "titles", "gone films", "genres", "film genres", "languages", "lists",
     ]
     assert dict(calls)["relink"] == {"apply": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["Audio", "AudioBook"])
+async def test_music_is_never_said_to_be_left_aside(db_session, kind):
+    """The theme songs of the series filled the list, and hid the titles that were in it."""
+    song = _movie("k1", "old-song", name="theme")
+    song.item_type = kind
+    db_session.add_all([song, _movie("k2", "old-film")])
+    await db_session.commit()
+
+    out = await _run(db_session, _client(alive=()))
+
+    assert [title["item_id"] for title in out["skipped_titles"]] == ["old-film"]
+    assert (out["candidates"], out["skipped"]) == (1, 1)

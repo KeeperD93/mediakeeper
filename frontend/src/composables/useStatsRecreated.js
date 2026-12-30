@@ -33,6 +33,8 @@ export function useStatsRecreated() {
 
   const paired = computed(() => report.value?.paired || 0)
   const skipped = computed(() => report.value?.skipped_titles || [])
+  // The server only names the first ones.
+  const skippedCount = computed(() => report.value?.skipped || 0)
 
   function failure(where, e) {
     console.error(`[useStatsRecreated.${where}]`, e)
@@ -93,5 +95,5 @@ export function useStatsRecreated() {
     status.value = { type: TOAST_TYPE.OK, text: t('stats.recreated.done', { rows }) }
   }
 
-  return { running, report, status, paired, skipped, look, relink }
+  return { running, report, status, paired, skipped, skippedCount, look, relink }
 }

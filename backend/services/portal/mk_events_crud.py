@@ -8,7 +8,6 @@ from constants.notifications import (
     NOTIF_EVENT_INVITATION,
     NOTIF_EVENT_MODIFIED,
 )
-from models.user import User
 from models.portal.event import (
     EventStatus,
     InvitationStatus,
@@ -24,6 +23,7 @@ from services.portal.mk_events_utils import (
     LONGEST_EVENT, _user_label, _serialize_event, for_everybody, is_event_terminated,
     is_for_everybody, is_invitable, serialize_events,
 )
+from services.portal.notification_audience import portal_members
 
 # Far enough for any plan. A date without a limit sets every screen that lists it astray.
 MAX_AHEAD = timedelta(days=2 * 365)
@@ -124,10 +124,8 @@ async def create_event(
             await notifs.create(db, uid, NOTIF_EVENT_INVITATION, payload_base)
     else:
         # Public: notify everyone except the creator.
-        users = (await db.execute(
-            select(User.id).where(User.id != creator_user_id)
-        )).scalars().all()
-        await notifs.create_many(db, list(users), NOTIF_EVENT_INVITATION, payload_base)
+        members = await portal_members(db, but=creator_user_id)
+        await notifs.create_many(db, members, NOTIF_EVENT_INVITATION, payload_base)
 
     await db.commit()
     await db.refresh(event)

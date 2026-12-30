@@ -19,6 +19,13 @@
       <h2>{{ $t('common.notFound') || '—' }}</h2>
     </div>
 
+    <div v-else-if="error" class="pt-up-empty">
+      <p role="alert">{{ $t('common.apiError.loadFailed') }}</p>
+      <button type="button" class="pt-settings-btn" @click="load">
+        {{ $t('common.retry') }}
+      </button>
+    </div>
+
     <template v-else-if="data">
       <p v-if="data.admin_preview" class="pt-up-admin-banner">
         <Lock :size="14" />
@@ -215,7 +222,8 @@ async function load() {
       achievementsList.value = await fetchUserAchievements(userId.value)
     }
   } catch (err) {
-    error.value = err?.data?.detail || 'profile_not_found'
+    console.error('[PortalUserProfile.load]', err)
+    error.value = err?.message || 'load_failed'
   } finally {
     loading.value = false
   }

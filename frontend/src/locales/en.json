@@ -811,6 +811,7 @@
       "found": "{n} title to relink | {n} titles to relink",
       "none": "No recreated title: the history is up to date.",
       "skipped": "{n} title left aside | {n} titles left aside",
+      "more": "and {n} more | and {n} more",
       "confirmTitle": "Relink the history?",
       "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
       "done": "History relinked: {rows} row(s) updated.",

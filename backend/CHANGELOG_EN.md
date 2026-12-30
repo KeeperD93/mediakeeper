@@ -14,6 +14,11 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — a new version of MediaKeeper went unnoticed. An animated card now announces it, until its release notes are opened.
 - Changelog — every line has been rewritten to be easier to understand.
 
+### Fixed
+- Movie nights — the announcement of a night open to everyone also went to disabled or deleted accounts. Only open accounts receive it.
+- What's new today? — a disabled or deleted member stayed on the podium for up to an hour. They now leave it at once.
+- Statistics — "titles left aside" stopped at 50 and counted theme songs. The number is now right, and an arrow shows that the list opens.
+
 ## [1.0.0-rc.11] - 2026-12-28
 
 ### Action
