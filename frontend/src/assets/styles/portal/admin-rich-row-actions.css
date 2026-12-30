@@ -172,7 +172,8 @@
 @media (min-width: 768px) {
   .arr-row {
     grid-template-columns: 54px 130px 1fr auto;
-    grid-template-rows: 144px;
+    /* Higher for a request of many seasons. */
+    grid-template-rows: minmax(144px, auto);
   }
   .arr-row-index {
     display: flex;

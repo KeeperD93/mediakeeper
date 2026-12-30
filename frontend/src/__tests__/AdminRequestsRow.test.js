@@ -124,3 +124,22 @@ describe('AdminRequestsRow title copy', () => {
     expect(useToast().toasts.value.at(-1).message).toBe('common.copyFailed')
   })
 })
+
+describe('AdminRequestsRow seasons', () => {
+  it('shows every season asked for, in order, however many', () => {
+    const seasons = [...Array(20).keys()].map(n => 20 - n)
+    const req = {
+      id: 1,
+      tmdb_id: 7,
+      media_type: 'tv',
+      title: 'Sample',
+      status: 'pending',
+      requested_seasons: seasons.map(season => ({ season, episodes: 'all' })),
+    }
+    const w = mount(AdminRequestsRow, { props: { req }, global: { stubs: { MkAvatar: true } } })
+    expect(w.findAll('.arr-row-season-pill').map(pill => +pill.text())).toEqual(
+      [...seasons].reverse(),
+    )
+    expect(req.requested_seasons[0].season).toBe(20) // the request itself keeps its order
+  })
+})
