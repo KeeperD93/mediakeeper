@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — two quick presses on "Turn on" registered the same device twice. It is registered once.
 - Requests — a request for more than 14 seasons only showed 14 of them. They are now all there, in order.
 - Title page — without a poster, the text of the banner was squeezed into a narrow column. It now takes the full width.
+- Profiles and leaderboard — when the server did not answer, a profile seemed not to exist and the leaderboard to be empty. A failure now says so, with a button to try again.
 
 ## [1.0.0-rc.11] - 2026-12-28
 

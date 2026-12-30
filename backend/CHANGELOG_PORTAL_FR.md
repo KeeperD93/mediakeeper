@@ -30,6 +30,7 @@ utilisateurs.
 - Notifications — deux appuis rapides sur « Activer » inscrivaient deux fois le même appareil. Il n'est inscrit qu'une fois.
 - Demandes — une demande de plus de 14 saisons n'en montrait que 14. Elles sont maintenant toutes affichées, dans l'ordre.
 - Fiche d'un titre — sans affiche, le texte de la bannière tenait dans une colonne étroite. Il prend maintenant toute la largeur.
+- Profils et classement — quand le serveur ne répondait pas, un profil semblait introuvable et le classement vide. Une panne s'annonce maintenant comme telle, avec un bouton pour réessayer.
 
 ## [1.0.0-rc.11] - 2026-12-28
 

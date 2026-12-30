@@ -12,7 +12,7 @@
     <header class="pt-lb-header">
       <h1>{{ $t(`portal.leaderboard.title.${period}`) }}</h1>
       <LeaderboardPeriodTabs v-model="period" :base-id="baseId" />
-      <p class="pt-lb-subtitle">
+      <p v-if="!error" class="pt-lb-subtitle">
         {{ $t('portal.leaderboard.subtitle', { n: entries.length }, entries.length) }}
       </p>
       <p class="pt-lb-note">{{ $t(`portal.leaderboard.scoringNote.${period}`) }}</p>
@@ -24,6 +24,13 @@
 
     <div :id="`${baseId}-panel`" role="tabpanel" :aria-labelledby="`${baseId}-tab-${period}`">
       <p v-if="loading" class="pt-lb-state">{{ $t('common.loading') }}</p>
+
+      <div v-else-if="error" class="pt-lb-state">
+        <p role="alert">{{ $t('common.apiError.loadFailed') }}</p>
+        <button type="button" class="pt-lb-retry" @click="loadPeriod">
+          {{ $t('common.retry') }}
+        </button>
+      </div>
 
       <p v-else-if="!entries.length" class="pt-lb-state">
         {{ $t(`portal.leaderboard.emptyState.${period}`) }}
@@ -143,7 +150,8 @@ const MY_ROW_ID = 'lb-my-row'
 
 const baseId = useId()
 const period = ref(LEADERBOARD_PERIOD.MONTH)
-const { entries, stats, viewerRank, viewerEntry, loading, fetchTop } = useActivityLeaderboard()
+const { entries, stats, viewerRank, viewerEntry, loading, error, fetchTop } =
+  useActivityLeaderboard()
 
 const hero = computed(() => {
   const head = entries.value[0]

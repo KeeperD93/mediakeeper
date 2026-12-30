@@ -16,7 +16,7 @@ import { flushPromises } from '@vue/test-utils'
 
 import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
-import { buildEntries, buildStats, mountPage } from './portalLeaderboardHarness'
+import { buildEntries, buildStats, composableState, mountPage } from './portalLeaderboardHarness'
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
@@ -201,5 +201,19 @@ describe('PortalLeaderboard.vue', () => {
     expect(rows.length).toBe(2)
     // First rest row is rank 14 — user_id 1013 with the buildEntries offset.
     expect(rows[0].attributes('data-to')).toContain('"id":1013')
+  })
+})
+
+describe('PortalLeaderboard.vue, a ranking that did not load', () => {
+  it('says so instead of an empty month, and asks again', async () => {
+    const wrapper = await mountPage({ entries: [], error: 'http_502' })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('common.apiError.loadFailed')
+    expect(wrapper.text()).not.toContain('portal.leaderboard.emptyState')
+    expect(wrapper.find('.pt-lb-subtitle').exists()).toBe(false) // nor « Top 0 »
+
+    composableState.fetchTop.mockClear()
+    await wrapper.get('.pt-lb-retry').trigger('click')
+    expect(composableState.fetchTop).toHaveBeenCalledOnce()
   })
 })
