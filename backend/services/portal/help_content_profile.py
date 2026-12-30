@@ -18,7 +18,7 @@ HELP_PROFILE: list[dict] = [
   <li><strong>+10 XP</strong> à ta première visite du portail, une fois par jour.</li>
   <li><strong>+5 XP</strong> par nouvelle demande, jusqu'à 25 XP par jour.</li>
   <li><strong>+100 XP</strong> par sondage ouvert à tout le monde, une seule fois : aussitôt si chacun peut voir qui a répondu quoi, sinon à la fin du sondage.</li>
-  <li><strong>Les trophées</strong> : chacun rapporte son XP une seule fois, quand tu le débloques. Le montant s'affiche dans <strong>« Voir tous les trophées »</strong>, sur <strong>« Mon profil »</strong>.</li>
+  <li><strong>Les trophées</strong> : chacun rapporte son XP une seule fois, quand tu le débloques. Le montant s'affiche dans <strong>« Voir tous les trophées »</strong>, sur <strong>« Mon profil »</strong>. Un clic sur un trophée comme <strong>« Globe-Trotter »</strong> y montre les langues déjà comptées, et combien il en manque.</li>
 </ul>
 <p><strong>Ne rapportent rien :</strong> revoir le même titre dans les 24 heures, un titre laissé en pause ou passé en avance rapide, un titre lu en même temps qu'un autre sur ton compte. Un lecteur qui n'indique pas où il en est (certains lecteurs de fichiers) ne rapporte pas d'XP de visionnage. Les autres actions (créer un événement ou une liste publique, écrire dans le chat…) ne donnent pas d'XP, mais font avancer certains trophées.</p>
 <p><strong>Périodes bonus :</strong> l'administrateur peut lancer une période pendant laquelle l'XP gagnée est multipliée.</p>

@@ -41,6 +41,7 @@ from ._registry import RULES, rule_key
 from ._rows import finished_at, load_others, on_clock
 from ._series import FINISHED
 from ._shared import Shared
+from ._titles import libraries_left, things_counted
 from ._works import SETTLING, Inventory, Library, are_known
 
 __all__ = [
@@ -70,6 +71,7 @@ __all__ = [
     "finished_at",
     "goes_beyond",
     "length_unknown",
+    "libraries_left",
     "load_libraries",
     "load_lost_gains",
     "load_others",
@@ -79,5 +81,6 @@ __all__ = [
     "rule_key",
     "scan_stands",
     "still_finished",
+    "things_counted",
     "title_among",
 ]

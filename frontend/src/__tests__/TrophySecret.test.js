@@ -12,7 +12,8 @@ const TEXTS = {
 }
 const translate = key => TEXTS[key] ?? key
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async importOriginal => ({
+  ...(await importOriginal()),
   useI18n: () => ({ t: translate, te: key => key in TEXTS }),
 }))
 
@@ -22,6 +23,7 @@ vi.mock('@/utils/datetime', () => ({ localizedDate: date => date.toISOString() }
 vi.mock('lucide-vue-next', () => {
   const icon = name => ({ template: `<i data-icon="${name}" />` })
   return {
+    ChevronDown: icon('chevron-down'),
     HelpCircle: icon('help-circle'),
     Gift: icon('gift'),
     Pin: icon('pin'),

@@ -16,6 +16,9 @@ utilisateurs.
 
 ## [Unreleased]
 
+### Added
+- Trophées — le compteur de certains trophées, comme « Globe-Trotter », ne disait pas ce qui comptait déjà. Un clic dessus montre maintenant les langues, genres, décennies ou bibliothèques comptés, et combien il en manque.
+
 ### Changed
 - Journal des nouveautés — toutes les lignes ont été réécrites pour plus de compréhension.
 

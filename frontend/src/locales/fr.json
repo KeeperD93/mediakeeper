@@ -4947,6 +4947,25 @@
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "trophyYears": "Années où il a été gagné",
+      "trophyDetails": {
+        "counted": {
+          "languages": "{n} langue déjà comptée | {n} langues déjà comptées",
+          "genres": "{n} genre déjà compté | {n} genres déjà comptés",
+          "decades": "{n} décennie déjà comptée | {n} décennies déjà comptées",
+          "libraries": "{n} bibliothèque déjà comptée | {n} bibliothèques déjà comptées"
+        },
+        "left": {
+          "languages": "Encore {n} langue pour gagner ce trophée. | Encore {n} langues pour gagner ce trophée.",
+          "genres": "Encore {n} genre pour gagner ce trophée. | Encore {n} genres pour gagner ce trophée.",
+          "decades": "Encore {n} décennie pour gagner ce trophée. | Encore {n} décennies pour gagner ce trophée.",
+          "libraries": "Encore {n} bibliothèque pour gagner ce trophée. | Encore {n} bibliothèques pour gagner ce trophée."
+        },
+        "none": "Rien ne compte encore pour ce trophée.",
+        "kept": "Ce trophée reste acquis, même si cette liste ne suffirait plus à le gagner aujourd'hui.",
+        "decade": "Années {decade}",
+        "seriesGenre": "{genre} (séries)",
+        "failed": "Le détail n'a pas pu être chargé."
+      },
       "pinnedBadges": "Trophées épinglés",
       "places": "place | places",
       "defaultUserName": "Utilisateur",

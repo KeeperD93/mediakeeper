@@ -209,6 +209,10 @@ A rule that reads the clock of the instance (`play.local_start`,
 `by_the_clock=True`: once a time zone is chosen, `zone_correction` judges it
 again on both clocks.
 
+A rule that counts different things, like languages or genres, reads them from
+`_THINGS` (`_titles.py`) and has a line in `KINDS` (`trophy_details.py`): its
+player then sees which ones count, by unfolding the trophy. Never for a secret.
+
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
 `test_every_condition_type_has_a_check_implementation` turns red.

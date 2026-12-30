@@ -4947,6 +4947,25 @@
       "pinBadge": "Pin to profile",
       "unpinBadge": "Unpin from profile",
       "trophyYears": "Years it was earned",
+      "trophyDetails": {
+        "counted": {
+          "languages": "{n} language counted so far | {n} languages counted so far",
+          "genres": "{n} genre counted so far | {n} genres counted so far",
+          "decades": "{n} decade counted so far | {n} decades counted so far",
+          "libraries": "{n} library counted so far | {n} libraries counted so far"
+        },
+        "left": {
+          "languages": "{n} more language to earn this trophy. | {n} more languages to earn this trophy.",
+          "genres": "{n} more genre to earn this trophy. | {n} more genres to earn this trophy.",
+          "decades": "{n} more decade to earn this trophy. | {n} more decades to earn this trophy.",
+          "libraries": "{n} more library to earn this trophy. | {n} more libraries to earn this trophy."
+        },
+        "none": "Nothing counts for this trophy yet.",
+        "kept": "This trophy is kept, even though this list would no longer earn it today.",
+        "decade": "{decade}s",
+        "seriesGenre": "{genre} (series)",
+        "failed": "The details could not be loaded."
+      },
       "pinnedBadges": "Pinned trophies",
       "places": "place | places",
       "defaultUserName": "User",

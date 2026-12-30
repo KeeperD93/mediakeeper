@@ -79,12 +79,14 @@ KNOWN_TEXTS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
             "b7ae98d0bc188803",
             "3d79092ec96ba67c",
             "0f23ab48c34d899e",
+            "f62a202d79cc8026",
         ),
         "en": (
             "83ce7c4821ea8bfa",
             "5677dea847a2675b",
             "9f6a726101bfdfa6",
             "dda1046bf5d6387d",
+            "635b6d9be94e8750",
         ),
     },
     "les-paliers-et-grades": {

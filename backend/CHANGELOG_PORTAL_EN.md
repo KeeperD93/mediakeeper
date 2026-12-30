@@ -14,6 +14,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Added
+- Trophies — the counter of some trophies, such as "Globe-Trotter", did not say what already counted. A click on them now shows the languages, genres, decades or libraries counted, and how many are left.
+
 ### Changed
 - What's new — every line has been rewritten to be easier to understand.
 
