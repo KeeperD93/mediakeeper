@@ -17,6 +17,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Fixed
 - Soirées ciné — l'annonce d'une soirée ouverte à tous partait aussi aux comptes désactivés ou supprimés. Seuls les comptes ouverts la reçoivent.
 - Quoi de neuf aujourd'hui ? — un membre désactivé ou supprimé restait jusqu'à une heure sur le podium. Il en disparaît aussitôt.
+- Statistiques — « titres laissés de côté » s'arrêtait à 50 et comptait les musiques de générique. Le nombre est maintenant juste, et une flèche montre que la liste s'ouvre.
 
 ## [1.0.0-rc.11] - 2026-12-28
 

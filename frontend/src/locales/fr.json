@@ -811,6 +811,7 @@
       "found": "{n} titre à rattacher | {n} titres à rattacher",
       "none": "Aucun titre recréé : l'historique est à jour.",
       "skipped": "{n} titre laissé de côté | {n} titres laissés de côté",
+      "more": "et {n} autre | et {n} autres",
       "confirmTitle": "Rattacher l'historique ?",
       "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
       "done": "Historique rattaché : {rows} ligne(s) mise(s) à jour.",
