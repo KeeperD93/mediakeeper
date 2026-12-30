@@ -1,4 +1,6 @@
 """Portal media request endpoints."""
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,21 +102,15 @@ BATCH_STATUS_MAX_IDS = 100
 BATCH_STATUS_MAX_RAW_IDS = BATCH_STATUS_MAX_IDS * 10
 
 
+class TitleAsked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    media_type: Literal["movie", "tv"]
+    tmdb_id: int
+
+
 class BatchStatusQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tmdb_ids: list[int] = Field(..., max_length=BATCH_STATUS_MAX_RAW_IDS)
-
-
-def _dedupe_keep_order(ids: list[int]) -> list[int]:
-    """Drop duplicate ids while preserving the original submission order."""
-    seen: set[int] = set()
-    out: list[int] = []
-    for tid in ids:
-        if tid in seen:
-            continue
-        seen.add(tid)
-        out.append(tid)
-    return out
+    items: list[TitleAsked] = Field(..., max_length=BATCH_STATUS_MAX_RAW_IDS)
 
 
 @router.post("/batch-status")
@@ -130,14 +126,14 @@ async def batch_status(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Return the **global** request status for a list of TMDB IDs.
+    Return the **global** request status for a list of {media_type, tmdb_id}.
 
     Used by the portal to mark cards as already requested ("post-it"
     badge + greyed-out request button) regardless of which user filed
     the request — the rule is global, no double-requesting.
 
-    The unique-id cap is applied **after** dedup so a client that
-    legitimately repeats ids in the same payload still works as long as
+    The cap is applied **after** dedup so a client that legitimately
+    repeats titles in the same payload still works as long as
     the deduplicated count stays under ``BATCH_STATUS_MAX_IDS``.
 
     ``requested_by`` is the requester's public name (pseudo, generated
@@ -150,15 +146,15 @@ async def batch_status(
     Admins keep it so they can moderate. It is empty for a private profile and
     for a closed or deleted account, admins aside.
 
-    Response: { "<tmdb_id>": { "status": "pending"|"approved"|"rejected"|"available",
+    Response: { "media_type:tmdb_id": { "status": "pending"|"approved"|"rejected"|"available",
                                "requested_at": "...", "requested_by"?: "pseudo" } }
-    Missing tmdb_ids are simply omitted from the result.
+    Titles nobody requested are simply omitted from the result.
     """
-    if not data.tmdb_ids:
+    if not data.items:
         return {"results": {}}
 
-    unique_ids = _dedupe_keep_order(data.tmdb_ids)
-    if len(unique_ids) > BATCH_STATUS_MAX_IDS:
+    titles = list(dict.fromkeys((item.media_type, item.tmdb_id) for item in data.items))
+    if len(titles) > BATCH_STATUS_MAX_IDS:
         raise HTTPException(status_code=422, detail="too_many_tmdb_ids")
 
     user, profile = up
@@ -168,7 +164,7 @@ async def batch_status(
         anonymize = await get_portal_flag(db, "portal.anonymize_requests")
 
     return {"results": await req_svc.get_batch_status(
-        db, unique_ids, anonymize=anonymize, name_everyone=is_admin, viewer_id=user.id, lang=lang,
+        db, titles, anonymize=anonymize, name_everyone=is_admin, viewer_id=user.id, lang=lang,
     )}
 
 

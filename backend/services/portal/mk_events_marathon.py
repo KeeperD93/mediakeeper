@@ -142,11 +142,7 @@ async def _gather_participant_progress(
         # first item rather than raising.
         idx = user_step if 0 <= user_step < len(media_items) else 0
         media = media_items[idx] if media_items else None
-        tmdb_id = (
-            media.get("tmdb_id")
-            if isinstance(media, dict) else None
-        )
-        if not tmdb_id:
+        if not isinstance(media, dict) or not (tmdb_id := media.get("tmdb_id")):
             ineligible += 1
             continue
         latest = (await db.execute(
@@ -159,6 +155,7 @@ async def _gather_participant_progress(
             .where(
                 PlaybackSession.user_id == emby_user_id,
                 EmbyTmdbIndex.tmdb_id == tmdb_id,
+                EmbyTmdbIndex.media_type == media.get("media_type"),
                 PlaybackSession.last_seen_at >= room_opens_at(event),
             )
             .order_by(PlaybackSession.id.desc())

@@ -1,5 +1,7 @@
-"""Global request status per TMDB id, for the portal "already requested" marks."""
-from sqlalchemy import select
+"""Global request status per title, for the portal "already requested" marks."""
+from collections.abc import Collection
+
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.requests import (
@@ -12,11 +14,12 @@ from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from services.portal._display_name import public_display_name
 from services.portal._leaderboard_helpers import UNNAMED
+from services.portal.title_key import title_key
 
 
 async def get_batch_status(
     db: AsyncSession,
-    tmdb_ids: list[int],
+    titles: Collection[tuple[str, int]],
     *,
     anonymize: bool = False,
     name_everyone: bool = False,
@@ -24,7 +27,7 @@ async def get_batch_status(
     lang: str = "fr",
 ) -> dict:
     """
-    Return the most relevant request status per tmdb_id.
+    Return the most relevant request status per title, a media type and a TMDB id, under its ``title_key``.
 
     Priority order (highest first):
         approved > pending > available > rejected
@@ -53,10 +56,10 @@ async def get_batch_status(
 
     Archived requests are left out, like in the Requests lists.
     """
-    if not tmdb_ids:
+    if not titles:
         return {}
 
-    # Pick the "best" (highest priority) status per tmdb_id.
+    # Pick the "best" (highest priority) status per title.
     PRIO = {REQUEST_APPROVED: 3, REQUEST_PENDING: 2, REQUEST_AVAILABLE: 1, REQUEST_REJECTED: 0}
     rows = await db.execute(
         select(
@@ -67,7 +70,7 @@ async def get_batch_status(
         )
         .join(UserProfile, UserProfile.user_id == MediaRequest.user_id, isouter=True)
         .where(
-            MediaRequest.tmdb_id.in_(tmdb_ids),
+            tuple_(MediaRequest.media_type, MediaRequest.tmdb_id).in_(titles),
             MediaRequest.status.in_(list(PRIO)),
             MediaRequest.archived_at.is_(None),
         )
@@ -76,7 +79,7 @@ async def get_batch_status(
 
     out: dict[str, dict] = {}
     for req, display, must_set, unnamed in rows.all():
-        key = str(req.tmdb_id)
+        key = title_key(req.media_type, req.tmdb_id)
         existing = out.get(key)
         new_prio = PRIO.get(req.status, 0)
         if existing and PRIO.get(existing["status"], 0) >= new_prio:

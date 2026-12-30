@@ -23,6 +23,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Application — on a phone, it could open on a white screen after an update. It now always shows the latest version.
 - Availability — a missing series could show "Partially available", with a button that opened an unrelated movie. A movie and a series with the same catalog number are no longer confused.
+- Requests — once a movie was requested, the series with the same catalog number seemed to be as well, and could no longer be requested. Each now has its own status.
 - Year in review — it showed the original language of the movies, not the language heard. The languages heard will show from the 2027 review on.
 - Notifications — turning them on could fail without a word. The screen shows what is going on and explains what failed.
 - Notifications — two quick presses on "Turn on" registered the same device twice. It is registered once.

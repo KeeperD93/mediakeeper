@@ -248,9 +248,8 @@ const { markRequested } = useRequestStatus()
 // MediaCard on this page flips from "Re-request" to the greyed-out
 // "Requested" state without needing a reload.
 function onRequestDone(payload) {
-  const id = requestItem.value?.tmdb_id || requestItem.value?.id
-  if (id) {
-    markRequested(id, {
+  if (requestItem.value) {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })

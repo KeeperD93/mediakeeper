@@ -42,13 +42,12 @@ export function useMediaCardState(props) {
     return null
   })
 
-  // Global request status for this tmdb_id (pending / approved / available /
+  // Global request status for this title (pending / approved / available /
   // rejected), null when there is none. Items served by the profile page may
   // carry their own `_request_status` — honour it as a fallback so the badge
   // stays visible even if the global cache wasn't primed for that item.
   const reqStatus = computed(() => {
-    const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getStatus(id) : null
+    const cached = getStatus(props.item)
     if (cached) {
       const rc = props.item?._retry_count
       if (rc && !cached.retry_count) return { ...cached, retry_count: rc }

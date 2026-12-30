@@ -256,7 +256,7 @@ function goPlatform(plat) {
 
 function onRequestDone(payload) {
   if (requestItem.value) {
-    markRequested(requestItem.value.tmdb_id || requestItem.value.id, {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })
@@ -287,7 +287,7 @@ async function handleRequest(item) {
     errorCode = e?.message || null
   }
   if (res?.success) {
-    markRequested(item.tmdb_id || item.id)
+    markRequested(item)
   }
   presentRequestResult(res, errorCode)
 }
