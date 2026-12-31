@@ -86,7 +86,7 @@
     "grid-layout-plus": "^1.1.1",
     "lucide-vue-next": "^1.0.0",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.5.2",
+    "vue-i18n": "^11.7.2",
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
@@ -94,7 +94,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^10.0.1",
-    "@intlify/unplugin-vue-i18n": "^11.2.10",
+    "@intlify/unplugin-vue-i18n": "^11.3.0",
     "@playwright/test": "^1.66.1",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
