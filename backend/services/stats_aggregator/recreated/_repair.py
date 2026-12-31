@@ -7,8 +7,9 @@ reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
 The pairing leans on what a rename never changes, ``_pairing`` says how: the title
-once stripped to its letters and digits, then what proves it is the same work. A
-title whose pairing is not certain is reported and never rewritten.
+once stripped to its letters and digits, then what proves it is the same work, or
+the files themselves under any name. A title whose pairing is not certain is
+reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
@@ -36,6 +37,7 @@ from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._journal import journal_relink
 from services.stats_aggregator.recreated._known import read_known
+from services.stats_aggregator.recreated._library import read_library
 from services.stats_aggregator.recreated._lookup import Server, _known_ids
 from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._played import EPISODE, by_item
@@ -130,9 +132,9 @@ async def repair_recreated_items(
 
     history = by_item(rows)
     orphans = [past for past in history if past.item_id not in alive]
-    known = await read_known(db, history, orphans)
+    known, library = await read_known(db, history, orphans), await read_library(db, orphans)
     await release_connection(db)
-    pairing = await pair_orphans(Server(client, url, api_key), known, history, orphans)
+    pairing = await pair_orphans(Server(client, url, api_key), known, library, history, orphans)
     pairs, skipped = pairing.pairs, pairing.skipped
 
     result = {
@@ -155,7 +157,8 @@ async def repair_recreated_items(
                 logger.info("[RECREATED] left for the next pass: a recalculation is running")
                 return {**result, "error": RECALCULATION_RUNNING}
             moves = await plan_moves(db, pairing.series, known)
-            await journal_relink(db, pairs, moves.names, moves.series_ids, admin_user_id=admin_user_id)
+            found = [{"id": one.id, "by": one.by, "from": sorted(one.back)} for one in pairing.series]
+            await journal_relink(db, pairs, moves.names, moves.series_ids, found, admin_user_id=admin_user_id)
             await forget_given_lengths(db, pairs)
             rewritten = await _rewrite(db, pairs)
             rewritten["series_name"] = await write_moves(db, moves)

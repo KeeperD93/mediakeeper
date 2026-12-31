@@ -4,7 +4,7 @@ Another series can bear that name: it left, it was found again too, or it never 
 the plays proved to be of this one, and to those that bear the id it had once most of its episodes are back.
 """
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import batched
 from typing import NamedTuple
@@ -29,9 +29,11 @@ class SeriesFound:
     name: str
     group: Group
     # Its episodes today.
-    today: set[str]
+    today: Collection[str]
     # Those played, by the id they had, that are proved to be one of them.
     back: set[str]
+    # What it was found by.
+    by: str
     # ``{(old id, name)}``: what else it is proved to have been played as.
     known_as: set[tuple[str, str | None]] = field(default_factory=set)
 

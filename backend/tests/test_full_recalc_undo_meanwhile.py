@@ -70,7 +70,7 @@ async def players(db_session, monkeypatch) -> dict[str, int]:
 async def _made_again(db, old: str, new: str) -> None:
     """As the media server and the pass that follows do for a folder renamed."""
     pairs = {old: new}
-    await journal_relink(db, pairs, [], [], admin_user_id=None)
+    await journal_relink(db, pairs, [], [], [], admin_user_id=None)
     await _rewrite(db, pairs)
     _, problem = await rewrite_stores(db, pairs, [])
     assert problem is None

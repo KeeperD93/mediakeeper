@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from models.healthcheck import HealthCheckResult
 from models.playback_stats import PlaybackSession
+from tests._recreated_series_helpers import read
 from tests._stats_recreated_helpers import (
     RUNTIME,
     _client,
@@ -228,3 +229,39 @@ async def test_a_title_the_server_fails_on_is_asked_once_and_left_as_it_is(db_se
     assert len(asked) == 2
     assert (out["skipped"], {title["reason"] for title in out["skipped_titles"]}) == (42, {"lookup_failed"})
     assert await _history(db_session) == before
+
+
+def _translated(item_id="film-new", *, seconds=6000.25, **values):
+    """The same film, under its name in another language."""
+    return _film(item_id, Name="Le Film d'essai", OriginalTitle="Test-Movie", RunTimeTicks=round(seconds * SECOND), **values)
+
+
+LENGTH = round(6000.25 * SECOND)
+
+
+@pytest.mark.parametrize(("runtime", "films", "expected"), [
+    (LENGTH, [_translated()], "film-new"),
+    (LENGTH, [_film("remake", ProductionYear=2024, RunTimeTicks=LENGTH // 2), _translated()], "film-new"),
+    # Another cut, or another film of the same year: the year in the name of the file is not enough here.
+    (LENGTH, [_translated(seconds=6000.5)], "old"),
+    # What a catalogue says of both.
+    (6000 * SECOND, [_translated(seconds=6000)], "old"),
+    (0, [_translated()], "old"),
+    # The name played is neither its name nor the original one.
+    (LENGTH, [{**_translated(), "OriginalTitle": "Test Movie Returns"}], "old"),
+    (LENGTH, [_translated("copy-1"), _translated("copy-2")], "old"),
+], ids=["the same file", "next to a remake", "another length", "a round length", "no length", "another name", "two copies"])
+async def test_a_film_translated_is_known_by_its_file(db_session, runtime, films, expected):
+    await read(db_session)
+    await _relink(db_session, _movie("k1", "old", file_name="Test Movie (2021).mkv", runtime=runtime), movies=films)
+    assert await _history(db_session) == {"k1": (expected, None)}
+
+
+async def test_a_film_is_not_looked_for_under_another_name_while_titles_are_on_their_way(db_session):
+    play = _movie("k1", "old", runtime=LENGTH)
+    await read(db_session, quiet_readings=0)
+    out = await _relink(db_session, play, movies=[_translated()])
+    assert (out["paired"], out["skipped_titles"][0]["reason"]) == (0, "movie_not_found")
+
+    await read(db_session)
+    assert (await _relink(db_session, movies=[_translated()]))["paired"] == 1

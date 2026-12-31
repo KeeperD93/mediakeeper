@@ -31,13 +31,15 @@ async def _plays_under(db: AsyncSession, moved: dict[str, str]) -> dict[str, dic
 
 
 async def journal_relink(
-    db: AsyncSession, pairs: dict[str, str], names: list[dict], series_ids: list[dict], *, admin_user_id: int | None,
+    db: AsyncSession, pairs: dict[str, str], names: list[dict], series_ids: list[dict], found: list[dict],
+    *, admin_user_id: int | None,
 ) -> None:
     """Note which plays are about to change id, series name and series id. To call before the rewrite;
     the caller commits both. The watched titles and the pauses follow their plays, and the XP
-    its watched titles: the plays are enough to find them all again."""
+    its watched titles: the plays are enough to find them all again. ``found``: what told each series,
+    to find again all that one rule was wrong about."""
     await record_audit(
         db, admin_user_id=admin_user_id, target_user_id=None, action=ACTION_SYSTEM_HISTORY_RELINKED,
-        payload={"items": await _plays_under(db, pairs), "series": names, "series_ids": series_ids},
+        payload={"items": await _plays_under(db, pairs), "series": names, "series_ids": series_ids, "found": found},
         commit=False,
     )

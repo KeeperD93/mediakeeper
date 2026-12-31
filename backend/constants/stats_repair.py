@@ -13,6 +13,9 @@ __all__ = [
     "TITLE_UNCERTAIN",
     "NOTHING_TO_MATCH_ON",
     "LOOKUP_FAILED",
+    "BY_NAME",
+    "BY_FILES",
+    "BY_TITLES",
 ]
 
 #: No single series carries that name any more — none at all, or several.
@@ -34,3 +37,14 @@ NOTHING_TO_MATCH_ON: Final[str] = "nothing_to_match_on"
 
 #: The media server could not be asked (network, HTTP error) for this row.
 LOOKUP_FAILED: Final[str] = "lookup_failed"
+
+# What told a series that was found again, kept in the journal of the relink.
+
+#: The only one of that name, proved by its episodes.
+BY_NAME: Final[str] = "name"
+
+#: Whatever its name: it holds the very files that were played.
+BY_FILES: Final[str] = "files"
+
+#: One of several of that name: its titles prove it and deny the others.
+BY_TITLES: Final[str] = "titles"

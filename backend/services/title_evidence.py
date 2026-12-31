@@ -20,6 +20,11 @@ from constants.playback import TICKS_PER_SECOND
 # say nothing: a whole series can hold to one length, and so can another.
 SAME_FILES_SHARE = 0.8
 SAME_FILES_RUNTIMES = 3
+# When the name says nothing either: one more, or as many among so many episodes. And when nothing links the two
+# names, two more again: every series of the libraries is compared, and two of one format can share a few by chance.
+_SAME_FILES_RENAMED = 4
+_EPISODES_ENOUGH = 6
+_SAME_FILES_ANYWHERE = 6
 
 # What stands for the title of an episode that has none, its digits left out.
 _PLACEHOLDERS = frozenset({
@@ -51,6 +56,11 @@ class Clues:
     ) -> "Clues":
         return cls(*(frozenset(known for known in kind if known) for kind in (titles, runtimes, files)))
 
+    @property
+    def measured(self) -> set[int]:
+        """The runtimes of a file: a whole number of seconds is what a catalogue says."""
+        return {runtime for runtime in self.runtimes if runtime % TICKS_PER_SECOND}
+
 
 def own_title(name: str | None) -> str | None:
     """The title as ``plain`` reads it, ``None`` when it is anybody's: « Episode 1 »."""
@@ -68,8 +78,8 @@ def same_title(past: Clues, now: Clues) -> bool | None:
     return not known.isdisjoint(listed) if known and listed else None
 
 
-def same_runtime(past: Clues, now: Clues) -> bool:
-    return any(abs(known - listed) <= TICKS_PER_SECOND for known in past.runtimes for listed in now.runtimes)
+def same_runtime(past: Clues, now: Clues, within: int = TICKS_PER_SECOND) -> bool:
+    return any(abs(known - listed) <= within for known in past.runtimes for listed in now.runtimes)
 
 
 def same_episode(past: Clues, now: Clues) -> bool:
@@ -88,12 +98,31 @@ def _same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
     """The runtimes agree to the second, on lengths different enough not to be chance: the files
     of a folder renamed, whatever language their titles are now in."""
     timed = [(past, now) for past, now in episodes if past.runtimes and now.runtimes]
-    agreed = [now for past, now in timed if same_runtime(past, now)]
+    agreed = [max(now.runtimes) for past, now in timed if same_runtime(past, now)]
+    return _lengths(agreed) >= SAME_FILES_RUNTIMES and len(agreed) >= SAME_FILES_SHARE * len(timed)
+
+
+def _lengths(runtimes: Iterable[int]) -> int:
+    """How many of them are more than a second apart."""
     lengths, last = 0, -inf
-    for runtime in sorted(max(now.runtimes) for now in agreed):
+    for runtime in sorted(runtimes):
         if runtime - last > TICKS_PER_SECOND:
             lengths, last = lengths + 1, runtime
-    return lengths >= SAME_FILES_RUNTIMES and len(agreed) >= SAME_FILES_SHARE * len(timed)
+    return lengths
+
+
+def are_same_files(episodes: Collection[tuple[Clues, Clues]], played: int, *, is_akin: bool) -> bool:
+    """Whether what a series holds are the very files played, whatever it is called: the runtimes agree to the
+    tick, for most of the episodes that can be compared. ``episodes``: those of the ``played`` it holds, half at least.
+    ``is_akin``: the media server gives it as an answer to the name that was played."""
+    timed = [(past, now) for past, now in episodes if past.measured and now.measured]
+    agreed = [now for past, now in timed if past.measured & now.measured]
+    # One of them can have been played under several ids.
+    akin = SAME_FILES_RUNTIMES if len(set(agreed)) >= _EPISODES_ENOUGH else _SAME_FILES_RENAMED
+    return (
+        _lengths(max(now.measured) for now in agreed) >= (akin if is_akin else _SAME_FILES_ANYWHERE)
+        and len(agreed) >= SAME_FILES_SHARE * len(timed) and 2 * len({now for _, now in episodes}) >= played
+    )
 
 
 @dataclass(frozen=True)
@@ -105,15 +134,19 @@ class SeriesProof:
     by_files: bool
     # Two works can share their titles, a remake above all.
     by_titles_alone: bool = False
+    # How far from each other the runtimes of one file can be, in ticks.
+    within: int = TICKS_PER_SECOND
+    # Another series of that name is there: the title of an episode does not tell which it was of.
+    has_a_namesake: bool = False
 
     def covers(self, past: Clues, now: Clues) -> bool:
         """Whether an episode of the series is still the one listed there: the number of a
         special, above all, can be given to another."""
         if not self.same:
             return False
-        if same_episode(past, now) or not past.files.isdisjoint(now.files):
+        if not past.files.isdisjoint(now.files) or same_episode(past, now) and not self.has_a_namesake:
             return True
-        return self.by_files and same_runtime(past, now)
+        return self.by_files and same_runtime(past, now, self.within)
 
 
 def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:

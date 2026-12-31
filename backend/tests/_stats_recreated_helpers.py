@@ -56,9 +56,10 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
             wanted = params.get("IncludeItemTypes")
             pool = series if wanted == "Series" else movies
             # The real server searches loosely: asking for "Test Series"
-            # returns "Test-Series" (checked against the instance).
+            # returns "Test-Series" (checked against the instance). It gives longer
+            # names too, and looks into the original title.
             term = _loose(params.get("SearchTerm"))
-            hits = [i for i in pool if _loose(i["Name"]) == term]
+            hits = [i for i in pool if term in f"{_loose(i['Name'])} {_loose(i.get('OriginalTitle'))}"]
             return _answer({"Items": hits})
         if "/Episodes" in endpoint:
             limit = params.get("Limit")

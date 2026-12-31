@@ -1,17 +1,21 @@
 """What the media server answers about a title: which ids are still live, which
 titles now carry a given name, and which episodes a series now holds."""
 import logging
-from collections.abc import Awaitable, Callable
+from collections import defaultdict
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 
 from services.emby.paths import item_file_name
-from services.title_evidence import Clues, plain
+from services.title_evidence import Clues
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
+# The season of an episode, then its place there.
+type Number = tuple[int | None, int | None]
+
 # Emby caps the ids it accepts on one /Items call; 200 keeps us well under it.
 ID_CHUNK = 200
-# Searching by name returns near-matches too: look at a few, keep the exact one.
+# Searching by name returns near-matches too: a few are enough.
 SEARCH_LIMIT = 20
 
 
@@ -44,22 +48,21 @@ class Found:
     id: str
     name: str
     clues: Clues
-    year: int | None
-    tmdb_id: int | None
+    year: int | None = None
+    tmdb_id: int | None = None
+    original_name: str = ""
 
     @classmethod
     def of(cls, item: dict) -> "Found":
         clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
-        return cls(str(item.get("Id")), item.get("Name") or "", clues, item.get("ProductionYear"), _tmdb_id(item))
+        return cls(
+            str(item.get("Id")), item.get("Name") or "", clues, item.get("ProductionYear"), _tmdb_id(item),
+            item.get("OriginalTitle") or "",
+        )
 
 
 async def _search(client, url: str, api_key: str, name: str, item_type: str) -> list[Found]:
-    """The titles whose name matches ``name``, spelling aside.
-
-    ``Test Series`` and ``Test-Series`` are one: the hyphen arrives with the server's own
-    identification, not with the folder. Several is no failure, but a doubt the caller has to
-    settle: none is better placed than the others by its name alone.
-    """
+    """The titles the server gives for ``name``: it looks into the original names as well, and gives near-matches."""
     res = await client.get(
         f"{url}/Items",
         params={
@@ -67,21 +70,16 @@ async def _search(client, url: str, api_key: str, name: str, item_type: str) -> 
             "IncludeItemTypes": item_type,
             "Recursive": "true",
             "Limit": str(SEARCH_LIMIT),
-            "Fields": "ProductionYear,ProviderIds,RunTimeTicks,Path,MediaSources",
+            "Fields": "OriginalTitle,ProductionYear,ProviderIds,RunTimeTicks,Path,MediaSources",
         },
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:
         raise RuntimeError(f"search_http_{res.status_code}")
-    wanted = plain(name)
-    return [
-        Found.of(item)
-        for item in (res.json() or {}).get("Items", [])
-        if plain(item.get("Name")) == wanted
-    ]
+    return [Found.of(item) for item in (res.json() or {}).get("Items", [])]
 
 
-@dataclass
+@dataclass(frozen=True)
 class Episodes:
     """The episodes of one series, as the server holds them now.
 
@@ -90,15 +88,24 @@ class Episodes:
     """
 
     # Those that cannot be told apart included.
-    ids: set[str] = field(default_factory=set)
-    by_number: dict[tuple[int | None, int | None], Found] = field(default_factory=dict)
-    by_file: dict[str, Found] = field(default_factory=dict)
+    ids: Collection[str] = frozenset()
+    by_number: Mapping[Number, Found] = field(default_factory=dict)
+    by_file: Mapping[str, Found] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, listed: Iterable[tuple[Number, Found]]) -> "Episodes":
+        ids, by_number, by_file = set(), defaultdict(set), defaultdict(set)
+        for number, found in listed:
+            ids.add(found.id)
+            by_number[number].add(found)
+            for file_name in found.clues.files:
+                by_file[file_name].add(found)
+        return cls(ids, _told_apart(by_number), _told_apart(by_file))
 
 
-def _drop_duplicates(found: dict, duplicates: set) -> None:
-    """Two episodes sharing a key cannot be told apart: drop both."""
-    for key in duplicates:
-        found.pop(key, None)
+def _told_apart[Key](found: Mapping[Key, set[Found]]) -> dict[Key, Found]:
+    """Two episodes sharing a key cannot be: neither is kept."""
+    return {key: one for key, (one, *others) in found.items() if not others}
 
 
 async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episodes:
@@ -110,25 +117,19 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
     )
     if res.status_code != 200:
         raise RuntimeError(f"episodes_http_{res.status_code}")
-    episodes = Episodes()
-    twice_numbered: set[tuple[int | None, int | None]] = set()
-    twice_named: set[str] = set()
-    for item in (res.json() or {}).get("Items", []):
-        found = Found.of(item)
-        episodes.ids.add(found.id)
-        number = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
-        if number in episodes.by_number:
-            twice_numbered.add(number)
-        else:
-            episodes.by_number[number] = found
-        for file_name in found.clues.files:
-            if file_name in episodes.by_file:
-                twice_named.add(file_name)
-            else:
-                episodes.by_file[file_name] = found
-    _drop_duplicates(episodes.by_number, twice_numbered)
-    _drop_duplicates(episodes.by_file, twice_named)
-    return episodes
+    return Episodes.of(
+        ((item.get("ParentIndexNumber"), item.get("IndexNumber")), Found.of(item)) for item in (res.json() or {}).get("Items", [])
+    )
+
+
+async def _name_of(client, url: str, api_key: str, series_id: str) -> str:
+    """What the server calls a series today."""
+    res = await client.get(
+        f"{url}/Items", params={"Ids": series_id, "Fields": "Id"}, headers={"X-Emby-Token": api_key},
+    )
+    if res.status_code != 200:
+        raise RuntimeError(f"name_http_{res.status_code}")
+    return next((item.get("Name") or "" for item in (res.json() or {}).get("Items", [])), "")
 
 
 class Server:
@@ -153,3 +154,6 @@ class Server:
 
     async def episodes(self, series_id: str) -> Episodes | None:
         return await self._once(_episode_ids, series_id)
+
+    async def name_of(self, series_id: str) -> str | None:
+        return await self._once(_name_of, series_id)

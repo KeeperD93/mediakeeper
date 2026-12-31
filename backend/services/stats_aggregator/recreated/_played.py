@@ -3,7 +3,7 @@
 Two series can bear one name: the plays tell them apart by the id their series had, when they know it.
 """
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -12,6 +12,7 @@ from sqlalchemy import Row
 from constants.stats_repair import NOTHING_TO_MATCH_ON, TITLE_UNCERTAIN
 from services.portal.named_ids import is_named
 from services.stats_aggregator.libraries._listing import series_key
+from services.stats_aggregator.recreated._lookup import Number
 from services.title_evidence import Clues
 
 EPISODE = "Episode"
@@ -48,20 +49,24 @@ class Past:
             return TITLE_UNCERTAIN
         return "" if all(self.values("series_name" if self.is_episode else "item_name")) else NOTHING_TO_MATCH_ON
 
-    @property
+    @cached_property
     def key(self) -> str | None:
         """The name of its series, spelling aside."""
         return series_key(self.rows[0].series_name)
+
+    @cached_property
+    def clues(self) -> Clues:
+        return clues_of(self.rows)
 
     @property
     def is_episode(self) -> bool:
         return self.rows[0].item_type == EPISODE
 
-    @property
-    def numbers(self) -> set[tuple[int | None, int | None]]:
+    @cached_property
+    def numbers(self) -> set[Number]:
         return {(row.season_number, row.episode_number) for row in self.rows}
 
-    @property
+    @cached_property
     def series_ids(self) -> set[str]:
         """What the server called its series. Not an id of ours, that only says its name; and an import can bear
         that of the series in place of the episode."""
@@ -92,6 +97,16 @@ class Group:
         return {past.item_id for past in self.pasts}
 
     @cached_property
+    def places(self) -> list[tuple[Number, Clues]]:
+        """Where each id stood, and what is known of it: when it was that of a single episode."""
+        return [(number, past.clues) for past in self.pasts if len(past.numbers) == 1 for number in past.numbers if None not in number]
+
+    @cached_property
+    def played(self) -> int:
+        """How many episodes: an import can give them all one id, and a series made again twice two ids to each."""
+        return len({number for past in self.pasts for number in past.numbers})
+
+    @cached_property
     def ids(self) -> set[str]:
         """Every id its plays bear, ours included."""
         return {self.series_id, *(series_id for past in self.pasts for series_id in past.values("series_id"))} - {None}
@@ -104,15 +119,16 @@ def by_item(rows: Iterable[Row]) -> list[Past]:
     return [Past(item_id, rows) for item_id, rows in rows_of.items()]
 
 
-def group_by_series(episodes: Iterable[Past], history: Iterable[Past]) -> list[Group]:
+def group_by_series(episodes: Iterable[Past], history: Iterable[Past], still_there: Collection[str]) -> list[Group]:
     """``episodes``, by the name and the id of their series. Without an id, one goes with the others when the whole
-    ``history`` knows of a single one under that name, those still there included, else with those that have none."""
+    ``history`` knows of a single one under that name, else with those that have none. Not with those of a series that
+    is ``still_there``: that one never moved, and they may be of another that did."""
     ids = defaultdict(set)
     for past in history:
         if past.is_episode:
             ids[past.key] |= past.series_ids
     groups = defaultdict(list)
     for past in episodes:
-        known = past.series_ids or (ids[past.key] if len(ids[past.key]) == 1 else set())
+        known = past.series_ids or (ids[past.key] - set(still_there) if len(ids[past.key]) == 1 else set())
         groups[past.key, next(iter(known), None)].append(past)
     return [Group(key, series_id, pasts) for (key, series_id), pasts in groups.items()]

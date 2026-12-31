@@ -2,11 +2,11 @@
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from constants.playback import TICKS_PER_SECOND
 from models.library_title import LibraryTitle
-from models.playback_stats import PlaybackSession
+from models.playback_stats import LibraryCache, PlaybackSession
 from services.title_evidence import plain
 from tests._stats_recreated_helpers import _client, _episode, _run
 
@@ -23,6 +23,20 @@ def sharp(_number: int) -> float:
     return MINUTES
 
 
+def story(number: int) -> str:
+    return f"Test Story {number}"
+
+
+def histoire(number: int) -> str:
+    """Its title in another language."""
+    return f"Histoire {number}"
+
+
+def of_a_file(number: int) -> float:
+    """How long the file of an episode lasts: never a whole number of seconds."""
+    return 1420.045 + 2.4 * number
+
+
 def plays_of(
     item: str, numbers: Iterable[int], *, name: str = "Test Series", series_id: str | None = None, season: int = 1,
     title: Callable[[int], str] = untitled, seconds: Callable[[int], float] = sharp,
@@ -37,20 +51,30 @@ def plays_of(
 
 
 def held(
-    series_id: str, numbers: Iterable[int], *, name: str = "Test Series", tmdb_id: int | None = None, season: int = 1,
+    series_id: str, numbers: Iterable[int], *, name: str = "Test Series", original: str | None = None, tmdb_id: int | None = None, season: int = 1,
     title: Callable[[int], str] = untitled, seconds: Callable[[int], float] = sharp,
 ) -> dict:
     """A series there is today: its episodes are ``<series_id>-<number>``."""
     return {
-        "Id": series_id, "Name": name, "ProviderIds": {"Tmdb": str(tmdb_id)} if tmdb_id else {}, "episodes": [{
+        "Id": series_id, "Name": name, "OriginalTitle": original, "ProviderIds": {"Tmdb": str(tmdb_id)} if tmdb_id else {}, "episodes": [{
             "Id": f"{series_id}-{n}", "ParentIndexNumber": season, "IndexNumber": n, "Name": title(n),
             "RunTimeTicks": round(seconds(n) * TICKS_PER_SECOND),
         } for n in numbers],
     }
 
 
+async def read(db, lib_id: str = "shows", **fields) -> None:
+    """The library as the last reading left it: whole, with nothing new."""
+    await db.merge(LibraryCache(**{
+        "id": sum(map(ord, lib_id)), "lib_id": lib_id, "name": lib_id, "collection_type": "tvshows", "listed_at": SHELVED_AT,
+        "updated_at": SHELVED_AT, "complete_readings": 9, "quiet_readings": 1, **fields,
+    }))
+    await db.commit()
+
+
 async def shelve(db, *library: dict) -> None:
     """As the hourly pass lists them, just before the relink."""
+    await db.execute(delete(LibraryTitle))
     db.add_all([LibraryTitle(
         library_id="shows", item_id=episode["Id"], item_type="Episode", name=episode["Name"], series_id=series["Id"],
         series_key=plain(series["Name"]), season_number=episode["ParentIndexNumber"], episode_number=episode["IndexNumber"],
@@ -65,6 +89,13 @@ def server_of(*library: dict):
         series=[{key: value for key, value in series.items() if key != "episodes"} for series in library],
         episodes={series["Id"]: series["episodes"] for series in library},
     )
+
+
+async def next_pass(db, *library: dict, plays: Iterable[PlaybackSession] = (), **reading) -> dict:
+    """An hour later: the libraries are read, then the plays relinked."""
+    await shelve(db, *library)
+    await read(db, **reading)
+    return await relink(db, plays, *library)
 
 
 async def relink(db, plays: Iterable[PlaybackSession], *library: dict) -> dict:
