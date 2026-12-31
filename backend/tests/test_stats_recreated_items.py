@@ -53,7 +53,7 @@ async def test_a_recreated_series_pairs_its_episodes_by_number(db_session):
     assert out["candidates"] == 2
     assert out["paired"] == 2
     assert out["applied"] is False
-    assert out["renamed_series"] == {"Test Series": "Test-Series"}
+    assert out["renamed_series"] == [{"from": "Test Series", "to": "Test-Series"}]
     # Nothing written without ``apply``.
     kept = (await db_session.execute(select(PlaybackSession.item_id))).scalars().all()
     assert sorted(kept) == ["old-1", "old-2"]

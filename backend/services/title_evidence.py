@@ -103,6 +103,8 @@ class SeriesProof:
     # ``None`` when nothing tells.
     same: bool | None
     by_files: bool
+    # Two works can share their titles, a remake above all.
+    by_titles_alone: bool = False
 
     def covers(self, past: Clues, now: Clues) -> bool:
         """Whether an episode of the series is still the one listed there: the number of a
@@ -121,11 +123,12 @@ def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:
     Half of those that can be compared is enough: episodes get replaced, renumbered and
     retitled, and one that differs must not lose the others.
     """
-    votes = [True if _same_file(past, now) else same_title(past, now) for past, now in episodes]
+    files = [_same_file(past, now) for past, now in episodes]
+    votes = [is_file or same_title(past, now) for is_file, (past, now) in zip(files, episodes, strict=True)]
     votes = [vote for vote in votes if vote is not None]
     by_files = _same_files(episodes)
     if by_files or (votes and sum(votes) * 2 >= len(votes)):
-        return SeriesProof(True, by_files)
+        return SeriesProof(True, by_files, by_titles_alone=not by_files and sum(files) * 2 < len(votes))
     return SeriesProof(False if votes else None, by_files)
 
 

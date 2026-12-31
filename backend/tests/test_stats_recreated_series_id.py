@@ -89,8 +89,8 @@ async def test_one_episode_alike_does_not_carry_the_namesake_off(db_session, pla
     out = await _run(db_session, server, apply=True)
 
     assert out["applied"] is True
-    # The third one cannot be told from the other series: it goes, alone.
-    expected = {f"gone-{n}": "series-new" if n == 3 else "series-gone" for n in numbers}
+    # Of two episodes, half is enough to be taken for the other series: that one goes, alone.
+    expected = {f"gone-{n}": "series-new" if (n, played) == (3, 2) else "series-gone" for n in numbers}
     expected |= {f"old-{n}": "series-new" for n in range(1, 13)}
     assert await _series(db_session) == expected
     assert await _series(db_session, PlaybackCompletion, PlaybackCompletion.item_name) == expected

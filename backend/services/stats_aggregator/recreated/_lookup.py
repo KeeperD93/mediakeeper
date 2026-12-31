@@ -1,9 +1,13 @@
 """What the media server answers about a title: which ids are still live, which
 titles now carry a given name, and which episodes a series now holds."""
+import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from services.emby.paths import item_file_name
 from services.title_evidence import Clues, plain
+
+logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 # Emby caps the ids it accepts on one /Items call; 200 keeps us well under it.
 ID_CHUNK = 200
@@ -28,18 +32,25 @@ async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> set[str]
     return alive
 
 
+def _tmdb_id(item: dict) -> int | None:
+    said = str((item.get("ProviderIds") or {}).get("Tmdb") or "")
+    return int(said) if said.isdecimal() else None
+
+
 @dataclass(frozen=True)
 class Found:
     """A title the server holds now, with what tells it from another of the same name."""
 
     id: str
+    name: str
     clues: Clues
     year: int | None
+    tmdb_id: int | None
 
     @classmethod
     def of(cls, item: dict) -> "Found":
         clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
-        return cls(str(item.get("Id")), clues, item.get("ProductionYear"))
+        return cls(str(item.get("Id")), item.get("Name") or "", clues, item.get("ProductionYear"), _tmdb_id(item))
 
 
 async def _search(client, url: str, api_key: str, name: str, item_type: str) -> list[Found]:
@@ -56,7 +67,7 @@ async def _search(client, url: str, api_key: str, name: str, item_type: str) -> 
             "IncludeItemTypes": item_type,
             "Recursive": "true",
             "Limit": str(SEARCH_LIMIT),
-            "Fields": "ProductionYear,RunTimeTicks,Path,MediaSources",
+            "Fields": "ProductionYear,ProviderIds,RunTimeTicks,Path,MediaSources",
         },
         headers={"X-Emby-Token": api_key},
     )
@@ -78,6 +89,8 @@ class Episodes:
     renumber the specials: ``by_file`` pairs what ``by_number`` would misplace.
     """
 
+    # Those that cannot be told apart included.
+    ids: set[str] = field(default_factory=set)
     by_number: dict[tuple[int | None, int | None], Found] = field(default_factory=dict)
     by_file: dict[str, Found] = field(default_factory=dict)
 
@@ -102,6 +115,7 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
     twice_named: set[str] = set()
     for item in (res.json() or {}).get("Items", []):
         found = Found.of(item)
+        episodes.ids.add(found.id)
         number = (item.get("ParentIndexNumber"), item.get("IndexNumber"))
         if number in episodes.by_number:
             twice_numbered.add(number)
@@ -115,3 +129,27 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
     _drop_duplicates(episodes.by_number, twice_numbered)
     _drop_duplicates(episodes.by_file, twice_named)
     return episodes
+
+
+class Server:
+    """The media server, asked once about a title, a failure included: ``None``."""
+
+    def __init__(self, client, url: str, api_key: str) -> None:
+        self._access = (client, url, api_key)
+        self._answers: dict = {}
+
+    async def _once(self, ask: Callable[..., Awaitable], *question):
+        key = (ask, *question)
+        if key not in self._answers:
+            try:
+                self._answers[key] = await ask(*self._access, *question)
+            except Exception as exc:  # noqa: BLE001 -- best-effort per title, keep pairing the rest
+                logger.warning("[RECREATED] lookup failed for %s: %s", question[0], exc)
+                self._answers[key] = None
+        return self._answers[key]
+
+    async def titles(self, name: str, item_type: str) -> list[Found] | None:
+        return await self._once(_search, name, item_type)
+
+    async def episodes(self, series_id: str) -> Episodes | None:
+        return await self._once(_episode_ids, series_id)

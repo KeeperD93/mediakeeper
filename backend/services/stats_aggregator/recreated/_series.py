@@ -1,0 +1,148 @@
+"""What changes on the plays of a series found again: its id, then its name.
+
+Another series can bear that name: it left, it was found again too, or it never moved. So what is written goes to
+the plays proved to be of this one, and to those that bear the id it had once most of its episodes are back.
+"""
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from itertools import batched
+from typing import NamedTuple
+
+from sqlalchemy import Row, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models.playback_stats import PlaybackCompletion, PlaybackSession
+from models.portal.removed_title import RemovedTitle
+from services.portal.named_ids import is_named
+from services.stats_aggregator.libraries._listing import series_key
+from services.stats_aggregator.recreated._journal import CHUNK
+from services.stats_aggregator.recreated._known import Known
+from services.stats_aggregator.recreated._played import Group
+
+
+@dataclass
+class SeriesFound:
+    """A series the server recreated, next to what the history holds of it."""
+
+    id: str
+    name: str
+    group: Group
+    # Its episodes today.
+    today: set[str]
+    # Those played, by the id they had, that are proved to be one of them.
+    back: set[str]
+    # ``{(old id, name)}``: what else it is proved to have been played as.
+    known_as: set[tuple[str, str | None]] = field(default_factory=set)
+
+    @property
+    def new_names(self) -> dict[str, str]:
+        """Every spelling it was played under that is not that of today."""
+        return dict.fromkeys(self.group.names - {self.name}, self.name) if self.name else {}
+
+    @property
+    def is_respelled(self) -> bool:
+        """Whether its name is the same, but for its spelling."""
+        return series_key(self.name) == self.group.key
+
+    @property
+    def former_ids(self) -> set[str | None]:
+        """Those the plays of its episodes that are back bore."""
+        return {series_id for past in self.group.pasts if past.item_id in self.back for series_id in past.values("series_id")}
+
+    def is_of(self, play: Row) -> bool:
+        """Whether a play is of the series as it was: one of its episodes gone, or its id."""
+        key = series_key(play.series_name)
+        if key != self.group.key:
+            return (play.series_id, key) in self.known_as
+        return play.item_id in self.group.items or play.series_id in self.group.ids
+
+
+class Moves(NamedTuple):
+    """``{"from", "to", "plays"}`` each: no old value tells a series by itself, two can have borne it."""
+
+    series_ids: list[dict]
+    names: list[dict]
+
+
+async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Known) -> Moves:
+    ids: dict[int, tuple[str | None, str]] = {}
+    names: dict[int, tuple[str, str]] = {}
+    for one in found:
+        others = [other for other in found if other.id != one.id]
+        taken = {item_id for other in others for item_id in other.back}
+        has_a_rival = one.group.key in {other.group.key for other in others}
+        plays = []
+        for play in await _plays_near(db, one):
+            if play.item_id in one.back or not (play.item_id in taken or known.never_moved(play, one.id)):
+                plays.append(play)
+            elif play.series_name in one.group.names:
+                has_a_rival = True
+
+        followed = _followed(one, plays)
+        moved = [play for play in plays if play.item_id in one.back or play.series_id in followed and one.is_of(play)]
+        ids |= {play.id: (play.series_id, one.id) for play in moved if play.series_id != one.id}
+
+        # Only spelled another way, it takes along whatever is left of that name, that nobody else has a claim on.
+        all_follow, new_names = one.is_respelled and not has_a_rival, one.new_names
+        sure = {play.id for play in moved}
+        names |= {
+            play.id: (play.series_name, one.name) for play in plays if play.series_name in new_names
+            and (all_follow or play.id in sure or play.series_id == one.id or play.item_id in one.today)
+        }
+    return Moves(_by_value(ids), _by_value(names))
+
+
+async def _plays_near(db: AsyncSession, one: SeriesFound) -> Sequence[Row]:
+    """Those of its names, and of its ids under any other. Read again: some came while the server answered."""
+    return (await db.execute(
+        select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id)
+        .where(or_(PlaybackSession.series_name.in_(one.group.names), PlaybackSession.series_id.in_(one.group.ids)))
+        .order_by(PlaybackSession.id)
+    )).all()
+
+
+def _followed(one: SeriesFound, plays: Iterable[Row]) -> set[str]:
+    """The old ids most episodes of are back: one episode proves little of the others, since two series can share a title."""
+    under: dict[str, set[str]] = defaultdict(set)
+    for play in plays:
+        if play.series_id and one.is_of(play):
+            under[play.series_id].add(play.item_id)
+    return {series_id for series_id, items in under.items() if 2 * len(items & one.back) > len(items)}
+
+
+def _by_value(moves: Mapping[int, tuple[str | None, str]]) -> list[dict]:
+    plays: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+    for play_id, move in moves.items():
+        plays[move].append(play_id)
+    return [{"from": old, "to": new, "plays": ids} for (old, new), ids in plays.items()]
+
+
+async def write_moves(db: AsyncSession, moves: Moves) -> int:
+    """Returns how many rows took another name."""
+    renamed = 0
+    for column, some in (("series_id", moves.series_ids), ("series_name", moves.names)):
+        for move in some:
+            for plays in batched(move["plays"], CHUNK, strict=False):
+                for model, play_id in ((PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id)):
+                    res = await db.execute(update(model).where(play_id.in_(plays)).values({column: move["to"]}))
+                    renamed += (res.rowcount or 0) if column == "series_name" else 0
+    return renamed
+
+
+async def forget_given_lengths(db: AsyncSession, item_ids: Iterable[str]) -> None:
+    """The length that came with an id of ours goes once its episode is back, and only then: the server says how
+    long its file lasts, and nothing would say it again of one that is gone. The play may bear another id by then:
+    the name of its series tells that we gave it."""
+    named = await db.scalars(select(RemovedTitle.title).where(is_named(RemovedTitle.emby_item_id)))
+    ours = {series_key(name) for name in named}
+    if not ours:
+        return
+    for items in batched(item_ids, CHUNK, strict=False):
+        plays = await db.execute(
+            select(PlaybackSession.id, PlaybackSession.series_name)
+            .where(PlaybackSession.item_id.in_(items), PlaybackSession.runtime_ticks.is_not(None))
+        )
+        given = [play.id for play in plays if series_key(play.series_name) in ours]
+        for some in batched(given, CHUNK, strict=False):
+            await db.execute(update(PlaybackSession).where(PlaybackSession.id.in_(some)).values(runtime_ticks=None))

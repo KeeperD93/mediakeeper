@@ -11,7 +11,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Fixed
-- Statistics — when Emby created an imported series again, all its plays could land on a single episode. Those that name no precise episode now stay where they are.
+- Statistics — when Emby created a series again, it could receive the plays of another one of the same name, or those of a whole import on a single episode. MediaKeeper now tells series apart by their number, and leaves aside what stays uncertain.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

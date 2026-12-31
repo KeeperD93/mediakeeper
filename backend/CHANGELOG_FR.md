@@ -11,7 +11,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ## [Unreleased]
 
 ### Fixed
-- Statistiques — quand Emby recréait une série importée, toutes ses lectures pouvaient partir sur un seul épisode. Celles qui ne désignent aucun épisode précis restent maintenant à leur place.
+- Statistiques — quand Emby recréait une série, elle pouvait recevoir les lectures d'une autre du même nom, ou celles de tout un import sur un seul épisode. MediaKeeper distingue maintenant les séries par leur numéro, et laisse de côté ce qui reste incertain.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -1,0 +1,76 @@
+"""What the database says of the titles the relink looks at, read once, before the media server is asked about any."""
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, field
+from itertools import batched
+
+from sqlalchemy import Row, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models.library_title import LibraryTitle
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from models.portal.removed_title import RemovedTitle
+from services.stats_aggregator.libraries._listing import series_key
+from services.stats_aggregator.recreated._journal import CHUNK
+from services.stats_aggregator.recreated._lookup import Found
+from services.stats_aggregator.recreated._played import Group, Past
+
+# A title keeps its line for a week once it is gone, and loses its id to another at once.
+IS_THERE = (LibraryTitle.item_id.is_not(None), LibraryTitle.missed_readings == 0)
+
+
+@dataclass(frozen=True)
+class Known:
+    # TMDB number of a series, by the id and the name it had: installed again, the server deals its ids anew.
+    numbers: Mapping[tuple[str, str | None], int] = field(default_factory=dict)
+    # Episode still there -> the id and the name of its series today.
+    places: Mapping[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    # The series that never moved: one of their episodes is still there, under the id it was played with.
+    still_there: Collection[str] = frozenset()
+
+    def is_another(self, group: Group, series: Found) -> bool:
+        """Whether the series played is known not to be this one, of the same name: it is still there, or TMDB
+        gives them two numbers."""
+        if group.series_id != series.id and group.series_id in self.still_there:
+            return True
+        played = {self.numbers.get((series_id, group.key)) for series_id in group.ids} - {None}
+        now = series.tmdb_id or self.numbers.get((series.id, group.key))
+        return bool(played) and now is not None and now not in played
+
+    def never_moved(self, play: Row, series_id: str) -> bool:
+        """Whether a play is of an episode still there, in a series other than ``series_id``. Not of an id given
+        since to another title: its series would have neither the id nor the name the play knows."""
+        there, key = self.places.get(play.item_id, (None, None))
+        return there not in (None, series_id) and (play.series_id == there or series_key(play.series_name) == key)
+
+
+async def read_known(db: AsyncSession, history: Iterable[Past], orphans: Collection[Past]) -> Known:
+    """``orphans``: those of the ``history`` the server no longer knows."""
+    if not orphans:
+        return Known()
+    gone, series = {past.item_id for past in orphans}, {past.key for past in orphans if past.is_episode}
+    beside = {past.item_id: past for past in history if past.is_episode and past.key in series and past.item_id not in gone}
+    places = await _places(db, beside)
+    return Known(await _numbers(db), places, {
+        series_id for item_id, (series_id, _) in places.items() if series_id in beside[item_id].series_ids
+    })
+
+
+async def _numbers(db: AsyncSession) -> dict[tuple[str, str | None], int]:
+    numbers = {}
+    # What is there comes last: it knows better than what was kept of a title once gone.
+    for model in (RemovedTitle, EmbyTmdbIndex):
+        for series_id, name, tmdb_id in await db.execute(
+            select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "tv")
+        ):
+            numbers[series_id, series_key(name)] = tmdb_id
+    return numbers
+
+
+async def _places(db: AsyncSession, item_ids: Iterable[str]) -> dict[str, tuple[str | None, str | None]]:
+    places = {}
+    for some in batched(item_ids, CHUNK, strict=False):
+        for item_id, series_id, key in await db.execute(
+            select(LibraryTitle.item_id, LibraryTitle.series_id, LibraryTitle.series_key).where(*IS_THERE, LibraryTitle.item_id.in_(some))
+        ):
+            places[item_id] = series_id, key
+    return places

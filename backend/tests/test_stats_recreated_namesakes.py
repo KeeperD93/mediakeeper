@@ -135,7 +135,7 @@ async def test_a_series_that_left_keeps_its_history_and_its_name(db_session):
         episodes=[_listed(f"new-{n}", n, Name=_title(n) if n < 5 else f"Another Story {n}") for n in range(1, 25)],
     )
 
-    assert (out["paired"], out["applied"], out["renamed_series"]) == (0, False, {})
+    assert (out["paired"], out["applied"], out["renamed_series"]) == (0, False, [])
     assert {title["reason"] for title in out["skipped_titles"]} == {"title_uncertain"}
     assert await _history(db_session) == {f"k{n}": (f"old-{n}", "Test Series") for n in range(1, 25)}
     assert (await db_session.execute(select(HealthCheckResult.series_id))).scalar_one() == "series-old"

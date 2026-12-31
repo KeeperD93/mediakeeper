@@ -1,0 +1,82 @@
+"""Several series, of one name or not, as the media server lists them and as the history knows them."""
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+
+from constants.playback import TICKS_PER_SECOND
+from models.library_title import LibraryTitle
+from models.playback_stats import PlaybackSession
+from services.title_evidence import plain
+from tests._stats_recreated_helpers import _client, _episode, _run
+
+SHELVED_AT = datetime(2026, 1, 1, tzinfo=UTC)
+MINUTES = 45 * 60
+
+
+def untitled(number: int) -> str:
+    return f"Episode {number}"
+
+
+def sharp(_number: int) -> float:
+    """Every episode of a slot lasts as long."""
+    return MINUTES
+
+
+def plays_of(
+    item: str, numbers: Iterable[int], *, name: str = "Test Series", series_id: str | None = None, season: int = 1,
+    title: Callable[[int], str] = untitled, seconds: Callable[[int], float] = sharp,
+) -> list[PlaybackSession]:
+    """One play of each, under the id ``<item>-<number>``, that is also its key."""
+    plays = []
+    for n in numbers:
+        play = _episode(f"{item}-{n}", f"{item}-{n}", season, n, series_name=name, title=title(n), runtime=round(seconds(n) * TICKS_PER_SECOND))
+        play.series_id = series_id
+        plays.append(play)
+    return plays
+
+
+def held(
+    series_id: str, numbers: Iterable[int], *, name: str = "Test Series", tmdb_id: int | None = None, season: int = 1,
+    title: Callable[[int], str] = untitled, seconds: Callable[[int], float] = sharp,
+) -> dict:
+    """A series there is today: its episodes are ``<series_id>-<number>``."""
+    return {
+        "Id": series_id, "Name": name, "ProviderIds": {"Tmdb": str(tmdb_id)} if tmdb_id else {}, "episodes": [{
+            "Id": f"{series_id}-{n}", "ParentIndexNumber": season, "IndexNumber": n, "Name": title(n),
+            "RunTimeTicks": round(seconds(n) * TICKS_PER_SECOND),
+        } for n in numbers],
+    }
+
+
+async def shelve(db, *library: dict) -> None:
+    """As the hourly pass lists them, just before the relink."""
+    db.add_all([LibraryTitle(
+        library_id="shows", item_id=episode["Id"], item_type="Episode", name=episode["Name"], series_id=series["Id"],
+        series_key=plain(series["Name"]), season_number=episode["ParentIndexNumber"], episode_number=episode["IndexNumber"],
+        runtime_ticks=episode["RunTimeTicks"], arrived_at=SHELVED_AT, missed_readings=0,
+    ) for series in library for episode in series["episodes"]])
+    await db.commit()
+
+
+def server_of(*library: dict):
+    return _client(
+        alive=[episode["Id"] for series in library for episode in series["episodes"]], names={series["Id"]: series["Name"] for series in library},
+        series=[{key: value for key, value in series.items() if key != "episodes"} for series in library],
+        episodes={series["Id"]: series["episodes"] for series in library},
+    )
+
+
+async def relink(db, plays: Iterable[PlaybackSession], *library: dict) -> dict:
+    db.add_all(plays)
+    await db.commit()
+    return await _run(db, server_of(*library), apply=True)
+
+
+async def history(db, start: str = "") -> dict[str, tuple[str, str | None, str | None]]:
+    """``{key: (id, name and id of the series)}``"""
+    rows = await db.execute(
+        select(PlaybackSession.session_key, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id)
+        .where(PlaybackSession.session_key.startswith(start)).order_by(PlaybackSession.id)
+    )
+    return {key: tuple(values) for key, *values in rows}
