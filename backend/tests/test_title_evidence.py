@@ -1,7 +1,13 @@
 """What proves that what was played and a title of the library are the same work."""
 import pytest
 
-from services.title_evidence import Clues, are_same_files, compare_series, plain, same_film
+from services.title_evidence import (
+    Clues,
+    are_same_files,
+    compare_series,
+    plain,
+    same_film,
+)
 
 SECOND = 10_000_000
 MINUTE = 60 * SECOND
