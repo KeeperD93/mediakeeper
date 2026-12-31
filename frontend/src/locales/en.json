@@ -4961,6 +4961,10 @@
           "decades": "{n} more decade to earn this trophy. | {n} more decades to earn this trophy.",
           "libraries": "{n} more library to earn this trophy. | {n} more libraries to earn this trophy."
         },
+        "leftNamed": {
+          "libraries": "{n} more library to earn this trophy: {names}. | {n} more libraries to earn this trophy: {names}."
+        },
+        "since": "Only the plays recorded by MediaKeeper count, since {date}.",
         "none": "Nothing counts for this trophy yet.",
         "kept": "This trophy is kept, even though this list would no longer earn it today.",
         "decade": "{decade}s",

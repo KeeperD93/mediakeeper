@@ -1,4 +1,5 @@
 """What a trophy has counted so far, as its player reads it."""
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -7,10 +8,12 @@ from sqlalchemy import select
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
+from services.library_access import LIBRARY_ACCESS_SETTING
 from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.achievements import seed_achievements
 from services.portal.trophy_details import KINDS
 from services.portal.trophy_rules import RULES, Title, things_counted
+from services.settings import set_setting
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 from tests._trophy_rule_helpers import a_play, dropped, player_of
 
@@ -86,7 +89,9 @@ async def test_a_player_reads_their_own_languages_and_how_many_are_left(client, 
         _finished(3, member="bob", audio_language="kor"),
     )
     asked = await db_session.scalar(select(Achievement.threshold).where(Achievement.id == "globe_trotter_2"))
-    assert await _details(client, "globe_trotter_2") == {"kind": "languages", "counted": ["fr", "en"], "left": asked - 2}
+    assert await _details(client, "globe_trotter_2") == {
+        "kind": "languages", "counted": ["fr", "en"], "left": asked - 2, "left_names": [], "since": (NOON + DAY).isoformat(),
+    }
 
 
 @pytest.mark.asyncio
@@ -109,15 +114,25 @@ async def test_the_decade_is_the_one_of_the_index(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_a_library_never_watched_is_counted_without_its_name(client, db_session):
+@pytest.mark.parametrize(("access", "left", "names"), [
+    (None, 1, []),
+    ({"names": {"lib-2": "Hidden Movies"}, "closed": {"emby-bob": []}}, 1, []),
+    ({"names": {"lib-2": "Hidden Movies"}, "closed": {"emby-alice": []}}, 1, ["Hidden Movies"]),
+    ({"names": {"lib-2": "Other Movies"}, "closed": {"emby-alice": []}}, 1, []),
+    ({"names": {"lib-2": "Hidden Movies"}, "closed": {"emby-alice": ["lib-2"]}}, 0, []),
+], ids=["not read yet", "of somebody else", "she can open it", "it had another name", "closed to her"])
+async def test_a_library_never_watched_is_named_to_who_can_open_it(client, db_session, access, left, names):
     """The media server may hide it from this player: its name would tell that it exists."""
+    if access:
+        await set_setting(db_session, LIBRARY_ACCESS_SETTING, json.dumps(access))
     await _alice(
         client, db_session, _finished(1, library_id="lib-1", library_name="Test Movies"),
         LibraryCache(lib_id="lib-1", name="Test Movies", collection_type="movies"),
         LibraryCache(lib_id="lib-2", name="Hidden Movies", collection_type="movies"),
         LibraryCache(lib_id="lib-3", name="Test Songs", collection_type="music"),
     )
-    assert await _details(client, "explorer_1") == {"kind": "libraries", "counted": ["Test Movies"], "left": 1}
+    details = await _details(client, "explorer_1")
+    assert (details["counted"], details["left"], details["left_names"]) == (["Test Movies"], left, names)
 
 
 @pytest.mark.asyncio
@@ -125,7 +140,8 @@ async def test_an_account_nobody_can_have_played_with_has_nothing_counted(client
     await seed_achievements(db_session)
     await make_portal_user(db_session, username="alice", emby_user_id=None)
     client.cookies.set(PORTAL_COOKIE, portal_token("alice"))
-    assert (await _details(client, "globe_trotter_1"))["counted"] == []
+    details = await _details(client, "globe_trotter_1")
+    assert (details["counted"], details["since"]) == ([], None)
 
 
 @pytest.mark.asyncio

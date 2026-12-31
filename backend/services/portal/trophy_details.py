@@ -5,9 +5,14 @@ player: nobody reads the details of somebody else.
 """
 from typing import Final, TypedDict
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.datetimes import to_utc
+from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement
+from services.library_access import load_library_access
+from services.portal.achievements_utils import _player_identity
 from services.portal.trophy_rules import (
     Player,
     libraries_left,
@@ -37,6 +42,10 @@ class TrophyDetails(TypedDict):
     # How many more the trophy asks for today, even once it is unlocked: what it was given for may
     # count no more.
     left: int
+    # Their names, when all of them can be told.
+    left_names: list[str]
+    # When the first play was recorded: what was watched before counts for nothing.
+    since: str | None
 
 
 def _rule_of(trophy: Achievement) -> str | None:
@@ -56,18 +65,29 @@ async def get_trophy_details(db: AsyncSession, user_id: int, trophy_id: str) -> 
     if trophy is None or key is None:
         return None
     player = await load_player(db, user_id, [key])
+    left_names: list[str] = []
     if player is None:
         counted, left = [], 0
     elif key == _EXPLORER:
-        counted, left = await _libraries(db, player)
+        counted, left, left_names = await _libraries(db, user_id, player)
     else:
         counted = things_counted(key, player)
         left = max(trophy.threshold - len(counted), 0)
-    return {"kind": KINDS[key], "counted": counted, "left": left}
+    first = to_utc(await db.scalar(select(func.min(PlaybackSession.started_at))))
+    return {
+        "kind": KINDS[key], "counted": counted, "left": left, "left_names": left_names,
+        "since": first.isoformat() if first else None,
+    }
 
 
-async def _libraries(db: AsyncSession, player: Player) -> tuple[list[str], int]:
-    """Those left are only numbered: the media server may hide some from this player, name included."""
+async def _libraries(db: AsyncSession, user_id: int, player: Player) -> tuple[list[str], int, list[str]]:
+    """Those left are only numbered unless this player is known to open every one of them: the media
+    server may hide some, name included."""
     left = libraries_left(player)
     names = await load_library_names(db)
-    return [names[library] for library in player.libraries if library not in left and library in names], len(left)
+    access, player_id = await load_library_access(db), (await _player_identity(db, user_id)).emby_user_id
+    can_be_told = all(library in names and access.is_open(player_id, library, names[library]) for library in left)
+    return (
+        [names[library] for library in player.libraries if library not in left and library in names],
+        len(left), [names[library] for library in left] if can_be_told else [],
+    )

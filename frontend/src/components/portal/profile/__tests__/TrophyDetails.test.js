@@ -66,8 +66,37 @@ describe('TrophyDetails', () => {
     expect(texts()).toEqual(['Encore 1 bibliothèque pour gagner ce trophée.'])
   })
 
+  it.each([
+    ['fr', 'Encore 2 bibliothèques pour gagner ce trophée : Test Cartoons et Test Shows.'],
+    ['en', '2 more libraries to earn this trophy: Test Cartoons and Test Shows.'],
+  ])('names the libraries left once the server tells them, in %s', async (locale, said) => {
+    const left_names = ['Test Shows', 'Test Cartoons']
+    await unfold({ kind: 'libraries', counted: [], left: 2, left_names }, {}, locale)
+    expect(texts().at(-1)).toBe(said)
+  })
+
+  it('says since when the plays count, as long as the trophy is to earn', async () => {
+    const answer = {
+      kind: 'languages',
+      counted: ['fr'],
+      left: 2,
+      since: '2026-06-30T10:37:07+00:00',
+    }
+    await unfold(answer)
+    expect(texts()).toEqual([
+      'Encore 2 langues pour gagner ce trophée.',
+      'Seules comptent les lectures enregistrées par MediaKeeper, depuis le 30 juin 2026.',
+    ])
+    wrapper.unmount()
+    await unfold({ ...answer, left: 0 })
+    expect(texts()).toEqual([])
+  })
+
   it('says that a trophy earned is kept when its list became too short', async () => {
-    await unfold({ kind: 'languages', counted: ['fr'], left: 2 }, { status: 'unlocked' })
+    await unfold(
+      { kind: 'languages', counted: ['fr'], left: 2, since: '2026-06-30T10:37:07+00:00' },
+      { status: 'unlocked' },
+    )
     expect(texts()).toEqual([
       "Ce trophée reste acquis, même si cette liste ne suffirait plus à le gagner aujourd'hui.",
     ])

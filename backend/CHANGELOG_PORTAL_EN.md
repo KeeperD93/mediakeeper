@@ -14,6 +14,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Changed
+- Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and all details say since when the plays count.
+
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.
 
