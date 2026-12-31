@@ -14,6 +14,8 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+## [1.0.0-rc.12] - 2026-12-31
+
 ### Added
 - Trophies — the counter of some trophies, such as "Globe-Trotter", did not say what already counted. A click on them now shows the languages, genres, decades or libraries counted, and how many are left.
 
