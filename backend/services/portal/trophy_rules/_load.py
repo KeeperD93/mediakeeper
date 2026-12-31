@@ -3,6 +3,7 @@ from collections import defaultdict
 from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
+from typing import NamedTuple
 
 from sqlalchemy import ColumnElement, Row, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -185,24 +186,34 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
-    return {"libraries": await asked.shared.once(_with_titles_to_watch)}
+    everything = await asked.shared.once(_known_libraries)
+    libraries = {row.lib_id: _normalize_library_name(row.name) for row in everything if row.to_watch}
+    return {"libraries": libraries, "other_libraries": {row.lib_id for row in everything} - libraries.keys()}
 
 
-async def _with_titles_to_watch(db: AsyncSession) -> dict[str, str]:
-    """Neither the music nor a library that holds nothing: no title could be watched there. Found empty
-    is not enough: the media server says so of any until it has read it, and while its disk is not up. It
-    takes seven days of complete readings, and no figure come since without the titles."""
-    holds_titles = select(LibraryTitle.id).where(LibraryTitle.library_id == LibraryCache.lib_id).exists()
-    rows = await db.execute(
-        select(LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type)
-        .where(or_(
-            holds_titles, LibraryCache.complete_readings.is_(None), LibraryCache.complete_readings < SETTLED_READINGS,
-            LibraryCache.updated_at != LibraryCache.listed_at,
-        ))
+class _Library(NamedTuple):
+    lib_id: str
+    name: str
+    # Whether titles can be watched there.
+    to_watch: bool
+
+
+async def _known_libraries(db: AsyncSession) -> list[_Library]:
+    """Neither the music nor a library that holds nothing has titles to watch. Found empty is not enough:
+    the media server says so of any until it has read it, and while its disk is not up. It takes seven
+    days of complete readings, and no figure come since without the titles."""
+    may_hold_titles = or_(
+        select(LibraryTitle.id).where(LibraryTitle.library_id == LibraryCache.lib_id).exists(),
+        LibraryCache.complete_readings.is_(None), LibraryCache.complete_readings < SETTLED_READINGS,
+        LibraryCache.updated_at != LibraryCache.listed_at,
     )
-    return {
-        row.lib_id: _normalize_library_name(row.name) for row in rows if row.collection_type in LISTED_COLLECTION_TYPES
-    }
+    rows = await db.execute(select(
+        LibraryCache.lib_id, LibraryCache.name, LibraryCache.collection_type, may_hold_titles.label("may_hold_titles"),
+    ))
+    return [
+        _Library(row.lib_id, row.name, bool(row.may_hold_titles) and row.collection_type in LISTED_COLLECTION_TYPES)
+        for row in rows
+    ]
 
 
 async def _counters(asked: _Asked) -> dict:

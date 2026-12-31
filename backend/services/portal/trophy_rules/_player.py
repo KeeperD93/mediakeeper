@@ -63,6 +63,8 @@ class Player:
     others: Others = Others()
     # The libraries of films, of series or of both that hold something, or may: id -> normalised name.
     libraries: Mapping[str, str] = field(default_factory=dict)
+    # The ids of every other one the media server has.
+    other_libraries: Collection[str] = frozenset()
     # What these hold, title by title, as far as the rules can judge this player on it.
     inventory: Inventory = Inventory()
     # Rule key -> one moment per thing done outside of watching.
