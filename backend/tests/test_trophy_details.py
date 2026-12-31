@@ -40,9 +40,9 @@ async def _alice(client, db, *rows) -> int:
     return user.id
 
 
-async def _told(db, names: dict[str, str], closed: dict[str, list[str]]) -> None:
-    """Who can open which library, as the media server has just said it."""
-    kept = {"read_at": datetime.now(UTC).isoformat(), "names": names, "closed": closed}
+async def _told(db, names: dict[str, str], closed: dict[str, list[str]], ago: timedelta = timedelta(0)) -> None:
+    """Who can open which library, as the media server said it ``ago``."""
+    kept = {"read_at": (datetime.now(UTC) - ago).isoformat(), "names": names, "closed": closed}
     await set_setting(db, LIBRARY_ACCESS_SETTING, json.dumps(kept))
 
 
@@ -156,14 +156,21 @@ async def test_one_left_that_may_be_hidden_keeps_the_names_of_them_all(client, d
 
 
 @pytest.mark.asyncio
-async def test_a_library_closed_then_renamed_keeps_its_new_name(client, db_session):
-    """She watched a film there before. Its name is read an instant after its settings."""
-    await _told(db_session, {"lib-1": "Test Movies"}, {"emby-alice": ["lib-1"]})
+@pytest.mark.parametrize(("closed", "known_as", "ago", "counted"), [
+    ({"emby-alice": ["lib-1"]}, "Test Movies", timedelta(0), []),
+    ({"emby-alice": ["lib-1"]}, "Test Movies", 2 * DAY, []),
+    ({"emby-alice": []}, "Test Movies", timedelta(0), []),
+    ({"emby-alice": [], "emby-bob": ["lib-1"]}, "Hidden Movies", timedelta(0), ["Hidden Movies"]),
+    ({"emby-alice": []}, "Hidden Movies", 2 * DAY, ["Hidden Movies"]),
+], ids=["closed", "closed, read long ago", "not read since it was renamed", "closed to somebody else", "open, read long ago"])
+async def test_a_library_seen_before_is_named_as_her_settings_knew_it(client, db_session, closed, known_as, ago, counted):
+    """Closed, then renamed: its new name is not hers to read, however old the settings are."""
+    await _told(db_session, {"lib-1": known_as}, closed, ago)
     await _alice(
         client, db_session, _finished(1, library_id="lib-1", library_name="Test Movies"),
         LibraryCache(lib_id="lib-1", name="Hidden Movies", collection_type="movies"),
     )
-    assert (await _details(client, "explorer_1"))["counted"] == []
+    assert (await _details(client, "explorer_1"))["counted"] == counted
 
 
 @pytest.mark.asyncio

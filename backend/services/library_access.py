@@ -23,6 +23,7 @@ logger = logging.getLogger("mediakeeper.library_access")
 
 LIBRARY_ACCESS_SETTING: Final[str] = "library.closed_to_users"
 # Past that, nobody knows any more: a library can have been opened since, and a trophy is given for good.
+# What was closed goes on keeping the names quiet.
 _HOLDS_FOR = timedelta(hours=24)
 
 
@@ -32,6 +33,8 @@ class LibraryAccess:
     names: Mapping[str, str] = field(default_factory=dict)
     # By user of the media server, nothing for one who can open them all.
     closed: Mapping[str, Collection[str]] = field(default_factory=dict)
+    # Whether it was read lately enough to say what is open or closed.
+    holds: bool = True
 
     def is_closed(self, emby_user_id: str | None, library_id: str, name: str) -> bool:
         return self._is_the_one(library_id, name) and library_id in self.closed.get(emby_user_id or "", ())
@@ -41,14 +44,15 @@ class LibraryAccess:
         return self._is_the_one(library_id, name) and closed is not None and library_id not in closed
 
     def _is_the_one(self, library_id: str, name: str) -> bool:
-        return self.names.get(library_id) == name
+        return self.holds and self.names.get(library_id) == name
 
 
 async def load_library_access(db: AsyncSession) -> LibraryAccess:
     kept = json.loads(await get_setting(db, LIBRARY_ACCESS_SETTING) or "{}")
-    if not kept or abs(datetime.now(UTC) - datetime.fromisoformat(kept["read_at"])) > _HOLDS_FOR:
+    if not kept:
         return LibraryAccess()
-    return LibraryAccess(kept["names"], kept["closed"])
+    age = abs(datetime.now(UTC) - datetime.fromisoformat(kept["read_at"]))
+    return LibraryAccess(kept["names"], kept["closed"], holds=age <= _HOLDS_FOR)
 
 
 async def read_library_access(db: AsyncSession) -> None:
