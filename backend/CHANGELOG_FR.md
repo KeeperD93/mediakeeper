@@ -10,6 +10,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+## [1.0.0-rc.12] - 2026-12-31
+
 ### Changed
 - Barre latérale — une nouvelle version de MediaKeeper passait inaperçue. Une carte animée l'annonce maintenant, jusqu'à l'ouverture de ses nouveautés.
 - Changelog — toutes les lignes ont été réécrites pour plus de compréhension.

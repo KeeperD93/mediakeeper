@@ -10,6 +10,8 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+## [1.0.0-rc.12] - 2026-12-31
+
 ### Changed
 - Sidebar — a new version of MediaKeeper went unnoticed. An animated card now announces it, until its release notes are opened.
 - Changelog — every line has been rewritten to be easier to understand.

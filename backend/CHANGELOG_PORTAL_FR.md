@@ -16,6 +16,8 @@ utilisateurs.
 
 ## [Unreleased]
 
+## [1.0.0-rc.12] - 2026-12-31
+
 ### Added
 - Trophées — le compteur de certains trophées, comme « Globe-Trotter », ne disait pas ce qui comptait déjà. Un clic dessus montre maintenant les langues, genres, décennies ou bibliothèques comptés, et combien il en manque.
 
