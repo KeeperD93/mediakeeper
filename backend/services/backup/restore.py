@@ -30,6 +30,7 @@ from core.database import lock_until_commit
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
+from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
@@ -45,8 +46,8 @@ ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # what today's one keeps.
 # The pause days, the last sign of life and the series looked for by name go with the watch
 # history, which stays, and the starter articles given with the help articles, which stay
-# too. What the trophies lack and the languages of the libraries are read of those there
-# are now. What the full recalculation starts from, and the one that runs, go with the XP and
+# too. What the trophies lack, the languages of the libraries and who can open them are read
+# of those there are now. What the full recalculation starts from, and the one that runs, go with the XP and
 # the trophies, which stay as well. Every phone subscribed with the pair of keys there is: with another one,
 # none hears anything. The incomplete tries noted are those of the folder there is, and how
 # the last health scan ended goes with its results.
@@ -65,6 +66,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,
+    LIBRARY_ACCESS_SETTING,
     LIBRARY_LANGUAGES_SETTING,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,

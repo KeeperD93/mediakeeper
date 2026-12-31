@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useGenreData } from '@/composables/portal/useGenreData'
 import { TROPHY_DETAILS } from '@/constants/achievements'
+import { formatDate } from '@/utils/format'
 import { capitalize, formatLanguage } from '@/utils/formatIntlLabel'
 
 // TMDB numbers these apart from the genre of the movies that bears the same name, and so does the trophy.
@@ -40,13 +41,25 @@ export function useTrophyDetails() {
     [TROPHY_DETAILS.LIBRARIES]: name => name,
   }
 
+  const byName = list => [...list].sort((a, b) => a.localeCompare(b, locale.value))
+
   /** In the order one looks for them: the decades as they came, the rest by name. */
   const names = computed(() => {
     if (!details.value) return []
     const { kind, counted } = details.value
     if (kind === TROPHY_DETAILS.DECADES) return [...counted].sort((a, b) => a - b).map(NAMED[kind])
-    return counted.map(NAMED[kind]).sort((a, b) => a.localeCompare(b, locale.value))
+    return byName(counted.map(NAMED[kind]))
   })
 
-  return { details, failed, names, load }
+  /** How many are left, by name when the server tells them. */
+  const left = computed(() => {
+    const { kind, left: n, left_names: missing } = details.value ?? {}
+    if (!n) return ''
+    if (!missing?.length) return t(`${SCOPE}.left.${kind}`, n)
+    const list = new Intl.ListFormat(locale.value).format(byName(missing))
+    return t(`${SCOPE}.leftNamed.${kind}`, { n, names: list }, n)
+  })
+  const since = computed(() => formatDate(details.value?.since, locale.value))
+
+  return { details, failed, names, left, since, load }
 }
