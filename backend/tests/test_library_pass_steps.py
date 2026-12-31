@@ -23,7 +23,7 @@ from services.stats_aggregator.libraries import _refresh, refresh_library_cache
 from tests._answering_services import services, shelf  # noqa: F401 -- fixture
 
 STEPS = (
-    "read_libraries", "read_library_access", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
+    "read_library_access", "read_libraries", "note_what_is_lacking", "repair_recreated_items", "repair_play_titles",
     "give_lengths_of_gone_films", "repair_episode_genres", "repair_film_genres", "settle_certain_languages",
     "ask_about_listed_titles",
 )

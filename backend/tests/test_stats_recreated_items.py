@@ -268,7 +268,7 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
         await bg.BackgroundTaskManager(object())._library_cache_pass()
 
     assert [name for name, _ in calls] == [
-        "refresh", "access", "lacking", "relink", "titles", "gone films", "genres", "film genres", "languages", "lists",
+        "access", "refresh", "lacking", "relink", "titles", "gone films", "genres", "film genres", "languages", "lists",
     ]
     assert dict(calls)["relink"] == {"apply": True}
 

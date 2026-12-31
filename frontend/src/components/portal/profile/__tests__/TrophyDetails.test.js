@@ -80,7 +80,7 @@ describe('TrophyDetails', () => {
       kind: 'languages',
       counted: ['fr'],
       left: 2,
-      since: '2026-06-30T10:37:07+00:00',
+      since: '2026-06-30',
     }
     await unfold(answer)
     expect(texts()).toEqual([
@@ -94,7 +94,7 @@ describe('TrophyDetails', () => {
 
   it('says that a trophy earned is kept when its list became too short', async () => {
     await unfold(
-      { kind: 'languages', counted: ['fr'], left: 2, since: '2026-06-30T10:37:07+00:00' },
+      { kind: 'languages', counted: ['fr'], left: 2, since: '2026-06-30' },
       { status: 'unlocked' },
     )
     expect(texts()).toEqual([

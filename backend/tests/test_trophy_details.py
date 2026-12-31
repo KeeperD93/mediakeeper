@@ -40,6 +40,12 @@ async def _alice(client, db, *rows) -> int:
     return user.id
 
 
+async def _told(db, names: dict[str, str], closed: dict[str, list[str]]) -> None:
+    """Who can open which library, as the media server has just said it."""
+    kept = {"read_at": datetime.now(UTC).isoformat(), "names": names, "closed": closed}
+    await set_setting(db, LIBRARY_ACCESS_SETTING, json.dumps(kept))
+
+
 async def _details(client, trophy: str) -> dict:
     answer = await client.get(f"/api/portal/achievements/{trophy}/details")
     assert answer.status_code == 200, answer.text
@@ -124,7 +130,7 @@ async def test_the_decade_is_the_one_of_the_index(client, db_session):
 async def test_a_library_never_watched_is_named_to_who_can_open_it(client, db_session, access, left, names):
     """The media server may hide it from this player: its name would tell that it exists."""
     if access:
-        await set_setting(db_session, LIBRARY_ACCESS_SETTING, json.dumps(access))
+        await _told(db_session, **access)
     await _alice(
         client, db_session, _finished(1, library_id="lib-1", library_name="Test Movies"),
         LibraryCache(lib_id="lib-1", name="Test Movies", collection_type="movies"),
@@ -133,6 +139,38 @@ async def test_a_library_never_watched_is_named_to_who_can_open_it(client, db_se
     )
     details = await _details(client, "explorer_1")
     assert (details["counted"], details["left"], details["left_names"]) == (["Test Movies"], left, names)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("known", [["lib-2"], ["lib-4"], []], ids=["the first", "the second", "none"])
+async def test_one_left_that_may_be_hidden_keeps_the_names_of_them_all(client, db_session, known):
+    names = {"lib-2": "Test Shows", "lib-4": "Hidden Movies"}
+    await _told(db_session, {one: names[one] for one in known}, {"emby-alice": []})
+    await _alice(
+        client, db_session, _finished(1, library_id="lib-1", library_name="Test Movies"),
+        LibraryCache(lib_id="lib-1", name="Test Movies", collection_type="movies"),
+        *(LibraryCache(lib_id=one, name=name, collection_type="movies") for one, name in names.items()),
+    )
+    details = await _details(client, "explorer_1")
+    assert (details["left"], details["left_names"]) == (2, [])
+
+
+@pytest.mark.asyncio
+async def test_a_library_closed_then_renamed_keeps_its_new_name(client, db_session):
+    """She watched a film there before. Its name is read an instant after its settings."""
+    await _told(db_session, {"lib-1": "Test Movies"}, {"emby-alice": ["lib-1"]})
+    await _alice(
+        client, db_session, _finished(1, library_id="lib-1", library_name="Test Movies"),
+        LibraryCache(lib_id="lib-1", name="Hidden Movies", collection_type="movies"),
+    )
+    assert (await _details(client, "explorer_1"))["counted"] == []
+
+
+@pytest.mark.asyncio
+async def test_the_plays_count_since_the_first_one_of_anybody(client, db_session):
+    await make_portal_user(db_session, username="bob")
+    await _alice(client, db_session, _finished(5, audio_language="fre"), _finished(0, member="bob"))
+    assert (await _details(client, "globe_trotter_1"))["since"] == NOON.isoformat()
 
 
 @pytest.mark.asyncio

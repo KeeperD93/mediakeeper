@@ -33,6 +33,7 @@
 .ta-details-title,
 .ta-details-text {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--portal-text-xs);
   line-height: 1.4;
   color: var(--portal-text-body-muted);

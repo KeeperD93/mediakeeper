@@ -87,7 +87,9 @@ async def _libraries(db: AsyncSession, user_id: int, player: Player) -> tuple[li
     names = await load_library_names(db)
     access, player_id = await load_library_access(db), (await _player_identity(db, user_id)).emby_user_id
     can_be_told = all(library in names and access.is_open(player_id, library, names[library]) for library in left)
+    # Whatever name it had: one closed and renamed since would give its new name away.
+    hidden = left.union(access.closed.get(player_id or "", ()))
     return (
-        [names[library] for library in player.libraries if library not in left and library in names],
+        [names[library] for library in player.libraries if library not in hidden and library in names],
         len(left), [names[library] for library in left] if can_be_told else [],
     )

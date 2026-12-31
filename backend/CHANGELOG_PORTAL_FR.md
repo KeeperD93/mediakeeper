@@ -17,7 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Changed
-- Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et chaque détail rappelle depuis quelle date les lectures comptent.
+- Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
 
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.

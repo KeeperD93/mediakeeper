@@ -1,5 +1,6 @@
 """What the media server closes to a member is not asked of them for a trophy."""
-from datetime import UTC, datetime
+import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -9,8 +10,9 @@ from services.library_access import (
     load_library_access,
     read_library_access,
 )
+from services.portal.gdpr_erased import _identity_keys
 from services.portal.trophy_rules import RULES, load_player
-from services.settings import get_setting
+from services.settings import get_setting, set_setting
 from tests._answering_services import SILENT, services  # noqa: F401 -- fixture
 from tests._portal_profile_helpers import make_portal_user
 
@@ -80,6 +82,37 @@ async def test_a_media_server_that_does_not_say_it_changes_nothing(db_session, s
     assert await get_setting(db_session, LIBRARY_ACCESS_SETTING) == known
 
 
+async def test_a_library_whose_folders_are_not_told_is_closed_by_its_own_setting_only(db_session, services):  # noqa: F811
+    _lets_alice(services, _opens(MOVIES))
+    services.gives[FOLDERS] = [_library(MOVIES, folders=0), _library(SHOWS, folders=0)]
+    await read_library_access(db_session)
+
+    access = await load_library_access(db_session)
+    assert [access.is_closed("emby-alice", library, NAMES[library]) for library in (MOVIES, SHOWS)] == [False, True]
+
+
+@pytest.mark.parametrize(("hours", "holds"), [(1, True), (23, True), (25, False), (-25, False)])
+async def test_what_was_read_long_ago_says_nothing_any_more(db_session, services, hours, holds):  # noqa: F811
+    """Switched off for weeks, the trophies are checked before the media server is asked again."""
+    _lets_alice(services, _opens(MOVIES, SHOWS))
+    await read_library_access(db_session)
+    kept = json.loads(await get_setting(db_session, LIBRARY_ACCESS_SETTING))
+    # A later version may have kept more, before this one came back.
+    kept |= {"read_at": (datetime.now(UTC) - timedelta(hours=hours)).isoformat(), "more": 1}
+    await set_setting(db_session, LIBRARY_ACCESS_SETTING, json.dumps(kept))
+
+    access = await load_library_access(db_session)
+    assert access.is_closed("emby-alice", HIDDEN, NAMES[HIDDEN]) is access.is_open("emby-alice", MOVIES, NAMES[MOVIES]) is holds
+
+
+async def test_somebody_erased_at_their_request_is_not_written_down_again(db_session, services):  # noqa: F811
+    for key in _identity_keys("emby-alice", None):
+        await set_setting(db_session, key, "1")
+    _lets_alice(services, _opens(MOVIES))
+    await read_library_access(db_session)
+    assert "emby-alice" not in await get_setting(db_session, LIBRARY_ACCESS_SETTING)
+
+
 async def test_without_a_media_server_there_is_nothing_to_read(db_session):
     await read_library_access(db_session)
     assert not await get_setting(db_session, LIBRARY_ACCESS_SETTING)
@@ -110,6 +143,15 @@ async def test_explorer_only_asks_for_what_the_player_can_open(db_session, servi
     assert await _has_explorer(db_session, alice)
 
     _lets_alice(services, _opens(MOVIES, SHOWS, HIDDEN))
+    await read_library_access(db_session)
+    assert not await _has_explorer(db_session, alice)
+
+
+async def test_a_play_in_a_library_closed_since_never_stands_for_an_open_one_of_its_name(db_session, services, alice):  # noqa: F811
+    """She finished a title in « Test Shows », closed since, and none in the other one."""
+    await db_session.execute(LibraryCache.__table__.update().where(LibraryCache.lib_id == HIDDEN).values(name="test shows"))
+    await db_session.commit()
+    _lets_alice(services, _opens(MOVIES, HIDDEN))
     await read_library_access(db_session)
     assert not await _has_explorer(db_session, alice)
 

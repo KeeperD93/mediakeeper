@@ -30,9 +30,9 @@ archive holds:
 
 - those tied to the installation: the date of the last media
   announcement, the last subtitle check, the setup wizard state, the
-  backup folder, the languages of the libraries and the keys the phones
-  are notified with, unless the server has none it can read, and the
-  state of the full recalculation of trophies and XP;
+  backup folder, the languages of the libraries and who can open them,
+  the keys the phones are notified with, unless the server has none it
+  can read, and the state of the full recalculation of trophies and XP;
 - how long backups, chat messages and rejected reports are kept, because
   a shorter delay would delete what the current one protects;
 - the pause days of the day streaks and the last sign of life of the

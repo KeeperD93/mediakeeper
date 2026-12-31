@@ -139,7 +139,8 @@ class BackgroundTaskManager:
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
     async def _library_cache_pass(self):
-        """Refresh the library cache and who can open each library, then heal the history it lets us read:
+        """Read who can open each library, before any new one is told of, and refresh the library cache.
+        Then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
         titles, the genres of the episodes and the imported films stored without
         any, and the plays whose language is certain. What the libraries hold
@@ -164,8 +165,8 @@ class BackgroundTaskManager:
             return said
 
         for name, step in (
-            ("read_libraries", read_libraries),
             ("read_library_access", read_library_access),
+            ("read_libraries", read_libraries),
             ("note_what_is_lacking", note_what_is_lacking),
             ("repair_recreated_items", relink),
             ("repair_play_titles", repair_play_titles),
