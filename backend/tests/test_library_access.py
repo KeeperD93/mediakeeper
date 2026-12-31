@@ -35,9 +35,9 @@ def _opens(*library_ids: str, but: tuple[str, ...] = ()) -> dict:
     }
 
 
-def _lets_alice(services, policy: dict | None) -> None:
-    services.gives[FOLDERS] = [_library(MOVIES), _library(SHOWS), _library(HIDDEN, folders=2)]
-    services.gives[USERS] = [{"Id": "emby-alice", "Name": "Alice", **({} if policy is None else {"Policy": policy})}]
+def _lets_alice(server, policy: dict | None) -> None:
+    server.gives[FOLDERS] = [_library(MOVIES), _library(SHOWS), _library(HIDDEN, folders=2)]
+    server.gives[USERS] = [{"Id": "emby-alice", "Name": "Alice", **({} if policy is None else {"Policy": policy})}]
 
 
 @pytest.mark.parametrize(("policy", "closed"), [
