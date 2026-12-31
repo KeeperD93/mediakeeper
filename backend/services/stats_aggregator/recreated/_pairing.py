@@ -74,6 +74,10 @@ class _Past:
     def is_episode(self) -> bool:
         return self.rows[0].item_type == "Episode"
 
+    @property
+    def numbers(self) -> set[tuple[int | None, int | None]]:
+        return {(row.season_number, row.episode_number) for row in self.rows}
+
 
 def _clues(rows: list) -> Clues:
     return Clues.of(
@@ -140,12 +144,12 @@ def _by_item(rows: list) -> list[_Past]:
 
 
 def _listed(episodes: Episodes, past: _Past) -> list[Found]:
-    """The episodes listed under the file played, else under its number: several when the id
-    had several numbers."""
+    """The episodes listed under the file played, else under its number: every episode of an import can
+    bear the id of the series, and several numbers are then no single one."""
     by_file = {episodes.by_file[name] for name in past.values("file_name") if name in episodes.by_file}
-    numbers = {(row.season_number, row.episode_number) for row in past.rows}
-    by_number = {episodes.by_number[number] for number in numbers if number in episodes.by_number}
-    return list(by_file or by_number)
+    if by_file or len(past.numbers) > 1:
+        return list(by_file)
+    return [episodes.by_number[number] for number in past.numbers if number in episodes.by_number]
 
 
 def _compare(episodes: Episodes, pasts: list[_Past]) -> tuple[dict[str, list[Found]], SeriesProof]:
@@ -176,7 +180,7 @@ async def _judge_series(server: _Server, pasts: list[_Past]) -> tuple[str | None
     for past in pasts:
         found = listed[past.item_id]
         if not found:
-            verdicts[past.item_id] = None, EPISODE_NOT_FOUND
+            verdicts[past.item_id] = None, TITLE_UNCERTAIN if len(past.numbers) > 1 else EPISODE_NOT_FOUND
         elif len(found) == 1 and proof.covers(_clues(past.rows), found[0].clues):
             verdicts[past.item_id] = found[0].id, ""
         else:

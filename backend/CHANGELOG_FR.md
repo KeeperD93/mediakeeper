@@ -10,6 +10,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Fixed
+- Statistiques — quand Emby recréait une série importée, toutes ses lectures pouvaient partir sur un seul épisode. Celles qui ne désignent aucun épisode précis restent maintenant à leur place.
+
 ## [1.0.0-rc.12] - 2026-12-31
 
 ### Changed

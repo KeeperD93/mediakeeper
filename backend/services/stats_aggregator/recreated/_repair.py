@@ -19,6 +19,8 @@ periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
 from collections import defaultdict
+from collections.abc import Iterable
+from itertools import batched
 
 from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +34,7 @@ from models.playback_stats import (
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from models.portal.removed_title import RemovedTitle
 from services.portal.named_ids import is_named
 from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
@@ -106,15 +109,28 @@ async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
 
 async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
     for move in moves:
-        # The length that came with an id of ours goes with it: the server is asked how long the file lasts.
-        also = {"runtime_ticks": None} if is_named(move["from"] or "") else {}
         for start in range(0, len(move["plays"]), CHUNK):
             plays = move["plays"][start:start + CHUNK]
-            for model, play_id, given in (
-                (PlaybackSession, PlaybackSession.id, {"series_id": move["to"], **also}),
-                (PlaybackCompletion, PlaybackCompletion.session_id, {"series_id": move["to"]}),
-            ):
-                await db.execute(update(model).where(play_id.in_(plays)).values(given))
+            for model, play_id in ((PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id)):
+                await db.execute(update(model).where(play_id.in_(plays)).values(series_id=move["to"]))
+
+
+async def _forget_given_lengths(db: AsyncSession, item_ids: Iterable[str]) -> None:
+    """The length that came with an id of ours goes once its episode is back, and only then: the server says how
+    long its file lasts, and nothing would say it again of one that is gone. The play may bear another id by then:
+    the name of its series tells that we gave it."""
+    named = await db.scalars(select(RemovedTitle.title).where(is_named(RemovedTitle.emby_item_id)))
+    ours = {plain(name) for name in named}
+    if not ours:
+        return
+    for items in batched(item_ids, CHUNK, strict=False):
+        plays = await db.execute(
+            select(PlaybackSession.id, PlaybackSession.series_name)
+            .where(PlaybackSession.item_id.in_(items), PlaybackSession.runtime_ticks.is_not(None))
+        )
+        given = [play.id for play in plays if plain(play.series_name) in ours]
+        for some in batched(given, CHUNK, strict=False):
+            await db.execute(update(PlaybackSession).where(PlaybackSession.id.in_(some)).values(runtime_ticks=None))
 
 
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
@@ -229,6 +245,7 @@ async def repair_recreated_items(
             moves = await _series_moves(db, pairing)
             await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
             await _move_series(db, moves)
+            await _forget_given_lengths(db, pairs)
             rewritten = await _rewrite(db, pairs, names)
             stores, problem = await rewrite_stores(db, pairs, pairing.series)
             if problem:
