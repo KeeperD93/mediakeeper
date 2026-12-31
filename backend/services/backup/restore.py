@@ -30,6 +30,7 @@ from core.database import lock_until_commit
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
+from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
@@ -65,6 +66,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
     LACKING_KEY,
+    LIBRARY_ACCESS_SETTING,
     LIBRARY_LANGUAGES_SETTING,
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,

@@ -11,6 +11,7 @@ from constants.full_recalc import RECALCULATION_RUNNING
 from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
+from services.library_access import read_library_access
 from services.logs import fetch_and_store_emby_logs
 from services.monitoring import (
     AlertType,
@@ -138,7 +139,7 @@ class BackgroundTaskManager:
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
     async def _library_cache_pass(self):
-        """Refresh the library cache, then heal the history it lets us read:
+        """Refresh the library cache and who can open each library, then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
         titles, the genres of the episodes and the imported films stored without
         any, and the plays whose language is certain. What the libraries hold
@@ -164,6 +165,7 @@ class BackgroundTaskManager:
 
         for name, step in (
             ("read_libraries", read_libraries),
+            ("read_library_access", read_library_access),
             ("note_what_is_lacking", note_what_is_lacking),
             ("repair_recreated_items", relink),
             ("repair_play_titles", repair_play_titles),

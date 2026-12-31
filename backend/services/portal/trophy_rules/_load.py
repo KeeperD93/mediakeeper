@@ -17,6 +17,7 @@ from models.portal.profile import UserProfile
 from models.portal.removed_title import RemovedTitle
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import get_instance_zone
+from services.library_access import load_library_access
 from services.portal.achievements_utils import (
     PlayerIdentity,
     _normalize_library_name,
@@ -186,8 +187,13 @@ async def _breaks(asked: _Asked) -> dict:
 
 
 async def _libraries(asked: _Asked) -> dict:
+    """Without those the media server closes to this player: they could never have seen a title there."""
     everything = await asked.shared.once(_known_libraries)
-    libraries = {row.lib_id: _normalize_library_name(row.name) for row in everything if row.to_watch}
+    access = await asked.shared.once(load_library_access)
+    libraries = {
+        row.lib_id: _normalize_library_name(row.name) for row in everything
+        if row.to_watch and not access.is_closed(asked.identity.emby_user_id, row.lib_id, row.name)
+    }
     return {"libraries": libraries, "other_libraries": {row.lib_id for row in everything} - libraries.keys()}
 
 

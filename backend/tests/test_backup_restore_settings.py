@@ -33,6 +33,7 @@ from services.backup.restore import SETTINGS_KEPT_ON_RESTORE, BackupRestoreError
 from services.emby import config as emby_config
 from services.feedback import KEY_RETENTION
 from services.heartbeat import LAST_ALIVE_KEY
+from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 from services.portal import dns_cache, push
 from services.portal.gdpr import purge_pending_deletions
@@ -200,8 +201,8 @@ def test_how_long_things_are_kept_stays_out_of_a_restore():
     assert {RETENTION_DAYS_KEY, KEY_RETENTION, "chat.retention_days"} <= SETTINGS_KEPT_ON_RESTORE
 
 
-def test_the_languages_of_the_libraries_are_read_of_those_there_are_now():
-    assert LIBRARY_LANGUAGES_SETTING in SETTINGS_KEPT_ON_RESTORE
+def test_the_languages_of_the_libraries_and_who_can_open_them_are_read_of_those_there_are_now():
+    assert {LIBRARY_LANGUAGES_SETTING, LIBRARY_ACCESS_SETTING} <= SETTINGS_KEPT_ON_RESTORE
 
 
 def test_the_pause_days_stay_with_the_watch_history():
