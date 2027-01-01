@@ -77,13 +77,13 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/vue-3": "^3.35.3",
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "dompurify": "^3.5.2",
     "grid-layout-plus": "^1.1.1",
     "lucide-vue-next": "^1.0.0",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.7.2",
-    "vue-router": "^5.7.6"
+    "vue-i18n": "^11.7.3",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -106,11 +106,11 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-storybook": "^10.6.6",
     "eslint-plugin-vue": "^10.14.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
     "jsdom": "^30.1.3",
     "lighthouse": "^13.9.1",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "playwright": "^1.64.0",
     "postcss": "^8.5.35",
     "postcss-html": "^2.0.1",
@@ -122,9 +122,9 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.78.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.0.4",
     "vue-eslint-parser": "^10.5.1",
-    "vue-tsc": "^3.4.3"
+    "vue-tsc": "^3.4.5"
   }
 }
