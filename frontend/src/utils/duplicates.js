@@ -22,8 +22,8 @@ export function copySets(item) {
   return [...sets.values()]
 }
 
-// The fewest lines of each definition the cards name, the sharpest first.
-const LINES = { '4K': 2100, '1080p': 1000, '720p': 700 }
+// The fewest lines of each definition, the sharpest first: a few are lost when a film is encoded.
+const LINES = { '8K': 4200, '5K': 2800, '4K': 2100, '1440p': 1400, '1080p': 1000, '720p': 700 }
 
 // One name for each codec, as typed in a rule or told by the media server: "H.265" and "x265" are HEVC.
 const codecOf = text =>
@@ -33,10 +33,14 @@ const codecOf = text =>
     .replace(/[HX]265/, 'HEVC')
     .replace(/[HX]264/, 'AVC')
 
-// A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080".
+// A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080". "2K" is 1080 lines
+// in a cinema and 1440 on a screen: the higher, never to keep less than was meant.
 const TYPED = [
-  [/4K|8K|U(LTRA)?HD|2160|4320/, '4K'],
-  [/1080|1440|2K|QHD|F(ULL)?HD/, '1080p'],
+  [/8K|4320/, '8K'],
+  [/5K|2880/, '5K'],
+  [/4K|U(LTRA)?HD|2160/, '4K'],
+  [/1440|2K|Q(UAD)?HD/, '1440p'],
+  [/1080|F(ULL)?HD/, '1080p'],
   // Alone: "HDR" tells of the colours, "HDTV" of where the file comes from.
   [/720|^HD(READY)?$/, '720p'],
 ]
