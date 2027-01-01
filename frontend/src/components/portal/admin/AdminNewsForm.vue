@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay pt-admin-popup" @click.self="close">
+    <div class="pt-popup-overlay pt-admin-popup">
       <div
         ref="panelRef"
         class="pt-popup pt-popup--md"
@@ -84,6 +84,9 @@
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
         <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         <div class="pt-popup-footer">
+          <button type="button" class="pt-btn mk-touch-mobile" :disabled="busy" @click="close">
+            {{ $t('common.cancel') }}
+          </button>
           <button
             type="button"
             class="pt-btn pt-btn--primary mk-touch-mobile"

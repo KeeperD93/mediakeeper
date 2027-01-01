@@ -111,7 +111,7 @@ describe('creating one', () => {
     expect(wrapper.find('textarea').element.value).toBe('Which movie?')
 
     confirm.mockResolvedValueOnce(true)
-    await wrapper.get('.pt-popup-overlay').trigger('click')
+    await wrapper.get('.pt-popup-close').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })

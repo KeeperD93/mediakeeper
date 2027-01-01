@@ -259,7 +259,7 @@ describe('AdminNewsForm.vue — showing the reason', () => {
     wrapper.unmount()
   })
 
-  it('locks the save button and the close cross while saving', async () => {
+  it('locks the save button and every way out while saving', async () => {
     const wrapper = mount(AdminNewsForm, {
       props: { initial: null, editingId: null, busy: true },
     })
@@ -267,19 +267,10 @@ describe('AdminNewsForm.vue — showing the reason', () => {
 
     expect(wrapper.find('.pt-btn--primary').attributes('disabled')).toBeDefined()
     expect(wrapper.find('.pt-popup-close').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.pt-popup-footer .pt-btn').attributes('disabled')).toBeDefined()
 
-    await wrapper.find('.pt-popup-overlay').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(wrapper.emitted('close')).toBeUndefined()
-    wrapper.unmount()
-  })
-
-  it('closes on the overlay and the cross when idle', async () => {
-    const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
-
-    await wrapper.find('.pt-popup-close').trigger('click')
-    await wrapper.find('.pt-popup-overlay').trigger('click')
-
-    expect(wrapper.emitted('close')).toHaveLength(2)
     wrapper.unmount()
   })
 })
