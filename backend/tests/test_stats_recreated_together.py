@@ -5,7 +5,7 @@ from sqlalchemy import event
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
-from services.stats_aggregator.recreated import _pairing
+from services.stats_aggregator.recreated import _lookup, _pairing
 from tests._recreated_series_helpers import (
     MINUTES,
     held,
@@ -105,10 +105,21 @@ async def test_a_number_the_index_kept_under_another_name_is_not_that_of_the_ser
     assert (await relink(db_session, plays, held("new", (1, 2), title=story, seconds=lambda _: MINUTES - 300)))["paired"] == 2
 
 
-async def _titles_read(db, *library: dict, plays) -> tuple[dict, int]:
+async def test_the_server_is_not_asked_about_an_id_of_ours(db_session):
+    """It knows nothing of it."""
+    db_session.add_all([
+        *plays_of("ours", (1,), series_id="tmdb:111:testseries", title=story), *plays_of("old", (2,), series_id="old", title=story),
+    ])
+    await db_session.commit()
+    await _run(db_session, server := server_of())
+    asked = [params["Ids"] for call in server.get.await_args_list if "Ids" in (params := call.kwargs["params"])]
+    assert asked == ["old-2,ours-1", "old"]
+
+
+async def _titles_read(db, *library: dict, plays, **reading) -> tuple[dict, int]:
     """The answer, and how many times what the libraries hold of a series was read."""
     await shelve(db, *library)
-    await read(db)
+    await read(db, **reading)
     db.add_all(plays)
     await db.commit()
     said, engine = [], db.bind.sync_engine
@@ -126,6 +137,25 @@ async def test_what_the_libraries_hold_is_not_read_for_series_their_name_finds(d
     library = [held(f"new{s}", range(1, 7), name=f"Test {s}", title=story, seconds=of_a_file) for s in range(5)]
     out, readings = await _titles_read(db_session, *library, plays=plays)
     assert (out["paired"], readings) == (30, 0)
+
+
+async def test_the_lists_of_episodes_are_not_all_held_at_once(db_session, monkeypatch):
+    """One is asked for again when it is needed after many others."""
+    monkeypatch.setattr(_lookup, "LISTS_KEPT", 2)
+    server = server_of(*(held(f"new{s}", (1, 2)) for s in range(4)))
+    asked = _lookup.Server(server, "http://emby.test", "k")
+    for s in (0, 0, 1, 2, 3, 3):
+        assert (await asked.episodes(f"new{s}")).ids == {f"new{s}-1", f"new{s}-2"}
+    assert server.get.await_count == 4
+    assert (await asked.episodes("new0")).ids == {"new0-1", "new0-2"}
+    assert server.get.await_count == 5
+
+
+async def test_nothing_is_read_while_no_library_is_at_rest(db_session):
+    plays = plays_of("old", range(1, 7), title=story, seconds=of_a_file)
+    library = held("new", range(1, 7), name="Essai", title=histoire, seconds=of_a_file)
+    out, readings = await _titles_read(db_session, library, plays=plays, quiet_readings=0)
+    assert (out["paired"], readings) == (0, 0)
 
 
 async def test_the_others_are_read_a_few_at_a_time(db_session, monkeypatch):

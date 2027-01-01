@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from constants.playback import TICKS_PER_SECOND
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackSession
-from services.title_evidence import plain
+from services.stats_aggregator.libraries._listing import series_key
 from tests._stats_recreated_helpers import _client, _episode, _run
 
 SHELVED_AT = datetime(2026, 1, 1, tzinfo=UTC)
@@ -77,7 +77,7 @@ async def shelve(db, *library: dict, library_id: str = "shows") -> None:
     await db.execute(delete(LibraryTitle).where(LibraryTitle.library_id == library_id))
     db.add_all([LibraryTitle(
         library_id=library_id, item_id=episode["Id"], item_type="Episode", name=episode["Name"], series_id=series["Id"],
-        series_key=plain(series["Name"]), season_number=episode["ParentIndexNumber"], episode_number=episode["IndexNumber"],
+        series_key=series_key(series["Name"]), season_number=episode["ParentIndexNumber"], episode_number=episode["IndexNumber"],
         runtime_ticks=episode["RunTimeTicks"], arrived_at=SHELVED_AT, missed_readings=0,
     ) for series in library for episode in series["episodes"]])
     await db.commit()

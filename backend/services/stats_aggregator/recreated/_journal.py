@@ -5,6 +5,7 @@ audit trail does: it is written in the transaction of the relink, it outlives a 
 a backup carries it.
 """
 from itertools import batched
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ from models.playback_stats import PlaybackSession
 from models.portal.audit import AdminAuditLog
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_SYSTEM_HISTORY_RELINKED
+from services.stats_aggregator.libraries._listing import series_key
 
 # How many values one query looks for: PostgreSQL takes 32 767 at most.
 CHUNK = 1000
@@ -31,15 +33,25 @@ async def _plays_under(db: AsyncSession, moved: dict[str, str]) -> dict[str, dic
     return kept
 
 
-async def plays_named_by_us(db: AsyncSession) -> dict[int, str | None]:
-    """Those a relink gave another name of series, with the id of that series when its line says it."""
-    ours: dict[int, str | None] = {}
+class Renamed(NamedTuple):
+    # The series whose name a play took, when the journal says it.
+    series_id: str | None
+    # Whether it was proved to be of it. Only spelt otherwise, a series takes along all that bears its name.
+    is_proved: bool
+
+
+async def plays_named_by_us(db: AsyncSession) -> dict[int, Renamed]:
+    """Those a relink gave another name of series."""
+    ours: dict[int, Renamed] = {}
     for moves in await db.scalars(
         select(AdminAuditLog.payload["series"]).where(AdminAuditLog.action == ACTION_SYSTEM_HISTORY_RELINKED).order_by(AdminAuditLog.id)
     ):
-        # Listed by the former name, before two series could share one.
+        # Listed by the former name, and without their series, before two could share one.
         for move in moves.values() if isinstance(moves, dict) else moves:
-            ours |= dict.fromkeys(move["plays"], move.get("of"))
+            series_id = move.get("of")
+            named = Renamed(series_id, series_id is not None and series_key(move["from"]) != series_key(move["to"]))
+            for play in move["plays"]:
+                ours[play] = named._replace(is_proved=True) if ours.get(play) == (series_id, True) else named
     return ours
 
 

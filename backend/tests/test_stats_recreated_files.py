@@ -219,6 +219,19 @@ def _other_story(number: int) -> str:
     return f"Other Story {number}"
 
 
+@pytest.mark.parametrize("name", ["Test Series", TRANSLATED])
+async def test_an_id_that_served_two_files_follows_the_name_of_its_series_alone(db_session, name):
+    """Its file was replaced between two plays, or the id was given to an episode of another series: under another name,
+    nothing tells which."""
+    plays = plays_of("old", range(1, 9), series_id="old", title=story, seconds=of_a_file)
+    [again] = plays_of("old", (1,), series_id="old", title=story, seconds=lambda n: of_a_file(n) + 90)
+    again.session_key = "again"
+    await next_pass(db_session, held("new", range(1, 9), name=name, title=story, seconds=of_a_file), plays=[*plays, again])
+    after = await history(db_session)
+    assert {after["old-1"][0], after["again"][0]} == {"new-1" if name == "Test Series" else "old-1"}
+    assert after["old-2"] == ("new-2", name, "new")
+
+
 async def test_what_was_deleted_from_the_series_that_stays_does_not_go_with_the_other(db_session):
     """Its own plays know its id, those of the one made again have none: the only id known is not theirs."""
     here = held("here", range(13, 25), title=_other_story, seconds=lambda n: of_a_file(n) + 7)

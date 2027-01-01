@@ -157,8 +157,9 @@ async def test_they_follow_the_name_put_right_since_as_well(db_session):
     """Nothing but the journal says which series they are of by then."""
     await next_pass(db_session, _today(FOLDER), plays=_ten())
     assert await _names(db_session) == {FOLDER}
-    await next_pass(db_session, _today())
-    assert await _names(db_session) == {TRANSLATED}
+    for name in (FOLDER.replace(".", " "), TRANSLATED):
+        await next_pass(db_session, _today(name))
+        assert await _names(db_session) == {name}
 
 
 async def test_those_of_another_series_under_the_same_name_do_not_follow(db_session):

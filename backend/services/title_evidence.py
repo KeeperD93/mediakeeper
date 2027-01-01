@@ -144,11 +144,11 @@ class SeriesProof:
         special, above all, can be given to another."""
         if not self.same:
             return False
-        if not past.files.isdisjoint(now.files):
-            return True
+        is_file = not past.files.isdisjoint(now.files)
         if self.to_the_tick:
-            return same_runtime(past, now, within=0)
-        return same_episode(past, now) or self.by_files and same_runtime(past, now)
+            # All of them: an episode of another series can have been given this id as well.
+            return past.runtimes <= now.runtimes if past.runtimes else is_file
+        return is_file or same_episode(past, now) or self.by_files and same_runtime(past, now)
 
 
 def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:

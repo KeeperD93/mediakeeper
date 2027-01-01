@@ -78,7 +78,7 @@ async def _proved(db: AsyncSession, played: Mapping[Named, list[Row]], names: Ma
 
 async def _to_rename(db: AsyncSession, proved: Collection[Named], names: Mapping[str, str]) -> dict[Named, list[int]]:
     """All the plays of a series under a name that a relink wrote, or it would be cut in two: with those the relink
-    renamed along, whose own id says nothing."""
+    proved to be of it, when their own id says nothing."""
     ours = await plays_named_by_us(db) if proved else {}
     if not ours:
         return {}
@@ -87,7 +87,12 @@ async def _to_rename(db: AsyncSession, proved: Collection[Named], names: Mapping
         select(PlaybackSession.id, PlaybackSession.series_id, PlaybackSession.series_name)
         .where(PlaybackSession.series_name.in_({name for _, name in proved})).order_by(PlaybackSession.id)
     ):
-        series_id = play.series_id if play.series_id in names else ours.get(play.id)
+        series_id = play.series_id
+        if series_id not in names:
+            series_id, is_proved = ours.get(play.id, (None, False))
+            # Left aside, it only follows a spelling.
+            if not (is_proved or series_id and series_key(names.get(series_id)) == series_key(play.series_name)):
+                continue
         if series_id and (series_id, play.series_name) in proved:
             plays[series_id, play.series_name].append(play.id)
     return {named: some for named, some in plays.items() if not ours.keys().isdisjoint(some)}

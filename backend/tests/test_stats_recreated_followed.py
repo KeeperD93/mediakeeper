@@ -129,6 +129,18 @@ async def test_a_series_no_relink_named_keeps_the_names_it_was_played_under(db_s
     assert (await _names(db_session, "old"), await _names(db_session, "other")) == ({"Test Series"}, {"Other Series"})
 
 
+async def test_plays_left_aside_under_that_name_do_not_follow_to_another(db_session):
+    """Only spelt otherwise, the series took along all that bore its name: nothing proves that these are of it."""
+    left = plays_of("left", (3, 4), title=histoire)
+    await next_pass(db_session, _under("Test-Series"), plays=[*_seen(), *left])
+    assert await _names(db_session) == {"Test-Series"}
+
+    await next_pass(db_session, _under("Test Series!"))
+    assert await _names(db_session) == {"Test Series!"}
+    await next_pass(db_session, _under("Another Series"))
+    assert (await _names(db_session, "old"), await _names(db_session, "left")) == ({"Another Series"}, {"Test Series!"})
+
+
 async def test_what_followed_can_be_put_back(db_session):
     """Written down like the relink itself, the watched titles moved with their plays."""
     plays = _seen()

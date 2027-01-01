@@ -28,6 +28,7 @@ type Number = tuple[int | None, int | None]
 ID_CHUNK = 200
 # Searching by name returns near-matches too: a few are enough.
 SEARCH_LIMIT = 20
+LISTS_KEPT = 100
 
 
 async def _titles_of(client, url: str, api_key: str, ids: Iterable[str], **params: str) -> AsyncIterator[dict]:
@@ -150,22 +151,31 @@ class Server:
     def __init__(self, client, url: str, api_key: str) -> None:
         self._access = (client, url, api_key)
         self._answers: dict = {}
+        self._lists: dict[str, Episodes | None] = {}
 
     async def _once(self, ask: Callable[..., Awaitable], *question):
         key = (ask, *question)
         if key not in self._answers:
-            try:
-                self._answers[key] = await ask(*self._access, *question)
-            except Exception as exc:  # noqa: BLE001 -- best-effort per title, keep pairing the rest
-                logger.warning("[RECREATED] lookup failed for %s: %s", question[0], exc)
-                self._answers[key] = None
+            self._answers[key] = await self._ask(ask, *question)
         return self._answers[key]
+
+    async def _ask(self, ask: Callable[..., Awaitable], *question):
+        try:
+            return await ask(*self._access, *question)
+        except Exception as exc:  # noqa: BLE001 -- best-effort per title, keep pairing the rest
+            logger.warning("[RECREATED] lookup failed for %s: %s", question[0], exc)
+            return None
 
     async def titles(self, name: str, item_type: str) -> list[Found] | None:
         return await self._once(_search, name, item_type)
 
     async def episodes(self, series_id: str) -> Episodes | None:
-        return await self._once(_episode_ids, series_id)
+        """Only the last lists are kept, and asked for again past that: thousands of series can be made again at once."""
+        if series_id not in self._lists:
+            if len(self._lists) == LISTS_KEPT:
+                del self._lists[next(iter(self._lists))]
+            self._lists[series_id] = await self._ask(_episode_ids, series_id)
+        return self._lists[series_id]
 
     async def name_of(self, series_id: str) -> str | None:
         return await self._once(_name_of, series_id)
