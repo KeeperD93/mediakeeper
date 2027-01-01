@@ -9,7 +9,7 @@ import {
   filesFor,
   seasonOfFolder,
 } from '@/composables/mediaManagerEpisodes'
-import { numbersInName } from '@/composables/mediaManagerHelpers'
+import { cleanName, numbersInName } from '@/composables/mediaManagerHelpers'
 import { doMatch } from '@/composables/mediaManagerMatch'
 import { dDrop, dStart, pairedNames, removeRight } from '@/composables/mediaManagerRename'
 import MMRenamePanel from '@/components/media-manager/MMRenamePanel.vue'
@@ -125,6 +125,24 @@ describe('the season of the folder a file is in', () => {
     [undefined, null],
   ])('%s', (path, season) => {
     expect(seasonOfFolder(path)).toBe(season)
+  })
+})
+
+describe('the title left of a name', () => {
+  it.each([
+    ['Saison 01 (MULTI)', ''],
+    ['Season 2', ''],
+    ['Staffel 3', ''],
+    ['Épisode 10 Title.mkv', ''],
+    ['Test Show Ep 07.mkv', 'Test Show'],
+    ['Test Show S01E02 Title.mkv', 'Test Show'],
+    ['Test Show Season 2 1080p', 'Test Show'],
+    // "ep" inside a word, or a season that is part of the title.
+    ['Independent Test (1996).mkv', 'Independent Test'],
+    ['Deep Test.mkv', 'Deep Test'],
+    ['The Test Season (2006).mkv', 'The Test Season'],
+  ])('%s', (name, title) => {
+    expect(cleanName(name)).toBe(title)
   })
 })
 

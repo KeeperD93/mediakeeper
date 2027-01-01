@@ -20,6 +20,8 @@ import {
   tags,
   selectedTmdb,
   tmdbResults,
+  seasons,
+  currentSeason,
   showSeasonPanel,
   newNames,
   naming,
@@ -32,7 +34,8 @@ import {
   _autoSearchState,
 } from './mediaManagerState'
 import { fetchListing } from './mediaManagerListing'
-import { baseName } from './mediaManagerHelpers'
+import { titleFolder, titleOf } from './mediaManagerEpisodes'
+import { baseName, cleanName, detectSeasonNum } from './mediaManagerHelpers'
 import { stopNaming, takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -157,8 +160,8 @@ export function followRename(cat, sub, newPath) {
 // What belongs to the place shown goes with it, at once and before the next one
 // answers: nothing of it can be ticked, named or deleted from there. A season
 // added without a file belongs to none: it waits for its folder to be opened.
-function _forget() {
-  takeTurn('search')
+function _forget(keepsSeries = false) {
+  if (!keepsSeries) _forgetTitle()
   if (naming.value?.forFiles) stopNaming()
   files.value = []
   filtered.value = []
@@ -166,9 +169,25 @@ function _forget() {
   checked.value = new Set()
   newNames.value = newNames.value.filter(n => !n.path)
   expandedMode.value = false
+}
+
+// The title found, or still being searched for, is that of the rows ticked or of the folder before.
+function _forgetTitle() {
+  takeTurn('search')
   selectedTmdb.value = null
   tmdbResults.value = []
   showSeasonPanel.value = false
+}
+
+// "Season 2", or an episode, ticked or opened under the series chosen: still that one.
+function _isOfSeries(row) {
+  if (selectedTmdb.value?.type !== 'tv') return false
+  return ['', cleanName(titleFolder(subPath.value) ?? '')].includes(titleOf(row))
+}
+
+function _showSeasonOf(row) {
+  const season = row.type === FILE_TYPE.FOLDER ? detectSeasonNum(row.name) : null
+  if (seasons.value.some(s => s.number === season)) currentSeason.value = season
 }
 
 /** The windows about the place shown close with the page: it opens elsewhere next time. */
@@ -178,9 +197,9 @@ export function leavePage() {
   modalFolders.value.show = false
 }
 
-function _open(sub) {
+function _open(sub, keepsSeries = false) {
   subPath.value = sub
-  _forget()
+  _forget(keepsSeries)
   _autoSearchState.dirChangePending = true
   loadFiles()
 }
@@ -195,7 +214,9 @@ export function enterDir(dir) {
   // From "All", the folder opens in the tab it belongs to.
   if (multiCatMode.value) activeCat.value = dir._cat
   multiCatMode.value = false
-  _open(subPath.value ? `${subPath.value}/${dir.name}` : dir.name)
+  const keepsSeries = _isOfSeries(dir)
+  if (keepsSeries) _showSeasonOf(dir)
+  _open(subPath.value ? `${subPath.value}/${dir.name}` : dir.name, keepsSeries)
 }
 export function navRoot() {
   _open('')
@@ -351,11 +372,10 @@ export function toggleCheck(idx) {
   if (s.has(idx)) s.delete(idx)
   else s.add(idx)
   checked.value = s
-  // The film found, or still being searched for, is that of the files ticked before.
-  takeTurn('search')
-  selectedTmdb.value = null
-  tmdbResults.value = []
-  showSeasonPanel.value = false
+  const row = filtered.value[idx]
+  if (!_isOfSeries(row)) _forgetTitle()
+  // "All seasons" was chosen by hand: a folder ticked does not take it back.
+  else if (s.has(idx) && currentSeason.value !== null) _showSeasonOf(row)
   _autoSearchFn?.()
 }
 export function toggleAll(val) {

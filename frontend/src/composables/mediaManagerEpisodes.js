@@ -1,6 +1,7 @@
-/** Which season and episode a file is, when its name does not say it as "S01E10". */
+/** Which series, season and episode a file is, when its name does not say it as "S01E10". */
 import { EPISODE_WORDS } from '@/constants/tmdbLangs'
-import { detectSeasonNum, numbersInName } from './mediaManagerHelpers'
+import { FILE_TYPE } from '@/constants/mediaManager'
+import { cleanName, detectSeasonNum, numbersInName } from './mediaManagerHelpers'
 
 // "Episode 10", "Ep. 07", "E10".
 const ANNOUNCED = new RegExp(
@@ -25,6 +26,20 @@ export function seasonOfFolder(path) {
   const folder = path?.split('/').at(-2) ?? ''
   // A bare number can be the series: "24".
   return /^\d+$/.test(folder) ? null : detectSeasonNum(folder)
+}
+
+/** The folder that names the series, above those of its seasons: "Show (2005)/Season 01". */
+export function titleFolder(sub) {
+  const folders = sub.split('/')
+  // At the root, a short number can be the series: "24".
+  return folders.filter((name, i) => cleanName(name) && !(i && /^\d{1,2}$/.test(name))).at(-1)
+}
+
+/** The title a row names: none for "Season 2", nor for "05 - Pilot" in the folder of a season. */
+export function titleOf({ name, path, type }) {
+  const isBareEpisode =
+    type === FILE_TYPE.FILE && seasonOfFolder(path) !== null && episodeOf(name).episode === null
+  return isBareEpisode ? '' : cleanName(name)
 }
 
 // Where a bare number can be the episode: "05 - Title", "Show - 05", "Show 05".
