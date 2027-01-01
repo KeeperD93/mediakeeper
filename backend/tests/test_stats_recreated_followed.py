@@ -6,6 +6,7 @@ from models.library_title import LibraryTitle
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.audit import AdminAuditLog
 from services.portal.recalc_lock import recalculation
+from services.stats_aggregator.recreated import _follow
 from tests._recreated_series_helpers import (
     held,
     histoire,
@@ -128,6 +129,24 @@ async def test_a_series_no_relink_named_keeps_the_names_it_was_played_under(db_s
     await next_pass(db_session, _under(FOLDER), other, plays=[*_seen(), *plays])
     await next_pass(db_session, _under("Test Series"), other)
     assert (await _names(db_session, "old"), await _names(db_session, "other")) == ({"Test Series"}, {name})
+
+
+async def test_what_no_relink_named_is_not_even_compared(db_session, monkeypatch):
+    """The language of a library was changed: each of its series is called otherwise than its plays, every hour."""
+    await next_pass(db_session, _under("Test-Series"), plays=_seen())
+    compared = []
+
+    async def proved(_db, played, _names):
+        compared.extend(played)
+        return set()
+
+    monkeypatch.setattr(_follow, "_proved", proved)
+    other = held("other", NUMBERS, name="L'Autre Série", title=histoire, seconds=lambda n: of_a_file(n) + 300)
+    plays = plays_of("other", NUMBERS, name="Other Series", series_id="other", title=histoire, seconds=lambda n: of_a_file(n) + 300)
+    await next_pass(db_session, _under("Test-Series"), other, plays=plays)
+    assert compared == []
+    await next_pass(db_session, _under("Another Series"), other)
+    assert compared == [("new", "Test-Series")]
 
 
 async def test_plays_left_aside_under_that_name_do_not_follow_to_another(db_session):

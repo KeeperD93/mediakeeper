@@ -13,6 +13,7 @@ from models.playback_stats import PlaybackSession
 from services.portal.recalc_lock import outside_recalculation
 from services.stats_aggregator.libraries._listing import series_key
 from services.stats_aggregator.recreated._journal import (
+    Renamed,
     journal_relink,
     plays_named_by_us,
 )
@@ -39,6 +40,10 @@ async def follow_new_names(
     for row in history:
         if row.series_name and names.get(row.series_id, row.series_name) != row.series_name:
             played[row.series_id, row.series_name].append(row)
+    # In another language since, a whole library differs from its plays: only the names a relink wrote are compared.
+    ours = await plays_named_by_us(db) if played else {}
+    written = {one.name for one in ours.values()}
+    played = {named: rows for named, rows in played.items() if named[1] in written}
     if not played:
         return
     async with outside_recalculation(db) as is_free:
@@ -46,7 +51,7 @@ async def follow_new_names(
             return
         moves = [
             {"from": name, "to": names[series_id], "plays": plays, "of": series_id}
-            for (series_id, name), plays in (await _to_rename(db, await _proved(db, played, names), names)).items()
+            for (series_id, name), plays in (await _to_rename(db, await _proved(db, played, names), names, ours)).items()
         ]
         if moves:
             await journal_relink(db, {}, moves, [], [], admin_user_id=admin_user_id)
@@ -76,11 +81,10 @@ async def _proved(db: AsyncSession, played: Mapping[Named, list[Row]], names: Ma
     return proved
 
 
-async def _to_rename(db: AsyncSession, proved: Collection[Named], names: Mapping[str, str]) -> dict[Named, list[int]]:
+async def _to_rename(
+    db: AsyncSession, proved: Collection[Named], names: Mapping[str, str], ours: Mapping[int, Renamed],
+) -> dict[Named, list[int]]:
     """All the plays of a series under a name that a relink wrote, or it would be cut in two."""
-    ours = await plays_named_by_us(db) if proved else {}
-    if not ours:
-        return {}
     plays: dict[Named, list[int]] = defaultdict(list)
     for play in await db.execute(
         select(PlaybackSession.id, PlaybackSession.series_id, PlaybackSession.series_name)
