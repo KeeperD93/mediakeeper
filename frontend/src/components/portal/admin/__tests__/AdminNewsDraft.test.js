@@ -8,12 +8,13 @@ import { nextTick, ref } from 'vue'
 
 const account = ref(null)
 const confirm = vi.fn()
+const showToast = vi.fn()
 const api = { createNews: vi.fn(), updateNews: vi.fn(), deleteNews: vi.fn(), fetchNews: vi.fn() }
 const news = ref([])
 
 vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ user: account }) }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => confirm }))
-vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: vi.fn() }) }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/portal/usePortalNews', () => ({
   usePortalNews: () => ({ news, hasMore: ref(false), loading: ref(false), ...api }),
 }))
@@ -235,6 +236,19 @@ describe('the draft ends', () => {
     await settle()
     expect(page.find('[role="dialog"]').exists()).toBe(false)
     expect(kept()).toEqual([])
+  })
+
+  it('with a publication that ends once the page was left', async () => {
+    let publish
+    api.updateNews.mockReturnValueOnce(new Promise(resolve => (publish = resolve)))
+    await change()
+    await press('Enregistrer')
+    page.unmount()
+    expect(kept()).toHaveLength(1)
+    publish({ success: true })
+    await flushPromises()
+    expect(kept()).toEqual([])
+    expect(showToast).toHaveBeenCalledWith('Enregistré', 'ok')
   })
 
   it('but not with a refused one', async () => {

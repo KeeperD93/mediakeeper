@@ -122,12 +122,15 @@ function scheduleState(n) {
 }
 
 async function onSubmit(payload) {
+  const id = editingId.value
   formError.value = ''
   saving.value = true
   try {
-    if (editingId.value) await updateNews(editingId.value, payload)
+    if (id) await updateNews(id, payload)
     else await createNews(payload)
-    formRef.value.forgetDraft()
+    // The page may have been left meanwhile, and its form gone: the draft goes all the same.
+    formRef.value?.forgetDraft()
+    dropDraft(id)
     closeForm()
     showToast(t('common.saved'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
