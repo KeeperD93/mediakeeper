@@ -310,5 +310,5 @@ def _with_real_copies(items: list[dict], look_up: Callable[[str], _Copy] = _look
     for item in listed:
         for source in item["sources"]:
             # A file kept for one title must not go with the copies of another.
-            source["shared"] = len(titles[file_id(source)]) > 1
+            source["shared"] = source["shared"] or len(titles[file_id(source)]) > 1
     return listed

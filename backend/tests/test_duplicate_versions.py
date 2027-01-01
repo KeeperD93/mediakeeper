@@ -138,6 +138,16 @@ async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, mon
     assert both.exists()
 
 
+async def test_the_only_file_of_another_title_is_marked_too(authed_client, media, monkeypatch):
+    """That title has no copies and is not listed: nothing else would say that it loses its film."""
+    first, both = copy(media, "A"), copy(media, "B")
+    media_server_items(monkeypatch, [movie(1, first, both), movie(2, both, tmdb="678")])
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, True]
+
+
 async def test_the_version_that_stays_has_the_size_shown(authed_client, media):
     """A copy cut short keeps its name, not its size."""
     whole, cut_short = copy(media, "A", "x" * 5000), copy(media, "B", "x")

@@ -1,5 +1,6 @@
 """Emby/Jellyfin library: scan, latest additions, duplicates, series search."""
 import logging
+from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -205,6 +206,16 @@ def _build_duplicate_entry(key: str, main_item: dict, all_sources: dict) -> dict
     }
 
 
+def _with_copies(titles: dict[str, tuple[dict, dict[str, dict]]]) -> list[dict]:
+    """The titles of several files. ``shared``: a file that another title lists too, and may have no other."""
+    holders = Counter(path for _, sources in titles.values() for path in sources)
+    entries = [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
+    for entry in entries:
+        for source in entry["sources"]:
+            source["shared"] = holders[source["path"]] > 1
+    return entries
+
+
 async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
     """Duplicate media (movies or episodes) on Emby. ``None`` when it cannot be read, or gives nothing:
     that is not a library without duplicates.
@@ -255,7 +266,7 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
         return None
     if not titles:
         return None
-    return [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
+    return _with_copies(titles)
 
 
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:
