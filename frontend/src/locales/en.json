@@ -955,7 +955,7 @@
     "differs": {
       "episodes": "Careful: these files do not hold the same episodes.",
       "parts": "Careful: these files are not the same part (CD 1, part 2…).",
-      "cut": "Careful: these files are not the same cut (extended, director's cut…).",
+      "cut": "Careful: these files are not the same cut (extended, director's cut, 3D…).",
       "duration": "Careful: these files do not have the same length.",
       "identity": "Careful: these files have the same name, nothing says it is the same film."
     },
@@ -971,6 +971,7 @@
       "kept_elsewhere": "This file is kept for another title.",
       "language_lost": "This version is the only one that speaks one of its languages.",
       "rules_changed": "Another administrator changed the rules meanwhile: here are theirs.",
+      "same_file": "These two versions are one file, seen by two paths: deleting one would delete the film. Ignore this title to stop seeing it here.",
       "not_found": "No longer on the disk: run the detection again.",
       "path_not_allowed": "Emby sees this file in a folder MediaKeeper does not know: mount the media at the same path as in Emby.",
       "delete_failed": "Check the access rights."

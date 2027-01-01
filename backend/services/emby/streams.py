@@ -1,5 +1,10 @@
 """The tracks of a file, and which of them an Emby session is playing."""
+import re
+
 from constants.playback import RESOLUTION_4K
+
+# "Commentary", "Commentaire", "Kommentar", "Comentario", "Audiodescription".
+_BESIDE_THE_FILM = re.compile(r"[ck]om{1,2}ent|descri", re.IGNORECASE)
 
 
 def tracks_of(described: dict, kind: str) -> list[dict]:
@@ -64,3 +69,11 @@ def resolution_of(track: dict) -> str | None:
 
 def language_of_track(track: dict) -> str | None:
     return track.get("Language") or track.get("DisplayLanguage") or None
+
+
+def languages_spoken(described: dict) -> list[str | None]:
+    """That of each audio track, but those that talk over the film: a commentary, a description."""
+    return [
+        language_of_track(track) for track in tracks_of(described, "Audio")
+        if not _BESIDE_THE_FILM.search(track.get("Title") or "")
+    ]

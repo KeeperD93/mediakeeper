@@ -38,6 +38,19 @@ async def test_the_list_says_what_each_copy_speaks(authed_client, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize("title", ["Director's Commentary", "Commentaire audio", "Audiodescription", "Kommentar"])
+async def test_a_track_that_talks_over_the_film_is_no_language(authed_client, monkeypatch, title):
+    item = movie(1, "/media/a.mkv", "/media/b.mkv", audio=("jpn", "eng"))
+    item["MediaSources"][0]["MediaStreams"] = [
+        {"Type": "Audio", "Language": "jpn", "Title": "Surround 5.1"}, {"Type": "Audio", "Language": "eng", "Title": title},
+    ]
+    media_server_items(monkeypatch, [item])
+
+    [found] = await titles(authed_client)
+
+    assert [source["audio"] for source in found["sources"]] == [["jpn"], ["eng", "jpn"]]
+
+
 @pytest.mark.parametrize(("tracks", "languages"), [
     (["fre", "fra", "fr", "FR", "French"], ["fre"]),
     (["fr-CA", "fre"], ["fr-ca", "fre"]),  # dubbed apart
@@ -60,8 +73,17 @@ async def test_the_only_copy_in_a_language_stays_until_the_user_is_told(authed_c
     assert french.exists()
 
     assert await _delete(authed_client, target, other, shown(both, audio=["fre"])) == {"success": True}
-    assert await _delete(authed_client, shown(both, audio=["fre"]), other, despite_languages=True) == {"success": True}
+    assert await _delete(authed_client, shown(both, audio=["fre"]), other, despite_languages=["fre"]) == {"success": True}
     assert [path.exists() for path in (french, english, both)] == [False, True, False]
+
+
+async def test_only_the_languages_the_user_was_told_of_go(authed_client, media):
+    """The page names French; the version that also spoke Spanish left the disk since."""
+    target, other = shown(copy(media, "A"), audio=["eng", "fre", "spa"]), shown(copy(media, "B"), audio=["eng"])
+    gone = shown(media / "C" / "Test Movie.mkv", audio=["spa"])
+
+    assert await _delete(authed_client, target, other, gone, despite_languages=["fre"]) == {"error": "language_lost"}
+    assert await _delete(authed_client, target, other, despite_languages=["spa", "fre"]) == {"success": True}
 
 
 async def test_a_track_without_a_language_may_be_any(authed_client, media):
@@ -91,6 +113,16 @@ async def test_a_page_that_says_nothing_of_the_languages_deletes_nothing(authed_
     ("Test Movie - Director’s Cut.mkv", {"director"}),
     ("Test.Movie.DIRECTORS.CUT.mkv", {"director"}),
     ("Test Movie Extended Director's Cut.mkv", {"extended", "director"}),
+    ("Test.Movie.Director.s.Cut.mkv", {"director"}),
+    ("Test Movie Director Cut.mkv", {"director"}),
+    ("Test Movie - Version intégrale.mkv", {"extended"}),
+    ("Test Movie (Édition longue).mkv", {"extended"}),
+    ("Test.Movie.Edition.Speciale.mkv", {"special"}),
+    ("Test Movie - Producer's Cut.mkv", {"producerscut"}),
+    ("Test.Movie.Rogue.Cut.mkv", {"roguecut"}),
+    ("Test.Movie.Ultimate.Edition.mkv", {"ultimateedition"}),
+    ("Test.Movie.Redux.mkv", {"redux"}),
+    ("Test.Movie.3D.HSBS.mkv", {"stereo"}),
     ("Test.Movie.Final.Cut.mkv", {"final"}),
     ("Test.Movie.Unrated.mkv", {"uncut"}),
     ("Test Movie Special Edition.mkv", {"special"}),

@@ -4,7 +4,7 @@ import logging
 import os
 import stat
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -85,13 +85,13 @@ def _forget_list() -> None:
 
 
 async def delete_copy(
-    target: dict, kept: list[dict], *, despite_difference: bool = False, despite_languages: bool = False,
+    target: dict, kept: list[dict], *, despite_difference: bool = False, despite_languages: Iterable[str] = (),
 ) -> dict:
     """Delete one copy, once one of the ``kept`` ones was seen whole on the disk.
 
     Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``.
     ``despite_difference``: the user was told that they are not the same programme;
-    ``despite_languages``: that a language spoken in this copy alone goes with it."""
+    ``despite_languages``: the languages they were told go with it, and no other."""
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
@@ -107,7 +107,9 @@ async def delete_copy(
     return result
 
 
-async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool) -> dict:
+async def _delete_alone(
+    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str],
+) -> dict:
     """Check then delete, while no move, rename or track removal works on any of these files."""
     copy, versions = await _on_disk(_places, target, kept)
     if copy is None:
@@ -164,7 +166,7 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
 
 
 def _why_it_comes_back(
-    target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool, hidden: Path,
+    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str], hidden: Path,
 ) -> str | None:
     """Asked once the copy is out of sight. A pool of disks numbers its files its own way: seen through it and on
     its disk, one film passes for two, until the version kept goes with the copy."""
@@ -174,10 +176,12 @@ def _why_it_comes_back(
         if not (version.path and version.path.name == name and _shows(version.path.parent, hidden.name))
     ]
     if not others:
-        return errs.NO_OTHER_COPY
+        return errs.SAME_FILE
     if any(version.stat and _alike(version.stat, hidden.lstat()) for _, version in others):
         time.sleep(LATE_NAMES_S)
-    return _why_it_stays(target, [other for other, _ in others], despite_difference, despite_languages, hidden)
+    refusal = _why_it_stays(target, [other for other, _ in others], despite_difference, despite_languages, hidden)
+    # It was there a moment ago: it went with the copy.
+    return errs.SAME_FILE if refusal == errs.NO_OTHER_COPY else refusal
 
 
 def _shows(folder: Path, name: str) -> bool:
@@ -233,7 +237,8 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
 
 
 def _why_it_stays(
-    target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool, place: Path | None = None,
+    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str],
+    place: Path | None = None,
 ) -> str | None:
     """The code that keeps a copy on the disk, ``None`` when it may go. ``place``: where it is now, when not under its name."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
@@ -252,7 +257,7 @@ def _why_it_stays(
     left = [other for other, refusal in verdicts if refusal is None]
     if left:
         spoken = {language for other in left for language in other["audio"]}
-        return None if despite_languages or spoken.issuperset(target["audio"]) else errs.LANGUAGE_LOST
+        return None if spoken.union(despite_languages).issuperset(target["audio"]) else errs.LANGUAGE_LOST
     refusals = {refusal for _, refusal in verdicts}
     # The one that leaves most hope first: waiting, detecting again.
     return next(

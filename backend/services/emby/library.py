@@ -8,7 +8,13 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
-from .streams import language_of_track, lines_of, resolution_of, tracks_of
+from .streams import (
+    language_of_track,
+    languages_spoken,
+    lines_of,
+    resolution_of,
+    tracks_of,
+)
 
 logger = logging.getLogger("mediakeeper.emby")
 
@@ -175,7 +181,7 @@ def _add_sources(sources: dict[str, dict], item: dict) -> None:
             "height": lines_of(video_stream),
             "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
             "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
-            "audio": [language_of_track(track) for track in tracks_of(src, "Audio")],
+            "audio": languages_spoken(src),
             "subtitles": [language_of_track(track) for track in tracks_of(src, "Subtitle")],
             "listed_episodes": _listed_episodes(item),
             "loose_id": _loose_id(item),
@@ -207,12 +213,16 @@ def _build_duplicate_entry(key: str, main_item: dict, all_sources: dict) -> dict
 
 
 def _with_copies(titles: dict[str, tuple[dict, dict[str, dict]]]) -> list[dict]:
-    """The titles of several files. ``shared``: a file that another title lists too, and may have no other."""
-    holders = Counter(path for _, sources in titles.values() for path in sources)
+    """The titles of several files. ``shared``: a file that another title lists too, and may have no other. Known by
+    its name and its size: a pool of disks gives it another path."""
+    def mark(source: dict) -> tuple:
+        return source["name"], source["size_bytes"] or source["path"]
+
+    holders = Counter(one for _, sources in titles.values() for one in {mark(source) for source in sources.values()})
     entries = [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
     for entry in entries:
         for source in entry["sources"]:
-            source["shared"] = holders[source["path"]] > 1
+            source["shared"] = holders[mark(source)] > 1
     return entries
 
 

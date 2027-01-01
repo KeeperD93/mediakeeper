@@ -132,7 +132,7 @@ describe('duplicates page — deletions', () => {
       audio: ['eng'],
       kept: [{ path: '/media/big1.mkv', size_bytes: 9 * GB, duration_s: 0, audio: ['eng'] }],
       despite_difference: false,
-      despite_languages: false,
+      despite_languages: [],
     })
     expect(history.map(entry => entry.filename)).toEqual(['small1.mkv', 'small2.mkv'])
     expect(listed()).toEqual([])

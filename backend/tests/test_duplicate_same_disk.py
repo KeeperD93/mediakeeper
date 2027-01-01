@@ -12,7 +12,7 @@ from services import duplicates
 from services.media_manager import _scratch
 from services.media_manager import move as move_mod
 
-REFUSED = {"error": "no_other_copy"}
+REFUSED = {"error": "same_file"}
 
 
 @pytest.fixture
@@ -53,6 +53,20 @@ async def test_a_disk_and_the_pool_it_belongs_to_hold_one_film(authed_client, me
     assert film.exists()
     assert files_left(media / "Disk 1") == {"Films/Test Movie.mkv": "Disk 1/Films"}
     assert list(notes.iterdir()) == []
+
+
+async def test_a_pool_that_answers_from_memory_is_given_away_by_its_folder(authed_client, media, monkeypatch):
+    """Asked for the film by name, it still tells of it long after: only the list of its folder is read anew."""
+    film = copy(media, "Disk 1/Films")
+    _pool(monkeypatch, media / "Pool", media / "Disk 1")
+    look_up, memory = duplicates._look_up, {}
+    monkeypatch.setattr(duplicates, "_look_up", lambda path: (
+        memory.setdefault(path, look_up(path)) if "Pool" in path else look_up(path)
+    ))
+
+    assert await delete(authed_client, film, media / "Pool" / "Films" / film.name) == REFUSED
+
+    assert film.exists()
 
 
 async def test_the_same_film_by_another_way_does_not_hide_a_real_copy(authed_client, media, monkeypatch):
@@ -157,6 +171,28 @@ def test_a_volume_away_is_waited_for(media, notes):
     (media / "elsewhere").rename(hidden)
     start_again()
     assert files_left(media) == {"A/Test Movie.mkv": "A"}
+
+
+async def test_a_volume_that_leaves_during_a_deletion_finds_its_film_again(authed_client, media, notes, monkeypatch):
+    film, other = copy(media, "Disk/Films"), copy(media, "B")
+    disk, unplugged = media / "Disk", media / "unplugged"
+    look_again = duplicates._why_it_comes_back
+
+    def unplug(*asked):
+        disk.rename(unplugged)
+        film.parent.mkdir(parents=True)  # the mount point, empty
+        return look_again(*asked)
+
+    monkeypatch.setattr(duplicates, "_why_it_comes_back", unplug)
+    assert "error" in await delete(authed_client, film, other)
+
+    film.parent.rmdir()
+    disk.rmdir()
+    unplugged.rename(disk)
+    start_again()
+
+    assert files_left(media) == {"Disk/Films/Test Movie.mkv": "Disk/Films", "B/Test Movie.mkv": "B"}
+    assert list(notes.iterdir()) == []
 
 
 def test_a_note_about_a_place_outside_the_media_is_ignored(media, notes, tmp_path):

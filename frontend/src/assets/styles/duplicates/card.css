@@ -267,6 +267,11 @@
 .cinema-duplicates .cmp-table td {
   padding: var(--space-2);
   border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+/* A disc may hold thirty subtitles: one word a line would push the other columns out of sight. */
+.cinema-duplicates .cmp-languages {
+  min-width: 15rem;
 }
 .cinema-duplicates .cmp-file {
   font-family: var(--font-mono);

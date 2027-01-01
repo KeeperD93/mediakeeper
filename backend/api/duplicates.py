@@ -41,8 +41,8 @@ class CopyToDelete(ShownCopy):
     kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
     # Set once the user was told that the version kept is another programme.
     despite_difference: bool = False
-    # Set once the user was told that a language goes with this copy.
-    despite_languages: bool = False
+    # The languages the user was told go with this copy.
+    despite_languages: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=200)
 
 
 class DeleteCopiesRequest(BaseModel):

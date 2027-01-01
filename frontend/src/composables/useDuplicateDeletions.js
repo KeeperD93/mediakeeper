@@ -14,7 +14,7 @@ import {
 } from '@/utils/duplicates'
 
 // Files per request, so that each one is answered before a proxy gives up on it.
-const DELETE_CHUNK = 20
+const DELETE_CHUNK = 10
 
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
@@ -82,7 +82,7 @@ export function useDuplicateDeletions({
             ...shown(src),
             kept: kept.map(shown),
             despite_difference: !!told.differs,
-            despite_languages: !!told.lost,
+            despite_languages: told.lost ?? [],
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
@@ -154,7 +154,7 @@ export function useDuplicateDeletions({
       targets.some(({ src }) => src.shared) && t('duplicates.sharedWarning'),
     ].filter(Boolean)
     return {
-      told: { differs, lost: lost.length > 0 },
+      told: { differs, lost },
       warning: warnings.map(w => ` ${w}`).join(''),
     }
   }

@@ -148,6 +148,22 @@ async def test_the_only_file_of_another_title_is_marked_too(authed_client, media
     assert [source["shared"] for source in title["sources"]] == [False, True]
 
 
+async def test_the_only_file_of_another_title_is_marked_by_another_way_too(authed_client, media, monkeypatch):
+    """One title lists it on its disk, the other through the pool of disks."""
+    first, both = copy(media, "A"), copy(media, "B")
+    (media / "Pool").mkdir()
+    link_folder(media / "Pool" / "B", media / "B")
+    items = [movie(1, first, media / "Pool" / "B" / both.name), movie(2, both, tmdb="678")]
+    for item in items:
+        for source in item["MediaSources"]:
+            source["Size"] = 7_000 if "B" in source["Path"].removeprefix(str(media)) else 9_000
+    media_server_items(monkeypatch, items)
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, True]
+
+
 async def test_the_version_that_stays_has_the_size_shown(authed_client, media):
     """A copy cut short keeps its name, not its size."""
     whole, cut_short = copy(media, "A", "x" * 5000), copy(media, "B", "x")

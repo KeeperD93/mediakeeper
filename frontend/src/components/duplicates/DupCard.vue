@@ -72,7 +72,7 @@
               <td>{{ src.resolution }}</td>
               <td>{{ src.codec }}</td>
               <td>{{ fmtSize(src.size_bytes) }}</td>
-              <td>
+              <td class="cmp-languages">
                 <p v-for="line in spoken(src, Infinity)" :key="line">{{ line }}</p>
               </td>
               <td>

@@ -49,9 +49,14 @@ _PART_RE = re.compile(
 )
 # The cut a name announces: a few minutes apart, their lengths would not tell.
 _CUT_RE = re.compile(
-    r"(?<![a-z0-9])(?:(?P<theatrical>theatrical|version[ ._-]cin[eé]ma)|(?P<extended>extended|version[ ._-]longue)"
-    r"|(?P<director>director['’]?s[ ._-]?cut|version[ ._-]du[ ._-]r[eé]alisateur)|(?P<final>final[ ._-]?cut)"
-    r"|(?P<uncut>uncut|unrated|uncensored|non[ ._-]censur[eé]e?)|(?P<special>(?:special|ultimate)[ ._-](?:edition|cut))"
+    r"(?<![a-z0-9])(?:(?P<theatrical>theatrical|version[ ._-]cin[eé]ma|cin[eé]ma[ ._-]cut)"
+    r"|(?P<extended>extended|(?:version|[eé]dition)[ ._-](?:longue|int[eé]grale)|long[ ._-](?:version|cut))"
+    r"|(?P<director>director(?:[ ._'’´`]?s)?[ ._-]?(?:cut|edition)|version[ ._-]du[ ._-]r[eé]alisateur)"
+    r"|(?P<final>final[ ._-]?cut)|(?P<uncut>uncut|unrated|uncensored|non[ ._-]censur[eé]e?)"
+    r"|(?P<special>special[ ._-](?:edition|cut)|[eé]dition[ ._-]sp[eé]ciale)"
+    # Any other one: "Producer's Cut". Then two pictures side by side, for 3D glasses.
+    r"|(?P<other>ultimate[ ._-]edition|redux|workprint|roadshow|[a-z]+(?:[ ._'’´`]?s)?[ ._-]cut)"
+    r"|(?P<stereo>3d|h[ ._-]?(?:sbs|ou)|half[ ._-](?:sbs|ou)|mvc)"
     r")(?![a-z0-9])",
     re.IGNORECASE,
 )
@@ -94,7 +99,9 @@ def read_parts(name: str) -> tuple[int, ...]:
 
 def read_cuts(name: str) -> set[str]:
     """The cuts a file name announces, none for the one that says nothing."""
-    return {match.lastgroup for match in _CUT_RE.finditer(name) if match.lastgroup}
+    found = ((match.lastgroup, match[0].lower()) for match in _CUT_RE.finditer(name))
+    # Any other by its own name: a "Producer's Cut" is no "Rogue Cut".
+    return {"".join(filter(str.isalpha, words)) if cut == "other" else cut for cut, words in found if cut}
 
 
 def languages_of(tracks: Iterable[str | None]) -> list[str]:

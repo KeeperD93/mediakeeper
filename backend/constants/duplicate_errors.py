@@ -13,6 +13,7 @@ __all__ = [
     "NO_OTHER_COPY",
     "PATH_NOT_ALLOWED",
     "RULES_CHANGED",
+    "SAME_FILE",
 ]
 
 NO_OTHER_COPY: Final[str] = "no_other_copy"
@@ -34,3 +35,5 @@ NOT_FOUND: Final[str] = "not_found"
 PATH_NOT_ALLOWED: Final[str] = "path_not_allowed"
 #: Another administrator saved other rules since the page was opened.
 RULES_CHANGED: Final[str] = "rules_changed"
+#: The version that stays went out of sight with the copy: one film, seen by two ways.
+SAME_FILE: Final[str] = "same_file"

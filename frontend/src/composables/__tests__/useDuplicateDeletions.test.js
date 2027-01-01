@@ -78,7 +78,7 @@ describe('the languages of the copies', () => {
         { path: sharp.path, audio: ['eng'] },
         { path: dubbed.path, audio: ['eng', 'fre'] },
       ],
-      despite_languages: false,
+      despite_languages: [],
     })
     expect(duplicates.value[0].sources).toEqual([sharp, dubbed])
   })
@@ -95,7 +95,7 @@ describe('the languages of the copies', () => {
     await gestures[gesture](item, src)
 
     expect(told().includes('duplicates.languagesLost(French)')).toBe(loses)
-    expect(asked().map(copy => copy.despite_languages)).toEqual([loses])
+    expect(asked().map(copy => copy.despite_languages)).toEqual([loses ? ['fre'] : []])
   })
 
   it('names a track without a language as unknown', async () => {

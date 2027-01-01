@@ -90,14 +90,14 @@ def out_of_sight(entry: Path) -> Iterator[Path]:
     """
     hidden = entry.with_name(f".mediakeeper-{uuid4().hex}.aside")
     note = _NOTES_DIR / hidden.name
-    _keep_note(note, {"hidden": str(hidden), "name": entry.name, "folder": entry.parent.stat().st_ino})
+    told = {"hidden": str(hidden), "name": entry.name, "folder": entry.parent.stat().st_ino}
+    _keep_note(note, told)
     try:
         _put_in_place(entry, hidden, replace=False)
         yield hidden
     finally:
-        # Should the name not come back, the note stays for the next start.
-        _give_back(hidden, entry.name)
-        note.unlink(missing_ok=True)
+        # Should the name not come back, or its volume be away, the note stays for the next start.
+        _settle_aside(note, told)
 
 
 def _give_back(hidden: Path, name: str) -> None:
@@ -123,7 +123,6 @@ def _settle_aside(note: Path, told: dict) -> None:
         return
     _give_back(hidden, told["name"])
     note.unlink(missing_ok=True)
-    logger.info("[DELETE] Interrupted deletion settled: %r", told["name"])
 
 
 def clear_interrupted_copies() -> list[Thread]:
@@ -157,6 +156,7 @@ def _settle_or_raise(note: Path) -> None:
     told = json.loads(note.read_bytes())
     if _ASIDE_NAME.fullmatch(note.name):
         _settle_aside(note, told)
+        logger.info("[DELETE] Interrupted deletion looked at: %r", told["name"])
         return
     scratch = _ensure_within_media_roots(told["scratch"])
     if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
