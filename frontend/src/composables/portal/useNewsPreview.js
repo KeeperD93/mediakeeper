@@ -4,9 +4,10 @@ import { newsRefusal, payloadOf } from '@/utils/portal/newsForm'
 
 /**
  * The item being written as the members would get it: its text comes back from the server,
- * filtered as a publication would be. `item` is null while nothing is previewed.
+ * filtered as a publication would be. `item` is null while nothing is previewed. `createdAt`:
+ * the date the members read, now for a new item.
  */
-export function useNewsPreview(form) {
+export function useNewsPreview(form, createdAt) {
   const { previewNews } = usePortalNews()
   const item = ref(null)
   const error = ref('')
@@ -18,9 +19,8 @@ export function useNewsPreview(form) {
     loading.value = true
     try {
       const { content } = await previewNews(form.content)
-      const sent = payloadOf(form)
-      const date = sent.start_at ?? new Date().toISOString()
-      item.value = { ...sent, id: 0, content, created_at: date, is_new: true }
+      const created_at = createdAt ?? new Date().toISOString()
+      item.value = { ...payloadOf(form), id: 0, content, created_at, is_new: true }
     } catch (e) {
       console.error('[useNewsPreview.open]', e)
       error.value = newsRefusal(e, 'portal.admin.news.preview.failed')

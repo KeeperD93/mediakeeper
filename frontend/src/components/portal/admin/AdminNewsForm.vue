@@ -140,7 +140,7 @@ const { found, outdated, savedAt, refused, forget, restart } = useNewsDraft({
   newsId: props.editingId,
   version: props.initial?.updated_at ?? null,
 })
-const preview = useNewsPreview(form)
+const preview = useNewsPreview(form, props.initial?.created_at)
 
 const formTitle = computed(() =>
   props.editingId ? t('portal.admin.news.editMode') : t('portal.admin.createNews'),

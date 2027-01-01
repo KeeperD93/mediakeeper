@@ -63,6 +63,18 @@ describe('the preview', () => {
     }
   })
 
+  it.each([
+    ['the day it was created', '2026-12-30T12:00:00Z', '30 déc.'],
+    ['today for a new one', undefined, '1 janv.'],
+  ])('is dated as the published item will be: %s', async (_, created_at, date) => {
+    vi.useFakeTimers({ now: new Date('2027-01-01T12:00:00Z'), toFake: ['Date'] })
+    open({ created_at })
+    await press('Aperçu')
+    expect(form.get('.dd-news-date').text()).toBe(date)
+    expect(form.get('.ddc-when').text()).toBe(date)
+    vi.useRealTimers()
+  })
+
   it('goes back to the text as it was left, and sends that', async () => {
     open()
     await write('<p>Typed here</p>')
