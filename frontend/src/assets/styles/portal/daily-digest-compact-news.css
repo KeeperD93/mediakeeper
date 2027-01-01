@@ -54,12 +54,18 @@
 .ddc-text + .ddc-text {
   margin-top: var(--portal-space-2);
 }
+/* Clip: a link further down, taking the focus, would slide the text. */
 .ddc-text--clamp {
   display: -webkit-box;
-  overflow: hidden;
+  overflow: clip;
   -webkit-box-orient: vertical;
   /* Without "line-clamp": where it is known, the height no longer says that the text is cut. */
   -webkit-line-clamp: 2;
+}
+@supports not (overflow: clip) {
+  .ddc-text--clamp {
+    overflow: hidden;
+  }
 }
 .ddc-links {
   display: flex;

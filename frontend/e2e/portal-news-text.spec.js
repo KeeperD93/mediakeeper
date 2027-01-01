@@ -77,6 +77,24 @@ for (const [width, height] of [
   })
 }
 
+const WORDS = 'Enough words to fill more than two lines on any screen. '.repeat(12)
+test('a link past the two lines opens the text when the keyboard reaches it', async ({ page }) => {
+  const content = `<p>The start, <a href="/portal">near</a>. ${WORDS}<a href="/portal">Far</a></p>`
+  await openDigest(page, true, { news: [item(1, { content })] })
+  const text = page.locator('.ddc-text')
+  const more = page.getByRole('button', { name: /Lire la suite|Réduire/ })
+
+  await text.getByRole('link', { name: 'near' }).focus()
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await page.keyboard.press('Tab')
+
+  const far = text.getByRole('link', { name: 'Far' })
+  await expect(far).toBeFocused()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  await expect(far).toBeInViewport()
+  expect(await text.evaluate(one => one.scrollTop)).toBe(0)
+})
+
 for (const compact of [false, true]) {
   test(`keeps the lines of an XP boost apart, ${compact ? 'compact' : 'full'} view`, async ({
     page,

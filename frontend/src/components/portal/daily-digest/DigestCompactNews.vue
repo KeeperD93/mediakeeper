@@ -25,6 +25,7 @@
           ref="firstRef"
           class="ddc-text"
           :class="{ 'ddc-text--clamp': !mainOpen }"
+          @focusin="revealFocus"
         >
           <NewsText :html="main.lead" />
         </div>
@@ -143,6 +144,13 @@ const hasMore = computed(() => Boolean(main.value.rest) || clamped.value)
 function toggleMain() {
   mainOpen.value = !mainOpen.value
   if (mainOpen.value) emit('read', main.value.id)
+}
+
+// The keyboard on a link past the cut would be nowhere to be seen: the text opens.
+function revealFocus({ target }) {
+  if (mainOpen.value) return
+  const cut = firstRef.value.getBoundingClientRect().bottom
+  if (target.getBoundingClientRect().top >= cut) toggleMain()
 }
 
 // One row open at a time, under itself; a click anywhere on it closes it.
