@@ -23,6 +23,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.
 - Administration du portail — au clavier, après un enregistrement refusé, la touche Tab passait derrière la fenêtre, par exemple celle d'une actualité. Elle y reste maintenant.
+- Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.

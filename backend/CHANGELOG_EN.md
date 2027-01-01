@@ -23,6 +23,7 @@ This section intentionally has no date so it is not shown to users.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
 - Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
+- Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
 - Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
 - Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
-from constants.backup import BACKUP_KEY_MISMATCH
+from constants.backup import BACKUP_KEY_MISMATCH, UPLOAD_COPY_PREFIX
 from constants.uploads import FORM_MARGIN_BYTES
 from core.database import get_db
 from core.file_validation import (
@@ -37,6 +37,7 @@ from ._schemas import RestoreRequest
 from ._shared import (
     BACKUP_ARCHIVE_ALLOWED_NAMES,
     BACKUP_ARCHIVE_ALLOWED_PREFIXES,
+    BACKUP_ARCHIVE_NEVER_READ,
     MAX_BACKUP_UNCOMPRESSED_BYTES,
     MAX_BACKUP_UPLOAD_BYTES,
     _parse_components_payload,
@@ -67,6 +68,7 @@ def _validate_uploaded_backup_archive(zip_path: Path) -> None:
             validate_zip_no_bomb(
                 zf,
                 max_total_uncompressed=MAX_BACKUP_UNCOMPRESSED_BYTES,
+                never_read=BACKUP_ARCHIVE_NEVER_READ,
             )
     except InvalidArchiveError as exc:
         raise HTTPException(status_code=400, detail=exc.code) from None
@@ -115,7 +117,7 @@ async def upload_and_restore(
         raise HTTPException(status_code=400, detail="file_must_be_zip")
 
     backup_dir = await resolve_backup_dir(db)
-    tmp = backup_dir / f"__upload_{uuid4().hex}.zip"
+    tmp = backup_dir / f"{UPLOAD_COPY_PREFIX}{uuid4().hex}.zip"
     await asyncio.to_thread(backup_dir.mkdir, parents=True, exist_ok=True)
     try:
         await _save_upload_to_path(file, tmp)
@@ -148,7 +150,7 @@ async def upload_and_restore_json(
         raise HTTPException(status_code=400, detail="file_must_be_json")
 
     backup_dir = await resolve_backup_dir(db)
-    tmp = backup_dir / f"__upload_{uuid4().hex}.json"
+    tmp = backup_dir / f"{UPLOAD_COPY_PREFIX}{uuid4().hex}.json"
     await asyncio.to_thread(backup_dir.mkdir, parents=True, exist_ok=True)
     try:
         await _save_upload_to_path(file, tmp)
