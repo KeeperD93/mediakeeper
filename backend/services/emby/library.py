@@ -7,6 +7,7 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
+from .streams import lines_of, resolution_of
 
 logger = logging.getLogger("mediakeeper.emby")
 
@@ -164,21 +165,13 @@ def _add_sources(sources: dict[str, dict], item: dict) -> None:
             (s for s in src.get("MediaStreams", []) if s.get("Type") == "Video"),
             {},
         )
-        height = video_stream.get("Height", 0)
-        resolution = (
-            "4K" if height >= 2100
-            else "1080p" if height >= 1000
-            else "720p" if height >= 700
-            else "SD" if height > 0 else "N/A"
-        )
-
         sources[path] = {
             "path": path,
             "name": path.replace("\\", "/").split("/")[-1],
-            "resolution": resolution,
+            "resolution": resolution_of(video_stream) or "N/A",
             "codec": video_stream.get("Codec", "N/A").upper(),
             "size_bytes": src.get("Size", 0) or 0,
-            "height": height,
+            "height": lines_of(video_stream),
             "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
             "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
             "listed_episodes": _listed_episodes(item),

@@ -54,6 +54,14 @@ async def test_a_card_tells_who_watches_what_and_where(services, authed_client):
     assert _read(card, "subtitle_language", "subtitle_codec") == ("", "")  # the file holds some, nobody shows them
 
 
+async def test_a_wide_film_bears_the_definition_it_is_sold_under(services, authed_client):
+    session = _session()
+    next(track for track in session["NowPlayingItem"]["MediaStreams"] if track["Type"] == "Video")["Height"] = 1600
+    services.gives["/Sessions"] = [session]
+    [card] = await _cards(authed_client)
+    assert _read(card, "video_height", "video_width") == (2160, 3840)
+
+
 async def test_an_episode_bears_the_picture_of_its_series(services, authed_client):
     story = {"Id": "e5", "Type": "Episode", "Name": "Story", "SeriesId": "s1", "SeriesName": "Test Show", "ParentIndexNumber": 2, "IndexNumber": 5}
     services.gives["/Sessions"] = [_session(playing=story)]

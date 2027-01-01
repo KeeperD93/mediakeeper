@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
+from services.emby.streams import resolution_of
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
 
@@ -143,14 +144,6 @@ async def _import_playback_activity(
             if not audio_stream:
                 audio_stream = next((s for s in streams if s.get("Type") == "Audio"), {})
 
-            height = video_stream.get("Height") or 0
-            resolution = (
-                "4K" if height >= 2100 else
-                "1080p" if height >= 1000 else
-                "720p" if height >= 700 else
-                "SD" if height > 0 else None
-            )
-
             play_method = entry.get("PlayMethod", "DirectPlay")
             if entry.get("TranscodingInfo"):
                 play_method = "Transcode"
@@ -181,7 +174,7 @@ async def _import_playback_activity(
                 container=entry.get("OriginalContainer", ""),
                 video_codec=(video_stream.get("Codec") or "").upper() or None,
                 audio_codec=(audio_stream.get("Codec") or "").upper() or None,
-                resolution=resolution,
+                resolution=resolution_of(video_stream),
                 bitrate=video_stream.get("BitRate"),
                 duration_ticks=0,
                 position_ticks=position_ticks,

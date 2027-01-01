@@ -44,15 +44,22 @@ def codec_of(track: dict) -> str | None:
     return (track.get("Codec") or "").upper() or None
 
 
+def lines_of(track: dict) -> int:
+    """The lines of the 16:9 picture as wide as this one: a film without its black bars has fewer of its own.
+    Wider than any film, two pictures side by side for 3D, its height says it all."""
+    width, height = track.get("Width") or 0, track.get("Height") or 0
+    return height if width > 3 * height else max(height, width * 9 // 16)
+
+
 def resolution_of(track: dict) -> str | None:
-    height = track.get("Height") or 0
-    if height >= 2100:
+    lines = lines_of(track)
+    if lines >= 2100:
         return RESOLUTION_4K
-    if height >= 1000:
+    if lines >= 1000:
         return "1080p"
-    if height >= 700:
+    if lines >= 700:
         return "720p"
-    return "SD" if height > 0 else None
+    return "SD" if lines > 0 else None
 
 
 def language_of_track(track: dict) -> str | None:

@@ -5,8 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_internal_client
-from services.emby.streams import language_of_track, playing_audio, playing_subtitle
+from services.emby.streams import (
+    language_of_track,
+    lines_of,
+    playing_audio,
+    playing_subtitle,
+)
 from services.settings import get_active_media_source
+
 from .playback import _load_mk_profile_map, _resolve_user_avatar
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
@@ -67,9 +73,6 @@ async def get_detailed_sessions(db: AsyncSession):
         media_streams = np.get("MediaStreams", [])
         video_stream = next((ms for ms in media_streams if ms.get("Type") == "Video"), {})
         audio_stream = playing_audio(s)
-
-        height = video_stream.get("Height", 0)
-        width = video_stream.get("Width", 0)
 
         video_decision = "Direct"
         audio_decision = "Direct"
@@ -138,8 +141,8 @@ async def get_detailed_sessions(db: AsyncSession):
             "transcode_container": transcode_info.get("Container", ""),
             "video_codec": video_stream.get("Codec", "").upper(),
             "video_decision": video_decision,
-            "video_height": height,
-            "video_width": width,
+            "video_height": lines_of(video_stream),
+            "video_width": video_stream.get("Width", 0),
             "video_bitrate": round((transcode_info.get("Bitrate") or video_stream.get("BitRate") or 0) / 1_000_000, 1),
             "audio_codec": audio_stream.get("Codec", "").upper(),
             "audio_channels": audio_stream.get("Channels", 0),
