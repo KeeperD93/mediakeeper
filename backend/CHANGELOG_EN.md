@@ -10,6 +10,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Fixed
+- Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
+
 ## [1.0.0-rc.12] - 2026-12-31
 
 ### Changed

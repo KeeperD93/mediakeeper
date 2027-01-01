@@ -37,6 +37,7 @@ import { stopNaming, takeTurn } from './mediaManagerTurns'
 import { mediaManagerErrorMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { byName } from '@/utils/byName'
 
 // ─── CATEGORIES ───
 let _lastCategories = 0
@@ -328,8 +329,8 @@ export function applyFilter() {
       const bIssue = namingIssues.value[b.path] ? 1 : 0
       if (aIssue !== bIssue) return bIssue - aIssue
     }
-    if (sortMode.value === 'name-asc') return a.name.localeCompare(b.name)
-    if (sortMode.value === 'name-desc') return b.name.localeCompare(a.name)
+    if (sortMode.value === 'name-asc') return byName(a.name, b.name)
+    if (sortMode.value === 'name-desc') return byName(b.name, a.name)
     if (sortMode.value === 'size-asc') return (a.size || 0) - (b.size || 0)
     if (sortMode.value === 'size-desc') return (b.size || 0) - (a.size || 0)
     return 0
