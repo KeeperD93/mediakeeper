@@ -22,7 +22,7 @@ import bleach
 from bleach.css_sanitizer import CSSSanitizer
 
 from constants.portal_content import CONTENT_UNREADABLE
-from services.portal._html_tidy import HtmlRefused, check_readable
+from services.portal._html_tidy import DROPPED_BLOCK, HtmlRefused, check_readable
 
 
 ALLOWED_TAGS = frozenset({
@@ -73,7 +73,7 @@ def allow_attribute(tag: str, name: str, value: str) -> bool:
 # wrapper, leaving raw script text inside the document — visually noisy
 # even though it's no longer executable.
 _DANGEROUS_BLOCKS_RE = re.compile(
-    r"<(script|style)\b[^>]*>.*?</\1\s*>",
+    DROPPED_BLOCK + r"[^>]*>.*?</\1\s*>",
     re.IGNORECASE | re.DOTALL,
 )
 

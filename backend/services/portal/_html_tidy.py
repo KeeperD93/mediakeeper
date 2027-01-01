@@ -31,6 +31,11 @@ _TAG = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 
+# Dropped with all they hold before the parser reads, even written in a value: a text with one of
+# them is not the text the parser gets.
+DROPPED_BLOCK: Final[str] = r"<(script|style)\b"
+_DROPPED_BLOCK = re.compile(DROPPED_BLOCK, re.IGNORECASE)
+
 
 class HtmlRefused(CodedError, ValueError):
     """A text the filter does not read; ``code`` is safe to send to the client."""
@@ -57,5 +62,5 @@ def _is_tidy(raw: str) -> bool:
 
 def check_readable(raw: str) -> None:
     """Raises ``HtmlRefused`` for a long text that no editor writes, and that could grow."""
-    if len(raw) > _LOOSE_MAX_CHARS and not _is_tidy(raw):
+    if len(raw) > _LOOSE_MAX_CHARS and (_DROPPED_BLOCK.search(raw) or not _is_tidy(raw)):
         raise HtmlRefused(CONTENT_UNREADABLE)

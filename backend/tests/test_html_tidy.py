@@ -41,6 +41,10 @@ TANGLED = {
     "two hundred blocks in one another": f"<p>x</p>{'<blockquote>' * 200}x{'</blockquote>' * 200}",
     "a tag with too many attributes": f"<p {' '.join(f'a{n}' for n in range(400))}>x</p>",
     "scripts left open": "<p>x</p>" + "<script>" * 200,
+    "a style from a value to another": _in_a_block('<em a="<style>"></em><b a="</style>"></b>'),
+    "a script from a value to another": _in_a_block('<em a="<SCRIPT >"></em><b a="</script >"></b>'),
+    "a style in the letters of another alphabet": _in_a_block('<em a="<\u017ftyle>"></em><b a="</style>"></b>'),
+    "styles in a value": f'<p>x</p><p a="{"<style>" * 200}">x</p>',
 }
 
 
