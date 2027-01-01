@@ -297,6 +297,20 @@ describe('naming a season', () => {
     },
   )
 
+  it.each([
+    ['does not answer', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['answers an error', async () => new Response(JSON.stringify({ error: 'tmdb_down' }))],
+    ['has no episode yet', async () => new Response('[]')],
+  ])('says of no episode that TMDB lacks it when TMDB %s', async (_why, answer) => {
+    fetch.mockImplementation(answer)
+
+    expect(await named('Show.S01E01.mkv', 'Show.S01E02.mkv')).toEqual([
+      ['Test Show - S01E01 - Episode 1.mkv', true],
+      ['Test Show - S01E02 - Episode 2.mkv', true],
+    ])
+    expect(state.newNames.value.some(one => one.isUnknown)).toBe(false)
+  })
+
   it('guesses in order when no number helps: numbered since the first season', async () => {
     const two = [1, 2].map(number => ({ number, name: `Title ${number}` }))
     fetch.mockImplementation(async () => new Response(JSON.stringify(two)))

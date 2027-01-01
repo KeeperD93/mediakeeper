@@ -366,7 +366,8 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
       path: f.path,
       oldName: f.name,
       mismatch: !found[i] || alone.has(i),
-      isUnknown: !ep && episode !== null,
+      // Said only of a season TMDB told of: it may have given no answer.
+      isUnknown: !ep && episode !== null && allEps[season].length > 0,
     })
   })
 }
