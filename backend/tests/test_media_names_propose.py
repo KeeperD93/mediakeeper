@@ -1,0 +1,313 @@
+"""The names proposed for a selection: the title, the season and the episodes, and what is to be checked."""
+import pytest
+
+from constants.media_names import State, Why
+from services.media_names._catalogue import choose
+from tests._names_bench import FakeTmdb, fake_tmdb, proposed  # noqa: F401 -- a fixture
+
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("fake_tmdb")]
+SEASON = "Test Show (2005)/Season 01/"
+
+
+def _lines(proposal) -> list[tuple]:
+    return [(one.name, one.state, one.why) for one in proposal.files]
+
+
+async def test_a_season_is_named_from_its_folders(db_session):
+    told = await proposed(db_session, [SEASON + "show.s01e01.1080p.mkv", SEASON + "show.s01e03.mkv"])
+
+    assert _lines(told) == [
+        ("Test Show - S01E01 - Part 1.1.mkv", State.SURE, None), ("Test Show - S01E03 - Part 1.3.mkv", State.SURE, None),
+    ]
+    [title] = told.titles
+    assert (title.found["id"], title.is_sure, [one["number"] for one in title.seasons]) == (1, True, [1, 2, 3])
+    assert [one["number"] for one in title.missing] == [2, 4, 5, 6, 7, 8, 9]
+    assert (told.is_silent, told.is_partial) == (False, False)
+
+
+@pytest.mark.parametrize(("path", "name"), [
+    # A folder of downloads tells nothing of what is in it.
+    ("Complete/Test.Show.S02E03.MULTi.1080p.mkv", "Test Show - S02E03 - Part 2.3.mkv"),
+    ("Test.Show.S02.MULTi.1080p/test.show.s02e03.mkv", "Test Show - S02E03 - Part 2.3.mkv"),
+    ("[Team] Test Show - 2x03 [1080p].mkv", "Test Show - S02E03 - Part 2.3.mkv"),
+    # The name of a folder in the language titles are looked up in, or in that of origin.
+    ("The Spectacle/Saison 1/Episode 2.mkv", "Le Spectacle - S01E02 - Part 1.2.mkv"),
+    # The folder of a whole series is not for its first season alone, and a series of one season needs not tell it.
+    ("Test.Show.S01-S03.1080p/test.show.s02e01.mkv", "Test Show - S02E01 - Part 2.1.mkv"),
+    ("The Spectacle - Episode 2.mkv", "Le Spectacle - S01E02 - Part 1.2.mkv"),
+    # Two episodes in a file.
+    (SEASON + "show.s01e01-e02.mkv", "Test Show - S01E01-E02 - Part 1.1 + Part 1.2.mkv"),
+    ("Test Show/Season 01/show.s01e01.mkv", "Test Show - S01E01 - Part 1.1.mkv"),
+    # Below the folder of the series, a short number is a season: the closest to the file counts.
+    ("Test Show (2005)/2/Episode 3.mkv", "Test Show - S02E03 - Part 2.3.mkv"),
+    ("Test Show (2005)/Season 01/3/Episode 2.mkv", "Test Show - S03E02 - Part 3.2.mkv"),
+    ("24/Episode 3.mkv", "24 - S01E03 - Part 1.3.mkv"),
+    # By the day it was aired.
+    ("Test.Daily.2024.03.05.1080p.mkv", "Test Daily - S2024E05 - Part 2024.5.mkv"),
+    ("Test.Show.2007.03.04.mkv", "Test Show - S03E04 - Part 3.4.mkv"),
+    # Films.
+    ("Test.Movie.2019.MULTi.1080p.mkv", "Test Movie (2019).mkv"),
+    ("Test Movie (1984)/tm-1080p.mkv", "Test Movie (1984).mkv"),
+    # Dated by another country, or the only one of that year.
+    ("Test.Movie.1985.avi", "Test Movie (1984).avi"),
+    ("Le.Voyage.2001.mkv", "Le Voyage (2001).mkv"),
+])
+async def test_what_a_name_and_its_folders_tell_gives_the_name(db_session, path, name):
+    assert _lines(await proposed(db_session, [path])) == [(name, State.SURE, None)]
+
+
+@pytest.mark.parametrize(("path", "name", "why"), [
+    # Two films of this name.
+    ("Test.Movie.mkv", "Test Movie (2019).mkv", Why.TITLE_UNSURE),
+    # A folder of a kind of films is not the title of what it holds, even when there is such a film.
+    ("Action/Unheard Of.mkv", None, Why.TITLE_UNKNOWN),
+    ("Test Show (2005)/Season 01/show.s02e03.mkv", "Test Show - S02E03 - Part 2.3.mkv", Why.SEASON_DIFFERS),
+    ("Test Show (2005)/Episode 3.mkv", "Test Show - S01E03 - Part 1.3.mkv", Why.SEASON_GUESSED),
+    (SEASON + "show.s01e10.mkv", "Test Show - S01E10 - Épisode 10.mkv", Why.NOT_ON_TMDB),
+    (SEASON + "show.s01e09-e10.mkv", "Test Show - S01E09-E10 - Part 1.9.mkv", Why.NOT_ON_TMDB),
+    (SEASON + "05 - Pilot.mkv", "Test Show - S01E05 - Part 1.5.mkv", Why.NUMBER_ALONE),
+    (SEASON + "pilot.mkv", "Test Show - S01E01 - Part 1.1.mkv", Why.BY_ORDER),
+    # The title of an episode, were it also that of another series.
+    (SEASON + "The Spectacle.mkv", "Test Show - S01E01 - Part 1.1.mkv", Why.BY_ORDER),
+    # The tenth of the series, in its second season.
+    ("Test Show - Episode 11.mkv", "Test Show - S02E02 - Part 2.2.mkv", Why.COUNTED_ON),
+    ("Test.Daily.2024.04.05.mkv", None, Why.NO_NUMBER),
+])
+async def test_what_is_not_certain_is_to_be_checked(db_session, path, name, why):
+    assert _lines(await proposed(db_session, [path])) == [(name, State.UNKNOWN if name is None else State.CHECK, why)]
+
+
+async def test_a_daily_show_is_of_the_season_of_its_year_before_the_first_day_of_it(db_session):
+    [one] = (await proposed(db_session, ["Test.Daily.2024.02.05.mkv"])).files
+    assert (one.season, one.first) == (2024, None)
+
+
+@pytest.mark.parametrize(("path", "missing"), [
+    (SEASON + "show.s01e01-e08.mkv", [9]), ("Test.Future.S01E01.mkv", []),
+])
+async def test_the_episodes_missing_are_those_aired_that_no_file_is(db_session, path, missing):
+    [title] = (await proposed(db_session, [path])).titles
+    assert [one["number"] for one in title.missing] == missing
+
+
+async def test_a_file_that_bears_its_name_already(db_session):
+    told = await proposed(db_session, [SEASON + "Test Show - S01E01 - Part 1.1.mkv", "Test Movie (2019).mkv"])
+    assert [one.state for one in told.files] == [State.DONE, State.DONE]
+
+
+async def test_bare_numbers_make_episodes_of_a_whole_folder(db_session):
+    told = await proposed(db_session, [f"Downloads/Test Show - {n:02d}.mkv" for n in (1, 2, 3)])
+    assert [one.name for one in told.files] == [f"Test Show - S01E0{n} - Part 1.{n}.mkv" for n in (1, 2, 3)]
+
+
+async def test_bare_numbers_that_go_on_from_one_season_to_the_next(db_session):
+    told = await proposed(db_session, [f"[Team] Test Show - {n:03d} [1080p].mkv" for n in (9, 10, 26)])
+    assert [(one.season, one.first, one.why) for one in told.files] == [
+        (1, 9, Why.SEASON_GUESSED), (2, 1, Why.COUNTED_ON), (3, 5, Why.COUNTED_ON),
+    ]
+
+
+async def test_films_numbered_by_their_title_are_no_episodes(db_session):
+    told = await proposed(db_session, ["Test Movie 1.mkv", "Test Movie 2.mkv"])
+    assert [title.is_series for title in told.titles] == [False, False]
+
+
+async def test_the_files_without_a_number_take_those_left_in_the_order_of_the_list(db_session):
+    told = await proposed(db_session, [SEASON + name for name in ("a.mkv", "show.s01e02.mkv", "b.mkv")])
+    assert [(one.first, one.why) for one in told.files] == [(1, Why.BY_ORDER), (2, None), (3, Why.BY_ORDER)]
+
+
+async def test_more_files_than_episodes_left_are_not_given_one(db_session):
+    told = await proposed(db_session, [f"The Spectacle/Saison 1/{letter}.mkv" for letter in "abcd"])
+    assert [(one.first, one.why) for one in told.files][-1] == (None, Why.NO_NUMBER)
+
+
+async def test_a_season_numbered_from_the_first_episode_of_the_series(db_session):
+    told = await proposed(db_session, [f"Test Show (2005)/Season 03/show.e{n}.mkv" for n in (22, 23)])
+    assert [(one.season, one.first, one.why) for one in told.files] == [(3, 1, Why.COUNTED_ON), (3, 2, Why.COUNTED_ON)]
+
+
+@pytest.mark.parametrize("names", [["show.e22.mkv"], ["show.s03e22.mkv", "show.s03e23.mkv"], ["show.e22.mkv", "show.e02.mkv"]])
+async def test_a_number_past_the_end_is_kept_when_nothing_says_that_it_counts_from_the_start(db_session, names):
+    told = await proposed(db_session, ["Test Show (2005)/Season 03/" + name for name in names])
+    assert (told.files[0].season, told.files[0].first, told.files[0].why) == (3, 22, Why.NOT_ON_TMDB)
+
+
+async def test_numbers_that_the_season_has_are_its_own(db_session):
+    """The tenth of a season of twelve, where the series has nine before: it does not count from its start."""
+    told = await proposed(db_session, [f"Test Show (2005)/Season 02/show.e{n}.mkv" for n in (10, 11)])
+    assert [(one.first, one.why) for one in told.files] == [(10, None), (11, None)]
+
+
+async def test_several_titles_in_one_folder_are_told_apart(db_session):
+    told = await proposed(db_session, [
+        "Test.Show.S01E01.mkv", "Test.Movie.2019.mkv", "The.Spectacle.S01E01.mkv", "Test.Show.S01E02.mkv", "Unheard.Of.2020.mkv",
+    ])
+
+    assert [one.title for one in told.files] == [0, 1, 2, 0, 3]
+    assert [title.found and title.found["title"] for title in told.titles] == ["Test Show", "Test Movie", "Le Spectacle", None]
+    assert [title.searched for title in told.titles] == ["Test Show", "Test Movie", "The Spectacle", "Unheard Of"]
+
+
+async def test_a_folder_and_a_name_that_tell_two_titles_are_to_be_checked(db_session):
+    told = await proposed(db_session, ["Test Show (2005)/Season 01/The.Spectacle.S01E01.mkv"])
+    assert (told.files[0].why, told.titles[0].is_sure, len(told.titles[0].others)) == (Why.TITLE_UNSURE, False, 1)
+
+
+async def test_what_is_chosen_by_hand_wins(db_session):
+    spectacle = {"id": 2, "is_series": True, "title": "Le Spectacle", "year": 2019}
+    paths = [SEASON + f"show.s01e0{n}.mkv" for n in (1, 2, 3, 4, 5)]
+
+    told = await proposed(
+        db_session, paths, season=2, start=5, files={1: {"title": spectacle, "season": 1}, 2: {"skips_one": True}, 3: {"holds_two": True}},
+    )
+
+    assert [(one.season, one.first, one.last) for one in told.files] == [(2, 5, 5), (1, 5, 5), (2, 8, 8), (2, 9, 10), (2, 11, 11)]
+    assert [one.name for one in told.files][1] == "Le Spectacle - S01E05 - Épisode 5.mkv"
+    assert [one.state for one in told.files] == [State.SURE, State.CHECK, State.SURE, State.SURE, State.SURE]
+
+
+async def test_a_title_typed_by_hand_needs_nothing_of_tmdb(db_session, fake_tmdb):  # noqa: F811
+    typed = {"is_series": True, "title": "Home Videos", "year": None}
+    told = await proposed(db_session, ["trip/day 01.mkv", "trip/day 02.mkv"], title=typed, season=1)
+
+    assert _lines(told) == [("Home Videos - S01E01.mkv", State.SURE, None), ("Home Videos - S01E02.mkv", State.SURE, None)]
+    assert fake_tmdb.asked == []
+
+
+async def test_a_title_typed_by_hand_numbers_what_says_nothing(db_session):
+    typed = {"is_series": True, "title": "Home Videos"}
+    told = await proposed(db_session, ["trip/beach.mkv", "trip/cake.mkv"], title=typed, season=1)
+    assert [(one.first, one.why) for one in told.files] == [(1, Why.BY_ORDER), (2, Why.BY_ORDER)]
+    told = await proposed(db_session, ["trip/day 07.mkv"], title=typed, season=1)
+    assert [(one.first, one.why) for one in told.files] == [(7, Why.NUMBER_ALONE)]
+
+
+async def test_a_file_has_its_title_before_that_of_all(db_session):
+    show, spectacle = ({"id": n, "is_series": True, "title": title} for n, title in ((1, "Test Show"), (2, "Le Spectacle")))
+    told = await proposed(db_session, ["any 2.mkv", "any 3.mkv", "other.mkv"], title=show, season=1, files={2: {"title": spectacle}})
+    assert _lines(told) == [
+        ("Test Show - S01E02 - Part 1.2.mkv", State.SURE, None), ("Test Show - S01E03 - Part 1.3.mkv", State.SURE, None),
+        ("Le Spectacle - S01E01 - Part 1.1.mkv", State.CHECK, Why.BY_ORDER),
+    ]
+
+
+async def test_the_page_can_say_that_films_are_episodes(db_session):
+    told = await proposed(db_session, ["Test Show 1.mkv", "Test Show 2.mkv"], is_series=True)
+    assert [one.name for one in told.files] == ["Test Show - S01E01 - Part 1.1.mkv", "Test Show - S01E02 - Part 1.2.mkv"]
+
+
+async def test_the_page_can_say_that_episodes_are_films(db_session):
+    told = await proposed(db_session, ["Test Movie 01.mkv", "Test Movie 02.mkv"], is_series=False)
+    assert [title.is_series for title in told.titles] == [False, False]
+
+
+async def test_the_models_and_the_changes_shown_by_the_page_are_used(db_session):
+    naming = {"series": "{title} {season}x{episode} {quality} {audio} [{date}]", "movie": "{title} [{quality}]", "digits": 3}
+    told = await proposed(
+        db_session, [SEASON + "show.s01e01.VOSTFR.1080p.mkv", "Test.Movie.2019.2160p.mkv"], naming=naming, find="Test", replace="My",
+    )
+    assert [one.name for one in told.files] == ["My Show 01x001 1080p VOSTFR [2005-03-01].mkv", "My Movie [4K].mkv"]
+
+
+async def test_two_files_never_bear_one_name(db_session):
+    told = await proposed(
+        db_session, ["Test.Movie.2019.1080p.mkv", "Test.Movie.2019.720p.mkv", SEASON + "show.s01e01.mkv", "Test.Movie.1984.mkv"],
+        there={"": ["test movie (1984).MKV"], SEASON: ["Test Show - S01E02 - Part 1.2.mkv"]},
+    )
+    assert [one.why for one in told.files] == [Why.SAME_NAME, Why.SAME_NAME, None, Why.NAME_TAKEN]
+
+
+async def test_a_name_that_another_file_of_the_selection_leaves_is_free(db_session):
+    """A season numbered one too far: each takes the name of the next."""
+    names = [f"Test Show - S01E0{n} - Part 1.{n}.mkv" for n in (2, 3)]
+    told = await proposed(db_session, [SEASON + name for name in names], start=1, there={SEASON: names})
+    assert [(one.name, one.state) for one in told.files] == [("Test Show - S01E01 - Part 1.1.mkv", State.SURE), (names[0], State.SURE)]
+
+
+async def test_the_parts_of_a_film_say_which(db_session):
+    told = await proposed(db_session, ["Test.Movie.2019.CD1.avi", "Test.Movie.2019.CD2.avi"])
+    assert _lines(told) == [("Test Movie (2019) - cd1.avi", State.SURE, None), ("Test Movie (2019) - cd2.avi", State.SURE, None)]
+    # Alone, it may be in the title of the film. Of an episode, no part is read by the media server.
+    told = await proposed(db_session, ["Test.Movie.2019.Part.1.avi", "Test.Show.S01E01.CD1.avi", "Test.Show.S01E01.CD2.avi"])
+    assert [one.why for one in told.files] == [None, Why.SAME_NAME, Why.SAME_NAME]
+    assert told.files[0].name == "Test Movie (2019).avi"
+
+
+@pytest.mark.parametrize("status_code", [401, 429, 500])
+async def test_tmdb_without_an_answer_is_never_taken_for_a_no(db_session, fake_tmdb, status_code):  # noqa: F811
+    fake_tmdb.status_code = status_code
+    told = await proposed(db_session, [SEASON + "show.s01e25.mkv", "Test.Movie.2019.mkv", "Season 01/05.mkv"])
+
+    assert told.is_silent
+    assert _lines(told) == [
+        ("Test Show - S01E25.mkv", State.CHECK, Why.TMDB_SILENT),
+        ("Test Movie (2019).mkv", State.CHECK, Why.TMDB_SILENT),
+        # No title was read: there was nothing to ask.
+        (None, State.UNKNOWN, Why.TITLE_UNKNOWN),
+    ]
+    fake_tmdb.status_code = 200
+    assert not (await proposed(db_session, [SEASON + "show.s01e01.mkv"])).is_silent
+
+
+async def test_tmdb_that_does_not_answer_is_not_asked_for_each_file(db_session, fake_tmdb):  # noqa: F811
+    """Each question would wait as long for nothing."""
+    fake_tmdb.status_code = 500
+    told = await proposed(db_session, [f"Test.Movie.{year}.mkv" for year in range(1990, 2002)])
+    assert len(fake_tmdb.asked) <= 4
+    assert {one.why for one in told.files} == {Why.TMDB_SILENT}
+
+
+@pytest.mark.parametrize(("words", "year", "titles", "best", "is_sure"), [
+    ("Amelie & Co", None, [("Amélie and Co!", "2001")], 0, True),
+    # The year tells two films of one name apart, whichever is the best known.
+    ("Test Movie", 1984, [("Test Movie", "1985"), ("Test Movie", "1984")], 1, True),
+    # Found by another of its titles: the only answer, and of that year.
+    ("Test Journey", 2001, [("Le Voyage", "2001")], 0, True),
+    ("Test Journey", 2001, [("Le Voyage", "2001"), ("Le Trajet", "2001")], 0, False),
+    ("Test Journey", 2001, [("Le Voyage", "1990")], 0, False),
+    ("Test Journey", None, [("Le Voyage", "2001")], 0, False),
+    ("Test Movie", 2020, [("Another", "2020"), ("Test Movie", "1984")], 0, False),
+    ("Test Movie", None, [], None, False),
+])
+async def test_the_title_meant_among_those_tmdb_gives(words, year, titles, best, is_sure):
+    results = [{"id": n, "title": title, "original": "", "year": day} for n, (title, day) in enumerate(titles)]
+    found = choose(results, words, year)
+    assert (found.best and found.best["id"], found.is_sure) == (best, is_sure)
+
+
+async def test_tmdb_silent_about_the_episodes_of_a_title_that_is_known(db_session, fake_tmdb):  # noqa: F811
+    fake_tmdb.status_code = 500
+    told = await proposed(db_session, [SEASON + "show.s01e01.mkv"], title={"id": 1, "is_series": True, "title": "Test Show"})
+    assert _lines(told) == [("Test Show - S01E01.mkv", State.CHECK, Why.TMDB_SILENT)]
+
+
+async def test_without_a_key_nothing_is_asked(db_session, fake_tmdb, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("services.tmdb._cached_key", "")
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+    told = await proposed(db_session, ["Test.Movie.2019.mkv", "Test.Show.S01E01.mkv"], questions=1)
+    assert (told.is_silent, told.is_partial, fake_tmdb.asked) == (True, False, [])
+    assert [one.name for one in told.files] == ["Test Movie (2019).mkv", "Test Show - S01E01.mkv"]
+
+
+async def test_the_same_questions_are_asked_once(db_session, fake_tmdb):  # noqa: F811
+    paths = [SEASON + f"show.s01e0{n}.mkv" for n in range(1, 9)]
+    await proposed(db_session, paths)
+    asked = len(fake_tmdb.asked)
+    await proposed(db_session, paths, find="Show", replace="Series")
+    assert (asked, len(fake_tmdb.asked)) == (4, 4)
+    # The folder and the files bear one title.
+    fake_tmdb.asked.clear()
+    await proposed(db_session, ["The Spectacle/Season 1/the.spectacle.s01e01.mkv"])
+    assert len(fake_tmdb.asked) == 3
+
+
+async def test_a_page_with_too_many_titles_is_answered_in_several_times(db_session):
+    paths = [f"Unheard Of {word}.mkv" for word in ("A", "B", "C", "D")] + ["Test.Movie.2019.mkv"]
+    states = []
+    for _ in range(4):
+        told = await proposed(db_session, paths, questions=2)
+        states.append(sum(one.state is State.WAITING for one in told.files))
+        assert told.is_partial is (states[-1] > 0)
+    assert states == sorted(states, reverse=True)
+    assert states[-1] == 0

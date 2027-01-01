@@ -157,7 +157,8 @@ IN_SEASON = range(1, 25).__contains__
     ([], None),
 ])
 def test_the_episodes_a_selection_tells_with_bare_numbers(names, episodes):
-    assert bare_episodes(names, IN_SEASON) == episodes
+    bare = bare_episodes(names, IN_SEASON)
+    assert (bare and bare.numbers) == episodes
 
 
 def test_bare_numbers_complete_the_files_that_say_nothing_season_by_season():

@@ -1,4 +1,5 @@
 """The words folders and files are named with, in every language titles can be looked up in."""
+from enum import StrEnum
 from typing import Final, NamedTuple
 
 
@@ -33,3 +34,39 @@ SURE_TAGS: Final[tuple[str, ...]] = (
 # The names given when nobody chose: what the media server reads best.
 SERIES_MODEL: Final[str] = "{title} - S{season}E{episode} - {name}"
 MOVIE_MODEL: Final[str] = "{title} ({year})"
+
+# The language of a release, as its name tells it.
+AUDIO_TAGS: Final[tuple[str, ...]] = (
+    "multi", "true-?french", "sub-?french", "french", "vostfr", "vosta", "vost", "vff", "vfq", "vfi", "vf2?", "vo",
+    "english", "german", "italian", "spanish", "castellano", "latino", "dubbed", "dual[ .-]?audio",
+)
+
+
+class State(StrEnum):
+    """What the page says of a proposed name."""
+    SURE = "sure"
+    CHECK = "check"
+    # Nothing to propose, or not yet: the file keeps its name.
+    UNKNOWN = "unknown"
+    WAITING = "waiting"
+    # It bears it already.
+    DONE = "done"
+
+
+class Why(StrEnum):
+    TITLE_UNKNOWN = "title_unknown"
+    TITLE_UNSURE = "title_unsure"
+    TMDB_SILENT = "tmdb_silent"
+    # Its name and its folder tell two seasons, or neither tells one.
+    SEASON_DIFFERS = "season_differs"
+    SEASON_GUESSED = "season_guessed"
+    # Its number: from the order of the list, from a bare one no other file confirms, or counted from the first season.
+    BY_ORDER = "by_order"
+    NUMBER_ALONE = "number_alone"
+    COUNTED_ON = "counted_on"
+    NO_NUMBER = "no_number"
+    NOT_ON_TMDB = "not_on_tmdb"
+    # Another file would bear this name, of the selection or already there.
+    SAME_NAME = "same_name"
+    NAME_TAKEN = "name_taken"
+    NOTHING_LEFT = "nothing_left"

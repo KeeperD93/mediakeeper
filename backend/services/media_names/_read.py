@@ -48,6 +48,12 @@ class Told(NamedTuple):
     last: int | None = None
 
 
+class Bare(NamedTuple):
+    """The bare numbers of a selection, and the words they all have before it: "Show - 05"."""
+    words: str
+    numbers: list[int]
+
+
 class Title(NamedTuple):
     """The titles a name can bear, the one to look up first before the others."""
     titles: list[str]
@@ -156,7 +162,7 @@ def _without(text: str, ignored: re.Pattern[str] | None) -> str:
     return text
 
 
-def bare_episodes(names: Sequence[str], is_in_season: Callable[[int], bool]) -> list[int] | None:
+def bare_episodes(names: Sequence[str], is_in_season: Callable[[int], bool]) -> Bare | None:
     """The episode of each file of a selection, from a bare number, or ``None``.
 
     It can as well belong to the title: all of them must have one at the same place, after the same words,
@@ -169,7 +175,7 @@ def bare_episodes(names: Sequence[str], is_in_season: Callable[[int], bool]) -> 
             continue
         numbers = [int(match[2]) for match in found if match]
         if len(set(numbers)) == len(numbers) and all(map(is_in_season, numbers)):
-            return numbers
+            return Bare(found[0][1] if found[0] else "", numbers)
     return None
 
 
@@ -183,8 +189,8 @@ def fill_bare_numbers(
     filled, alone = list(told), set()
     for season in dict.fromkeys(one.season for one in told):
         silent = [i for i, one in enumerate(told) if one.season == season and one.first is None]
-        numbers = bare_episodes([names[i] for i in silent], lambda number, of=season: is_episode(of, number))
-        for i, number in zip(silent, numbers or (), strict=False):
+        bare = bare_episodes([names[i] for i in silent], lambda number, of=season: is_episode(of, number))
+        for i, number in zip(silent, bare.numbers if bare else (), strict=False):
             filled[i] = Told(season, number, number)
         if len(silent) == 1:
             alone.add(silent[0])

@@ -1,5 +1,9 @@
 """The names of media files: read what one tells, and write the one it should bear."""
+from ._catalogue import Catalogue
+from ._proposal import Asked, Proposal
+from ._propose import propose
 from ._read import (
+    Bare,
     Title,
     Told,
     bare_episodes,
@@ -10,6 +14,7 @@ from ._read import (
     season_of_folder,
     stem_of,
 )
+from ._selection import Place
 from ._settings import NamingSettings, get_naming, save_naming, why_refused
 from ._write import (
     Case,
@@ -23,9 +28,14 @@ from ._write import (
 )
 
 __all__ = [
+    "Asked",
+    "Bare",
     "Case",
+    "Catalogue",
     "Changes",
     "NamingSettings",
+    "Place",
+    "Proposal",
     "Rule",
     "Title",
     "Told",
@@ -36,6 +46,7 @@ __all__ = [
     "get_naming",
     "is_safe_expression",
     "is_season_folder",
+    "propose",
     "read_name",
     "read_title",
     "save_naming",
