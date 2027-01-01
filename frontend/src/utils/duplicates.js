@@ -37,7 +37,8 @@ const codecOf = text =>
 const TYPED = [
   [/4K|8K|U(LTRA)?HD|2160|4320/, '4K'],
   [/1080|1440|2K|QHD|F(ULL)?HD/, '1080p'],
-  [/720|^HD/, '720p'],
+  // Alone: "HDR" tells of the colours, "HDTV" of where the file comes from.
+  [/720|^HD(READY)?$/, '720p'],
 ]
 const linesAsked = text => {
   const typed = text.toUpperCase().replace(/[^A-Z\d]/g, '')
