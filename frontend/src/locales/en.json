@@ -804,7 +804,7 @@
     },
     "recreated": {
       "title": "Titles the media server recreated",
-      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh; here, Check shows what would move, without changing anything.",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh. The history of a relinked series takes the name it has today, and follows it if it changes again; episodes left aside because they were deleted since can take it too. Here, Check shows what would move, without changing anything.",
       "look": "Check",
       "relink": "Relink the history",
       "found": "{n} episode or film to relink | {n} episodes and films to relink",
