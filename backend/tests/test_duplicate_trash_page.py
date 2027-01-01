@@ -201,16 +201,23 @@ async def test_a_media_folder_that_does_not_answer_hides_none_of_the_others(auth
     """Nor does it pass for an empty trash, or for a file already gone."""
     mute, away = media.parent / "Mute", media.parent / "Away"
     media_folders(monkeypatch, media, mute, away)
-    entry_id, out_of_reach = put_id(media, copy(media, "A")), put_id(mute, copy(mute, "A"))
+    entry_id, out_of_reach = put_id(media, copy(media, "A"), copy(media, "Kept")), put_id(mute, copy(mute, "A"))
     away.rmdir()
-    answering, released = _folders.os.path.isdir, threading.Event()
+    answering, released, waited = _folders.os.path.isdir, threading.Event(), []
 
     def isdir(path):
         if Path(path) == mute:
+            waited.append(mute)
             released.wait(SIDE_BY_SIDE_S)
         return answering(path)
 
+    def standing(folder, paths):
+        if Path(folder) == mute:
+            waited.append(mute)
+        return paths
+
     monkeypatch.setattr(_folders.os.path, "isdir", isdir)
+    monkeypatch.setattr(_folders, "_standing", standing)
     silent_disk(monkeypatch, _folders, mute)
     try:
         async with asyncio.timeout(SIDE_BY_SIDE_S):
@@ -220,6 +227,8 @@ async def test_a_media_folder_that_does_not_answer_hides_none_of_the_others(auth
         released.set()
 
     assert ([entry["id"] for entry in told["items"]], told["silent"]) == ([entry_id], ["Mute", "Away"])
+    # Once by the list, once by the deletion: where the versions kept stand is not asked of a silent disk.
+    assert waited == [mute] * 2
     assert answers == [{"error": "no_answer"}, {"success": True, "name": TEST_MOVIE}]
 
 
@@ -278,7 +287,8 @@ async def test_each_disk_is_only_asked_for_its_own_files(media, monkeypatch):
     asked = []
     monkeypatch.setattr(_folders, "_holds_something", lambda *question: bool(asked.append(question)) or True)
 
-    assert await _folders.still_there([str(here), str(there)]) == {str(here), str(there)}
+    both = {str(media): [], str(other): []}
+    assert await _folders.still_there([str(here), str(there)], both) == {str(here), str(there)}
 
     assert sorted(asked) == sorted([(str(here), str(media)), (str(there), str(other))])
 

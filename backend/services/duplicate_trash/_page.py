@@ -16,7 +16,7 @@ from ._folders import ANSWER_TIMEOUT_S, ask, ask_each, still_there, trash_in
 from ._gestures import Done, aim_of, erase, give_back
 from ._history import remember
 from ._settings import get_trash_settings
-from ._trash import entries, id_of, read_trash
+from ._trash import entries, id_of, media_folders, read_trash
 
 
 async def list_trash(db: AsyncSession) -> dict:
@@ -25,13 +25,13 @@ async def list_trash(db: AsyncSession) -> dict:
     days = (await get_trash_settings(db)).days
     labels = {category.get("path"): category.get("label") for category in await get_categories(db)}
     await release_connection(db)
-    answers = await ask_each(_read)
+    answers = await ask_each(media_folders(), _read)
     found: dict[str, dict] = {}
     for folder, listed in answers.items():
         for entry in listed or ():
             # A disk and the pool it belongs to show the same one.
             found.setdefault(entry["id"], {**entry, "media_folder": folder})
-    there = await still_there(path for entry in found.values() for path in entry["kept"])
+    there = await still_there((path for entry in found.values() for path in entry["kept"]), answers)
     return {
         "items": [
             {
@@ -67,7 +67,7 @@ async def _one_by_one(
     db: AsyncSession, entry_ids: list[str], gesture: Callable[[str, Path], Awaitable[Done | str]], action: str,
 ) -> list[dict]:
     """One result for each, in the order asked: ``success`` with the name of the file, or an ``error`` code."""
-    answers = await ask_each(_held)
+    answers = await ask_each(media_folders(), _held)
     places = {id_of(entry): (folder, entry) for folder, held in answers.items() for entry in held or ()}
     missing = errs.NO_ANSWER if None in answers.values() else errs.ALREADY_DONE
     results = []

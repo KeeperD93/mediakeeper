@@ -23,6 +23,7 @@ from ._gestures import erase
 from ._history import remember
 from ._settings import get_trash_settings
 from ._sweep import Due, count_a_day
+from ._trash import media_folders
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
@@ -35,8 +36,9 @@ async def empty_trash(db: AsyncSession) -> None:
     await load_categories(db)  # the folders as they are today: this program keeps those of its start
     days = (await get_trash_settings(db)).days
     await release_connection(db)
-    due = await ask_each(_count, days, time.time())
-    there = await still_there(path for found in due.values() for one in found or () for path in one.kept or ())
+    due = await ask_each(media_folders(), _count, days, time.time())
+    kept = (path for found in due.values() for one in found or () for path in one.kept or ())
+    there = await still_there(kept, due)
     for folder, found in due.items():
         for one in found or ():
             # Nothing stands for it any more: it may be the last one, and only goes by hand.
