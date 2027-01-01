@@ -7,7 +7,7 @@ import pytest
 from _remux_fakes import TRACKS, read_tracks, remux_bench
 
 from services import media_manager
-from services.duplicates import delete_copy
+from services.duplicates import Told, delete_copy
 from services.media_manager import _claims
 from services.media_manager import move as move_mod
 from services.opensubtitles import _remux as remux_mod
@@ -77,8 +77,8 @@ async def test_a_file_losing_a_track_is_left_alone_until_the_end(bench, monkeypa
             await media_manager.delete_file(str(movie)),
             await media_manager.move_file(str(folder), str(other.parent)),
             await media_manager.apply_rename(str(movie), "Other Name.mkv"),
-            await delete_copy(_shown(movie), [_shown(other)], despite_difference=True),
-            await delete_copy(_shown(other), [_shown(movie)], despite_difference=True),
+            await delete_copy(_shown(movie), [_shown(other)], Told(difference=True)),
+            await delete_copy(_shown(other), [_shown(movie)], Told(difference=True)),
         ]
         copying.go_on.set()
         result = await removal

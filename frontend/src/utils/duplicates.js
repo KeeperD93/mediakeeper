@@ -33,13 +33,16 @@ const codecOf = text =>
     .replace(/[HX]265/, 'HEVC')
     .replace(/[HX]264/, 'AVC')
 
-// A definition as people type it: "4k", "UHD", "2160p", "1080". Any will do for one not understood.
+// A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080".
 const TYPED = [
-  [/4K|UHD|2160/, '4K'],
-  [/1080|FHD/, '1080p'],
-  [/720/, '720p'],
+  [/4K|8K|U(LTRA)?HD|2160|4320/, '4K'],
+  [/1080|1440|2K|QHD|F(ULL)?HD/, '1080p'],
+  [/720|^HD/, '720p'],
 ]
-const linesAsked = text => LINES[TYPED.find(([typed]) => typed.test(text.toUpperCase()))?.[1]] ?? 0
+const linesAsked = text => {
+  const typed = text.toUpperCase().replace(/[^A-Z\d]/g, '')
+  return LINES[TYPED.find(([name]) => name.test(typed))?.[1]]
+}
 
 const linesOf = src => src.height || 0
 const sizeOf = src => src.size_bytes || 0
@@ -121,8 +124,11 @@ const withMost = (sources, of) => {
 const RULES = {
   keep_largest: sources => withMost(sources, sizeOf),
   keep_smallest: sources => withMost(sources.filter(sizeOf), src => -sizeOf(src)),
-  // "At least": the next rule decides between those that reach it.
-  resolution: (sources, value) => sources.filter(src => linesOf(src) >= linesAsked(value)),
+  // "At least": the next rule decides between those that reach it. Not understood, the sharpest.
+  resolution: (sources, value) => {
+    const lines = linesAsked(value)
+    return lines ? sources.filter(src => linesOf(src) >= lines) : withMost(sources, definitionOf)
+  },
   codec: (sources, value) => sources.filter(src => codecOf(src.codec).includes(codecOf(value))),
 }
 const NEEDS_VALUE = new Set(['resolution', 'codec'])

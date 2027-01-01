@@ -970,7 +970,7 @@
       "different_version": "It is not a copy of the version to keep.",
       "item_busy": "Another operation is under way on this file or on the version to keep: try again in a moment.",
       "kept_elsewhere": "This file is kept for another title.",
-      "language_lost": "This version is the only one that speaks one of its languages.",
+      "language_lost": "This version is the only one that speaks one of its languages: run the detection again.",
       "rules_changed": "Another administrator changed the rules meanwhile: here are theirs.",
       "same_file": "These two versions are one file, seen by two paths: deleting one would delete the film. Ignore this title to stop seeing it here.",
       "not_found": "No longer on the disk: run the detection again.",
