@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.auth import get_current_user
+from api.auth import admin_at_the_files
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
 from services.media_manager import (
@@ -52,12 +52,12 @@ class RenameBatchRequest(BaseModel):
 
 
 @router.post("/preview")
-async def preview(req: RenameRequest, _: User = Depends(get_current_user)):
+async def preview(req: RenameRequest, _: User = Depends(admin_at_the_files)):
     return preview_rename(req.old_path, req.new_name)
 
 
 @router.post("/rename")
-async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
+async def rename(req: RenameRequest, _: User = Depends(admin_at_the_files)):
     logger.info("[RENAME] %s → %s", req.old_path, req.new_name)
     if await is_replaced(req.old_path, req.expected):
         logger.warning("[RENAME] Another file is there now: %s", req.old_path)
@@ -76,7 +76,7 @@ async def rename(req: RenameRequest, _: User = Depends(get_current_user)):
 
 @router.post("/rename-batch")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def rename_batch(req: RenameBatchRequest, request: Request, _: User = Depends(get_current_user)):
+async def rename_batch(req: RenameBatchRequest, request: Request, _: User = Depends(admin_at_the_files)):
     logger.info("[RENAME-BATCH] %s files, cat=%r", len(req.items), req.cat)
     replaced = [await is_replaced(r.old_path, r.expected) for r in req.items]
     items = [r.model_dump() for r, gone in zip(req.items, replaced, strict=True) if not gone]
@@ -131,12 +131,12 @@ class EpisodeNameRequest(BaseModel):
 
 @router.post("/build/movie")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def build_movie(req: MovieNameRequest, request: Request, _: User = Depends(get_current_user)):
+async def build_movie(req: MovieNameRequest, request: Request, _: User = Depends(admin_at_the_files)):
     return {"name": build_movie_name(req.title, req.year, req.quality, req.ext)}
 
 
 @router.post("/build/episode")
-async def build_episode(req: EpisodeNameRequest, _: User = Depends(get_current_user)):
+async def build_episode(req: EpisodeNameRequest, _: User = Depends(admin_at_the_files)):
     return {"name": build_episode_name(req.series, req.season, req.episode, req.title, req.ext)}
 
 
@@ -150,7 +150,7 @@ class RenameFolderRequest(BaseModel):
 
 @router.post("/rename-folder")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def rename_folder(req: RenameFolderRequest, request: Request, _: User = Depends(get_current_user)):
+async def rename_folder(req: RenameFolderRequest, request: Request, _: User = Depends(admin_at_the_files)):
     """Rename a folder by building the absolute path on the backend side."""
     logger.info(
         "[RENAME-FOLDER] cat=%s subpath=%r → %s",

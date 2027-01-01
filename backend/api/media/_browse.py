@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.auth import get_current_user
+from api.auth import admin_at_the_files
 from models.user import User
 from services.media_manager import MEDIA_FOLDERS, count_files, list_files
 from services.media_manager.files import by_name
@@ -20,7 +20,7 @@ router = APIRouter()
 
 
 @router.get("/files/{folder_key}")
-async def get_files(folder_key: str, subpath: str = "", _: User = Depends(get_current_user)):
+async def get_files(folder_key: str, subpath: str = "", _: User = Depends(admin_at_the_files)):
     logger.info("[BROWSE] folder=%s subpath=%r", folder_key, subpath)
     try:
         result = await list_files(folder_key, subpath)
@@ -36,13 +36,13 @@ class FolderContentsRequest(BaseModel):
 
 
 @router.post("/folder-contents")
-async def folder_contents(req: FolderContentsRequest, _: User = Depends(get_current_user)):
+async def folder_contents(req: FolderContentsRequest, _: User = Depends(admin_at_the_files)):
     """Count what deleting these folders would take away, before asking to confirm it."""
     return await count_files(req.paths)
 
 
 @router.get("/rootpath/{folder_key}")
-async def get_rootpath(folder_key: str, _: User = Depends(get_current_user)):
+async def get_rootpath(folder_key: str, _: User = Depends(admin_at_the_files)):
     """Return the absolute NAS path for a category (useful for cross-category D&D)."""
     path = MEDIA_FOLDERS.get(folder_key)
     if not path:
@@ -71,7 +71,7 @@ def _list_subdirs(target: Path) -> list[dict]:
 @router.get("/browse-dirs")
 async def browse_dirs(
     path: str = "/",
-    _: User = Depends(get_current_user),
+    _: User = Depends(admin_at_the_files),
 ):
     """List sub-folders of a path for the folder browser."""
     normalized_path = (path or "/").strip()

@@ -107,7 +107,7 @@ describe('LoginView — the focus after a refusal', () => {
 
   it.each([
     ['a field', NAME],
-    ['a link', '[data-test="login-github-link"]'],
+    ['a link', 'a[aria-label="GitHub"]'],
   ])('leaves it on %s the user went to while waiting', async (_, selector) => {
     let refuse
     loginMock.mockReturnValueOnce(

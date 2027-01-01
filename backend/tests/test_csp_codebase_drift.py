@@ -20,11 +20,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from core.security_headers import CSP_DIRECTIVES
 
 
 _FRONTEND_ROOT = Path(__file__).resolve().parent.parent.parent / "frontend" / "src"
-_SCANNED_SUFFIXES = (".vue", ".html", ".ts", ".js")
+_SCANNED_SUFFIXES = (".vue", ".html", ".ts", ".js", ".json", ".css")
 _SKIPPED_DIR_NAMES = {"__tests__", "node_modules", "dist", ".vite", "coverage"}
 # Storybook stories never ship in the production bundle — they are
 # loaded only by the local Storybook dev server. URLs they reference
@@ -45,8 +47,6 @@ _NON_BROWSER_LOADED_HOSTS = frozenset({
     # Project home / repo / community links
     "github.com",
     "discord.gg",
-    "wiki.mediakeeper.app",
-    "mediakeeper.app",
     # Maintainer support / donation link surfaced as an <a> button
     # (window.open with target=_blank, noopener,noreferrer) — never
     # embedded as iframe/img/script in the MediaKeeper document.
@@ -107,12 +107,24 @@ def _hosts_present_in_csp() -> set[str]:
     }
 
 
-def test_no_third_party_host_drifts_outside_csp_or_allowlist():
-    referenced = _collect_hosts_referenced_in_frontend()
-    csp_hosts = _hosts_present_in_csp()
-    allowed = csp_hosts | _NON_BROWSER_LOADED_HOSTS
+def _unknown_hosts() -> list[str]:
+    known = _hosts_present_in_csp() | _NON_BROWSER_LOADED_HOSTS
+    return sorted(_collect_hosts_referenced_in_frontend() - known)
 
-    drift = sorted(host for host in referenced if host not in allowed)
+
+@pytest.mark.parametrize("name, text", [
+    ("Page.vue", '<a href="https://unknown.test/start" target="_blank">Start</a>'),
+    ("links.ts", "export const START = 'https://unknown.test'"),
+    ("en.json", '{"start": "See https://unknown.test/start"}'),
+])
+def test_a_link_to_an_unknown_host_is_refused(name, text, tmp_path, monkeypatch):
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(f"{__name__}._FRONTEND_ROOT", tmp_path)
+    assert _unknown_hosts() == ["unknown.test"]
+
+
+def test_no_third_party_host_drifts_outside_csp_or_allowlist():
+    drift = _unknown_hosts()
     assert not drift, (
         "The following hostnames are referenced in the frontend codebase but "
         "are neither covered by CSP_DIRECTIVES nor by the non-browser-loaded "
@@ -121,3 +133,12 @@ def test_no_third_party_host_drifts_outside_csp_or_allowlist():
         "_NON_BROWSER_LOADED_HOSTS in this file (if reached only via "
         "<a href> external link). Drift: " + ", ".join(drift)
     )
+
+
+def test_the_addresses_of_the_project_are_written_in_one_file():
+    address = re.compile(r"github\.com/keeperd93|discord\.gg/", re.IGNORECASE)
+    holders = [
+        path.name for path in _iter_frontend_files()
+        if address.search(path.read_text(encoding="utf-8"))
+    ]
+    assert holders == ["links.ts"]
