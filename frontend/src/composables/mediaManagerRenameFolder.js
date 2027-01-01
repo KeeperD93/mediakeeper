@@ -12,7 +12,7 @@ import {
 import { loadFiles, followRename } from './mediaManagerNavigation'
 import { baseName } from './mediaManagerHelpers'
 import { renameOrAsk } from './mediaManagerMerge'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 
 // The folder open on screen, kept from here on: the window may still be there
@@ -45,7 +45,7 @@ export async function execRenameFolder() {
     }
   } catch (e) {
     console.error('[mediaManagerRenameFolder.execRenameFolder] request failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR)
   }
   endProgress()
   loadFiles()

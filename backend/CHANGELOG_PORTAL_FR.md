@@ -19,10 +19,12 @@ utilisateurs.
 ### Changed
 - Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité ou d'un bonus d'XP pouvaient disparaître. Chaque texte s'affiche maintenant comme il a été écrit, et une actualité peut avoir des titres, des couleurs et des listes.
 - Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
+- Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
 - Quoi de neuf aujourd'hui ? — dans la vue compacte, une longue actualité pouvait être coupée sans « Lire la suite » avec certains navigateurs. Le bouton est maintenant toujours là.
+- Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

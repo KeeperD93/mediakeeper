@@ -14,11 +14,23 @@ This section intentionally has no date so it is not shown to users.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
 
+### Changed
+- Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
+- Sign-in — the wiki icon now opens the GitHub wiki.
+
 ### Fixed
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
 - Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
+- Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
+- Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
+- Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.
+- Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
+- Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+- Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
+- Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
+- Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
 
 ## [1.0.0-rc.12] - 2026-12-31
 

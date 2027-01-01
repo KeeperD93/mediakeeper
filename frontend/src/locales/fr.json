@@ -506,7 +506,6 @@
     "allRequired": "Veuillez remplir tous les champs.",
     "starting": "Démarrage en cours…",
     "reconnecting": "Reconnexion au serveur…",
-    "officialSite": "Site officiel",
     "justLoggedOut": "Vous avez été déconnecté.",
     "logoutFailed": "Déconnexion non confirmée par le serveur. Réessayez avant de laisser cet appareil.",
     "sessionExpired": "Session expirée, veuillez vous reconnecter.",
@@ -1456,6 +1455,8 @@
     "seasonMismatchTitle": "Saison différente : fichier S{src} → S{prop}",
     "epMismatchTitle": "Fichier E{src} mais proposition E{prop}",
     "uncertainMatch": "Correspondance incertaine",
+    "notOnTmdb": "Absent de TMDB",
+    "notOnTmdbTitle": "TMDB n'a pas d'épisode à ce numéro dans cette saison : le numéro du fichier est gardé. C'est souvent la seconde moitié d'un épisode double.",
     "diffBefore": "avant",
     "diffAfter": "après",
     "noMoveHistory": "Aucun déplacement enregistré",
@@ -1620,6 +1621,7 @@
     "filesAlreadyExist": "{count} fichier(s) existent déjà dans le dossier de destination :",
     "errors": {
       "failed": "L'opération n'a pas abouti, réessayez dans un instant.",
+      "no_answer": "Pas de réponse à temps : l'opération continue peut-être. Vérifiez la liste dans quelques minutes avant de recommencer.",
       "source_not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",
       "file_or_directory_not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",
       "not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",
@@ -3185,7 +3187,8 @@
       "actionPending": "EN ATTENTE",
       "btnBookmark": "Ajouter à une liste",
       "btnBlacklist": "Blacklister",
-      "tmdbRating": "Note TMDB : {pct} %"
+      "tmdbRating": "Note TMDB : {pct} %",
+      "named": "{action} : {title}"
     },
     "seeMore": "Voir plus",
     "seeAll": "Voir tout",

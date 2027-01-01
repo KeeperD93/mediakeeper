@@ -16,7 +16,8 @@ import {
   titleLang,
   _autoSearchState,
 } from './mediaManagerState'
-import { cleanName, extractYear, _levenshtein } from './mediaManagerHelpers'
+import { cleanName, detectSeasonNum, extractYear, _levenshtein } from './mediaManagerHelpers'
+import { titleFolder, titleOf } from './mediaManagerEpisodes'
 import { takeTurn } from './mediaManagerTurns'
 import { checkedFiles, checkedDirs, _registerAutoSearch } from './mediaManagerNavigation'
 import { rootZoom } from '@/utils/zoom'
@@ -88,9 +89,9 @@ export async function loadSeasons(tmdbId) {
     )
     if (!Array.isArray(data) || selectedTmdb.value?.id !== tmdbId) return
     seasons.value = data
-    const mPath = subPath.value.match(/[Ss](?:aison\s*)?(\d+)/i)
-    if (mPath) currentSeason.value = parseInt(mPath[1])
-    else currentSeason.value = data[0]?.number || 1
+    const folders = [...subPath.value.split('/'), ...checkedDirs.value.map(dir => dir.name)]
+    const season = folders.map(detectSeasonNum).findLast(n => data.some(s => s.number === n))
+    currentSeason.value = season ?? (data[0]?.number || 1)
   } catch {
     /* silent: TMDB seasons unavailable → panel stays empty */
   }
@@ -133,36 +134,14 @@ export function autoSearch(tmdbQueryEl) {
     const el = _autoSearchState.tmdbQueryEl
     const cFiles = checkedFiles.value,
       cDirs = checkedDirs.value
-    let detected = ''
-    let rawSourceName = ''
-    // Multi-selection: every checked item must share the same cleaned name —
-    // otherwise it's a mixed batch and we'd guess the wrong title.
-    const pickConsensus = items => {
-      const names = items.map(it => cleanName(it.name)).filter(Boolean)
-      if (!names.length) return ''
-      const first = names[0]
-      return names.every(n => n === first) ? first : ''
-    }
-    if (cDirs.length > 0) {
-      detected = pickConsensus(cDirs)
-      if (detected) rawSourceName = cDirs[0]?.name || ''
-    } else if (cFiles.length > 0) {
-      detected = pickConsensus(cFiles)
-      if (detected) rawSourceName = cFiles[0]?.name || ''
-    } else if (subPath.value) {
-      const segments = subPath.value.split('/').filter(Boolean)
-      for (let i = segments.length - 1; i >= 0; i--) {
-        const candidate = cleanName(segments[i])
-        if (candidate) {
-          detected = candidate
-          rawSourceName = segments[i]
-          break
-        }
-      }
-    }
-    if (!detected || !el) return
+    const folder = titleFolder(subPath.value) ?? ''
+    const ticked = (cDirs.length ? cDirs : cFiles).filter(titleOf)
+    const detected = ticked.length ? titleOf(ticked[0]) : cleanName(folder)
+    // Several titles ticked at once: the first would be a guess.
+    if (!detected || !el || ticked.some(row => titleOf(row) !== detected)) return
     el.value = detected
-    const detectedYear = extractYear(rawSourceName)
+    const sameAsFolder = detected === cleanName(folder)
+    const detectedYear = extractYear(ticked[0]?.name) ?? (sameAsFolder ? extractYear(folder) : null)
     tmdbYearQuery.value = detectedYear || ''
     await doSearch(true, detected, detectedYear)
   }, 600)

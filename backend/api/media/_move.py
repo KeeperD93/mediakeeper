@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.auth import get_current_user
+from api.auth import admin_at_the_files
 from constants.media_manager_errors import HARD_FAIL_CODES
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
@@ -51,7 +51,7 @@ class MoveCatRequest(BaseModel):
 
 
 @router.post("/move-cat")
-async def move_cat(req: MoveCatRequest, _: User = Depends(get_current_user)):
+async def move_cat(req: MoveCatRequest, _: User = Depends(admin_at_the_files)):
     """Move a file from one category to another (cross-category drag)."""
     logger.info("[MOVE-CAT] %r : %s → %s", req.src_path, req.src_cat, req.dest_cat)
     dest_base = MEDIA_FOLDERS.get(req.dest_cat)
@@ -67,7 +67,7 @@ async def move_cat(req: MoveCatRequest, _: User = Depends(get_current_user)):
 
 
 @router.post("/delete")
-async def delete(req: DeleteRequest, _: User = Depends(get_current_user)):
+async def delete(req: DeleteRequest, _: User = Depends(admin_at_the_files)):
     logger.info("[DELETE] %s", req.path)
     result = await delete_file(req.path)
     _raise_if_hard_fail(result)
@@ -86,7 +86,7 @@ class BatchDeleteRequest(BaseModel):
 
 
 @router.post("/delete-batch")
-async def delete_batch(req: BatchDeleteRequest, _: User = Depends(get_current_user)):
+async def delete_batch(req: BatchDeleteRequest, _: User = Depends(admin_at_the_files)):
     """Delete several files/folders at once, or none if their folders hold more or less than was said."""
     logger.info("[DELETE-BATCH] %s items", len(req.paths))
     if req.expected_files is not None:
@@ -116,7 +116,7 @@ class CreateFoldersRequest(BaseModel):
 
 
 @router.post("/create-folders")
-async def create_folders(req: CreateFoldersRequest, _: User = Depends(get_current_user)):
+async def create_folders(req: CreateFoldersRequest, _: User = Depends(admin_at_the_files)):
     logger.info("[CREATE-FOLDERS] %s folders", len(req.folders))
     items = [{"parent_path": f.parent_path, "folder_name": f.folder_name} for f in req.folders]
     result = await create_folders_batch(items)
@@ -140,7 +140,7 @@ async def _with_state(result: dict, src_path: str, dest_folder: str) -> dict:
 
 @router.post("/move")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def move(req: MoveRequest, request: Request, _: User = Depends(get_current_user)):
+async def move(req: MoveRequest, request: Request, _: User = Depends(admin_at_the_files)):
     logger.info("[MOVE] %s → %s", req.src_path, req.dest_folder)
     if await is_replaced(req.src_path, req.expected):
         logger.warning("[MOVE] Another file is there now: %s", req.src_path)
@@ -161,7 +161,7 @@ class CheckConflictsRequest(BaseModel):
 
 
 @router.post("/check-move-conflicts")
-async def check_conflicts(req: CheckConflictsRequest, _: User = Depends(get_current_user)):
+async def check_conflicts(req: CheckConflictsRequest, _: User = Depends(admin_at_the_files)):
     """Check whether files already exist at the destination."""
     logger.info("[CHECK-CONFLICTS] %s files → %s", len(req.file_names), req.dest_folder)
     result = await check_move_conflicts(req.file_names, req.dest_folder)
@@ -178,7 +178,7 @@ class MoveOverwriteRequest(BaseModel):
 @router.post("/move-overwrite")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
 async def move_overwrite(
-    req: MoveOverwriteRequest, request: Request, _: User = Depends(get_current_user),
+    req: MoveOverwriteRequest, request: Request, _: User = Depends(admin_at_the_files),
 ):
     """Move a file, overwriting the existing one."""
     logger.info("[MOVE-OVERWRITE] %s → %s", req.src_path, req.dest_folder)

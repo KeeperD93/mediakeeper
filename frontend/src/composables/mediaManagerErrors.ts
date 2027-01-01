@@ -1,3 +1,4 @@
+import { answerLost } from '@/utils/lostAnswer'
 import { resolveScopedError } from './useApi'
 
 const ERROR_SCOPE = 'mediaManager.errors'
@@ -9,4 +10,17 @@ const ERROR_SCOPE = 'mediaManager.errors'
  */
 export function mediaManagerErrorMessage(code?: string | null): string {
   return resolveScopedError(ERROR_SCOPE, code?.split(':')[0], `${ERROR_SCOPE}.failed`)
+}
+
+/**
+ * Whether the answer was lost on the way: a proxy that waited too long gives up, often with a page
+ * of its own, which is no JSON. What was asked for may be done all the same.
+ */
+export function isAnswerLost(err?: Error): boolean {
+  return answerLost(err) || err?.name === 'SyntaxError'
+}
+
+/** The text for a request that threw. */
+export function mediaManagerFailureMessage(err?: Error): string {
+  return mediaManagerErrorMessage(isAnswerLost(err) ? 'no_answer' : err?.message)
 }

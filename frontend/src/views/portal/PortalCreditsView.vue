@@ -59,7 +59,7 @@
       <footer class="pc-footer" data-test="pc-footer">
         <p>
           MediaKeeper v{{ appVersion }} —
-          <a :href="repoUrl" target="_blank" rel="noopener noreferrer">
+          <a :href="PROJECT_LINK.REPOSITORY" target="_blank" rel="noopener noreferrer">
             {{ t('attribution.githubLink') }}
           </a>
         </p>
@@ -71,12 +71,11 @@
 <script setup>
 // Local import: vue-i18n is installed without its global components (fullInstall off).
 import { useI18n, I18nT } from 'vue-i18n'
+import { PROJECT_LINK } from '@/constants/links'
 // Named import: the bundle keeps this field only, not the whole package.json.
 import { version as appVersion } from '../../../package.json'
 
 const { t } = useI18n()
-
-const repoUrl = 'https://github.com/KeeperD93/mediakeeper'
 
 const links = {
   tmdb: 'https://www.themoviedb.org',

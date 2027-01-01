@@ -506,7 +506,6 @@
     "allRequired": "Please fill in all fields.",
     "starting": "Starting up…",
     "reconnecting": "Reconnecting to server…",
-    "officialSite": "Official website",
     "justLoggedOut": "You have been signed out.",
     "logoutFailed": "The server has not confirmed the sign-out. Try again before leaving this device.",
     "sessionExpired": "Session expired, please log in again.",
@@ -1456,6 +1455,8 @@
     "seasonMismatchTitle": "Different season: file S{src} → S{prop}",
     "epMismatchTitle": "File E{src} but proposed E{prop}",
     "uncertainMatch": "Uncertain match",
+    "notOnTmdb": "Not on TMDB",
+    "notOnTmdbTitle": "TMDB has no episode of this number in this season: the number of the file is kept. It is often the second half of a double episode.",
     "diffBefore": "before",
     "diffAfter": "after",
     "noMoveHistory": "No moves recorded",
@@ -1620,6 +1621,7 @@
     "filesAlreadyExist": "{count} file(s) already exist in the destination folder:",
     "errors": {
       "failed": "The operation did not complete, try again in a moment.",
+      "no_answer": "No answer in time: the operation may still be going on. Check the list in a few minutes before you try again.",
       "source_not_found": "This file or folder is no longer there: it was moved or deleted.",
       "file_or_directory_not_found": "This file or folder is no longer there: it was moved or deleted.",
       "not_found": "This file or folder is no longer there: it was moved or deleted.",
@@ -3185,7 +3187,8 @@
       "actionPending": "PENDING",
       "btnBookmark": "Add to a list",
       "btnBlacklist": "Blacklist",
-      "tmdbRating": "TMDB rating: {pct}%"
+      "tmdbRating": "TMDB rating: {pct}%",
+      "named": "{action}: {title}"
     },
     "seeMore": "See more",
     "seeAll": "See all",
