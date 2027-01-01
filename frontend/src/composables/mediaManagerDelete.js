@@ -9,7 +9,7 @@ import {
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
 import { countContents } from './mediaManagerListing'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useConfirm } from '@/composables/useConfirm'
@@ -50,7 +50,7 @@ async function _askAndDelete(targets) {
     else _tellResults(results)
   } catch (e) {
     console.error('[mediaManagerDelete.askAndDelete] request failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
   }
   endProgress()
   // After a failure too: a deletion that ran out of time may have been done.

@@ -22,7 +22,7 @@ import {
 import { loadFiles, applyRenameInPlace } from './mediaManagerNavigation'
 import { baseName } from './mediaManagerHelpers'
 import { filesFor } from './mediaManagerEpisodes'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { stopNaming } from './mediaManagerTurns'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -127,7 +127,7 @@ export async function execRename() {
       fileRenameStatus.value = { ...fileRenameStatus.value, [n.path]: 'error' }
       // A rate limit resolves to nothing (its toast says it), but each file in
       // the error list still needs a reason.
-      const reason = mediaManagerErrorMessage(e?.message) || _t('common.apiError.rate_limited')
+      const reason = mediaManagerFailureMessage(e) || _t('common.apiError.rate_limited')
       errors.push({ oldName: n.oldName, newName: n.name, path: n.path, reason })
       errCount++
     }
@@ -190,8 +190,10 @@ export async function undoRename(historyIdx) {
     })
     const body = await res.json()
     if (Array.isArray(body)) results = body
-  } catch {
-    /* network / 429 → results stays empty, the whole entry is kept below */
+  } catch (e) {
+    // The whole entry is kept below.
+    console.error('[mediaManagerRename.undoRename] request failed', e)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
   }
   endProgress()
   // Keep the items that could NOT be reverted so the undo stays available for a
