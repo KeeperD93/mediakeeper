@@ -26,7 +26,7 @@ describe('DonationOverlay', () => {
   it('shows the MediaKeeper section for admins and hides the blank sponsor row', () => {
     const w = build({ isAdmin: true })
     expect(w.html()).toContain('ko-fi.com/keeperd93')
-    expect(w.html()).toContain('github.com/keeperd93/mediakeeper')
+    expect(w.html()).toContain('github.com/KeeperD93/mediakeeper')
     // Sponsor URL is empty by default -> its row must not render.
     expect(w.text()).not.toContain('donation.sponsor')
     expect(w.find('.dn-section--instance').exists()).toBe(false)
