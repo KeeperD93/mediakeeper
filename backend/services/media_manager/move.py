@@ -19,10 +19,11 @@ logger = logging.getLogger("mediakeeper.media_manager")
 
 
 def _sync_delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
-    with out_of_sight(target) as hidden:
-        refusal = refuses(hidden)
+    with out_of_sight(target) as aside:
+        refusal = refuses(aside.hidden)
         if refusal is None:
-            _sync_delete(hidden)
+            _sync_delete(aside.hidden)
+            aside.deleted = True
         return refusal
 
 

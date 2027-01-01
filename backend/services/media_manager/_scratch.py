@@ -81,23 +81,36 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     _discard(copy)
 
 
+@dataclass
+class _Aside:
+    """What is out of sight, and whether it is gone for good."""
+
+    hidden: Path
+    deleted: bool = False
+
+
 @contextlib.contextmanager
-def out_of_sight(entry: Path) -> Iterator[Path]:
+def out_of_sight(entry: Path) -> Iterator[_Aside]:
     """Where a file, a link or a folder is hidden, beside its place, before it is deleted for good.
 
-    Nothing is deleted here: what is still there when the block ends gets its name
+    Nothing is deleted here: unless the block says ``deleted``, what it leaves gets its name
     back, or at the next start when a brutal stop came first.
     """
     hidden = entry.with_name(f".mediakeeper-{uuid4().hex}.aside")
     note = _NOTES_DIR / hidden.name
     told = {"hidden": str(hidden), "name": entry.name, "folder": entry.parent.stat().st_ino}
     _keep_note(note, told)
+    aside = _Aside(hidden)
     try:
         _put_in_place(entry, hidden, replace=False)
-        yield hidden
+        yield aside
     finally:
-        # Should the name not come back, or its volume be away, the note stays for the next start.
-        _settle_aside(note, told)
+        if aside.deleted:
+            # Never looked at again: a folder that went too, or a late name, would deny the deletion.
+            _forget(note)
+        else:
+            # Should the name not come back, or its volume be away, the note stays for the next start.
+            _settle_aside(note, told)
 
 
 def _give_back(hidden: Path, name: str) -> None:
@@ -113,6 +126,14 @@ def _give_back(hidden: Path, name: str) -> None:
         return
 
 
+def _forget(note: Path) -> None:
+    """A note that cannot go changes nothing to what was done: the next start looks at it again."""
+    try:
+        note.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("[DELETE] Note left for the next start: %r (%s)", note.name, exc)
+
+
 def _settle_aside(note: Path, told: dict) -> None:
     hidden = _entry_within_media_roots(told["hidden"])
     if hidden is None or hidden.name != note.name:
@@ -122,7 +143,7 @@ def _settle_aside(note: Path, told: dict) -> None:
         logger.warning("[DELETE] Volume away, file out of sight left for another start: %r", hidden)
         return
     _give_back(hidden, told["name"])
-    note.unlink(missing_ok=True)
+    _forget(note)
 
 
 def clear_interrupted_copies() -> list[Thread]:

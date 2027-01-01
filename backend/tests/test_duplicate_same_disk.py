@@ -121,6 +121,36 @@ async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client,
     assert list(notes.iterdir()) == []
 
 
+@pytest.mark.parametrize("then", ["its folder goes too", "the pool still names it", "its note cannot go"])
+async def test_a_deletion_that_is_over_is_never_told_as_failed(authed_client, media, monkeypatch, notes, then):
+    """Nothing that comes after may deny it: a cloud storage, for one, has no empty folders."""
+    film, other = copy(media, "A"), copy(media, "B")
+    delete_for_good, name_taken, unlink = move_mod._sync_delete, _scratch._name_taken, Path.unlink
+
+    def note_stays(path, **kwargs):
+        if path.parent == notes:
+            raise PermissionError
+        unlink(path, **kwargs)
+
+    with monkeypatch.context() as patch:
+        def deleted(hidden):
+            delete_for_good(hidden)
+            if then == "its folder goes too":
+                hidden.parent.rmdir()
+            elif then == "the pool still names it":
+                patch.setattr(_scratch, "_name_taken", lambda path: path == hidden or name_taken(path))
+            else:
+                patch.setattr(Path, "unlink", note_stays)
+
+        patch.setattr(move_mod, "_sync_delete", deleted)
+        assert await delete(authed_client, film, other) == {"success": True}
+
+    assert files_left(media) == {"B/Test Movie.mkv": "B"}
+    assert len(list(notes.iterdir())) == (then == "its note cannot go")
+    start_again()
+    assert list(notes.iterdir()) == []
+
+
 def _cut_short(film: Path) -> Path:
     """A brutal stop while the film is out of sight: its hidden place, and the note that says so."""
     hidden = film.with_name(f".mediakeeper-{'0' * 32}.aside")
