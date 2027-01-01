@@ -100,6 +100,18 @@ describe('the languages of the copies', () => {
     expect(asked().map(copy => copy.every_kept)).toEqual([false])
   })
 
+  it('asks for ten files at a time: twenty of one date take forty seconds', async () => {
+    const { item, keepSource } = page([
+      sharp,
+      ...Array.from({ length: 23 }, (_, n) => file(`Other ${n}`, 1080, ['eng'])),
+    ])
+
+    await keepSource(item, sharp)
+
+    const requests = apiPost.mock.calls.filter(([url]) => url === '/api/duplicates/delete')
+    expect(requests.map(([, { copies }]) => copies.length)).toEqual([10, 10, 3])
+  })
+
   it('names a track without a language as unknown', async () => {
     const silent = file('Old', 480, ['und'])
     const { item, deleteSource } = page([sharp, silent])
