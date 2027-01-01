@@ -7,7 +7,11 @@ from urllib.parse import urlsplit
 import pytest
 from bleach.sanitizer import Cleaner
 
-from constants.portal_content import CONTENT_REQUIRED, CONTENT_TOO_LONG, NEWS_TEXT_MAX_CHARS
+from constants.portal_content import (
+    CONTENT_REQUIRED,
+    CONTENT_TOO_LONG,
+    NEWS_TEXT_MAX_CHARS,
+)
 from services.portal import strip_tags_and_trim
 from services.portal._html_sanitize import sanitize_html
 from services.portal.news_content import NewsInputError, clean_content, content_html
@@ -61,6 +65,7 @@ ATTACKS = {
     "stylesheet": '<p>x</p><style>p{position:fixed}</style><link rel="stylesheet" href="//spy.test">',
     "over the page": '<p style="position:fixed;inset:0;z-index:99999;width:100vw;margin:-99px">x</p>',
     "styles of the portal": '<p class="dd-overlay" id="app">x</p>',
+    "styles of the portal on a link": '<p><a class="dd-overlay" id="app" style="inset:0" title="y">x</a></p>',
     "giant letters": '<p><span style="font-size: 900em">x</span><span style="font-size:99vw">y</span></p>',
     "moving": '<p style="transform:scale(99);animation:x 1s">x</p>',
     "picture": '<p>x<img src="https://spy.test/a.gif" srcset="https://spy.test/b.gif 2x"></p>',
