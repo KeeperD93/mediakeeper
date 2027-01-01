@@ -78,6 +78,39 @@ for (const [width, height] of [
 }
 
 const WORDS = 'Enough words to fill more than two lines on any screen. '.repeat(12)
+for (const [name, content] of Object.entries({
+  paragraph: `<p>${WORDS}</p>`,
+  quote: `<blockquote><p>${WORDS}</p></blockquote>`,
+  code: `<pre><code>${WORDS}</code></pre>`,
+  list: `<ul><li><p>${WORDS}</p></li><li><p>${WORDS}</p></li></ul>`,
+})) {
+  test(`shows no part of a third line: ${name}`, async ({ page }) => {
+    await openDigest(page, true, { news: [item(1, { content })] })
+    // The lines whose top can be seen, and how far each goes past the cut.
+    const past = await page.locator('.ddc-text').evaluate(box => {
+      const words = document.createRange()
+      words.selectNodeContents(box.querySelector('p, code'))
+      const cut = box.getBoundingClientRect().bottom
+      const lines = [...words.getClientRects()].filter(line => line.top < cut - 1)
+      // A line holds several boxes: its words, the three dots, the frame of some code.
+      return [...new Set(lines.map(line => Math.round(line.bottom - cut)))]
+    })
+    expect(past).toHaveLength(2)
+    for (const line of past) expect(line).toBeLessThanOrEqual(0)
+  })
+}
+
+test('keeps the space under a quote that is not cut', async ({ page }) => {
+  await openDigest(page, true, {
+    news: [item(1, { content: '<blockquote><p>x</p></blockquote>' })],
+  })
+  const quote = page.locator('.ddc-text blockquote')
+  await expect(quote).toHaveCSS(
+    'padding-bottom',
+    await quote.evaluate(one => getComputedStyle(one).paddingTop),
+  )
+})
+
 test('a link past the two lines opens the text when the keyboard reaches it', async ({ page }) => {
   const content = `<p>The start, <a href="/portal">near</a>. ${WORDS}<a href="/portal">Far</a></p>`
   await openDigest(page, true, { news: [item(1, { content })] })

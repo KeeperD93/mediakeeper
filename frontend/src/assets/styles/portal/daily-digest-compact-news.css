@@ -67,6 +67,10 @@
     overflow: hidden;
   }
 }
+/* The space under a quote or some code would show the top of a third line. */
+.ddc-text--cut .news-text :is(blockquote, pre) {
+  padding-bottom: 0;
+}
 .ddc-links {
   display: flex;
   flex-wrap: wrap;

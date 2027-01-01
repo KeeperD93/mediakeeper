@@ -24,7 +24,7 @@
           v-if="main.lead"
           ref="firstRef"
           class="ddc-text"
-          :class="{ 'ddc-text--clamp': !mainOpen }"
+          :class="{ 'ddc-text--clamp': !mainOpen, 'ddc-text--cut': !mainOpen && clamped }"
           @focusin="revealFocus"
         >
           <NewsText :html="main.lead" />
