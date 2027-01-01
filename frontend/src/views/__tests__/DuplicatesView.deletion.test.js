@@ -31,6 +31,7 @@ const title = (n, ...sources) => ({
 })
 
 let library
+let rules
 let ignored
 let answer
 let deletions
@@ -62,7 +63,7 @@ async function openPage() {
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'
-  localStorage.setItem('mk_doublon_rules', JSON.stringify([{ field: 'keep_largest', value: '' }]))
+  rules = () => [{ field: 'keep_largest', value: '' }]
   library = [1, 2].map(n => title(n, source(`big${n}.mkv`, 9 * GB), source(`small${n}.mkv`, GB)))
   ignored = () => []
   answer = () => ({ success: true })
@@ -75,6 +76,7 @@ beforeEach(() => {
       const sent = options?.body && JSON.parse(options.body)
       let body = []
       if (route.split('?')[0] === '') body = library
+      else if (route === '/rules') body = { rules: rules() }
       else if (route === '/ignored') body = ignored()
       else if (route === '/delete') {
         deletions.push(sent.copies)
@@ -177,12 +179,12 @@ describe('duplicates page — deletions', () => {
   })
 
   it('the rules button waits when no file matches', async () => {
-    localStorage.setItem('mk_doublon_rules', JSON.stringify([]))
+    rules = () => []
     await openPage()
     expect(find('.doub-btn-accent')).toBeNull()
 
     mounted.forEach(wrapper => wrapper.unmount())
-    localStorage.setItem('mk_doublon_rules', JSON.stringify([{ field: 'keep_largest' }]))
+    rules = () => [{ field: 'keep_largest', value: '' }]
     library = [title(1, source('only.mkv', GB))]
     await openPage()
     expect(find('.doub-btn-accent').disabled).toBe(true)
@@ -280,6 +282,25 @@ describe('duplicates page — deletions', () => {
     expect(find('.mk-confirm-message').textContent).toContain('also listed under another title')
     await accept()
     expect(listed()).toEqual(['b.mkv', 'c.mkv'])
+  })
+
+  it('rules that could not be read say so, and are not open to change', async () => {
+    let answers = false
+    rules = () => {
+      if (!answers) throw new TypeError('Failed to fetch')
+      return [{ field: 'keep_largest', value: '' }]
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openPage()
+    expect(find('.doub-btn-accent')).toBeNull()
+    expect(texts('.doub-notice')).toHaveLength(2) // above the titles, and in the tab of the rules
+    expect(find('.rules-list')).toBeNull()
+
+    answers = true
+    await click(find('.doub-notice button'))
+    expect(find('.doub-notice')).toBeNull()
+    expect(find('.rule-sel').value).toBe('keep_largest')
+    expect(find('.doub-btn-accent').disabled).toBe(false)
   })
 
   it('the rules wait for the list of ignored titles', async () => {

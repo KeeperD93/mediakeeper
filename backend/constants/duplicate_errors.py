@@ -12,6 +12,7 @@ __all__ = [
     "NOT_FOUND",
     "NO_OTHER_COPY",
     "PATH_NOT_ALLOWED",
+    "RULES_CHANGED",
 ]
 
 NO_OTHER_COPY: Final[str] = "no_other_copy"
@@ -31,3 +32,5 @@ KEPT_ELSEWHERE: Final[str] = "kept_elsewhere"
 LANGUAGE_LOST: Final[str] = "language_lost"
 NOT_FOUND: Final[str] = "not_found"
 PATH_NOT_ALLOWED: Final[str] = "path_not_allowed"
+#: Another administrator saved other rules since the page was opened.
+RULES_CHANGED: Final[str] = "rules_changed"

@@ -15,6 +15,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the window of "Keep" read "Keep this file" above the name of the file it deleted. It now names what stays and what goes, with the folder, the definition and the size, and warns when a language goes too.
 - Duplicates — a deleted file only showed in the history once the page was reloaded. It is there at once.
 - Duplicates — an extended cut and the theatrical one were taken for copies. The rules leave them alone when the file name says so.
+- Duplicates — a changed rule was not saved, and the former one came back with the page. Every change is now kept, and the rules are the same for every administrator.
 - Duplicates — between two versions that matched the same rule, the first in the list was kept, even the lesser one. The next rules now decide, then the best one stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
 

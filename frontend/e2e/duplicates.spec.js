@@ -34,12 +34,10 @@ const TITLE = {
 }
 
 async function openPage(page, rules = []) {
-  await page.addInitScript(kept => {
-    window.localStorage.setItem('mediakeeper_locale', 'en')
-    window.localStorage.setItem('mk_doublon_rules', JSON.stringify(kept))
-  }, rules)
+  await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'en'))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const deletions = []
+  let held = rules
   const history = []
   const answer = (pathname, body) => ({
     name: pathname,
@@ -53,6 +51,10 @@ async function openPage(page, rules = []) {
       answer('/api/portal/auth/me', ADMIN_SIGN_IN_ANSWER),
       answer('/api/duplicates', [TITLE]),
       answer('/api/duplicates/ignored', []),
+      answer('/api/duplicates/rules', request => {
+        if (request.method() === 'PUT') held = request.postDataJSON().rules
+        return { rules: held }
+      }),
       answer('/api/duplicates/history', () => ({
         items: history,
         next_cursor: null,
@@ -104,6 +106,20 @@ test('keeping a file names it, and the one that goes, in full', async ({ page })
 
   // What was just deleted is in the history, without reloading the page.
   await expect(page.locator('.tab-panel').nth(2)).toContainText('Test Movie (2000).mkv')
+})
+
+test('a rule changed is the one found when coming back', async ({ page }) => {
+  await openPage(page)
+  await page.goto('/duplicates?tab=rules')
+  await page.getByRole('button', { name: '+ Add a rule' }).click()
+  await page.getByRole('combobox').selectOption({ label: 'Preferred codec' })
+  const codec = page.getByPlaceholder('ex: HEVC')
+  await codec.fill('AV1')
+  await codec.press('Tab')
+
+  await page.reload()
+  await expect(page.getByRole('combobox')).toHaveValue('codec')
+  await expect(codec).toHaveValue('AV1')
 })
 
 test('a rule leaves the only version in a language', async ({ page }) => {

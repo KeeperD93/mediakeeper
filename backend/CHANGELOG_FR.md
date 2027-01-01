@@ -15,6 +15,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — la fenêtre de « Garder » écrivait « Garder ce fichier » au-dessus du nom du fichier supprimé. Elle nomme maintenant ce qui reste et ce qui part, avec le dossier, la définition et la taille, et prévient quand une langue disparaît.
 - Doublons — un fichier supprimé n'apparaissait dans l'historique qu'après un rechargement. Il y est tout de suite.
 - Doublons — une version longue et la version cinéma passaient pour des copies. Les règles n'y touchent plus quand le nom du fichier le dit.
+- Doublons — une règle modifiée n'était pas enregistrée, et l'ancienne revenait au rechargement. Chaque changement est maintenant gardé, et les règles sont les mêmes pour tous les administrateurs.
 - Doublons — entre deux versions qui suivaient la même règle, la première de la liste était gardée, même la moins bonne. Les règles suivantes départagent maintenant, puis la meilleure reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
 

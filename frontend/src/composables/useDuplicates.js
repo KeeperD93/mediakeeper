@@ -4,6 +4,7 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useDuplicateDeletions } from '@/composables/useDuplicateDeletions'
+import { useDuplicateRules } from '@/composables/useDuplicateRules'
 import { formatBytes } from '@/utils/bytes'
 import { doubKey, reclaimableBytes } from '@/utils/duplicates'
 
@@ -23,26 +24,16 @@ export function useDuplicates() {
   const historyHasMore = ref(false)
   const loadingMoreHistory = ref(false)
   const historyStats = ref({ total_deleted: 0, total_bytes_freed: 0 })
-  const rules = ref([])
+  const { rules, rulesRead, loadRules } = useDuplicateRules()
 
   // Stored client-side until the backend exposes a server-tracked timestamp.
   // TODO: replace with `data.last_detection` from `/api/duplicates` once the
   //       backend persists the last successful detection run.
   const LAST_DETECTION_KEY = 'mk_doublon_last_detection'
-  const RULES_STORAGE_KEY = 'mk_doublon_rules'
   const initialDetection = Number(localStorage.getItem(LAST_DETECTION_KEY))
   const lastDetection = ref(
     Number.isFinite(initialDetection) && initialDetection > 0 ? initialDetection : null,
   )
-
-  try {
-    rules.value = JSON.parse(localStorage.getItem(RULES_STORAGE_KEY) || '[]')
-  } catch {
-    rules.value = []
-  }
-  function saveRules() {
-    localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(rules.value))
-  }
 
   const ignoredKeys = computed(() => new Set(ignoredItems.value.map(i => i.key)))
   const activeDuplicates = computed(() =>
@@ -179,12 +170,13 @@ export function useDuplicates() {
     loadingMoreHistory,
     historyStats,
     rules,
+    rulesRead,
     deleting,
     lastDetection,
     activeDuplicates,
     totalReclaimable,
     rulesMatchCount,
-    saveRules,
+    loadRules,
     applyRules,
     loadDuplicates,
     loadIgnored,

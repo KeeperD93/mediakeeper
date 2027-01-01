@@ -933,7 +933,7 @@
     "score": "Score",
     "delete": "Delete",
     "best": "Best",
-    "rulesDescription": "Define rules to automatically clean duplicates. The 'Apply rules' button in the Duplicates tab will remove versions that don't match. The only version that speaks a language is never removed by a rule.",
+    "rulesDescription": "Define rules to automatically clean duplicates. The 'Apply rules' button in the Duplicates tab will remove versions that don't match. The only version that speaks a language is never removed by a rule. The rules are the same for every administrator.",
     "ruleResolution": "Minimum resolution",
     "ruleCodec": "Preferred codec",
     "ruleKeepLargest": "Keep the largest",
@@ -949,6 +949,8 @@
     "sharedWarning": "Careful: this file is also listed under another title, which may be keeping it.",
     "languagesLost": "Careful: no version kept speaks this language: {languages}. | Careful: no version kept speaks these languages: {languages}.",
     "ignoredUnread": "The list of ignored titles could not be read: the rules wait, so as not to touch them.",
+    "rulesUnread": "The rules could not be read.",
+    "rulesNotSaved": "The rules were not saved: try again in a moment.",
     "noAnswer": "The server did not answer in time, the deletion may go on. The list was read again: check what is left.",
     "differs": {
       "episodes": "Careful: these files do not hold the same episodes.",
@@ -968,6 +970,7 @@
       "item_busy": "Another operation is under way on this file or on the version to keep: try again in a moment.",
       "kept_elsewhere": "This file is kept for another title.",
       "language_lost": "This version is the only one that speaks one of its languages.",
+      "rules_changed": "Another administrator changed the rules meanwhile: here are theirs.",
       "not_found": "No longer on the disk: run the detection again.",
       "path_not_allowed": "Emby sees this file in a folder MediaKeeper does not know: mount the media at the same path as in Emby.",
       "delete_failed": "Check the access rights."

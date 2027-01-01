@@ -1,12 +1,13 @@
-from typing import Annotated, List, Optional
-from fastapi import APIRouter, Depends, Query, Request
+from typing import Annotated, List, Literal, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
-from constants.duplicate_errors import KEPT_ELSEWHERE
+from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED
 from core.database import get_db
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
+from services.duplicate_rules import get_rules, save_rules
 from services.duplicates import delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
@@ -89,6 +90,32 @@ async def count_duplicates(
         if key not in ignored_keys:
             active += 1
     return {"count": active, "total": len(all_duplicates), "ignored": len(ignored_keys)}
+
+
+class Rule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field: Literal["resolution", "codec", "keep_largest", "keep_smallest"]
+    value: str = Field(default="", max_length=32)
+
+
+class RulesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rules: list[Rule] = Field(max_length=50)
+    # The rules the page showed before the change, null when nobody had saved any.
+    replaces: list[Rule] | None = Field(max_length=50)
+
+
+@router.get("/rules")
+async def read_rules(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    return {"rules": await get_rules(db)}
+
+
+@router.put("/rules")
+async def write_rules(req: RulesRequest, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    sent = req.model_dump()
+    if not await save_rules(db, **sent):
+        raise HTTPException(status_code=409, detail=RULES_CHANGED)
+    return {"rules": sent["rules"]}
 
 
 # ── Ignored ──

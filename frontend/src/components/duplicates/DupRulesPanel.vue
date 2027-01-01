@@ -2,7 +2,7 @@
   <p class="rules-desc">{{ $t('duplicates.rulesDescription') }}</p>
   <div class="rules-list">
     <div v-for="(rule, ri) in rules" :key="ri" class="rule-row">
-      <select v-model="rule.field" class="rule-sel mk-select-chevron">
+      <select v-model="rule.field" class="rule-sel mk-select-chevron" @change="rule.value = ''">
         <option value="resolution">{{ $t('duplicates.ruleResolution') }}</option>
         <option value="codec">{{ $t('duplicates.ruleCodec') }}</option>
         <option value="keep_largest">{{ $t('duplicates.ruleKeepLargest') }}</option>
@@ -10,13 +10,13 @@
       </select>
       <input
         v-if="rule.field === 'resolution'"
-        v-model="rule.value"
+        v-model.lazy="rule.value"
         class="rule-input"
         placeholder="ex: 1080p"
       />
       <input
         v-else-if="rule.field === 'codec'"
-        v-model="rule.value"
+        v-model.lazy="rule.value"
         class="rule-input"
         placeholder="ex: HEVC"
       />
@@ -31,14 +31,7 @@
 
 <script setup>
 const rules = defineModel({ type: Array, default: () => [] })
-const emit = defineEmits(['save'])
 
-function removeRule(i) {
-  rules.value.splice(i, 1)
-  emit('save')
-}
-function addRule() {
-  rules.value.push({ field: 'keep_largest', value: '' })
-  emit('save')
-}
+const removeRule = i => rules.value.splice(i, 1)
+const addRule = () => rules.value.push({ field: 'keep_largest', value: '' })
 </script>
