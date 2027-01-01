@@ -970,7 +970,7 @@
       "different_version": "Ce n'est pas une copie de la version à garder.",
       "item_busy": "Une autre opération est en cours sur ce fichier ou sur la version à garder : réessayez dans un instant.",
       "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
-      "language_lost": "Cette version est la seule à parler une de ses langues.",
+      "language_lost": "Cette version est la seule à parler une de ses langues : relancez la détection.",
       "rules_changed": "Un autre administrateur a changé les règles entre-temps : voici les siennes.",
       "same_file": "Ces deux versions sont le même fichier, vu par deux chemins : supprimer l'une supprimerait le film. Ignorez ce titre pour ne plus le voir ici.",
       "not_found": "Plus présent sur le disque : relancez la détection.",

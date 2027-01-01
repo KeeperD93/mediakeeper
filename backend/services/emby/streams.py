@@ -72,8 +72,8 @@ def language_of_track(track: dict) -> str | None:
 
 
 def languages_spoken(described: dict) -> list[str | None]:
-    """That of each audio track, but those that talk over the film: a commentary, a description."""
-    return [
-        language_of_track(track) for track in tracks_of(described, "Audio")
-        if not _BESIDE_THE_FILM.search(track.get("Title") or "")
-    ]
+    """That of each audio track, but those that talk over the film: a commentary, a description. Of a
+    race that has no other, the commentary is the sound."""
+    tracks = tracks_of(described, "Audio")
+    heard = [track for track in tracks if not _BESIDE_THE_FILM.search(track.get("Title") or "")]
+    return [language_of_track(track) for track in heard or tracks]

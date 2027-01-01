@@ -1,6 +1,7 @@
 """Duplicates screen: a language heard in one copy alone, and another cut of the film, never go unsaid."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,17 @@ async def test_a_track_that_talks_over_the_film_is_no_language(authed_client, mo
     assert [source["audio"] for source in found["sources"]] == [["jpn"], ["eng", "jpn"]]
 
 
+async def test_of_a_race_the_commentary_is_the_sound(authed_client, monkeypatch):
+    item = movie(1, "/media/a.mkv", "/media/b.mkv", audio=("eng",))
+    for source, language in zip(item["MediaSources"], ("eng", "fre"), strict=True):
+        source["MediaStreams"] = [{"Type": "Audio", "Language": language, "Title": "Commentary"}]
+    media_server_items(monkeypatch, [item])
+
+    [found] = await titles(authed_client)
+
+    assert [source["audio"] for source in found["sources"]] == [["eng"], ["fre"]]
+
+
 @pytest.mark.parametrize(("tracks", "languages"), [
     (["fre", "fra", "fr", "FR", "French"], ["fre"]),
     (["fr-CA", "fre"], ["fr-ca", "fre"]),  # dubbed apart
@@ -86,6 +98,26 @@ async def test_only_the_languages_the_user_was_told_of_go(authed_client, media):
     assert await _delete(authed_client, target, other, despite_languages=["spa", "fre"]) == {"success": True}
 
 
+@pytest.mark.parametrize(("chosen", "code"), [
+    ("gone", "no_other_copy"), ("still arriving", "copy_recent"), ("cut short", "copy_changed"), ("there", None),
+])
+async def test_a_version_kept_for_its_language_does_not_stand_for_the_one_chosen(authed_client, media, chosen, code):
+    """A rule keeps the best copy, and a lesser one that alone speaks a language: two good ones must not go."""
+    other, best, lesser = copy(media, "Other", "x" * 50), copy(media, "Best", "x" * 50), copy(media, "Lesser", "x" * 9)
+    kept = [shown(best, audio=["fre"], size_bytes=50), shown(lesser, audio=["eng", "fre"], size_bytes=9)]
+    if chosen == "gone":
+        best.unlink()
+    elif chosen == "still arriving":
+        os.utime(best)
+    elif chosen == "cut short":
+        kept[0]["size_bytes"] = 60
+
+    answer = await _delete(authed_client, shown(other, audio=["fre"]), *kept, every_kept=True)
+
+    assert answer == ({"error": code} if code else {"success": True})
+    assert other.exists() == bool(code)
+
+
 async def test_a_track_without_a_language_may_be_any(authed_client, media):
     first, second = copy(media, "A"), copy(media, "B")
 
@@ -105,29 +137,31 @@ async def test_a_page_that_says_nothing_of_the_languages_deletes_nothing(authed_
 
 
 @pytest.mark.parametrize(("name", "cuts"), [
-    ("Test Movie (Theatrical Cut).mkv", {"theatrical"}),
-    ("Test.Movie.Version.Cinéma.mkv", {"theatrical"}),
-    ("Test.Movie.EXTENDED.1080p.mkv", {"extended"}),
-    ("Test Movie [Version longue].mkv", {"extended"}),
-    ("Test Movie - Director's Cut.mkv", {"director"}),
-    ("Test Movie - Director’s Cut.mkv", {"director"}),
-    ("Test.Movie.DIRECTORS.CUT.mkv", {"director"}),
-    ("Test Movie Extended Director's Cut.mkv", {"extended", "director"}),
-    ("Test.Movie.Director.s.Cut.mkv", {"director"}),
-    ("Test Movie Director Cut.mkv", {"director"}),
-    ("Test Movie - Version intégrale.mkv", {"extended"}),
-    ("Test Movie (Édition longue).mkv", {"extended"}),
-    ("Test.Movie.Edition.Speciale.mkv", {"special"}),
-    ("Test Movie - Producer's Cut.mkv", {"producerscut"}),
-    ("Test.Movie.Rogue.Cut.mkv", {"roguecut"}),
-    ("Test.Movie.Ultimate.Edition.mkv", {"ultimateedition"}),
-    ("Test.Movie.Redux.mkv", {"redux"}),
-    ("Test.Movie.3D.HSBS.mkv", {"stereo"}),
-    ("Test.Movie.Final.Cut.mkv", {"final"}),
-    ("Test.Movie.Unrated.mkv", {"uncut"}),
-    ("Test Movie Special Edition.mkv", {"special"}),
-    ("Test Movie (2000) 1080p.mkv", set()),
-    ("Overextended.mkv", set()),
+    ("Test Movie (Theatrical Cut).mkv", ["theatrical"]),
+    ("Test.Movie.Version.Cinéma.mkv", ["theatrical"]),
+    ("Test.Movie.EXTENDED.1080p.mkv", ["extended"]),
+    ("Test Movie [Version longue].mkv", ["extended"]),
+    ("Test Movie - Director's Cut.mkv", ["director"]),
+    ("Test Movie - Director’s Cut.mkv", ["director"]),
+    ("Test.Movie.DIRECTORS.CUT.mkv", ["director"]),
+    ("Test Movie Extended Director's Cut.mkv", ["director", "extended"]),
+    ("Test.Movie.Director.s.Cut.mkv", ["director"]),
+    ("Test Movie Director Cut.mkv", ["director"]),
+    ("Test Movie - Version intégrale.mkv", ["extended"]),
+    ("Test Movie (Édition longue).mkv", ["extended"]),
+    ("Test.Movie.Edition.Speciale.mkv", ["special"]),
+    ("Test Movie - Producer's Cut.mkv", ["producerscut"]),
+    ("Test.Movie.Rogue.Cut.mkv", ["roguecut"]),
+    ("Test.Movie.Ultimate.Edition.mkv", ["ultimateedition"]),
+    ("Test.Movie.Redux.mkv", ["redux"]),
+    ("Test.Movie.3D.HSBS.mkv", ["stereo", "stereo"]),
+    ("Test 3D (2010) 1080p.mkv", ["stereo"]),
+    ("Test 3D (2010) 1080p 3D.mkv", ["stereo", "stereo"]),
+    ("Test.Movie.Final.Cut.mkv", ["final"]),
+    ("Test.Movie.Unrated.mkv", ["uncut"]),
+    ("Test Movie Special Edition.mkv", ["special"]),
+    ("Test Movie (2000) 1080p.mkv", []),
+    ("Overextended.mkv", []),
 ])
 def test_the_cut_a_name_announces(name, cuts):
     assert read_cuts(name) == cuts

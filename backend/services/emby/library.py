@@ -214,9 +214,9 @@ def _build_duplicate_entry(key: str, main_item: dict, all_sources: dict) -> dict
 
 def _with_copies(titles: dict[str, tuple[dict, dict[str, dict]]]) -> list[dict]:
     """The titles of several files. ``shared``: a file that another title lists too, and may have no other. Known by
-    its name and its size: a pool of disks gives it another path."""
+    its name and its size, or its length when the media server gives none: a pool of disks gives it another path."""
     def mark(source: dict) -> tuple:
-        return source["name"], source["size_bytes"] or source["path"]
+        return source["name"], source["size_bytes"] or source["duration_s"] or source["path"]
 
     holders = Counter(one for _, sources in titles.values() for one in {mark(source) for source in sources.values()})
     entries = [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]

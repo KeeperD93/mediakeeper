@@ -89,6 +89,24 @@ describe('getDeleteTargets', () => {
       expect(getDeleteTargets({ sources }, [{ field: 'resolution', value }])).toEqual([sources[1]])
     },
   )
+  it.each([
+    ['Full HD', '/2'],
+    ['1 080p', '/2'],
+    ['1440p', '/2'],
+    ['HD', '/4'],
+    ['Ultra HD', '/1'],
+    ['4 K', '/1'],
+    // Not understood: the sharpest, never the smallest of them all.
+    ['SD', '/1'],
+    ['best', '/1'],
+  ])('"%s", then the smallest, keeps %s', (value, path) => {
+    const sources = [hi, lo, { ...lo, height: 720, path: '/4', size_bytes: 1e9 }]
+    const gone = getDeleteTargets({ sources }, [
+      { field: 'resolution', value },
+      { field: 'keep_smallest' },
+    ])
+    expect(sources.filter(src => !gone.includes(src)).map(src => src.path)).toEqual([path])
+  })
   it('keeps the matching codec', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'H264' }])).toEqual([hi])
   })

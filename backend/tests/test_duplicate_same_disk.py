@@ -69,12 +69,17 @@ async def test_a_pool_that_answers_from_memory_is_given_away_by_its_folder(authe
     assert film.exists()
 
 
-async def test_the_same_film_by_another_way_does_not_hide_a_real_copy(authed_client, media, monkeypatch):
+async def test_the_same_film_by_another_way_was_told_to_stay(authed_client, media, monkeypatch):
+    """A real copy is left, but the page said that the film would stay by its other way too."""
     film, other = copy(media, "Disk 1/Films"), copy(media, "B")
     _pool(monkeypatch, media / "Pool", media / "Disk 1")
+    pooled = media / "Pool" / "Films" / film.name
 
-    assert await delete(authed_client, film, media / "Pool" / "Films" / film.name, other) == {"success": True}
+    assert await delete(authed_client, film, pooled, other) == REFUSED
+    assert film.exists()
 
+    # To keep the other one alone says it all.
+    assert await delete(authed_client, film, other) == {"success": True}
     assert (film.exists(), other.exists()) == (False, True)
 
 

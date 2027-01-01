@@ -54,7 +54,7 @@ export function useDuplicateDeletions({
       confirmLabel: t('common.delete'),
     })
     if (!confirmed) return
-    const deleted = await deleteCopies(targets)
+    const deleted = await deleteCopies(targets, { byRules: true })
     if (deleted)
       showToast(t('duplicates.filesDeletedByRules', { count: deleted }, deleted), TOAST_TYPE.OK)
   }
@@ -83,6 +83,7 @@ export function useDuplicateDeletions({
             kept: kept.map(shown),
             despite_difference: !!told.differs,
             despite_languages: told.lost ?? [],
+            every_kept: !!told.byRules,
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)

@@ -53,6 +53,17 @@ class _Copy(NamedTuple):
     gone: bool = False
 
 
+class Told(NamedTuple):
+    """What the user was told before they agreed."""
+
+    difference: bool = False  # the version kept is another programme
+    languages: Iterable[str] = ()  # those that go with the copy, and no other
+    every_kept: bool = False  # all the versions named stay, not one of them at least
+
+
+NOTHING_TOLD = Told()
+
+
 async def _on_disk[T](read: Callable[..., T], *args) -> T:
     """Read the disk without ever waiting long for it: raises ``TimeoutError``."""
     reading = asyncio.get_running_loop().run_in_executor(_disk_threads, read, *args)
@@ -84,18 +95,14 @@ def _forget_list() -> None:
     _cache["items"] = None
 
 
-async def delete_copy(
-    target: dict, kept: list[dict], *, despite_difference: bool = False, despite_languages: Iterable[str] = (),
-) -> dict:
-    """Delete one copy, once one of the ``kept`` ones was seen whole on the disk.
+async def delete_copy(target: dict, kept: list[dict], told: Told = NOTHING_TOLD) -> dict:
+    """Delete one copy, once one of the ``kept`` ones was seen whole on the disk, or all when told so.
 
-    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``.
-    ``despite_difference``: the user was told that they are not the same programme;
-    ``despite_languages``: the languages they were told go with it, and no other."""
+    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``."""
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
-            result = await _delete_alone(target, kept, despite_difference, despite_languages)
+            result = await _delete_alone(target, kept, told)
         except TimeoutError:
             result = {"error": errs.COPY_NOT_VERIFIED}
         finally:
@@ -107,9 +114,7 @@ async def delete_copy(
     return result
 
 
-async def _delete_alone(
-    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str],
-) -> dict:
+async def _delete_alone(target: dict, kept: list[dict], told: Told) -> dict:
     """Check then delete, while no move, rename or track removal works on any of these files."""
     copy, versions = await _on_disk(_places, target, kept)
     if copy is None:
@@ -118,13 +123,12 @@ async def _delete_alone(
         return {"error": errs.ITEM_BUSY}
     # One that holds the copy, or is in it, vouches for nothing: claimed, it would refuse the deletion.
     with claim(*(version for version in versions if not _overlap(version, copy))):
-        told = (despite_difference, despite_languages)
         with claim(copy):
-            refusal = await _on_disk(_why_it_stays, target, kept, *told)
+            refusal = await _on_disk(_why_it_stays, target, kept, told)
         if refusal:
             return {"error": refusal}
         # Claims the copy again before anything else can run.
-        return await delete_file(target["path"], partial(_why_it_comes_back, target, kept, *told))
+        return await delete_file(target["path"], partial(_why_it_comes_back, target, kept, told))
 
 
 def _places(target: dict, kept: list[dict]) -> tuple[Path | None, set[Path]]:
@@ -165,9 +169,7 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     return a.st_ino == b.st_ino and _alike(a, b)
 
 
-def _why_it_comes_back(
-    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str], hidden: Path,
-) -> str | None:
+def _why_it_comes_back(target: dict, kept: list[dict], told: Told, hidden: Path) -> str | None:
     """Asked once the copy is out of sight. A pool of disks numbers its files its own way: seen through it and on
     its disk, one film passes for two, until the version kept goes with the copy."""
     name, versions = _named(target)["name"], [(other, _look_up(other["path"])) for other in kept]
@@ -175,11 +177,12 @@ def _why_it_comes_back(
         (other, version) for other, version in versions
         if not (version.path and version.path.name == name and _shows(version.path.parent, hidden.name))
     ]
-    if not others:
+    # One that was told to stay would go with the copy.
+    if len(others) < len(versions):
         return errs.SAME_FILE
     if any(version.stat and _alike(version.stat, hidden.lstat()) for _, version in others):
         time.sleep(LATE_NAMES_S)
-    refusal = _why_it_stays(target, [other for other, _ in others], despite_difference, despite_languages, hidden)
+    refusal = _why_it_stays(target, [other for other, _ in others], told, hidden)
     # It was there a moment ago: it went with the copy.
     return errs.SAME_FILE if refusal == errs.NO_OTHER_COPY else refusal
 
@@ -236,13 +239,10 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
         return errs.COPY_NOT_VERIFIED
 
 
-def _why_it_stays(
-    target: dict, kept: list[dict], despite_difference: bool, despite_languages: Iterable[str],
-    place: Path | None = None,
-) -> str | None:
+def _why_it_stays(target: dict, kept: list[dict], told: Told, place: Path | None = None) -> str | None:
     """The code that keeps a copy on the disk, ``None`` when it may go. ``place``: where it is now, when not under its name."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
-    if not same and not despite_difference:
+    if not same and not told.difference:
         return errs.DIFFERENT_VERSION
     # Another programme only vouches where there is no copy of this one.
     kept = same or kept
@@ -255,9 +255,9 @@ def _why_it_stays(
         return errs.COPY_NOT_VERIFIED
     verdicts = [(other, _why_it_does_not_vouch(_look_up(other["path"]), other["size_bytes"], copy)) for other in kept]
     left = [other for other, refusal in verdicts if refusal is None]
-    if left:
+    if len(left) >= (len(kept) if told.every_kept else 1):
         spoken = {language for other in left for language in other["audio"]}
-        return None if spoken.union(despite_languages).issuperset(target["audio"]) else errs.LANGUAGE_LOST
+        return None if spoken.union(told.languages).issuperset(target["audio"]) else errs.LANGUAGE_LOST
     refusals = {refusal for _, refusal in verdicts}
     # The one that leaves most hope first: waiting, detecting again.
     return next(

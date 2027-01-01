@@ -8,7 +8,7 @@ from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED
 from core.database import get_db
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from services.duplicate_rules import get_rules, save_rules
-from services.duplicates import delete_copy, list_duplicates
+from services.duplicates import Told, delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
 from models.ignored_duplicate import IgnoredDoublon
@@ -43,6 +43,8 @@ class CopyToDelete(ShownCopy):
     despite_difference: bool = False
     # The languages the user was told go with this copy.
     despite_languages: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=200)
+    # Sent by the rules: a version that stays for its language alone does not stand for the one they chose.
+    every_kept: bool = False
 
 
 class DeleteCopiesRequest(BaseModel):
@@ -63,10 +65,8 @@ async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = De
             results.append({"error": KEPT_ELSEWHERE})
             continue
         kept = [other.model_dump() for other in copy.kept]
-        results.append(await delete_copy(
-            copy.model_dump(), kept,
-            despite_difference=copy.despite_difference, despite_languages=copy.despite_languages,
-        ))
+        told = Told(copy.despite_difference, copy.despite_languages, copy.every_kept)
+        results.append(await delete_copy(copy.model_dump(), kept, told))
     return {"results": results}
 
 
