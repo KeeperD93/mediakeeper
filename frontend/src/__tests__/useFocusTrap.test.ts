@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { computed, defineComponent, h, ref, type Ref } from 'vue'
+import { computed, defineComponent, h, ref, type Ref, type VNode } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { isKeyboardTrapped, useFocusTrap } from '@/composables/useFocusTrap'
 
@@ -42,6 +42,18 @@ function buildHarness({ useInitial = false, focusable = true } = {}) {
   })
   const wrapper = mount(Harness, { attachTo: document.body })
   return { wrapper, onEscape, refs }
+}
+
+/** A window, open unless told otherwise, and what `content` draws in it. */
+function mountWindow(content: () => VNode[], active = ref(true)) {
+  const Window = defineComponent({
+    setup() {
+      const containerRef = ref<HTMLElement | null>(null)
+      useFocusTrap({ active, containerRef })
+      return () => h('div', { ref: containerRef, tabindex: -1 }, content())
+    },
+  })
+  return mount(Window, { attachTo: document.body })
 }
 
 describe('useFocusTrap', () => {
@@ -180,23 +192,13 @@ describe('useFocusTrap', () => {
 describe('useFocusTrap, focus out of the Tab order inside the panel', () => {
   // A title given the focus (tabindex -1), controls, a note between them and one after.
   function buildPanel() {
-    const Panel = defineComponent({
-      setup() {
-        const containerRef = ref<HTMLElement | null>(null)
-        useFocusTrap({ active: ref(true), containerRef })
-        return { containerRef }
-      },
-      render() {
-        return h('div', { ref: 'containerRef', tabindex: -1 }, [
-          h('h2', { tabindex: -1, 'data-testid': 'title' }, 'title'),
-          h('button', { 'data-testid': 'first' }, 'first'),
-          h('p', { tabindex: -1, 'data-testid': 'between' }, 'between'),
-          h('button', { 'data-testid': 'last' }, 'last'),
-          h('p', { tabindex: -1, 'data-testid': 'after' }, 'after'),
-        ])
-      },
-    })
-    return mount(Panel, { attachTo: document.body })
+    return mountWindow(() => [
+      h('h2', { tabindex: -1, 'data-testid': 'title' }, 'title'),
+      h('button', { 'data-testid': 'first' }, 'first'),
+      h('p', { tabindex: -1, 'data-testid': 'between' }, 'between'),
+      h('button', { 'data-testid': 'last' }, 'last'),
+      h('p', { tabindex: -1, 'data-testid': 'after' }, 'after'),
+    ])
   }
 
   function tab(from: Element, shiftKey: boolean): KeyboardEvent {
@@ -247,6 +249,33 @@ describe('useFocusTrap, focus out of the Tab order inside the panel', () => {
     expect(tab(el(wrapper, 'title'), false).defaultPrevented).toBe(false)
     expect(tab(el(wrapper, 'between'), true).defaultPrevented).toBe(false)
     expect(tab(el(wrapper, 'between'), false).defaultPrevented).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('useFocusTrap, a part of the window put out of sight', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it.each([
+    ['last', 'first', false],
+    ['first', 'last', true],
+  ])('goes round from the %s control in sight to the %s one', async (from, to, shiftKey) => {
+    const outOfSight = (how: object) => h('div', how, [h('p', [h('button', 'out of sight')])])
+    const wrapper = mountWindow(() => [
+      outOfSight({ style: 'display: none' }),
+      h('button', { id: 'first' }, 'first'),
+      h('button', { id: 'last' }, 'last'),
+      outOfSight({ style: 'visibility: hidden' }),
+      outOfSight({ hidden: true }),
+    ])
+    await flushPromises()
+    ;(wrapper.find(`#${from}`).element as HTMLElement).focus()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }))
+
+    expect(document.activeElement?.id).toBe(to)
     wrapper.unmount()
   })
 })

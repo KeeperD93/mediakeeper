@@ -30,12 +30,16 @@ export function isKeyboardTrapped(): boolean {
   return openTraps.length > 0
 }
 
+/** Shown, and all it is in too: a control of a hidden part does not take the focus. */
 function isVisible(el: HTMLElement): boolean {
-  if (el.hidden) return false
   const win = el.ownerDocument.defaultView
   if (!win) return true
-  const style = win.getComputedStyle(el)
-  return style.display !== 'none' && style.visibility !== 'hidden'
+  // Inherited from the part it is in, unlike display.
+  if (win.getComputedStyle(el).visibility === 'hidden') return false
+  for (let part: HTMLElement | null = el; part; part = part.parentElement) {
+    if (win.getComputedStyle(part).display === 'none') return false
+  }
+  return true
 }
 
 function getFocusables(container: HTMLElement): HTMLElement[] {
