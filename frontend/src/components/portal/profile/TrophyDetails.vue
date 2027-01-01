@@ -20,12 +20,11 @@
           <li v-for="(name, i) in names" :key="i">{{ name }}</li>
         </ul>
       </template>
-      <p v-if="details.left" class="ta-details-text">
-        {{
-          unlocked
-            ? $t('portal.profile.trophyDetails.kept')
-            : $t(`portal.profile.trophyDetails.left.${details.kind}`, details.left)
-        }}
+      <p v-if="left" class="ta-details-text">
+        {{ unlocked ? $t('portal.profile.trophyDetails.kept') : left }}
+      </p>
+      <p v-if="left && !unlocked && since" class="ta-details-text">
+        {{ $t('portal.profile.trophyDetails.since', { date: since }) }}
       </p>
     </template>
   </div>
@@ -41,6 +40,6 @@ const props = defineProps({
 })
 
 const titleId = useId()
-const { details, failed, names, load } = useTrophyDetails()
+const { details, failed, names, left, since, load } = useTrophyDetails()
 load(props.trophyId)
 </script>
