@@ -5693,6 +5693,18 @@
         "confirmDelete": "Permanently delete this news entry?",
         "editMode": "Edit news entry",
         "editSave": "Save",
+        "draft": {
+          "found": "Draft of {date} found.",
+          "outdated": "The news item has been saved again since: this draft starts from an older version.",
+          "restart": "Start over",
+          "restartEdit": "Go back to the saved version",
+          "eraseTitle": "Erase this draft?",
+          "eraseMessage": "What it says will be lost.",
+          "erase": "Erase the draft",
+          "keep": "Keep the draft",
+          "saved": "Draft saved at {time}",
+          "refused": "This browser cannot keep a draft: closing the window will erase the text."
+        },
         "errors": {
           "start_at_must_precede_end_at": "The end date must come after the start date.",
           "invalid_image_url": "Image address refused: only TMDB and Imgur are displayed in the portal.",

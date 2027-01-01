@@ -108,10 +108,10 @@ describe('AdminNewsForm.vue — the preview', () => {
     wrapper.unmount()
   })
 
-  it('drops its pending timer when the window closes', async () => {
+  it('drops its pending timers when the window closes', async () => {
     const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
     await imageField(wrapper).setValue(POSTER)
-    expect(vi.getTimerCount()).toBe(1)
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
 
     wrapper.unmount()
 

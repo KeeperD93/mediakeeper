@@ -22,6 +22,13 @@
           </button>
         </div>
         <div class="pt-popup-body">
+          <NewsDraftNotice
+            v-if="found"
+            :saved-at="found.savedAt"
+            :outdated="outdated"
+            :editing="Boolean(editingId)"
+            @restart="onRestart"
+          />
           <label class="pt-field-label" :for="`${uid}-title`">
             {{ $t('portal.news.titleLabel') }}
           </label>
@@ -84,6 +91,7 @@
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
         <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
         <div class="pt-popup-footer">
+          <p v-if="draftStatus" class="pt-draft-status">{{ draftStatus }}</p>
           <button type="button" class="pt-btn mk-touch-mobile" :disabled="busy" @click="close">
             {{ $t('common.cancel') }}
           </button>
@@ -91,7 +99,7 @@
             type="button"
             class="pt-btn pt-btn--primary mk-touch-mobile"
             :disabled="busy || !form.title.trim()"
-            @click="onSubmit"
+            @click="$emit('submit', payloadOf(form))"
           >
             {{ submitLabel }}
           </button>
@@ -102,15 +110,20 @@
 </template>
 
 <script setup>
-import { reactive, computed, onUnmounted, ref, useId, watch } from 'vue'
+import { reactive, computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import NewsDraftNotice from '@/components/portal/admin/NewsDraftNotice.vue'
 import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
+import { useNewsDraft } from '@/composables/portal/useNewsDraft'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { NEWS_TYPE } from '@/constants/dailyDigest'
+import { localizedTime } from '@/utils/datetime'
+import { formOf, payloadOf } from '@/utils/portal/newsForm'
 import '@/assets/styles/portal/admin-popup.css'
 
+// Mounted while open: what it opens on never changes underneath.
 const props = defineProps({
   initial: { type: Object, default: null },
   editingId: { type: [Number, null], default: null },
@@ -129,14 +142,11 @@ const PREVIEW_DEBOUNCE_MS = 400
 const uid = useId()
 const panelRef = ref(null)
 const types = Object.values(NEWS_TYPE)
-const form = reactive({
-  title: '',
-  content: '',
-  type: NEWS_TYPE.ANNOUNCEMENT,
-  image_url: '',
-  pinned: false,
-  start_at: '',
-  end_at: '',
+const form = reactive(formOf(props.initial))
+const { found, outdated, savedAt, refused, forget, restart } = useNewsDraft({
+  form,
+  newsId: props.editingId,
+  version: props.initial?.updated_at ?? null,
 })
 const previewUrl = ref('')
 const previewFailed = ref(false)
@@ -149,31 +159,12 @@ const submitLabel = computed(() =>
   props.editingId ? t('portal.admin.news.editSave') : t('common.save'),
 )
 
-function toLocalInput(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function toIso(value) {
-  if (!value) return null
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? null : d.toISOString()
-}
-
-function hydrate(source) {
-  form.title = source?.title || ''
-  form.content = source?.content || ''
-  form.type = source?.type || NEWS_TYPE.ANNOUNCEMENT
-  form.image_url = source?.image_url || ''
-  form.pinned = Boolean(source?.pinned)
-  form.start_at = toLocalInput(source?.start_at)
-  form.end_at = toLocalInput(source?.end_at)
-}
-
-watch(() => props.initial, hydrate, { immediate: true })
+const draftStatus = computed(() => {
+  if (refused.value) return t('portal.admin.news.draft.refused')
+  if (!savedAt.value) return ''
+  const time = localizedTime(new Date(savedAt.value), { hour: '2-digit', minute: '2-digit' })
+  return t('portal.admin.news.draft.saved', { time })
+})
 
 watch(
   () => form.image_url,
@@ -199,17 +190,15 @@ function close() {
   emit('close')
 }
 
-function onSubmit() {
-  emit('submit', {
-    title: form.title,
-    content: form.content,
-    type: form.type,
-    image_url: form.image_url.trim() || null,
-    pinned: form.pinned,
-    start_at: toIso(form.start_at),
-    end_at: toIso(form.end_at),
-  })
+async function onRestart() {
+  restart()
+  // The button that was pressed is gone: the keyboard stays in the window.
+  await nextTick()
+  panelRef.value.focus()
 }
+
+// The parent says when it is published: a refusal keeps the draft.
+defineExpose({ forgetDraft: forget })
 
 useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
 </script>
@@ -237,6 +226,20 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
   font-size: var(--text-sm);
   margin: var(--space-3) var(--space-6) 0;
   padding: var(--space-2) var(--space-3);
+}
+.pt-popup-footer {
+  flex-wrap: wrap;
+}
+.pt-draft-status {
+  flex: 1 1 100%;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+@media (min-width: 640px) {
+  .pt-draft-status {
+    flex-basis: 0;
+  }
 }
 .pt-field-hint {
   color: var(--text-muted);

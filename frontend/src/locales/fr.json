@@ -5693,6 +5693,18 @@
         "confirmDelete": "Supprimer définitivement cette actualité ?",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
+        "draft": {
+          "found": "Brouillon du {date} retrouvé.",
+          "outdated": "L'actualité a été enregistrée de nouveau depuis : ce brouillon part d'une version plus ancienne.",
+          "restart": "Repartir de zéro",
+          "restartEdit": "Reprendre la version enregistrée",
+          "eraseTitle": "Effacer ce brouillon ?",
+          "eraseMessage": "Ce qui y est écrit sera perdu.",
+          "erase": "Effacer le brouillon",
+          "keep": "Garder le brouillon",
+          "saved": "Brouillon enregistré à {time}",
+          "refused": "Ce navigateur ne peut pas garder de brouillon : fermer la fenêtre effacera le texte."
+        },
         "errors": {
           "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
           "invalid_image_url": "Adresse d'image refusée : seules TMDB et Imgur s'affichent dans le portail.",

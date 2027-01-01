@@ -55,6 +55,7 @@
 
     <AdminNewsForm
       v-if="showForm"
+      ref="formRef"
       :initial="editing"
       :editing-id="editingId"
       :error-message="formError"
@@ -67,6 +68,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useNewsDrafts } from '@/composables/portal/useNewsDrafts'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
@@ -82,7 +84,9 @@ const { news, hasMore, fetchNews, createNews, updateNews, deleteNews, loading } 
 const { showToast } = useToast()
 const confirm = useConfirm()
 const { t } = useI18n()
+const { drop: dropDraft } = useNewsDrafts()
 
+const formRef = ref(null)
 const showForm = ref(false)
 const editingId = ref(null)
 const editing = ref(null)
@@ -132,6 +136,7 @@ async function onSubmit(payload) {
   try {
     if (editingId.value) await updateNews(editingId.value, payload)
     else await createNews(payload)
+    formRef.value.forgetDraft()
     closeForm()
     showToast(t('common.saved'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
@@ -152,6 +157,7 @@ async function remove(id) {
   if (!ok) return
   try {
     await deleteNews(id)
+    dropDraft(id)
     showToast(t('common.success'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
   } catch (e) {
