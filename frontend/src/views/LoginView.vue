@@ -135,31 +135,7 @@
             </button>
           </form>
 
-          <div class="login-links">
-            <a href="https://discord.gg/A2hyNUUn6a" target="_blank" rel="noopener" title="Discord">
-              <IconDiscord :size="18" />
-            </a>
-            <a
-              :href="repoUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="GitHub"
-              data-test="login-github-link"
-            >
-              <Github :size="18" />
-            </a>
-            <a href="https://wiki.mediakeeper.app" target="_blank" rel="noopener" title="Wiki">
-              <BookOpen :size="18" :stroke-width="1.8" />
-            </a>
-            <a
-              href="https://mediakeeper.app"
-              target="_blank"
-              rel="noopener"
-              :title="$t('login.officialSite')"
-            >
-              <Globe :size="18" :stroke-width="1.8" />
-            </a>
-          </div>
+          <ProjectLinks />
 
           <span v-if="appVersion" class="login-version" data-test="login-version">
             v{{ appVersion }}
@@ -180,18 +156,9 @@ import { useTheme } from '@/composables/useTheme'
 import { useLoginParticles } from '@/composables/useLoginParticles'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useMaintenance } from '@/composables/portal/useMaintenance'
-import {
-  BookOpen,
-  CircleCheck,
-  Github,
-  Globe,
-  LockKeyhole,
-  LogIn,
-  TriangleAlert,
-  User,
-} from 'lucide-vue-next'
-import IconDiscord from '@/components/icons/IconDiscord.vue'
+import { CircleCheck, LockKeyhole, LogIn, TriangleAlert, User } from 'lucide-vue-next'
 import MkSpinner from '@/components/common/MkSpinner.vue'
+import ProjectLinks from '@/components/common/ProjectLinks.vue'
 import '@/assets/styles/login-view.css'
 
 const { t } = useI18n()
@@ -219,7 +186,6 @@ let refusedAt = 0
 const { backendReady, appVersion, getRedirectTarget, leaveAfterSignIn, start, dispose } =
   useLoginRedirect({ username, errorMsg, loggedOutMsg, submitting })
 
-const repoUrl = 'https://github.com/KeeperD93/mediakeeper'
 const logoUrl = '/assets/icons/mk-logo-128.png'
 const bannerUrl = '/assets/icons/mk-banner-700.png'
 

@@ -401,27 +401,6 @@
   cursor: not-allowed;
 }
 
-.login-links {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 4px;
-}
-.login-links a {
-  color: var(--text-muted);
-  transition:
-    color var(--duration-base),
-    transform var(--duration-base);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.login-links a:hover {
-  color: var(--text-secondary);
-  transform: translateY(-1px);
-}
-
 .login-version {
   display: block;
   text-align: center;
@@ -455,12 +434,10 @@
   }
   .login-appear-enter-active,
   .login-submit,
-  .login-submit::before,
-  .login-links a {
+  .login-submit::before {
     transition: none;
   }
-  .login-submit:hover:not(:disabled),
-  .login-links a:hover {
+  .login-submit:hover:not(:disabled) {
     transform: none;
   }
 }
