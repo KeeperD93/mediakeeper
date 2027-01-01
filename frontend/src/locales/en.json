@@ -1584,6 +1584,7 @@
     "filesAlreadyExist": "{count} file(s) already exist in the destination folder:",
     "errors": {
       "failed": "The operation did not complete, try again in a moment.",
+      "no_answer": "No answer in time: the operation may still be going on. Check the list in a few minutes before you try again.",
       "source_not_found": "This file or folder is no longer there: it was moved or deleted.",
       "file_or_directory_not_found": "This file or folder is no longer there: it was moved or deleted.",
       "not_found": "This file or folder is no longer there: it was moved or deleted.",

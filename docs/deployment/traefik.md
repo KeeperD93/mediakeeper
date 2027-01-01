@@ -75,6 +75,9 @@ Boot logs from MediaKeeper should mention Mode B with the matching
 - **Multiple Docker networks** → MediaKeeper must be on the same
   network as Traefik; the `networks: [public]` line in the compose
   attaches it.
+- **Restoring a large backup stops halfway** → Traefik 3 cuts an upload
+  that lasts more than 60 seconds. Raise
+  `entryPoints.<name>.transport.respondingTimeouts.readTimeout` to `600s`.
 - **Traefik behind a CDN** → list the CDN's ranges both in Traefik's
   `entryPoints.<name>.forwardedHeaders.trustedIPs` (otherwise Traefik
   drops the CDN's `X-Forwarded-For`) and in `TRUSTED_PROXIES`.

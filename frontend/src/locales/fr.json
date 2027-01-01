@@ -1584,6 +1584,7 @@
     "filesAlreadyExist": "{count} fichier(s) existent déjà dans le dossier de destination :",
     "errors": {
       "failed": "L'opération n'a pas abouti, réessayez dans un instant.",
+      "no_answer": "Pas de réponse à temps : l'opération continue peut-être. Vérifiez la liste dans quelques minutes avant de recommencer.",
       "source_not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",
       "file_or_directory_not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",
       "not_found": "Ce fichier ou ce dossier n'est plus à cet endroit : il a été déplacé ou supprimé.",

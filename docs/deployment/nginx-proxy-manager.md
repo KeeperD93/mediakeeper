@@ -42,6 +42,14 @@ MediaKeeper records. Paste this line in the proxy host's
 set_real_ip_from 127.0.0.1;
 ```
 
+NPM also gives up on an answer after 90 seconds. Moving a large file to
+another disk, or making a backup, can take longer: MediaKeeper goes on,
+but the page no longer knows. Add this line in the same tab:
+
+```nginx
+proxy_read_timeout 300s;
+```
+
 Behind another proxy upstream of NPM (Cloudflare, Tailscale Funnel…),
 also list its addresses in `TRUSTED_PROXIES`: MediaKeeper keeps the
 first address, read from the right, that is not a listed proxy.

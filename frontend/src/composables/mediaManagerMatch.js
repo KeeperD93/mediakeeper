@@ -31,7 +31,7 @@ import { collectFiles } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
 import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
@@ -125,7 +125,7 @@ export async function extractFromSubfolders() {
       }
     } catch (e) {
       errCount++
-      reasons.add(mediaManagerErrorMessage(e?.message))
+      reasons.add(mediaManagerFailureMessage(e))
     }
   }
   if (movedItems.length) {

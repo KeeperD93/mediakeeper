@@ -288,7 +288,7 @@ describe('MediaManagerView — the seasons of a new folder', () => {
       () => {
         throw new Error('http_504')
       },
-      TEXTS.errors.failed,
+      TEXTS.errors.no_answer,
     ],
   ])('are not announced when they were %s', async (_name, answer, message) => {
     answers['create-folders'] = answer
