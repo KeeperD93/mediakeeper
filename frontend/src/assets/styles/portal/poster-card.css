@@ -97,6 +97,20 @@
   }
 }
 
+/* For the keyboard alone: a click of the mouse also leaves the focus on a button. */
+.mk-mediacard:has(:focus-visible) .mk-poster__panel,
+.mk-mediacard:has(:focus-visible) .mk-poster__actions {
+  transform: none;
+  opacity: 1;
+}
+
+.mk-mediacard__open:focus-visible + .mk-poster {
+  border-radius: var(--portal-radius-lg);
+  outline: var(--portal-focus-ring);
+  outline-color: var(--portal-text-primary-solid);
+  outline-offset: var(--portal-focus-ring-offset);
+}
+
 /* Touch devices: drop the panel entirely. Tapping the poster opens the
    detail page, where every action (play / request / bookmark / blacklist)
    is reachable — duplicating them on the artwork only added visual noise

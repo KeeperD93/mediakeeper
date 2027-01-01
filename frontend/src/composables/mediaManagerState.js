@@ -46,7 +46,9 @@ export const hiddenCount = ref(0)
 export const listError = ref(null)
 export const filterQuery = ref('')
 export const sortMode = ref('name-asc')
-export const expandedMode = ref(false)
+// The folders whose files are all listed together, as [tab, place in it]: none for a folder as it is.
+export const expandedFolders = ref([])
+export const expandedMode = computed(() => expandedFolders.value.length > 0)
 export const tags = ref({})
 
 // TMDB

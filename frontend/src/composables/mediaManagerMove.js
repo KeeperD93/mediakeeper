@@ -20,7 +20,11 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { loadFiles } from './mediaManagerNavigation'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import {
+  isAnswerLost,
+  mediaManagerErrorMessage,
+  mediaManagerFailureMessage,
+} from './mediaManagerErrors'
 import { QUEUED_PROMPT_GUARD_MS } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
@@ -149,18 +153,21 @@ export async function _execMoveFiles(filesToMove, dest, replacing = new Set()) {
   setProgress(95)
   let ok = 0
   let failed = 0
-  const errors = []
+  const errors = new Set()
   results.forEach((r, i) => {
     if (r.status === 'fulfilled' && !r.value?.error) {
       ok++
       return
     }
     failed++
-    const code = r.value?.error || r.reason?.message
-    console.error('[mediaManagerMove.execMoveFiles] move failed', code)
-    // A rate limit's own toast already says it: its reason resolves to nothing.
-    const reason = mediaManagerErrorMessage(code)
-    if (reason) errors.push(`${filesToMove[i]?.name || '?'} : ${reason}`)
+    console.error('[mediaManagerMove.execMoveFiles] move failed', r.value?.error ?? r.reason)
+    const reason = r.value
+      ? mediaManagerErrorMessage(r.value.error)
+      : mediaManagerFailureMessage(r.reason)
+    // A rate limit's own toast already says it: its reason resolves to nothing. Without an
+    // answer, one sentence for them all.
+    if (reason)
+      errors.add(isAnswerLost(r.reason) ? reason : `${filesToMove[i]?.name || '?'} : ${reason}`)
   })
   if (ok > 0) _recordMoveHistory(filesToMove, dest, results)
   endProgress()

@@ -5,7 +5,7 @@ import {
   releaseTags,
 } from './mediaManagerState'
 import { DIFF_TYPE } from '@/constants/mediaManager'
-import { SEASON_WORDS } from '@/constants/tmdbLangs'
+import { EPISODE_WORDS, SEASON_WORDS } from '@/constants/tmdbLangs'
 
 export const baseName = path => path.slice(path.lastIndexOf('/') + 1)
 
@@ -44,13 +44,18 @@ function _buildTagsRegex() {
   return _tagsRe
 }
 
+// "Season 2", "Saison 01", "Episode 10 - Title": never the end of a title, as in "Independence Day".
+const NUMBERED = new RegExp(
+  `[._\\s-]*(?<!\\p{L})(?:(?:${SEASON_WORDS})s?|${EPISODE_WORDS})[._\\s-]*\\d.*`,
+  'iu',
+)
+
 export function cleanName(name) {
   let n = name.replace(/\.[^.]+$/, '')
   n = n.replace(/\[[^\]]*\]/g, '')
   n = n.replace(/\([^)]*\)/g, '')
   n = n.replace(/[._\s-]*S\d{2}(E\d{2})?.*/i, '')
-  n = n.replace(/[._\s-]*(seasons?|seasons?)\b.*/i, '')
-  n = n.replace(/[._\s-]*(episodes?|episodes?|ep)\s*\d*.*/i, '')
+  n = n.replace(NUMBERED, '')
   n = n.replace(/[._\s-]*\(?(19|20)\d{2}\)?.*/i, '')
   const tagsRe = _buildTagsRegex()
   if (tagsRe) n = n.replace(tagsRe, '')

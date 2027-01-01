@@ -10,6 +10,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Changed
+- Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
+- Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
+
 ### Fixed
 - Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
 - Doublons — la fenêtre de « Garder » écrivait « Garder ce fichier » au-dessus du nom du fichier supprimé. Elle nomme maintenant ce qui reste et ce qui part, avec le dossier, la définition et la taille, et prévient quand une langue disparaît.
@@ -22,6 +26,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
 - Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit, puis la meilleure version reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
+- Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
+- Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
+- Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.
+- Gestionnaire de médias — la recherche automatique coupait certains titres, comme « Independence Day », cherché « Ind ». Elle cherche maintenant le titre entier.
+- Gestionnaire de médias — déplacer une quinzaine de fichiers d'un disque à un autre bloquait MediaKeeper pour tout le monde, jusqu'à la fin des copies. Tout le monde peut maintenant continuer à naviguer pendant ce temps.
+- Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
+- Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -24,7 +24,7 @@ import { fetchListing } from './mediaManagerListing'
 import { _checkAndMove } from './mediaManagerMove'
 import { takeTurn } from './mediaManagerTurns'
 import { sanitize } from './mediaManagerHelpers'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useConfirm } from '@/composables/useConfirm'
@@ -231,7 +231,7 @@ export async function createMoveFolder(rawName) {
     return true
   } catch (e) {
     console.error('[mediaManagerMoveModal.createMoveFolder] request failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR)
     return false
   }
 }
@@ -280,7 +280,9 @@ export async function undoMove(histIdx) {
     }
     err++
     left.push(entry.items[i])
-    reasons.add(mediaManagerErrorMessage(r.value?.error || r.reason?.message))
+    reasons.add(
+      r.value ? mediaManagerErrorMessage(r.value.error) : mediaManagerFailureMessage(r.reason),
+    )
   })
   endProgress()
   if (ok > 0) {
