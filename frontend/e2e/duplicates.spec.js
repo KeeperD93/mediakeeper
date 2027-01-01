@@ -2,6 +2,7 @@
 // Fictional titles, every API call mocked.
 
 import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import { ADMIN_SIGN_IN_ANSWER } from './_fixtures/portal-auth-mocks.js'
 
@@ -187,6 +188,10 @@ test('a file goes to the trash, then comes back', async ({ page }) => {
   await expect(row).toContainText('Test Movie (2000)/Test Movie (2000).mkv')
   await expect(row).toContainText('Will be deleted in 30 days')
   expect(await fits(row)).toBe(true)
+  // Its colours are read once the tab has faded in.
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)))
+  const { violations } = await new AxeBuilder({ page }).include('.trash-list').analyze()
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([])
   const { width } = page.viewportSize()
   // Rounded: a place between two pixels takes a hair off.
   for (const button of await row.getByRole('button').all())

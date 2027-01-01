@@ -47,7 +47,7 @@
 }
 .cinema-duplicates .doub-btn-primary {
   background: rgb(var(--accent-rgb), 0.15);
-  color: var(--accent-400);
+  color: var(--accent-200);
   border-color: rgb(var(--accent-rgb), 0.3);
 }
 @media (hover: hover) {
