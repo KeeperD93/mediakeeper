@@ -280,6 +280,106 @@ describe('useFocusTrap, a part of the window put out of sight', () => {
   })
 })
 
+describe('useFocusTrap, a control that goes away under the focus', () => {
+  type Control = { id: string; off?: boolean }
+
+  const all = (...ids: string[]): Control[] => ids.map(id => ({ id }))
+
+  function buildWindow(...ids: string[]) {
+    const controls = ref(all(...ids))
+    const active = ref(true)
+    const wrapper = mountWindow(
+      () => controls.value.map(({ id, off }) => h('button', { key: id, id, disabled: off }, id)),
+      active,
+    )
+    const focus = (id: string) => (wrapper.find(`#${id}`).element as HTMLElement).focus()
+    /** The window redrawn while `id` has the focus, which goes to the page. */
+    const redraw = async (id: string, next: Control[]) => {
+      focus(id)
+      // A browser does it for a control that is greyed out, jsdom does not.
+      ;(document.activeElement as HTMLElement).blur()
+      controls.value = next
+      await flushPromises()
+      expect(document.activeElement).toBe(document.body)
+    }
+    return { active, controls, focus, redraw, wrapper }
+  }
+
+  function tab(shiftKey: boolean): string | undefined {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true })
+    document.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    return document.activeElement?.id
+  }
+
+  const greyed = { id: 'two', off: true }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it.each([
+    ['greyed out', [...all('close', 'one'), greyed, ...all('three', 'save')], 'three', 'one'],
+    ['removed', all('close', 'one', 'three', 'save'), 'three', 'one'],
+    ['back once the server answered', all('close', 'one', 'two', 'three'), 'three', 'one'],
+    ['pushed down by what it brought', all('close', 'one', 'new', 'two', 'three'), 'new', 'one'],
+    ['removed with its list', all('close', 'back', 'title', 'text', 'type'), 'back', 'close'],
+    ['removed with all the others', all('back', 'title', 'text'), 'back', 'text'],
+  ])('leaves its place to its neighbours: %s', async (_, next, after, before) => {
+    for (const shiftKey of [false, true]) {
+      const { redraw, wrapper } = buildWindow('close', 'one', 'two', 'three', 'save')
+      await flushPromises()
+      await redraw('two', next)
+      expect(tab(shiftKey)).toBe(shiftKey ? before : after)
+      wrapper.unmount()
+    }
+  })
+
+  it('goes round from either end, and back to the only one left', async () => {
+    const { redraw, wrapper } = buildWindow('close', 'one', 'save')
+    await flushPromises()
+    await redraw('save', [...all('close', 'one'), { id: 'save', off: true }])
+    expect(tab(false)).toBe('close')
+    await redraw('close', [{ id: 'close', off: true }, ...all('one', 'save')])
+    expect(tab(true)).toBe('save')
+    await redraw('save', all('save'))
+    expect(tab(false)).toBe('save')
+    wrapper.unmount()
+  })
+
+  it('is remembered below the window that asks to confirm', async () => {
+    const below = buildWindow('close', 'one', 'two', 'three')
+    await flushPromises()
+    below.focus('two')
+    const above = buildWindow('cancel', 'confirm')
+    await flushPromises()
+    above.focus('confirm')
+
+    below.controls.value = all('close', 'one', 'three')
+    above.active.value = false
+    above.wrapper.unmount()
+    await flushPromises()
+
+    expect(document.activeElement).toBe(document.body)
+    expect(tab(false)).toBe('three')
+    below.wrapper.unmount()
+  })
+
+  it('is forgotten once the window closes', async () => {
+    const { active, focus, wrapper } = buildWindow('close', 'one', 'two')
+    await flushPromises()
+    focus('one')
+    active.value = false
+    await flushPromises()
+    active.value = true
+    await flushPromises()
+    ;(document.activeElement as HTMLElement).blur()
+
+    expect(tab(false)).toBe('close')
+    wrapper.unmount()
+  })
+})
+
 describe('useFocusTrap, stacked windows', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

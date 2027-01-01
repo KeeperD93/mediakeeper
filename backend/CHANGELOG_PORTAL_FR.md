@@ -25,6 +25,7 @@ utilisateurs.
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
 - Quoi de neuf aujourd'hui ? — dans la vue compacte, une longue actualité pouvait être coupée sans « Lire la suite » avec certains navigateurs. Le bouton est maintenant toujours là.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
+- Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

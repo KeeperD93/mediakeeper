@@ -50,12 +50,23 @@ function comesBefore(el: HTMLElement, other: HTMLElement): boolean {
   return Boolean(el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
 }
 
+/** Where Tab goes when the last control of `path` lost the focus: between its neighbours. */
+function nextTo(path: HTMLElement[], focusables: HTMLElement[], backwards: boolean): HTMLElement {
+  // Greyed out only while the server answered, it may be back: Tab goes on from it all the same.
+  const others = focusables.filter(el => el !== path.at(-1))
+  const before = path.map(el => others.indexOf(el)).filter(at => at >= 0)
+  const at = before.at(-1) ?? -1
+  return others.at(backwards ? at : at + 1) ?? focusables[0]
+}
+
 export function useFocusTrap(options: UseFocusTrapOptions): void {
   if (typeof document === 'undefined') return
 
   const returnFocus = options.returnFocusOnDeactivate ?? true
   let previouslyFocused: HTMLElement | null = null
   let listenerAttached = false
+  // The control the focus was last on, after those that come before it.
+  let path: HTMLElement[] = []
 
   function onKeydown(event: KeyboardEvent): void {
     if (openTraps.at(-1) !== onKeydown) return
@@ -83,17 +94,21 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
       container.focus()
       return
     }
+    const current = document.activeElement as HTMLElement | null
+    // A control greyed out or removed under the focus leaves it to the page behind.
+    if (!current || current === document.body) {
+      event.preventDefault()
+      nextTo(path, focusables, event.shiftKey).focus()
+      return
+    }
     const first = focusables[0]
     const last = focusables[focusables.length - 1]
-    const current = document.activeElement as HTMLElement | null
     // Focus out of the Tab order but inside: the container itself (its initial focus
     // without initialFocusRef, a click on the panel's text) or a title given the focus.
     // Before the first control it starts the cycle, after the last one it ends it.
-    const outOfCycle = !!current && container.contains(current) && !focusables.includes(current)
-    // A control greyed out or removed under the focus leaves it to the page behind.
-    const lost = !current || current === document.body
-    const atStart = lost || current === first || (outOfCycle && comesBefore(current, first))
-    const atEnd = lost || current === last || (outOfCycle && comesBefore(last, current))
+    const outOfCycle = container.contains(current) && !focusables.includes(current)
+    const atStart = current === first || (outOfCycle && comesBefore(current, first))
+    const atEnd = current === last || (outOfCycle && comesBefore(last, current))
     if (event.shiftKey && atStart) {
       event.preventDefault()
       last.focus()
@@ -103,9 +118,18 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
     }
   }
 
+  function onFocusin(event: FocusEvent): void {
+    const container = options.containerRef.value
+    if (!container) return
+    const focusables = getFocusables(container)
+    const at = focusables.indexOf(event.target as HTMLElement)
+    if (at >= 0) path = focusables.slice(0, at + 1)
+  }
+
   function attach(): void {
     if (listenerAttached) return
     document.addEventListener('keydown', onKeydown, true)
+    document.addEventListener('focusin', onFocusin)
     openTraps.push(onKeydown)
     listenerAttached = true
   }
@@ -113,7 +137,9 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
   function detach(): void {
     if (!listenerAttached) return
     document.removeEventListener('keydown', onKeydown, true)
+    document.removeEventListener('focusin', onFocusin)
     openTraps.splice(openTraps.indexOf(onKeydown), 1)
+    path = []
     listenerAttached = false
   }
 
