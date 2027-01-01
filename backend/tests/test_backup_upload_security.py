@@ -1,7 +1,6 @@
 """Integration tests covering the upload-restore archive validators."""
 import io
 import zipfile
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -169,7 +168,7 @@ async def test_upload_restore_still_rejects_wrong_extension(
     assert resp.json()["detail"] == "file_must_be_zip"
 
 
-async def _restore_settings(client, archive: Path, folder: Path, *, upload: bool):
+async def _restore_settings(client, archive, folder, *, upload: bool):
     """Put the settings back, from the list of the screen or from a file of the computer."""
     if upload:
         return await client.post(
