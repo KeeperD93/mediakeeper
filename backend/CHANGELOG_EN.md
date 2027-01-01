@@ -12,6 +12,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
+- Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

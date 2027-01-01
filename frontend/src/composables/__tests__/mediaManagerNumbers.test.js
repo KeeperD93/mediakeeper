@@ -3,10 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import * as state from '@/composables/mediaManagerState'
-import { bareEpisodes, episodeOf } from '@/composables/mediaManagerEpisodes'
+import {
+  bareEpisodes,
+  episodeOf,
+  filesFor,
+  seasonOfFolder,
+} from '@/composables/mediaManagerEpisodes'
 import { numbersInName } from '@/composables/mediaManagerHelpers'
 import { doMatch } from '@/composables/mediaManagerMatch'
-import { dDrop, dStart, removeRight } from '@/composables/mediaManagerRename'
+import { dDrop, dStart, pairedNames, removeRight } from '@/composables/mediaManagerRename'
 import MMRenamePanel from '@/components/media-manager/MMRenamePanel.vue'
 import i18n from '@/i18n'
 
@@ -109,6 +114,77 @@ describe('the episodes a selection tells with bare numbers', () => {
   })
 })
 
+describe('the season of the folder a file is in', () => {
+  it.each([
+    ['/media/Test Show (2005)/Saison 03 (MULTI)/Episode 1.mkv', 3],
+    ['/media/Test Show/Season 10/a.mkv', 10],
+    ['/media/Test Show/S02/a.mkv', 2],
+    ['/media/Test Show (2005)/a.mkv', null],
+    ['/media/24/a.mkv', null],
+    ['a.mkv', null],
+    [undefined, null],
+  ])('%s', (path, season) => {
+    expect(seasonOfFolder(path)).toBe(season)
+  })
+})
+
+describe('the file each name is for', () => {
+  const files = (...paths) => paths.map(path => ({ name: path.split('/').at(-1), path }))
+  const given = (names, ...paths) => filesFor(names, files(...paths)).map(f => f?.path)
+
+  it('the one that bears its numbers, its season told by its folder', () => {
+    expect(
+      given(
+        ['Show - S01E01 - A.mkv', 'Show - S01E02 - B.mkv', 'Show - S02E01 - C.mkv'],
+        '/Season 1/Episode 1.mkv',
+        '/Season 1/Episode 14.mkv',
+        '/Season 2/Episode 1.mkv',
+      ),
+    ).toEqual(['/Season 1/Episode 1.mkv', undefined, '/Season 2/Episode 1.mkv'])
+  })
+
+  it('once some are sure, only a file that says nothing is given by its place', () => {
+    expect(
+      given(
+        ['Show - S01E01.mkv', 'Show - S01E02.mkv'],
+        '/a/Episode 9.mkv',
+        '/a/Episode 1.mkv',
+        '/a/Alpha.mkv',
+      ),
+    ).toEqual(['/a/Episode 1.mkv', '/a/Alpha.mkv'])
+  })
+
+  it('down the list when no number helps: numbered since the first season, or not at all', () => {
+    expect(
+      given(['Show - S02E01.mkv', 'Show - S02E02.mkv'], '/a/Episode 27.mkv', '/a/Episode 28.mkv'),
+    ).toEqual(['/a/Episode 27.mkv', '/a/Episode 28.mkv'])
+    expect(given(['One.mkv', 'Two.mkv'], '/a/Alpha.mkv')).toEqual(['/a/Alpha.mkv', undefined])
+  })
+
+  it('never one of another season', () => {
+    expect(
+      given(
+        ['Show - S01E01.mkv', 'Show - S02E01.mkv', 'Show - S02E02.mkv'],
+        '/Season 2/Alpha.mkv',
+        '/Season 2/Beta.mkv',
+        '/Season 1/Gamma.mkv',
+      ),
+    ).toEqual(['/Season 1/Gamma.mkv', '/Season 2/Alpha.mkv', '/Season 2/Beta.mkv'])
+  })
+
+  it('the next one too for a name typed without its numbers', () => {
+    expect(
+      given(['Show - S02E01.mkv', 'Bonus.mkv'], '/Season 2/Alpha.mkv', '/Season 2/Beta.mkv'),
+    ).toEqual(['/Season 2/Alpha.mkv', '/Season 2/Beta.mkv'])
+  })
+
+  it('leaves two files of one episode apart', () => {
+    expect(
+      given(['Show - S01E01.mkv', 'Show - S01E02.mkv'], '/a/Episode 1.mkv', '/b/Episode 1.mkv'),
+    ).toEqual(['/a/Episode 1.mkv', undefined])
+  })
+})
+
 describe('naming a season', () => {
   const file = name => ({ name, path: `/media/series/${name}`, type: 'file' })
 
@@ -189,6 +265,72 @@ describe('naming a season', () => {
       ['Test Show - S01E03 - Season 1.mkv', false],
       ['Test Show - S00E03 - Season 0.mkv', false],
     ])
+  })
+
+  describe('several seasons at once', () => {
+    const inFolder = (season, name) => ({
+      name,
+      path: `/media/series/Test Show (2005)/Saison 0${season} (MULTI)/${name}`,
+      type: 'file',
+    })
+    const LIST = [
+      inFolder(1, 'Épisode 1 A.mkv'),
+      inFolder(1, 'Épisode 10 B.mkv'),
+      inFolder(1, 'Épisode 2 C.mkv'),
+      inFolder(2, 'Épisode 1 D.mkv'),
+      inFolder(2, '03 - E.mkv'),
+      inFolder(2, '04 - F.mkv'),
+    ]
+    const EPISODES = Array.from({ length: 10 }, (_, n) => ({ number: n + 1, name: `T${n + 1}` }))
+
+    beforeEach(() => {
+      fetch.mockImplementation(async url => {
+        const one = /\/season\/\d/.test(String(url))
+        return new Response(JSON.stringify(one ? EPISODES : [{ number: 1 }, { number: 2 }]))
+      })
+      state.filtered.value = LIST
+      state.checked.value = new Set(LIST.keys())
+    })
+
+    it.each([null, 1])(
+      'takes the season from the folder of each file (panel: %s)',
+      async season => {
+        state.currentSeason.value = season
+        await doMatch()
+        expect(state.newNames.value.map(one => [one.name, one.mismatch])).toEqual([
+          ['Test Show - S01E01 - T1.mkv', false],
+          ['Test Show - S01E10 - T10.mkv', false],
+          ['Test Show - S01E02 - T2.mkv', false],
+          ['Test Show - S02E01 - T1.mkv', false],
+          ['Test Show - S02E03 - T3.mkv', false],
+          ['Test Show - S02E04 - T4.mkv', false],
+        ])
+      },
+    )
+
+    it('follows the season chosen for the files of a single folder', async () => {
+      state.filtered.value = LIST.slice(0, 3)
+      state.checked.value = new Set([0])
+      state.currentSeason.value = 2
+      await doMatch()
+      expect(state.newNames.value.map(one => one.name)).toEqual(['Test Show - S02E01 - T1.mkv'])
+    })
+
+    it('gives the names of every season added to the files that bear their numbers', async () => {
+      await doMatch(true)
+      expect(
+        pairedNames()
+          .filter(one => one.path)
+          .map(one => [one.oldName, one.name]),
+      ).toEqual([
+        ['Épisode 1 A.mkv', 'Test Show - S01E01 - T1.mkv'],
+        ['Épisode 2 C.mkv', 'Test Show - S01E02 - T2.mkv'],
+        ['Épisode 10 B.mkv', 'Test Show - S01E10 - T10.mkv'],
+        ['Épisode 1 D.mkv', 'Test Show - S02E01 - T1.mkv'],
+        ['03 - E.mkv', 'Test Show - S02E03 - T3.mkv'],
+        ['04 - F.mkv', 'Test Show - S02E04 - T4.mkv'],
+      ])
+    })
   })
 
   it('keeps its doubts about the rows a moved name does not pass', async () => {
