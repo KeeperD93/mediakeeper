@@ -10,6 +10,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Fixed
+- Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+
 ## [1.0.0-rc.12] - 2026-12-31
 
 ### Changed

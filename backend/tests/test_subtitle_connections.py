@@ -2,37 +2,16 @@
 import pytest
 from _remux_fakes import remux_bench, shown
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import AsyncAdaptedQueuePool
 
-import main
 from api.subtitles import _discovery
-from core.database import get_db
-from models.user import User
-from tests._empty_schema import empty_schema
-from tests._session_tokens import session_token
+from tests._connection_pool import pooled_site
 
 
 @pytest.fixture
 async def pool(client, monkeypatch, workspace_tmp_path):
-    """The application behind a real pool, an administrator signed in."""
-    path = workspace_tmp_path / "site.sqlite"
-    path.write_bytes(empty_schema())
-    engine = create_async_engine(f"sqlite+aiosqlite:///{path.as_posix()}", poolclass=AsyncAdaptedQueuePool)
-    session = async_sessionmaker(engine, expire_on_commit=False)
-    async with session() as db:
-        db.add(User(username="admin", hashed_password="unused", is_active=True, must_change_password=False))
-        await db.commit()
-
-    async def a_session():
-        async with session() as db:
-            yield db
-
-    monkeypatch.setitem(main.app.dependency_overrides, get_db, a_session)
-    monkeypatch.setattr(_discovery, "AsyncSessionLocal", session)
-    client.cookies.set("mk_token", session_token("admin", "admin"))
-    yield engine.pool
-    await engine.dispose()
+    async with pooled_site(client, monkeypatch, workspace_tmp_path) as (pool, session):
+        monkeypatch.setattr(_discovery, "AsyncSessionLocal", session)
+        yield pool
 
 
 @pytest.fixture

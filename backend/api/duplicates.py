@@ -8,7 +8,7 @@ from constants.duplicate_errors import KEPT_ELSEWHERE
 from core.database import get_db
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from services.duplicates import delete_copy, list_duplicates
-from api.auth import get_current_user
+from api.auth import admin_at_the_files, get_current_user
 from models.user import User
 from models.ignored_duplicate import IgnoredDoublon
 from models.duplicate_cleanup import DoublonCleanup
@@ -47,7 +47,7 @@ class DeleteCopiesRequest(BaseModel):
 
 @router.post("/delete")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = Depends(get_current_user)):
+async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = Depends(admin_at_the_files)):
     """Delete copies one by one, each only if another version of the title remains.
 
     One result per copy, in the order received: ``success`` or an ``error`` code."""
