@@ -20,7 +20,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Fixed
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
-- Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is.
+- Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
 - Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.

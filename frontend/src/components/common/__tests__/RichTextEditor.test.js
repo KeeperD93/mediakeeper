@@ -87,15 +87,34 @@ describe('RichTextEditor', () => {
     expect(written()).toBe(html)
   })
 
-  it.each([
-    ['2027. A good year', '<p>2027. A good year</p>'],
-    ['1. One\n2. Two', '<ol><li><p>One</p></li><li><p>Two</p></li></ol>'],
-  ])('does so too with a plain text pasted: %s', (text, html) => {
+  const pasteText = text => {
     mountEditor('')
     const clipboardData = { getData: type => (type === 'text/plain' ? text : '') }
     const paste = Object.assign(new Event('paste'), { clipboardData })
     wrapper.vm.editor.view.pasteText(text, paste)
-    expect(written()).toBe(html)
+    return written()
+  }
+
+  it.each([
+    ['1. One\n2. Two', '<ol><li><p>One</p></li><li><p>Two</p></li></ol>'],
+    ['24) Christmas Eve', '<ol start="24"><li><p>Christmas Eve</p></li></ol>'],
+    [' 9. Nine\r\n\r\n10. Ten', '<ol start="9"><li><p>Nine</p></li><li><p>Ten</p></li></ol>'],
+  ])('does so too with a plain text pasted: %s', (text, html) => {
+    expect(pasteText(text)).toBe(html)
+  })
+
+  // The library also counts in letters, where M is a thousand.
+  it.each([
+    '2027. A good year',
+    '2027) A good year',
+    '100) A hundred titles',
+    'M. Smith is here on Saturday.',
+    'A. Martin joins the team.',
+    'I. Introduction',
+    'X) taken out',
+    'ok. see you on Saturday',
+  ])('leaves any other beginning pasted as it is: %s', text => {
+    expect(pasteText(text)).toBe(`<p>${text}</p>`)
   })
 
   it('goes on with the list the next number follows', () => {

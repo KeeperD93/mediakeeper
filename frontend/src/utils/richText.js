@@ -3,9 +3,12 @@ import { Plugin } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { HIGHLIGHT_COLORS, TEXT_COLORS, TEXT_SIZES } from '@/constants/richText'
 
-const startsWithAYear = event => /^\s*\d{3,}\./.test(event.clipboardData?.getData('text/plain'))
+const startsAList = event => /^\s*\d{1,2}[.)]\s/.test(event.clipboardData?.getData('text/plain'))
 
-/** A numbered list that one or two figures start by themselves, typed or pasted, and no more. */
+/**
+ * A numbered list that one or two figures start by themselves, typed or pasted, and no more: the
+ * library also counts in letters, and « M. Smith » pasted would read « 1000. Smith ».
+ */
 const withShortNumbers = list =>
   list.extend({
     addInputRules() {
@@ -13,8 +16,7 @@ const withShortNumbers = list =>
     },
     addProseMirrorPlugins() {
       return this.parent().map(({ props }) => {
-        const handlePaste = (view, event) =>
-          !startsWithAYear(event) && props.handlePaste(view, event)
+        const handlePaste = (view, event) => startsAList(event) && props.handlePaste(view, event)
         return new Plugin({ props: { ...props, handlePaste } })
       })
     },
