@@ -66,7 +66,7 @@ async def test_a_film_that_left_keeps_its_history(db_session, play, film):
     out = await _relink(db_session, _movie("k1", "film-1984", **play), movies=[_film(**film)])
 
     assert (out["paired"], out["applied"]) == (0, False)
-    assert out["skipped_titles"] == [{"item_id": "film-1984", "title": "Test Movie", "reason": "title_uncertain"}]
+    assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "title_uncertain", "kind": "movie", "count": 1}]
     assert await _history(db_session) == {"k1": ("film-1984", None)}
 
 
@@ -90,7 +90,7 @@ async def test_between_two_copies_of_a_film_only_the_file_decides(db_session):
         db_session, _movie("k1", "old-1", file_name="Test.Movie.4K.mkv"), _movie("k2", "old-2"), movies=films,
     )
 
-    assert out["skipped_titles"][0]["reason"] == "movie_not_found"
+    assert out["skipped_titles"][0]["reason"] == "several_movies"
     assert await _history(db_session) == {"k1": ("copy-4k", None), "k2": ("old-2", None)}
 
 

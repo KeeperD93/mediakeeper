@@ -17,6 +17,8 @@ from constants.stats_repair import (
     LOOKUP_FAILED,
     MOVIE_NOT_FOUND,
     SERIES_NOT_FOUND,
+    SEVERAL_MOVIES,
+    SEVERAL_SERIES,
     TITLE_UNCERTAIN,
 )
 from services.stats_aggregator.libraries._listing import series_key
@@ -46,12 +48,14 @@ type Verdict = tuple[str | None, str]
 @dataclass
 class Pairing:
     pairs: dict[str, str] = field(default_factory=dict)
-    skipped: list[dict] = field(default_factory=list)
-    details: list[dict] = field(default_factory=list)
+    # What is paired with the name it has today, and what is left aside with the reason why.
+    found: list[tuple[Past, str]] = field(default_factory=list)
+    left: list[tuple[Past, str]] = field(default_factory=list)
     series: list[SeriesFound] = field(default_factory=list)
 
 
-async def _judge_film(server: Server, library: Library, past: Past) -> Verdict:
+async def _judge_film(server: Server, library: Library, past: Past) -> tuple[Found | None, str]:
+    """The film it is today, or why it is left aside."""
     found: dict[str, Found] = {}
     for name in past.values("item_name"):
         films = await server.titles(name, "Movie")
@@ -76,8 +80,8 @@ async def _judge_film(server: Server, library: Library, past: Past) -> Verdict:
     files = past.values("file_name")
     same = [film for film in same if not film.clues.files.isdisjoint(files)] or same
     if len(same) == 1:
-        return same[0].id, ""
-    return None, TITLE_UNCERTAIN if named and not same else MOVIE_NOT_FOUND
+        return same[0], ""
+    return None, SEVERAL_MOVIES if same else TITLE_UNCERTAIN if named else MOVIE_NOT_FOUND
 
 
 def _listed(episodes: Episodes, past: Past) -> list[Found]:
@@ -148,7 +152,7 @@ async def _judge_series(
     # ``Test Series`` and ``Test-Series`` are one: the hyphen arrives with the server's own identification, not
     # with the folder. Several is a doubt: none is better placed than the others by its name alone.
     named = [one for one in found if series_key(one.name) == group.key]
-    left = _all_left(group, SERIES_NOT_FOUND)
+    left = _all_left(group, SEVERAL_SERIES if named else SERIES_NOT_FOUND)
     if len(named) == 1:
         [one] = named
         episodes = await server.episodes(one.id)
@@ -212,30 +216,26 @@ async def _known_as(server: Server, orphans: list, series: SeriesFound) -> set[t
 
 async def pair_orphans(server: Server, known: Known, library: Library, history: list[Past], orphans: list[Past]) -> Pairing:
     """Pair what is certain among the ids the server no longer knows. ``history``: those it knows as well."""
-    result = Pairing()
-    verdicts: dict[str, Verdict] = {}
-    episodes = []
+    result, episodes = Pairing(), []
+
+    def settle(past: Past, new_id: str | None, said: str) -> None:
+        if new_id:
+            result.pairs[past.item_id] = new_id
+        (result.found if new_id else result.left).append((past, said))
+
     for past in orphans:
-        if past.doubt:
-            verdicts[past.item_id] = None, past.doubt
-        elif past.is_episode:
+        if past.is_episode and not past.doubt:
             episodes.append(past)
-        else:
-            verdicts[past.item_id] = await _judge_film(server, library, past)
+            continue
+        film, reason = (None, past.doubt) if past.doubt else await _judge_film(server, library, past)
+        settle(past, film and film.id, film.name if film else reason)
     rows = [row for past in orphans for row in past.rows]
     for group in group_by_series(episodes, history, known.still_there):
-        series, judged = await _judge_series(server, known, library, group)
-        verdicts |= judged
+        series, verdicts = await _judge_series(server, known, library, group)
         if series:
             series.known_as = await _known_as(server, rows, series)
             result.series.append(series)
-
-    for past in orphans:
-        new_id, reason = verdicts[past.item_id]
-        entry = {"item_id": past.item_id, "title": past.title}
-        if new_id:
-            result.pairs[past.item_id] = new_id
-            result.details.append({**entry, "new_item_id": new_id})
-        else:
-            result.skipped.append({**entry, "reason": reason})
+        for past in group.pasts:
+            new_id, reason = verdicts[past.item_id]
+            settle(past, new_id, series.name if series and new_id else reason)
     return result

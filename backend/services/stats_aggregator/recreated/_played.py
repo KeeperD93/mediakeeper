@@ -36,7 +36,7 @@ class Past:
         return {getattr(row, name) for row in self.rows}
 
     @property
-    def title(self) -> str | None:
+    def title(self) -> str:
         return self.rows[-1].series_name or self.rows[-1].item_name
 
     @property

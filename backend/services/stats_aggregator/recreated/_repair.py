@@ -41,6 +41,12 @@ from services.stats_aggregator.recreated._library import read_library
 from services.stats_aggregator.recreated._lookup import Server, _known_ids
 from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._played import EPISODE, by_item
+from services.stats_aggregator.recreated._report import (
+    MOST_LINES,
+    count_of,
+    episodes_played,
+    lines_of,
+)
 from services.stats_aggregator.recreated._series import (
     forget_given_lengths,
     plan_moves,
@@ -135,21 +141,23 @@ async def repair_recreated_items(
     known, library = await read_known(db, history, orphans), await read_library(db, orphans)
     await release_connection(db)
     pairing = await pair_orphans(Server(client, url, api_key), known, library, history, orphans)
-    pairs, skipped = pairing.pairs, pairing.skipped
+    pairs = pairing.pairs
+    found = lines_of(pairing.found, "to", lambda past: {pairs[past.item_id]})
+    left = lines_of(pairing.left, "reason", episodes_played)
 
     result = {
-        "candidates": len(pairs) + len(skipped),
-        "paired": len(pairs),
-        "skipped": len(skipped),
-        "skipped_titles": skipped[:50],
-        "unanswered": [title["item_id"] for title in skipped if title["reason"] == LOOKUP_FAILED],
+        "candidates": count_of(found) + count_of(left),
+        "paired": count_of(found),
+        "skipped": count_of(left),
+        "skipped_titles": left[:MOST_LINES],
+        "unanswered": [past.item_id for past, reason in pairing.left if reason == LOOKUP_FAILED],
         "renamed_series": [
             {"from": old, "to": new} for series in pairing.series for old, new in sorted(series.new_names.items())
         ],
         "applied": False,
     }
     if collect_details:
-        result["details"] = pairing.details
+        result["details"] = found[:MOST_LINES]
 
     if apply and pairs:
         async with outside_recalculation(db) as is_free:
@@ -157,8 +165,8 @@ async def repair_recreated_items(
                 logger.info("[RECREATED] left for the next pass: a recalculation is running")
                 return {**result, "error": RECALCULATION_RUNNING}
             moves = await plan_moves(db, pairing.series, known)
-            found = [{"id": one.id, "by": one.by, "from": sorted(one.back)} for one in pairing.series]
-            await journal_relink(db, pairs, moves.names, moves.series_ids, found, admin_user_id=admin_user_id)
+            told_by = [{"id": one.id, "by": one.by, "from": sorted(one.back)} for one in pairing.series]
+            await journal_relink(db, pairs, moves.names, moves.series_ids, told_by, admin_user_id=admin_user_id)
             await forget_given_lengths(db, pairs)
             rewritten = await _rewrite(db, pairs)
             rewritten["series_name"] = await write_moves(db, moves)
@@ -176,6 +184,6 @@ async def repair_recreated_items(
             result["applied"] = True
             logger.info(
                 "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
-                len(pairs), sum(rewritten.values()), len(skipped),
+                len(pairs), sum(rewritten.values()), len(pairing.left),
             )
     return result

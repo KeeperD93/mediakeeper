@@ -12,7 +12,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Fixed
 - Statistiques — quand Emby recréait une série, elle pouvait recevoir les lectures d'une autre du même nom, ou celles de tout un import sur un seul épisode. MediaKeeper distingue maintenant les séries par leur numéro, et laisse de côté ce qui reste incertain.
-- Statistiques — une série ou un film au nom traduit restait « introuvable » dans les titres recréés, comme une série qui partageait son nom avec une autre. MediaKeeper les reconnaît maintenant à leurs fichiers et leur rend leurs anciennes lectures.
+- Statistiques — une série ou un film au nom traduit restait « introuvable » dans les titres recréés. MediaKeeper les reconnaît maintenant à leurs fichiers, et la liste dit pour chaque titre combien d'épisodes sont concernés, et pourquoi.
 
 ## [1.0.0-rc.12] - 2026-12-31
 
