@@ -106,6 +106,25 @@ async def test_portal_mutation_with_mismatched_csrf_token_returns_403(raw_client
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("told_by", ["Origin", "Referer"])
+@pytest.mark.parametrize("side", ["admin", "portal"])
+async def test_a_mutation_sent_by_another_site_returns_403(raw_client, admin_user, portal_login, side, told_by):
+    """The right token is not enough, on routes the middleware alone guards."""
+    if side == "admin":
+        await _admin_login(raw_client)
+        method, path, body = "POST", "/api/changelog/seen", {"version": "0.0.0"}
+    else:
+        await portal_login(raw_client)
+        method, path, body = "PUT", "/api/portal/profiles/me", {"display_name": "renamed"}
+    token = {"X-CSRF-Token": raw_client.cookies["mk_csrf"]}
+
+    r = await raw_client.request(method, path, headers={**token, told_by: "https://evil.example.com/page"}, json=body)
+    assert (r.status_code, r.json()["detail"]) == (403, "csrf_origin_mismatch")
+    r = await raw_client.request(method, path, headers={**token, told_by: "http://test/page"}, json=body)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.asyncio
 async def test_unauthenticated_mutation_passes_csrf_to_auth_layer(raw_client):
     """Without any auth cookie the CSRF guard steps aside — the
     request is rejected by the auth dependency instead, which
