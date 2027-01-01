@@ -22,6 +22,8 @@ export function useNewsDraft({ form, newsId, version }) {
   let timer = null
 
   if (found.value) Object.assign(form, found.value.fields)
+  // Nothing to lose of that: as the form opened, as it was published.
+  let settled = JSON.stringify(form)
 
   function save() {
     timer = null
@@ -36,10 +38,11 @@ export function useNewsDraft({ form, newsId, version }) {
     savedAt.value = refused.value ? null : now
   }
 
+  /** What waits for its timer, or what the publication of another tab took away from this one. */
   function saveNow() {
-    if (timer === null) return
+    const waiting = timer !== null
     clearTimeout(timer)
-    save()
+    if (waiting || (JSON.stringify(form) !== settled && !drafts.read(newsId))) save()
   }
 
   /** Published, or not wanted any more: nothing still waiting may write it again. */
@@ -50,6 +53,7 @@ export function useNewsDraft({ form, newsId, version }) {
     found.value = null
     savedAt.value = null
     startedOn = version
+    settled = JSON.stringify(form)
   }
 
   function restart() {
