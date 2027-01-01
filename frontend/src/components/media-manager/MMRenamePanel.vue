@@ -105,6 +105,13 @@
             }}
           </span>
           <span
+            v-else-if="n.isUnknown"
+            class="mm-warn-badge"
+            :title="$t('mediaManager.notOnTmdbTitle')"
+          >
+            {{ $t('mediaManager.notOnTmdb') }}
+          </span>
+          <span
             v-else-if="n.mismatch"
             class="mm-warn-badge"
             :title="$t('mediaManager.uncertainMatch')"
