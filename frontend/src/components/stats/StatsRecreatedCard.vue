@@ -17,10 +17,16 @@
     </ul>
 
     <details v-if="skipped.length" class="rc-skipped">
-      <summary>{{ $t('stats.recreated.skipped', { n: skipped.length }, skipped.length) }}</summary>
+      <summary>
+        <ChevronRight class="rc-chevron" :size="14" aria-hidden="true" />
+        {{ $t('stats.recreated.skipped', { n: skippedCount }, skippedCount) }}
+      </summary>
       <ul class="rc-list">
         <li v-for="row in skipped" :key="row.item_id" class="rc-row">
           {{ row.title }} — {{ $t(`stats.recreated.reasons.${row.reason}`) }}
+        </li>
+        <li v-if="unnamed > 0" class="rc-row">
+          {{ $t('stats.recreated.more', { n: unnamed }, unnamed) }}
         </li>
       </ul>
     </details>
@@ -50,11 +56,13 @@
 </template>
 
 <script setup>
-import { Link2 } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { ChevronRight, Link2 } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import { useStatsRecreated } from '@/composables/useStatsRecreated'
 
-const { running, report, status, paired, skipped, look, relink } = useStatsRecreated()
+const { running, report, status, paired, skipped, skippedCount, look, relink } = useStatsRecreated()
+const unnamed = computed(() => skippedCount.value - skipped.value.length)
 </script>
 
 <style scoped>
@@ -79,10 +87,23 @@ const { running, report, status, paired, skipped, look, relink } = useStatsRecre
   min-height: var(--touch-target);
   display: flex;
   align-items: center;
+  gap: var(--space-1);
+}
+.rc-chevron {
+  flex-shrink: 0;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.rc-skipped[open] .rc-chevron {
+  transform: rotate(90deg);
 }
 @media (min-width: 768px) {
   .rc-skipped summary {
     min-height: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-chevron {
+    transition: none;
   }
 }
 .rc-actions {

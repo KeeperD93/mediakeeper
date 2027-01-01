@@ -165,3 +165,22 @@ describe('useStatsRecreated', () => {
     expect(tool.running.value).toBe(false)
   })
 })
+
+describe('useStatsRecreated, more titles left aside than the server names', () => {
+  it('counts them all', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 71,
+      paired: 0,
+      skipped: 71,
+      skipped_titles: Array.from({ length: 50 }, (_, n) => ({
+        item_id: `old-${n}`,
+        title: 'Test',
+      })),
+      applied: false,
+    })
+    const tool = useStatsRecreated()
+    expect(tool.skippedCount.value).toBe(0)
+    await tool.look()
+    expect([tool.skippedCount.value, tool.skipped.value.length]).toEqual([71, 50])
+  })
+})

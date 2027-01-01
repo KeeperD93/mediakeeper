@@ -51,6 +51,9 @@
     gap: 2.5rem;
     align-items: end;
   }
+  .vmd2-hero-content--no-poster {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .vmd2-poster-wrap {

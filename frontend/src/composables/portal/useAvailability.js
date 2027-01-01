@@ -1,7 +1,9 @@
 import { reactive } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { MEDIA_TYPE } from '@/constants/media'
+import { titleKey } from '@/utils/portal/titleKey'
 
-// Global cache: tmdb_id -> { availability, emby_item_id, emby_url, _ts }
+// Global cache: title (`titleKey`) -> { availability, emby_item_id, emby_url, _ts }
 //
 // A 60 s TTL lets newly-added Emby content show up quickly after an admin
 // approve → scan → import cycle without forcing users to hard-refresh. The
@@ -42,11 +44,11 @@ async function _flushQueue() {
   flushScheduled = false
 
   // Dedupe across all coalesced callers — two carousels both asking
-  // for the same tmdb_id only count once in the POST payload.
+  // for the same title only count once in the POST payload.
   const seen = new Set()
   const unique = []
   for (const it of items) {
-    const k = String(it.tmdb_id)
+    const k = titleKey(it)
     if (seen.has(k)) continue
     seen.add(k)
     unique.push(it)
@@ -63,7 +65,7 @@ async function _flushQueue() {
     if (res?.results) {
       for (const [key, val] of Object.entries(res.results)) {
         // A payload with every Emby field null means the backend has no
-        // match for that tmdb_id (legacy shape, kept for forward-compat
+        // match for that title (legacy shape, kept for forward-compat
         // with older API revisions that return `{availability:null,...}`
         // instead of bare `null`). Treat it as an empty stamp so
         // MediaCard can fall back to the inline hint baked into
@@ -72,9 +74,9 @@ async function _flushQueue() {
         cache[key] = hasMatch ? { ...val, _ts: now } : { _ts: now, _empty: true }
       }
     }
-    // Stamp missing ids so the TTL applies to "not available" too.
+    // Stamp missing titles so the TTL applies to "not available" too.
     for (const item of unique) {
-      const key = String(item.tmdb_id)
+      const key = titleKey(item)
       if (!(key in cache)) {
         cache[key] = { _ts: now, _empty: true }
       }
@@ -104,11 +106,11 @@ export function useAvailability() {
     const seen = new Set()
     for (const it of items) {
       const id = it.tmdb_id || it.id
-      if (!id || seen.has(id)) continue
-      const key = String(id)
+      const key = titleKey(it)
+      if (!id || seen.has(key)) continue
       if (_isFresh(cache[key])) continue
-      seen.add(id)
-      toCheck.push({ tmdb_id: id, media_type: it.media_type || 'movie' })
+      seen.add(key)
+      toCheck.push({ tmdb_id: id, media_type: it.media_type || MEDIA_TYPE.MOVIE })
     }
 
     if (!toCheck.length) return
@@ -124,12 +126,12 @@ export function useAvailability() {
   }
 
   /**
-   * Get availability for a single tmdb_id.
+   * Get availability for a single title: tmdb_id (or id) and media_type.
    * Returns { availability: 'full'|'partial'|null, emby_item_id, emby_url }
    * or null when the cached entry is empty or stale.
    */
-  function getAvailability(tmdbId) {
-    const entry = cache[String(tmdbId)]
+  function getAvailability(item) {
+    const entry = cache[titleKey(item)]
     if (!entry || entry._empty) return null
     if (!_isFresh(entry)) return null
     return entry
@@ -140,9 +142,8 @@ export function useAvailability() {
    * refetches it. Use after an admin approves a request and an Emby
    * scan has likely updated availability.
    */
-  function invalidate(tmdbId) {
-    if (!tmdbId) return
-    delete cache[String(tmdbId)]
+  function invalidate(item) {
+    delete cache[titleKey(item)]
   }
 
   function clearCache() {

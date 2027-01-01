@@ -34,7 +34,7 @@ DAY = timedelta(days=1)
 EACH_ONE = 25
 # What asks about the whole instance: every play, every gain, every library.
 OF_ALL = (
-    "playback_sessions.item_type NOT IN", "FROM xp_ledger JOIN users", "xp_ledger.created_at <", "FROM library_cache WHERE",
+    "playback_sessions.item_type NOT IN", "FROM xp_ledger JOIN users", "xp_ledger.created_at <", "AS may_hold_titles",
     "library_titles.arrived_at <=",
 )
 

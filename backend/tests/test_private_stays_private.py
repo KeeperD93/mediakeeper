@@ -152,8 +152,8 @@ async def test_why_a_request_was_refused_is_told_to_whoever_made_it(client, db_s
 
     async def reason(name: str) -> str | None:
         _sign_in(client, name)
-        answer = await client.post("/api/portal/requests/batch-status", json={"tmdb_ids": [11]})
-        return answer.json()["results"]["11"]["reject_reason"]
+        answer = await client.post("/api/portal/requests/batch-status", json={"items": [{"media_type": "movie", "tmdb_id": 11}]})
+        return answer.json()["results"]["movie:11"]["reject_reason"]
 
     assert [await reason(name) for name in ("alice", "bob", "boss")] == ["Between us", None, "Between us"]
 

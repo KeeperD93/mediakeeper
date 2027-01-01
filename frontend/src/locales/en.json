@@ -350,8 +350,9 @@
     "scheduler": "Scheduler",
     "expand": "Expand",
     "collapse": "Collapse",
-    "updateAvailable": "v{version} available",
-    "updateAvailableTitle": "New version v{version} available — view the release notes on GitHub"
+    "updateAvailable": "New version",
+    "updateAvailableVersion": "v{version} is available",
+    "updateAvailableTitle": "New version v{version} is available: see the release notes on GitHub"
   },
   "toastModule": {
     "app": "MediaKeeper"
@@ -810,6 +811,7 @@
       "found": "{n} title to relink | {n} titles to relink",
       "none": "No recreated title: the history is up to date.",
       "skipped": "{n} title left aside | {n} titles left aside",
+      "more": "and {n} more | and {n} more",
       "confirmTitle": "Relink the history?",
       "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
       "done": "History relinked: {rows} row(s) updated.",
@@ -3785,7 +3787,12 @@
         "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
         "unsupported": "This browser does not offer notifications here. On iPhone or iPad, first add the portal to the home screen (Share, then \"Add to Home Screen\"), then open it from its icon.",
         "instanceOff": "Notifications on devices are switched off on this server. The portal's bell still lets you know.",
-        "failed": "Notifications could not be turned on for this device. Try again, or turn them on later in your Settings.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute. You can go on meanwhile.",
+        "failed": {
+          "browser": "Your browser could not turn notifications on. Try again, or turn them on later in your Settings, Notifications tab.",
+          "portal": "The portal did not answer. Try again, or turn notifications on later in your Settings, Notifications tab."
+        },
         "confirmTitle": "Are you sure?",
         "confirmText": "Nothing will reach this device while the portal is closed: you will have to open it and look at the bell.",
         "continueWithout": "Continue without",
@@ -4941,6 +4948,29 @@
       "pinBadge": "Pin to profile",
       "unpinBadge": "Unpin from profile",
       "trophyYears": "Years it was earned",
+      "trophyDetails": {
+        "counted": {
+          "languages": "{n} language counted so far | {n} languages counted so far",
+          "genres": "{n} genre counted so far | {n} genres counted so far",
+          "decades": "{n} decade counted so far | {n} decades counted so far",
+          "libraries": "{n} library counted so far | {n} libraries counted so far"
+        },
+        "left": {
+          "languages": "{n} more language to earn this trophy. | {n} more languages to earn this trophy.",
+          "genres": "{n} more genre to earn this trophy. | {n} more genres to earn this trophy.",
+          "decades": "{n} more decade to earn this trophy. | {n} more decades to earn this trophy.",
+          "libraries": "{n} more library to earn this trophy. | {n} more libraries to earn this trophy."
+        },
+        "leftNamed": {
+          "libraries": "{n} more library to earn this trophy: {names}. | {n} more libraries to earn this trophy: {names}."
+        },
+        "since": "Only the plays recorded by MediaKeeper count, since {date}.",
+        "none": "Nothing counts for this trophy yet.",
+        "kept": "This trophy is kept, even though this list would no longer earn it today.",
+        "decade": "{decade}s",
+        "seriesGenre": "{genre} (series)",
+        "failed": "The details could not be loaded."
+      },
       "pinnedBadges": "Pinned trophies",
       "places": "place | places",
       "defaultUserName": "User",
@@ -4973,7 +5003,12 @@
         "on": "Notifications are on for this device.",
         "off": "Notifications are off for this device.",
         "enable": "Turn notifications on",
-        "enableFailed": "Notifications could not be turned on for this device. Try again.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute.",
+        "enableFailed": {
+          "browser": "Your browser could not turn notifications on. Reload the page, then try again. If it goes on, an ad blocker or a VPN may be the cause.",
+          "portal": "The portal did not answer. Try again in a moment."
+        },
         "disable": "Turn off here",
         "test": "Send a test",
         "testSent": "Test sent to {n} device | Test sent to {n} devices",
@@ -5521,7 +5556,7 @@
           "requests_created": "Request a movie or a series, whatever the answer. | Request {threshold} movies or series, whatever the answer. A deleted request no longer counts.",
           "chat_messages": "Send {threshold} messages in the chat. A deleted message does not count, nor the oldest ones, that the chat erases.",
           "season_binge": "Finish every episode the library holds of a season (at least {episodes}, with no gap in their numbers) within {hours} hours, in any order. The season counts {days} days after its last episode came out or was added, if no other one is announced. | Finish every episode the library holds of {threshold} seasons (at least {episodes} each, with no gap in their numbers), each season within {hours} hours. A season counts {days} days after its last episode came out or was added, if no other one is announced.",
-          "library_explorer": "Finish a movie or an episode in every movie or series library. Music and collections do not count, nor does a library that stayed empty for {days} days.",
+          "library_explorer": "Finish a movie or an episode in every movie or series library. What does not count: music, collections, a library that stayed empty for {days} days, and those the media server closes to the member.",
           "night_watch": "Finish a movie or an episode started between midnight and {to} a.m. | Finish {threshold} movies or episodes started between midnight and {to} a.m. A title watched again counts again.",
           "marathon_hours": "Watch {hours} hours or more of movies and episodes on the same day. There is no need to finish them. | Watch {hours} hours or more of movies and episodes on the same day, on {threshold} different days. There is no need to finish them.",
           "weekend_plays": "Finish {threshold} movies or episodes started on the Saturday or the Sunday of one weekend. A title watched again counts again.",
@@ -6244,7 +6279,7 @@
           "rival": "Your greatest rival",
           "genres": "Your genres, up for grabs",
           "decades": "{n} decade | {n} decades",
-          "languages": "{n} language | {n} languages",
+          "languages": "{n} language heard | {n} languages heard",
           "trophies": "{n} trophy | {n} trophies"
         },
         "count": {
@@ -6324,7 +6359,8 @@
         "roots": {
           "pick": "Decades of your titles",
           "decade": "{decade}s: {titles}",
-          "oldest": "The oldest one: {title}, {year}."
+          "oldest": "The oldest one: {title}, {year}.",
+          "heard": "Your titles, by language heard"
         },
         "trophies": {
           "word": "trophy | trophies",

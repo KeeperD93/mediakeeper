@@ -35,7 +35,7 @@ export function usePortalHelp() {
       articles.value = Array.isArray(res?.items) ? res.items : []
       lang.value = res?.lang || requestedLang || 'fr'
     } catch (err) {
-      error.value = err?.data?.detail || 'help_load_failed'
+      error.value = err?.message || 'help_load_failed'
       articles.value = []
     } finally {
       loading.value = false

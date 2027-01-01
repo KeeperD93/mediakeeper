@@ -41,6 +41,7 @@ export const composableState = {
   viewerRank: ref(null),
   viewerEntry: ref(null),
   loading: ref(false),
+  error: ref(null),
   fetchTop: vi.fn(() => Promise.resolve(composableState.entries.value)),
 }
 
@@ -54,6 +55,7 @@ export async function mountPage({
   stats = null,
   viewerRank = null,
   viewerEntry = null,
+  error = null,
   $t,
 } = {}) {
   composableState.entries.value = entries
@@ -61,6 +63,7 @@ export async function mountPage({
   composableState.viewerRank.value = viewerRank
   composableState.viewerEntry.value = viewerEntry
   composableState.loading.value = false
+  composableState.error.value = error
   const PortalLeaderboard = (await import('@/views/portal/PortalLeaderboard.vue')).default
   return mount(PortalLeaderboard, {
     global: {

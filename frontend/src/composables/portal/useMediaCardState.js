@@ -23,12 +23,12 @@ export function useMediaCardState(props) {
 
   const availData = computed(() => {
     // Single source of truth: always consult the canonical availability
-    // cache when a tmdb_id is known. The backend `/availability` endpoint
+    // cache when the title has a number. The backend `/availability` endpoint
     // computes partial-vs-full for series properly, so a series that's
     // missing episodes correctly resolves to 'partial' even when the row
     // payload (e.g. /top20) pre-stamped 'full' as a hint.
     const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getAvailability(id) : null
+    const cached = id ? getAvailability(props.item) : null
     if (cached) return cached
     // Fallback: items that carry an inline `emby_url` / `availability`
     // (Top20, hero strips) render their pre-stamped value until the
@@ -42,13 +42,12 @@ export function useMediaCardState(props) {
     return null
   })
 
-  // Global request status for this tmdb_id (pending / approved / available /
+  // Global request status for this title (pending / approved / available /
   // rejected), null when there is none. Items served by the profile page may
   // carry their own `_request_status` — honour it as a fallback so the badge
   // stays visible even if the global cache wasn't primed for that item.
   const reqStatus = computed(() => {
-    const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getStatus(id) : null
+    const cached = getStatus(props.item)
     if (cached) {
       const rc = props.item?._retry_count
       if (rc && !cached.retry_count) return { ...cached, retry_count: rc }

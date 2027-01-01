@@ -65,7 +65,7 @@ describe('usePortalHomeData', () => {
     clearHomeCache()
     vi.resetAllMocks()
     mocks.apiGet.mockImplementation(async url => ROWS[url] ?? { items: [] })
-    mocks.getAvailability.mockImplementation(id =>
+    mocks.getAvailability.mockImplementation(({ tmdb_id: id }) =>
       id === 11 ? { availability: 'full', emby_url: 'http://emby.invalid/11' } : null,
     )
   })
@@ -85,6 +85,22 @@ describe('usePortalHomeData', () => {
     mocks.apiGet.mockRejectedValue(new Error('Test error'))
     await home.loadAllData()
     expect(home.platforms.value).toEqual(['netflix', 'prime'])
+  })
+
+  it('keeps a trending series that bears the number of a featured movie', async () => {
+    const featured = { tmdb_id: 21, media_type: 'movie', title: 'Test Movie' }
+    const series = { tmdb_id: 21, media_type: 'tv', title: 'Test Show' }
+    mocks.apiGet.mockImplementation(async url => {
+      if (url === '/api/portal/featured') return { items: [featured] }
+      if (url === '/api/portal/catalog/trending') return { items: [{ ...featured }, series] }
+      return { items: [] }
+    })
+    const { w, home } = mountHome()
+
+    await home.loadAllData()
+
+    expect(home.heroItems.value.map(item => item.title)).toEqual(['Test Movie', 'Test Show'])
+    w.unmount()
   })
 
   it('shows a hero title only once its availability is stamped', async () => {

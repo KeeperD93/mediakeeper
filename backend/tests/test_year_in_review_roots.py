@@ -1,4 +1,4 @@
-"""Where the titles of a year come from, and the best place it brought in the ranking."""
+"""Where the titles of a year come from, the languages they were heard in, and the best place it brought in the ranking."""
 import random
 
 import pytest
@@ -36,7 +36,7 @@ def _know(db, item_id: str, tmdb_id: int, title: str, year: int | None, language
     in_index(db, item_id, tmdb_id, title, production_year=year, original_language=language, enriched_at=utc(2024, 1, 1))
 
 
-async def test_the_titles_of_a_year_are_told_by_decade_and_by_language(db_session, alice):
+async def test_the_titles_of_a_year_are_told_by_decade(db_session, alice):
     for film in range(1, 6):
         play(db_session, utc(2025, 3, film), film=film)
     play(db_session, utc(2025, 3, 6), film=1)  # again
@@ -54,7 +54,7 @@ async def test_the_titles_of_a_year_are_told_by_decade_and_by_language(db_sessio
     roots = (await review_of(db_session, alice, 2025))["roots"]
 
     assert roots["decades"] == [{"decade": 1940, "titles": 2}, {"decade": 2000, "titles": 1}]
-    assert roots["languages"] == [{"language": "en", "titles": 2}, {"language": "fr", "titles": 1}]
+    assert roots["languages"] == []  # those they were made in are not told: nobody knows what was heard
     assert (roots["oldest"]["title"]["title"], roots["oldest"]["year"]) == ("Test Movie 1", 1942)
 
 
@@ -75,6 +75,56 @@ async def test_titles_nobody_knows_have_no_roots(db_session, alice):
     play(db_session, utc(2025, 3, 1))
 
     assert (await review_of(db_session, alice, 2025))["roots"] == {"decades": [], "languages": [], "oldest": None}
+
+
+async def _heard(db, member) -> dict[str, int]:
+    return {told["language"]: told["titles"] for told in (await review_of(db, member, 2025))["roots"]["languages"]}
+
+
+async def test_the_languages_of_a_year_are_those_its_titles_were_heard_in(db_session, alice):
+    """However the file spells them, and once per title: a film seen again, or a series, is one."""
+    for day, (film, language) in enumerate(((1, "fre"), (1, "fr"), (2, "fra"), (2, "eng"), (3, "fr-FR")), 1):
+        play(db_session, utc(2025, 3, day), film=film, audio_language=language)
+    for number in (1, 2):
+        episode(db_session, utc(2025, 4, number), number=number, audio_language="fre")
+    play(db_session, utc(2025, 5, 1), film=9, audio_language="jpn", completed_at=None)  # given up
+    for film in (1, 2, 3):
+        _know(db_session, f"film-{film}", 100 + film, f"Test Movie {film}", 2020, "en")
+
+    review = await review_of(db_session, alice, 2025)
+
+    assert review["roots"]["languages"] == [{"language": "fr", "titles": 4}, {"language": "en", "titles": 1}]
+
+
+@pytest.mark.parametrize("unknown", [
+    {"audio_language": None},
+    {"audio_language": "und"},
+    # Recorded by an older version: the first track of the file, heard or not.
+    {"audio_language": "eng", "file_name": None},
+    {"audio_language": "eng", "file_name": None, "language_certain": False},
+], ids=["untold", "undetermined", "first track", "in doubt"])
+async def test_the_languages_wait_for_nine_plays_in_ten_to_tell_theirs(db_session, alice, unknown):
+    for film in range(1, 10):
+        play(db_session, utc(2025, 3, film), film=film, audio_language="fre")
+    play(db_session, utc(2025, 3, 10), film=10, **unknown)
+    assert await _heard(db_session, alice) == {"fr": 9}
+
+    play(db_session, utc(2025, 3, 11), film=11, **unknown)
+    assert await _heard(db_session, alice) == {}
+
+
+async def test_one_episode_does_not_answer_for_its_whole_series(db_session, alice):
+    episode(db_session, utc(2025, 3, 1), number=1, audio_language="fre")
+    for number in range(2, 6):
+        episode(db_session, utc(2025, 3, number), number=number, audio_language="jpn", file_name=None)
+
+    assert await _heard(db_session, alice) == {}
+
+
+async def test_an_older_play_counts_when_its_language_is_certain(db_session, alice):
+    play(db_session, utc(2025, 3, 1), audio_language="fre", file_name=None, language_certain=True)
+
+    assert await _heard(db_session, alice) == {"fr": 1}
 
 
 def _earn(db, member, at, xp: int, action: str = "watch_movie") -> None:

@@ -29,17 +29,20 @@
         }}
       </template>
     </p>
-    <ul v-if="roots.languages.length > 1" class="srt-languages yst-rise" :style="{ '--i': 5 }">
-      <li v-for="one in languages" :key="one.language" class="yst-glass">
-        {{ formatLanguage(one.language, locale) }}
-        {{ $t('portal.wrapped.scenes.percent', { n: one.share }) }}
-      </li>
-    </ul>
+    <div v-if="roots.languages.length" class="yst-rise" :style="{ '--i': 5 }">
+      <p :id="heardId" class="yst-text">{{ $t('portal.wrapped.scenes.roots.heard') }}</p>
+      <ul class="srt-languages" :aria-labelledby="heardId">
+        <li v-for="one in languages" :key="one.language" class="yst-glass">
+          {{ formatLanguage(one.language, locale) }}
+          {{ $t('portal.wrapped.scenes.percent', { n: one.share }) }}
+        </li>
+      </ul>
+    </div>
   </SceneFrame>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SceneFrame from '@/components/portal/wrapped/scenes/SceneFrame.vue'
 import { useYearWords } from '@/composables/portal/useYearWords'
@@ -54,6 +57,7 @@ const props = defineProps({
 
 const { t, locale } = useI18n()
 const { counted } = useYearWords()
+const heardId = useId()
 
 const roots = computed(() => props.review.roots)
 const most = computed(() => Math.max(...roots.value.decades.map(one => one.titles)))
@@ -128,7 +132,7 @@ const languages = computed(() => {
   gap: var(--portal-space-2);
   justify-content: center;
   padding: 0;
-  margin: var(--portal-space-4) 0 0;
+  margin: var(--portal-space-2-5) 0 0;
   list-style: none;
 }
 .srt-languages li {

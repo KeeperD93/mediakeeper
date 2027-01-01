@@ -75,3 +75,22 @@ for (const [width, height] of [
     }
   })
 }
+
+test('without a poster, the title and its summary take the whole banner', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await mockAuthenticatedPortal(page, {
+    extraOverrides: [
+      at(
+        'detail',
+        '/api/portal/catalog/detail/movie/12345',
+        jsonResponse({ ...FILM, poster: '', title: 'A Rather Long Title For A Test Movie' }),
+      ),
+      at('trailer', '/api/portal/trailers/resolve', jsonResponse(null)),
+      at('availability', '/api/portal/availability', jsonResponse({ results: {} })),
+      at('request-status', '/api/portal/requests/batch-status', jsonResponse({ results: {} })),
+    ],
+  })
+  await page.goto('/portal/media/movie/12345')
+  const { width } = await page.locator('.vmd2-hero-info').boundingBox()
+  expect(width).toBeGreaterThan(900)
+})

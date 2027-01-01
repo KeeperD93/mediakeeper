@@ -58,6 +58,7 @@ The server hands each notification, encrypted, to the service of the member's br
 | Notifications need a secure address (https) | Open the portal at its `https://` address, or put [HTTPS](../deployment/README.md) in front of it. |
 | This browser does not offer notifications here | On an iPhone or an iPad, add the portal to the home screen, then open it from its icon. |
 | Your browser blocks notifications for this site | Allow them in the settings of the browser for this address, then come back. |
+| Your browser could not turn notifications on | Reload the page, then try again: the first time can take half a minute. If it goes on, an ad blocker, a VPN or a filtering DNS may keep the browser from its notification service. |
 | Notifications are switched off on this server | Turn **Sending** on, and check the contact in **Chain state**. |
 | No device could be reached | Turn notifications off then on again on the device, and read **Last failure**. |
 

@@ -91,7 +91,7 @@ export function useActivityLeaderboard() {
     try {
       payload = await loadOnce(apiGet, key, limit, period)
     } catch (err) {
-      failure = err?.data?.detail || 'fetch_failed'
+      failure = err?.message || 'fetch_failed'
       payload = emptyPayload()
     }
     // The last tab clicked wins: a slower answer for an earlier one only fills the memo.

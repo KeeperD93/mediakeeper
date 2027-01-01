@@ -22,7 +22,7 @@ Choose your channel once, then update by pulling the same tag.
 
 ## New-version notice
 
-When a newer release is published, the admin sidebar shows a notice under the version number; clicking it opens the release notes on GitHub. A stable install is told about newer stable releases only; a pre-release install (`-rc.N`, `-beta.N`) also hears about newer pre-releases.
+When a newer release is published, the admin sidebar shows a card above the version number, which moves until you open it; clicking it opens the release notes on GitHub. A stable install is told about newer stable releases only; a pre-release install (`-rc.N`, `-beta.N`) also hears about newer pre-releases.
 
 The server sends one anonymous request to the public GitHub releases API, at most once every six hours and only while an admin has the interface open. No instance identifier, account, usage data or version number is sent; GitHub only sees the server's public IP address, as with any web request.
 

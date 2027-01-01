@@ -23,7 +23,6 @@ import pytest
 from api.portal.requests import (
     BATCH_STATUS_MAX_IDS,
     BATCH_STATUS_MAX_RAW_IDS,
-    _dedupe_keep_order,
 )
 from core.csv_safe import safe_csv_cell, safe_csv_row
 from core.i18n import DEFAULT_LOCALE
@@ -249,25 +248,11 @@ async def test_admin_user_csv_export_neutralises_dangerous_display_name(
             )
 
 
-# ─── batch-status: dedupe helper unit ───
-
-
-def test_dedupe_keep_order_drops_duplicates_only():
-    assert _dedupe_keep_order([3, 1, 2, 1, 3, 2, 4]) == [3, 1, 2, 4]
-
-
-def test_dedupe_keep_order_handles_empty_and_singleton():
-    assert _dedupe_keep_order([]) == []
-    assert _dedupe_keep_order([42]) == [42]
-
-
-def test_dedupe_keep_order_preserves_first_occurrence():
-    """First sighting wins so the original priority of a feed page is kept."""
-    seq = [10, 20, 10, 30, 20, 10, 40]
-    assert _dedupe_keep_order(seq) == [10, 20, 30, 40]
-
-
 # ─── batch-status: HTTP cap + dedupe ───
+
+
+def _movies(numbers) -> dict:
+    return {"items": [{"media_type": "movie", "tmdb_id": number} for number in numbers]}
 
 
 @pytest.mark.asyncio
@@ -275,7 +260,7 @@ async def test_batch_status_rejects_above_unique_cap(client, db_session):
     """101 unique ids → 422 (unique cap)."""
     user = await _make_user(db_session, "capper")
     _portal_auth(client, user)
-    payload = {"tmdb_ids": list(range(1, BATCH_STATUS_MAX_IDS + 2))}
+    payload = _movies(range(1, BATCH_STATUS_MAX_IDS + 2))
     resp = await client.post("/api/portal/requests/batch-status", json=payload)
     assert resp.status_code == 422
 
@@ -285,7 +270,7 @@ async def test_batch_status_accepts_exactly_cap(client, db_session):
     """Exactly 100 unique ids → 200."""
     user = await _make_user(db_session, "capper2")
     _portal_auth(client, user)
-    payload = {"tmdb_ids": list(range(1, BATCH_STATUS_MAX_IDS + 1))}
+    payload = _movies(range(1, BATCH_STATUS_MAX_IDS + 1))
     resp = await client.post("/api/portal/requests/batch-status", json=payload)
     assert resp.status_code == 200
 
@@ -300,7 +285,7 @@ async def test_batch_status_dedupes_then_caps_unique_count(client, db_session):
     raw = unique + unique + unique + unique  # 200 raw, still 50 unique
     assert len(raw) == 200
     resp = await client.post(
-        "/api/portal/requests/batch-status", json={"tmdb_ids": raw},
+        "/api/portal/requests/batch-status", json=_movies(raw),
     )
     assert resp.status_code == 200
 
@@ -311,7 +296,7 @@ async def test_batch_status_rejects_outer_raw_cap(client, db_session):
     the payload at validation — that path also returns 422."""
     user = await _make_user(db_session, "outercap")
     _portal_auth(client, user)
-    payload = {"tmdb_ids": list(range(1, BATCH_STATUS_MAX_RAW_IDS + 2))}
+    payload = _movies(range(1, BATCH_STATUS_MAX_RAW_IDS + 2))
     resp = await client.post("/api/portal/requests/batch-status", json=payload)
     assert resp.status_code == 422
 
@@ -332,13 +317,13 @@ async def test_batch_status_dedupes_input(client, db_session):
     # Same id repeated 5 times — must collapse to one entry.
     resp = await client.post(
         "/api/portal/requests/batch-status",
-        json={"tmdb_ids": [42, 42, 42, 42, 42]},
+        json=_movies([42, 42, 42, 42, 42]),
     )
     assert resp.status_code == 200
     body = resp.json()
     assert "results" in body
-    assert list(body["results"].keys()) == ["42"]
-    assert body["results"]["42"]["status"] == "pending"
+    assert list(body["results"].keys()) == ["movie:42"]
+    assert body["results"]["movie:42"]["status"] == "pending"
 
 
 @pytest.mark.asyncio
@@ -351,8 +336,8 @@ async def test_batch_status_dedupe_passes_ordered_ids_to_service(
     user = await _make_user(db_session, "orderspy")
     captured: dict = {}
 
-    async def _spy(db, ids, **_kwargs):  # noqa: ARG001
-        captured["ids"] = list(ids)
+    async def _spy(db, titles, **_kwargs):  # noqa: ARG001
+        captured["titles"] = list(titles)
         return {}
 
     monkeypatch.setattr(
@@ -363,10 +348,10 @@ async def test_batch_status_dedupe_passes_ordered_ids_to_service(
     submitted = [9, 5, 5, 7, 9, 3, 7, 1]
     resp = await client.post(
         "/api/portal/requests/batch-status",
-        json={"tmdb_ids": submitted},
+        json=_movies(submitted),
     )
     assert resp.status_code == 200
-    assert captured["ids"] == [9, 5, 7, 3, 1]
+    assert captured["titles"] == [("movie", number) for number in (9, 5, 7, 3, 1)]
 
 
 # ─── anonymize_requests: reject_reason masking ───
@@ -398,10 +383,10 @@ async def test_batch_status_anonymize_strips_reject_reason_for_non_admin(
 
     _portal_auth(client, viewer)
     resp = await client.post(
-        "/api/portal/requests/batch-status", json={"tmdb_ids": [900]},
+        "/api/portal/requests/batch-status", json=_movies([900]),
     )
     assert resp.status_code == 200
-    entry = resp.json()["results"]["900"]
+    entry = resp.json()["results"]["movie:900"]
     assert entry["status"] == "rejected"
     assert "reject_reason" not in entry
     assert "requested_by" not in entry
@@ -419,10 +404,10 @@ async def test_batch_status_anonymize_keeps_reject_reason_for_admin(
 
     _portal_auth(client, admin)
     resp = await client.post(
-        "/api/portal/requests/batch-status", json={"tmdb_ids": [901]},
+        "/api/portal/requests/batch-status", json=_movies([901]),
     )
     assert resp.status_code == 200
-    entry = resp.json()["results"]["901"]
+    entry = resp.json()["results"]["movie:901"]
     assert entry["status"] == "rejected"
     assert entry["reject_reason"] == "duplicate_of_42"
     # The admin keeps the field, with the public name: never the sign-in name.
@@ -440,10 +425,10 @@ async def test_batch_status_no_anonymize_keeps_the_name_and_not_the_reason(
 
     _portal_auth(client, viewer)
     resp = await client.post(
-        "/api/portal/requests/batch-status", json={"tmdb_ids": [902]},
+        "/api/portal/requests/batch-status", json=_movies([902]),
     )
     assert resp.status_code == 200
-    entry = resp.json()["results"]["902"]
+    entry = resp.json()["results"]["movie:902"]
     # Written for the requester, who alone reads it with the admins.
     assert entry["reject_reason"] is None
     assert entry["requested_by"] == generate_pseudo(requester.id, DEFAULT_LOCALE)

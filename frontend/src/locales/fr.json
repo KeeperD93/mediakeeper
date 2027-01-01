@@ -350,8 +350,9 @@
     "scheduler": "Planificateur",
     "expand": "Étendre",
     "collapse": "Réduire",
-    "updateAvailable": "v{version} disponible",
-    "updateAvailableTitle": "Nouvelle version v{version} disponible — voir les notes de version sur GitHub"
+    "updateAvailable": "Nouvelle version",
+    "updateAvailableVersion": "v{version} est disponible",
+    "updateAvailableTitle": "Nouvelle version v{version} est disponible : voir les notes de version sur GitHub"
   },
   "toastModule": {
     "app": "MediaKeeper"
@@ -810,6 +811,7 @@
       "found": "{n} titre à rattacher | {n} titres à rattacher",
       "none": "Aucun titre recréé : l'historique est à jour.",
       "skipped": "{n} titre laissé de côté | {n} titres laissés de côté",
+      "more": "et {n} autre | et {n} autres",
       "confirmTitle": "Rattacher l'historique ?",
       "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
       "done": "Historique rattaché : {rows} ligne(s) mise(s) à jour.",
@@ -3785,7 +3787,12 @@
         "insecure": "Les notifications demandent une adresse sécurisée (https) : elles ne sont pas possibles avec l’adresse actuelle du portail.",
         "unsupported": "Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad, ajoutez d’abord le portail à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), puis ouvrez-le depuis son icône.",
         "instanceOff": "Les notifications sur les appareils sont coupées sur ce serveur. La cloche du portail, elle, vous prévient toujours.",
-        "failed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez, ou activez-les plus tard dans vos Paramètres.",
+        "enabling": "Activation en cours…",
+        "enablingHint": "La première fois, cela peut prendre une demi-minute. Vous pouvez continuer pendant ce temps.",
+        "failed": {
+          "browser": "Votre navigateur n’a pas réussi à activer les notifications. Réessayez, ou activez-les plus tard dans vos Paramètres, onglet Notifications.",
+          "portal": "Le portail n’a pas répondu. Réessayez, ou activez les notifications plus tard dans vos Paramètres, onglet Notifications."
+        },
         "confirmTitle": "Êtes-vous sûr ?",
         "confirmText": "Vous ne serez prévenu de rien sur cet appareil quand le portail est fermé : il faudra l’ouvrir et regarder la cloche.",
         "continueWithout": "Continuer sans",
@@ -4941,6 +4948,29 @@
       "pinBadge": "Épingler sur le profil",
       "unpinBadge": "Retirer du profil",
       "trophyYears": "Années où il a été gagné",
+      "trophyDetails": {
+        "counted": {
+          "languages": "{n} langue déjà comptée | {n} langues déjà comptées",
+          "genres": "{n} genre déjà compté | {n} genres déjà comptés",
+          "decades": "{n} décennie déjà comptée | {n} décennies déjà comptées",
+          "libraries": "{n} bibliothèque déjà comptée | {n} bibliothèques déjà comptées"
+        },
+        "left": {
+          "languages": "Encore {n} langue pour gagner ce trophée. | Encore {n} langues pour gagner ce trophée.",
+          "genres": "Encore {n} genre pour gagner ce trophée. | Encore {n} genres pour gagner ce trophée.",
+          "decades": "Encore {n} décennie pour gagner ce trophée. | Encore {n} décennies pour gagner ce trophée.",
+          "libraries": "Encore {n} bibliothèque pour gagner ce trophée. | Encore {n} bibliothèques pour gagner ce trophée."
+        },
+        "leftNamed": {
+          "libraries": "Encore {n} bibliothèque pour gagner ce trophée : {names}. | Encore {n} bibliothèques pour gagner ce trophée : {names}."
+        },
+        "since": "Seules comptent les lectures enregistrées par MediaKeeper, depuis le {date}.",
+        "none": "Rien ne compte encore pour ce trophée.",
+        "kept": "Ce trophée reste acquis, même si cette liste ne suffirait plus à le gagner aujourd'hui.",
+        "decade": "Années {decade}",
+        "seriesGenre": "{genre} (séries)",
+        "failed": "Le détail n'a pas pu être chargé."
+      },
       "pinnedBadges": "Trophées épinglés",
       "places": "place | places",
       "defaultUserName": "Utilisateur",
@@ -4973,7 +5003,12 @@
         "on": "Notifications activées sur cet appareil.",
         "off": "Notifications désactivées sur cet appareil.",
         "enable": "Activer les notifications",
-        "enableFailed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez.",
+        "enabling": "Activation en cours…",
+        "enablingHint": "La première fois, cela peut prendre une demi-minute.",
+        "enableFailed": {
+          "browser": "Votre navigateur n’a pas réussi à activer les notifications. Rechargez la page, puis réessayez. Si cela continue, un bloqueur de publicités ou un VPN peut en être la cause.",
+          "portal": "Le portail n’a pas répondu. Réessayez dans un instant."
+        },
         "disable": "Désactiver ici",
         "test": "Envoyer un essai",
         "testSent": "Essai envoyé à {n} appareil | Essai envoyé à {n} appareils",
@@ -5521,7 +5556,7 @@
           "requests_created": "Faire une demande de film ou de série, quelle que soit la réponse. | Faire {threshold} demandes de films ou de séries, quelle que soit la réponse. Une demande supprimée ne compte plus.",
           "chat_messages": "Envoyer {threshold} messages dans le chat. Un message supprimé ne compte pas, ni les plus anciens, que le chat efface.",
           "season_binge": "Voir en entier tous les épisodes d'une saison présents dans la bibliothèque ({episodes} au moins, sans trou dans les numéros) en {hours} heures, dans l'ordre qu'on veut. La saison compte {days} jours après la sortie ou l'ajout de son dernier épisode, s'il n'y en a pas d'autre annoncé. | Voir en entier tous les épisodes de {threshold} saisons présents dans la bibliothèque ({episodes} au moins chacune, sans trou dans les numéros), chaque saison en {hours} heures. Une saison compte {days} jours après la sortie ou l'ajout de son dernier épisode, s'il n'y en a pas d'autre annoncé.",
-          "library_explorer": "Voir en entier un film ou un épisode dans chaque bibliothèque de films ou de séries. La musique et les collections ne comptent pas, ni une bibliothèque restée vide {days} jours.",
+          "library_explorer": "Voir en entier un film ou un épisode dans chaque bibliothèque de films ou de séries. Ne comptent pas : la musique, les collections, une bibliothèque restée vide {days} jours, et celles que le serveur média ferme au membre.",
           "night_watch": "Voir en entier un film ou un épisode lancé entre minuit et {to} h. | Voir en entier {threshold} films ou épisodes lancés entre minuit et {to} h. Un titre revu compte de nouveau.",
           "marathon_hours": "Regarder {hours} heures ou plus de films et d'épisodes dans la même journée. Inutile de les finir. | Regarder {hours} heures ou plus de films et d'épisodes dans la même journée, sur {threshold} jours différents. Inutile de les finir.",
           "weekend_plays": "Voir en entier {threshold} films ou épisodes lancés le samedi ou le dimanche d'un même week-end. Un titre revu compte de nouveau.",
@@ -6244,7 +6279,7 @@
           "rival": "Votre plus grand rival",
           "genres": "Vos genres, à attraper",
           "decades": "{n} décennie | {n} décennies",
-          "languages": "{n} langue | {n} langues",
+          "languages": "{n} langue écoutée | {n} langues écoutées",
           "trophies": "{n} trophée | {n} trophées"
         },
         "count": {
@@ -6324,7 +6359,8 @@
         "roots": {
           "pick": "Décennies de vos titres",
           "decade": "Années {decade} : {titles}",
-          "oldest": "Le plus ancien : {title}, {year}."
+          "oldest": "Le plus ancien : {title}, {year}.",
+          "heard": "Vos titres, par langue écoutée"
         },
         "trophies": {
           "word": "trophée | trophées",

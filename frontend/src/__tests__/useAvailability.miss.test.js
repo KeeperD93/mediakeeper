@@ -35,7 +35,7 @@ describe('useAvailability — miss payload handling', () => {
   })
 
   it('flags a bare null payload as empty so getAvailability returns null', async () => {
-    apiPost.mockResolvedValueOnce({ results: { 999: null } })
+    apiPost.mockResolvedValueOnce({ results: { 'movie:999': null } })
     const { checkAvailability, getAvailability } = useAvailability()
 
     await Promise.all([
@@ -43,13 +43,13 @@ describe('useAvailability — miss payload handling', () => {
       flushMicrotasks(),
     ])
 
-    expect(getAvailability(999)).toBeNull()
+    expect(getAvailability({ tmdb_id: 999, media_type: 'movie' })).toBeNull()
   })
 
   it('flags an all-null object payload as empty (legacy backend shape)', async () => {
     apiPost.mockResolvedValueOnce({
       results: {
-        1376415: { availability: null, emby_item_id: null, emby_url: null },
+        'movie:1376415': { availability: null, emby_item_id: null, emby_url: null },
       },
     })
     const { checkAvailability, getAvailability } = useAvailability()
@@ -59,13 +59,13 @@ describe('useAvailability — miss payload handling', () => {
       flushMicrotasks(),
     ])
 
-    expect(getAvailability(1376415)).toBeNull()
+    expect(getAvailability({ tmdb_id: 1376415, media_type: 'movie' })).toBeNull()
   })
 
   it('still stores a real hit verbatim (regression guard)', async () => {
     apiPost.mockResolvedValueOnce({
       results: {
-        42: { availability: 'full', emby_item_id: 'abc', emby_url: '/e/42' },
+        'movie:42': { availability: 'full', emby_item_id: 'abc', emby_url: '/e/42' },
       },
     })
     const { checkAvailability, getAvailability } = useAvailability()
@@ -75,10 +75,28 @@ describe('useAvailability — miss payload handling', () => {
       flushMicrotasks(),
     ])
 
-    const entry = getAvailability(42)
+    const entry = getAvailability({ tmdb_id: 42, media_type: 'movie' })
     expect(entry).not.toBeNull()
     expect(entry.availability).toBe('full')
     expect(entry.emby_item_id).toBe('abc')
     expect(entry.emby_url).toBe('/e/42')
+  })
+
+  it('never takes a movie for the series of the same number', async () => {
+    const movie = { tmdb_id: 42, media_type: 'movie' }
+    const series = { id: 42, media_type: 'tv' }
+    apiPost.mockResolvedValueOnce({
+      results: {
+        'tv:42': { availability: 'partial', emby_item_id: 'show', emby_url: '/e/show' },
+        'movie:42': null,
+      },
+    })
+    const { checkAvailability, getAvailability } = useAvailability()
+
+    await Promise.all([checkAvailability([movie, series]), flushMicrotasks()])
+
+    expect(apiPost.mock.calls[0][1].items).toEqual([movie, { tmdb_id: 42, media_type: 'tv' }])
+    expect(getAvailability(movie)).toBeNull()
+    expect(getAvailability(series).emby_url).toBe('/e/show')
   })
 })
