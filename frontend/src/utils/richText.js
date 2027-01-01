@@ -41,6 +41,30 @@ const TEXT = spellings(TEXT_COLORS)
 const HIGHLIGHT = spellings(HIGHLIGHT_COLORS)
 const SIZES = new Set(TEXT_SIZES.map(size => size.value))
 
+/** What a cell holds, less the paragraph some programs write around each. */
+function contentOf(cell) {
+  const only = cell.children.length === 1 && cell.firstElementChild
+  const wrapped =
+    only && only.matches('p, div') && only.textContent.trim() === cell.textContent.trim()
+  return (wrapped ? only : cell).childNodes
+}
+
+/** A pasted text with a line for each row of its tables, whose cells would run together. */
+export function tablesToLines(html) {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  const line = cells => {
+    // Made by the document that was read, where no picture loads.
+    const row = body.ownerDocument.createElement('div')
+    for (const cell of cells) row.append(...contentOf(cell), ' ')
+    return row
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const title = table.caption ? [line([table.caption])] : []
+    table.replaceWith(...title, ...[...table.rows].map(row => line(row.cells)))
+  }
+  return body.innerHTML
+}
+
 /**
  * A pasted text without the colours and the sizes of where it comes from: black on the dark
  * portal, it could not be read. Those of the palettes stay, for a text moved around.

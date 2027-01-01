@@ -48,9 +48,42 @@ describe('a paste in a short text', () => {
     )
   })
 
-  it('has no table, where an article keeps them', () => {
-    const table = '<table><tbody><tr><td>1</td><td>2</td></tr></tbody></table>'
-    expect(paste(table, { short: true })).not.toContain('<table')
+  it('leaves the colours and the sizes of its page, where an article keeps them', () => {
+    const black = '<p><span style="color: #000000; font-size: 11pt">Hello</span></p>'
+    expect(paste(black, { short: true })).toBe('<p><span>Hello</span></p>')
+    expect(paste(black)).toBe(
+      '<p><span style="color: rgb(0, 0, 0); font-size: 11pt;">Hello</span></p>',
+    )
+  })
+
+  const cells = (...words) => words.map(word => `<td>${word}</td>`).join('')
+  const TABLES = {
+    plain: `<table><tr>${cells('1', '2')}</tr><tr>${cells('3', '4')}</tr></table>`,
+    'of a spreadsheet': `<table><colgroup><col></colgroup><tbody><tr>${cells('1', '2')}</tr>
+      <tr>${cells('3', '4')}</tr></tbody></table>`,
+    'of a word processor': `<table><tr>${cells('<p>1</p>', '<p>2</p>')}</tr>
+      <tr>${cells('<p><span>3</span></p>', '<p>4</p>')}</tr></table>`,
+    'with a head and a foot': `<table><thead><tr><th>1</th><th>2</th></tr></thead>
+      <tfoot><tr>${cells('3', '4')}</tr></tfoot></table>`,
+  }
+
+  it.each(Object.entries(TABLES))('has a line for each row of a table %s', (_, table) => {
+    const written = paste(`<p>Before</p>${table}<p>After</p>`, { short: true })
+    expect(written).toBe('<p>Before</p><p>1 2</p><p>3 4</p><p>After</p>')
     expect(paste(table)).toContain('<table')
+  })
+
+  it('keeps the title of a table, an empty cell and the formatting of the others', () => {
+    const table = `<table><caption>Title</caption><tr>${cells('', '<strong>2</strong>')}</tr></table>`
+    expect(paste(table, { short: true })).toBe('<p>Title</p><p><strong>2</strong></p>')
+  })
+
+  it('reads a mail laid out in tables as it is written', () => {
+    const body = '<p>Hello,</p><p>See you</p><ul><li>One</li></ul>'
+    const inner = `<table><tr>${cells('Date', 'Monday')}</tr></table>`
+    const mail = `<table><tr>${cells(body)}</tr><tr>${cells(inner)}</tr></table>`
+    expect(paste(mail, { short: true })).toBe(
+      '<p>Hello,</p><p>See you</p><ul><li><p>One</p></li></ul><p>Date Monday</p>',
+    )
   })
 })

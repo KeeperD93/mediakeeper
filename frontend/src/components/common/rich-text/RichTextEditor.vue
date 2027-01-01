@@ -14,7 +14,7 @@ import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
 
 import RichTextToolbar from './RichTextToolbar.vue'
-import { EditorKit, keepPaletteStyles } from '@/utils/richText'
+import { EditorKit, keepPaletteStyles, tablesToLines } from '@/utils/richText'
 import '@/assets/styles/rich-text-editor.css'
 
 const props = defineProps({
@@ -54,7 +54,7 @@ const editor = new Editor({
       class: 'rte-prose',
       ...(props.labelledby && { 'aria-labelledby': props.labelledby }),
     },
-    ...(props.short && { transformPastedHTML: keepPaletteStyles }),
+    ...(props.short && { transformPastedHTML: html => keepPaletteStyles(tablesToLines(html)) }),
   },
   onUpdate: ({ editor: e }) => {
     given = e.getHTML()
