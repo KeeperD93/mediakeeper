@@ -120,13 +120,13 @@ def butterfly(player: Player) -> Progress:
 
 def libraries_left(player: Player) -> set[str]:
     """The libraries of films or series no title was watched in, by id: the name only stands in for one
-    the server no longer has, or a play recorded before the id was kept."""
+    the server no longer has, or a play recorded before the id was kept. Two can bear one name."""
     by_name = {name: library_id for library_id, name in player.libraries.items()}
     left = set(player.libraries)
     for play in player.finished:
         if play.library_id in player.libraries:
             left.discard(play.library_id)
-        else:
+        elif play.library_id not in player.other_libraries:
             left.discard(by_name.get(_normalize_library_name(play.library_name), ""))
         if not left:
             break
