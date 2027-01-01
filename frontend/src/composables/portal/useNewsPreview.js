@@ -13,6 +13,7 @@ export function useNewsPreview(form) {
   const loading = ref(false)
 
   async function open() {
+    if (loading.value) return
     error.value = ''
     loading.value = true
     try {

@@ -265,7 +265,9 @@ describe('AdminNewsForm.vue — showing the reason', () => {
     })
     await wrapper.find('.pt-input').setValue('Test news')
 
-    expect(wrapper.find('.pt-btn--primary').attributes('disabled')).toBeDefined()
+    await wrapper.find('.pt-btn--primary').trigger('click')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    expect(wrapper.find('.pt-btn--primary').attributes('aria-disabled')).toBe('true')
     expect(wrapper.find('.pt-popup-close').attributes('disabled')).toBeDefined()
     expect(wrapper.find('.pt-popup-footer .pt-btn').attributes('disabled')).toBeDefined()
 

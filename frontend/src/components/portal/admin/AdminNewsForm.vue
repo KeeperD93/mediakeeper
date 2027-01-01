@@ -78,7 +78,8 @@
           <button
             type="button"
             class="pt-btn mk-touch-mobile"
-            :disabled="preview.loading.value || tooLong"
+            :disabled="tooLong"
+            :aria-disabled="preview.loading.value"
             @click="togglePreview"
           >
             {{ $t(`portal.admin.news.preview.${preview.item.value ? 'back' : 'open'}`) }}
@@ -86,7 +87,8 @@
           <button
             type="button"
             class="pt-btn pt-btn--primary mk-touch-mobile"
-            :disabled="busy || tooLong || !form.title.trim()"
+            :disabled="tooLong || !form.title.trim()"
+            :aria-disabled="busy"
             @click="submit"
           >
             {{ submitLabel }}
@@ -172,7 +174,9 @@ function togglePreview() {
   else preview.open()
 }
 
+// Both buttons stay focusable while the server answers: greyed out, they would lose the keyboard.
 function submit() {
+  if (props.busy) return
   preview.error.value = ''
   emit('submit', payloadOf(form))
 }

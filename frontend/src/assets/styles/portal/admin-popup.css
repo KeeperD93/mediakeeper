@@ -101,7 +101,7 @@
   border-color: var(--accent);
   background: var(--accent);
 }
-.pt-admin-popup .pt-btn:disabled,
+.pt-admin-popup .pt-btn:is(:disabled, [aria-disabled='true']),
 .pt-admin-popup .pt-popup-close:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;

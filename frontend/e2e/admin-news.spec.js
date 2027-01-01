@@ -115,6 +115,37 @@ test('a news item closed by accident is found again, then published', async ({ p
   await expect(dialog.getByRole('status')).toBeHidden()
 })
 
+test('the keyboard stays on what it pressed while the server answers', async ({ page }) => {
+  await openNews(page)
+  const dialog = await openForm(page)
+  await dialog.getByLabel('Titre').fill('Happy new year')
+  const answers = []
+  const waitFor = async path => {
+    await page.route(`**${path}`, route => answers.push(() => route.abort()))
+  }
+  await waitFor('/api/portal/news/preview')
+  await waitFor('/api/portal/news')
+
+  for (const name of ['Aperçu', 'Enregistrer']) {
+    const button = dialog.getByRole('button', { name })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => answers.length).toBe(1)
+    await expect(button).toBeFocused()
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    // Pressed again meanwhile: still one request.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    expect(await dialog.evaluate(one => one.contains(document.activeElement))).toBe(true)
+    await button.focus()
+    expect(answers).toHaveLength(1)
+    await answers.pop()()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(button).toBeFocused()
+    await expect(button).toHaveAttribute('aria-disabled', 'false')
+  }
+})
+
 test('a draft is thrown away only once that is confirmed', async ({ page }) => {
   await openNews(page)
   let dialog = await openForm(page)

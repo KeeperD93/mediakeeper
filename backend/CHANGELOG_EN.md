@@ -17,6 +17,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
+- Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

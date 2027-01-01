@@ -140,6 +140,23 @@ describe('useFocusTrap', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    ['first', false],
+    ['last', true],
+  ])('brings a focus lost with its control back to the %s one', async (place, shiftKey) => {
+    const { wrapper, refs } = buildHarness()
+    refs.active.value = true
+    await flushPromises()
+    // What a browser does when the control that has the focus is greyed out or removed.
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.activeElement).toBe(document.body)
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true })
+    document.dispatchEvent(tab)
+    expect(tab.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(wrapper.find(`[data-testid="${place}"]`).element)
+    wrapper.unmount()
+  })
+
   it('makes a container without tabindex focusable, out of the Tab order', async () => {
     const { wrapper, refs } = buildHarness({ useInitial: true, focusable: false })
     const container = wrapper.find('[data-testid="container"]').element

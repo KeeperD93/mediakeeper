@@ -86,8 +86,10 @@ export function useFocusTrap(options: UseFocusTrapOptions): void {
     // without initialFocusRef, a click on the panel's text) or a title given the focus.
     // Before the first control it starts the cycle, after the last one it ends it.
     const outOfCycle = !!current && container.contains(current) && !focusables.includes(current)
-    const atStart = current === first || (outOfCycle && comesBefore(current, first))
-    const atEnd = current === last || (outOfCycle && comesBefore(last, current))
+    // A control greyed out or removed under the focus leaves it to the page behind.
+    const lost = !current || current === document.body
+    const atStart = lost || current === first || (outOfCycle && comesBefore(current, first))
+    const atEnd = lost || current === last || (outOfCycle && comesBefore(last, current))
     if (event.shiftKey && atStart) {
       event.preventDefault()
       last.focus()
