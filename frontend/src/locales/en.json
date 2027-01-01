@@ -1625,7 +1625,12 @@
       "category_set_mismatch": "The list of tabs has changed in the meantime, reload the page.",
       "must_be_directory": "Choose a folder, not a file.",
       "no_roots_configured": "No media folder can be reached on this server.",
-      "too_many_tags": "Too many labels are already saved."
+      "too_many_tags": "Too many labels are already saved.",
+      "naming_changed": "Another administrator changed these settings in the meantime: here are theirs.",
+      "naming_language_unknown": "This language is not offered: choose one from the list.",
+      "naming_model_without_title": "The model for films must hold the title.",
+      "naming_model_without_episode": "The model for series must hold the number of the episode or its date, or all the files would bear the same name.",
+      "naming_rule_not_safe": "This advanced replacement cannot be read, or would take too long to apply: make it simpler."
     }
   },
   "settings": {

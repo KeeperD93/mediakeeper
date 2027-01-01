@@ -1625,7 +1625,12 @@
       "category_set_mismatch": "La liste des onglets a changé entre-temps, rechargez la page.",
       "must_be_directory": "Choisissez un dossier, pas un fichier.",
       "no_roots_configured": "Aucun dossier de médias n'est accessible sur ce serveur.",
-      "too_many_tags": "Trop d'étiquettes sont déjà enregistrées."
+      "too_many_tags": "Trop d'étiquettes sont déjà enregistrées.",
+      "naming_changed": "Un autre administrateur a changé ces réglages entre-temps : voici les siens.",
+      "naming_language_unknown": "Cette langue n'est pas proposée : choisissez-en une dans la liste.",
+      "naming_model_without_title": "Le modèle des films doit contenir le titre.",
+      "naming_model_without_episode": "Le modèle des séries doit contenir le numéro de l'épisode ou sa date, sinon tous les fichiers porteraient le même nom.",
+      "naming_rule_not_safe": "Ce remplacement avancé ne peut pas être lu, ou serait trop long à appliquer : simplifiez-le."
     }
   },
   "settings": {

@@ -11,6 +11,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _SERVICES = _ROOT / "backend" / "services"
 _SOURCES = [
     *(_SERVICES / "media_manager").glob("*.py"),
+    *(_SERVICES / "media_names").glob("*.py"),
     *(_ROOT / "backend" / "api" / "media").glob("*.py"),
     _SERVICES / "path_config.py",
 ]

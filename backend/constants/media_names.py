@@ -29,3 +29,7 @@ SURE_TAGS: Final[tuple[str, ...]] = (
     r"\d{3,4}[pi]", "4k", "uhd", r"\d{3,4}x\d{3,4}", r"[xh][ .]?26[456]", "hevc", "av1", "xvid", "divx",
     "blu-?ray", "b[dr]rip", r"web(?:[ .-]?(?:rip|dl))", "hdtv", "dvdrip", "hdlight", "hdrip", "remux",
 )
+
+# The names given when nobody chose: what the media server reads best.
+SERIES_MODEL: Final[str] = "{title} - S{season}E{episode} - {name}"
+MOVIE_MODEL: Final[str] = "{title} ({year})"
