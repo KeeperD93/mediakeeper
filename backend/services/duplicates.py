@@ -6,6 +6,7 @@ import stat
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -40,6 +41,8 @@ RECENT_WRITE_S = 300
 STUB_RATIO = 200
 # Two mounts of one share may round the same date differently.
 _SAME_DATE_NS = 2 * 10**9
+# A pool of disks, or a network share, may go on naming a file this long after it went.
+LATE_NAMES_S = 2
 
 
 class _Copy(NamedTuple):
@@ -113,12 +116,13 @@ async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool
         return {"error": errs.ITEM_BUSY}
     # One that holds the copy, or is in it, vouches for nothing: claimed, it would refuse the deletion.
     with claim(*(version for version in versions if not _overlap(version, copy))):
+        told = (despite_difference, despite_languages)
         with claim(copy):
-            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference, despite_languages)
+            refusal = await _on_disk(_why_it_stays, target, kept, *told)
         if refusal:
             return {"error": refusal}
         # Claims the copy again before anything else can run.
-        return await delete_file(target["path"])
+        return await delete_file(target["path"], partial(_why_it_comes_back, target, kept, *told))
 
 
 def _places(target: dict, kept: list[dict]) -> tuple[Path | None, set[Path]]:
@@ -147,15 +151,41 @@ def _look_up(path: str) -> _Copy:
         return _Copy(real)
 
 
+def _alike(a: os.stat_result, b: os.stat_result) -> bool:
+    return a.st_size == b.st_size and abs(a.st_mtime_ns - b.st_mtime_ns) <= _SAME_DATE_NS
+
+
 def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     """One file under two names: a link, a hard link, a folder mounted twice.
 
     ``os.path.samefile`` also wants the same device number, which a second
     mount of the same share may not have."""
-    return (
-        (a.st_ino, a.st_size) == (b.st_ino, b.st_size)
-        and abs(a.st_mtime_ns - b.st_mtime_ns) <= _SAME_DATE_NS
-    )
+    return a.st_ino == b.st_ino and _alike(a, b)
+
+
+def _why_it_comes_back(
+    target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool, hidden: Path,
+) -> str | None:
+    """Asked once the copy is out of sight. A pool of disks numbers its files its own way: seen through it and on
+    its disk, one film passes for two, until the version kept goes with the copy."""
+    name, versions = _named(target)["name"], [(other, _look_up(other["path"])) for other in kept]
+    others = [
+        (other, version) for other, version in versions
+        if not (version.path and version.path.name == name and _shows(version.path.parent, hidden.name))
+    ]
+    if not others:
+        return errs.NO_OTHER_COPY
+    if any(version.stat and _alike(version.stat, hidden.lstat()) for _, version in others):
+        time.sleep(LATE_NAMES_S)
+    return _why_it_stays(target, [other for other, _ in others], despite_difference, despite_languages, hidden)
+
+
+def _shows(folder: Path, name: str) -> bool:
+    """Read from the list of the folder: asked by name, a pool of disks may answer from memory."""
+    try:
+        return name in os.listdir(folder)
+    except OSError:
+        return False
 
 
 def _files_of(copy: _Copy) -> list[tuple[Path, os.stat_result]]:
@@ -202,14 +232,16 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
         return errs.COPY_NOT_VERIFIED
 
 
-def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool) -> str | None:
-    """The code that keeps a copy on the disk, ``None`` when it may go."""
+def _why_it_stays(
+    target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool, place: Path | None = None,
+) -> str | None:
+    """The code that keeps a copy on the disk, ``None`` when it may go. ``place``: where it is now, when not under its name."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
     if not same and not despite_difference:
         return errs.DIFFERENT_VERSION
     # Another programme only vouches where there is no copy of this one.
     kept = same or kept
-    copy = _look_up(target["path"])
+    copy = _look_up(str(place or target["path"]))
     if copy.path is None:
         return errs.PATH_NOT_ALLOWED
     if copy.gone:

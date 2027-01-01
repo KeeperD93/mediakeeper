@@ -15,12 +15,12 @@ from _duplicates_bench import (
     delete,
     link_folder,
     listed,
+    media_root,
     media_server_items,
     movie,
     shown,
     titles,
 )
-from _media_helpers import single_media_root
 
 from services import duplicates
 from services.duplicate_versions import read_episodes
@@ -28,7 +28,7 @@ from services.duplicate_versions import read_episodes
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    return single_media_root(monkeypatch, tmp_path)
+    return media_root(monkeypatch, tmp_path)
 
 
 def _episode(*paths, first=1, last=None, minutes=0) -> dict:

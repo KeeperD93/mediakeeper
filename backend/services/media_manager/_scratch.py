@@ -1,4 +1,5 @@
-"""Scratch folders of the copies between volumes: kept from library scans, never left behind."""
+"""What is under way beside the media, kept from library scans and never left behind: the scratch folders of the
+copies between volumes, the files out of sight until their deletion is sure."""
 import contextlib
 import errno
 import json
@@ -22,15 +23,16 @@ from ._copies import (
     is_volume_there,
     leave_out_latecomers,
 )
-from ._io import MoveStopped, _flush_folder, _name_taken, _put_in_place
-from ._paths import _ensure_within_media_roots
+from ._io import MoveStopped, _flush_folder, _is_link, _name_taken, _put_in_place
+from ._paths import _ensure_within_media_roots, _entry_within_media_roots
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
 _SCRATCH_NAME = re.compile(r"\.mediakeeper-[0-9a-f]{32}\.part")
+_ASIDE_NAME = re.compile(r"\.mediakeeper-[0-9a-f]{32}\.aside")
 
-# One note per copy under way: what a brutal stop leaves behind is found again,
-# and judged, without reading every library.
+# One note per copy under way, or file out of sight: what a brutal stop leaves behind
+# is found again, and judged, without reading every library.
 _NOTES_DIR = DATA_ROOT / "media-copies"
 
 
@@ -79,8 +81,53 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
     _discard(copy)
 
 
+@contextlib.contextmanager
+def out_of_sight(entry: Path) -> Iterator[Path]:
+    """Where a file, a link or a folder is hidden, beside its place, before it is deleted for good.
+
+    Nothing is deleted here: what is still there when the block ends gets its name
+    back, or at the next start when a brutal stop came first.
+    """
+    hidden = entry.with_name(f".mediakeeper-{uuid4().hex}.aside")
+    note = _NOTES_DIR / hidden.name
+    _keep_note(note, {"hidden": str(hidden), "name": entry.name, "folder": entry.parent.stat().st_ino})
+    try:
+        _put_in_place(entry, hidden, replace=False)
+        yield hidden
+    finally:
+        # Should the name not come back, the note stays for the next start.
+        _give_back(hidden, entry.name)
+        note.unlink(missing_ok=True)
+
+
+def _give_back(hidden: Path, name: str) -> None:
+    """Its name to what is still hidden, or the nearest free one should another file have taken it."""
+    if not _name_taken(hidden):
+        return
+    is_folder = hidden.is_dir() and not _is_link(hidden)
+    for place in _visible_names(hidden.with_name(name), folder=is_folder, marked=False):
+        try:
+            _put_in_place(hidden, place, replace=False)
+        except MoveStopped:
+            continue
+        return
+
+
+def _settle_aside(note: Path, told: dict) -> None:
+    hidden = _entry_within_media_roots(told["hidden"])
+    if hidden is None or hidden.name != note.name:
+        logger.warning("[DELETE] Note of a file out of sight ignored: %r", note.name)
+        return
+    if not _name_taken(hidden) and hidden.parent.stat().st_ino != told["folder"]:
+        logger.warning("[DELETE] Volume away, file out of sight left for another start: %r", hidden)
+        return
+    _give_back(hidden, told["name"])
+    note.unlink(missing_ok=True)
+    logger.info("[DELETE] Interrupted deletion settled: %r", told["name"])
+
+
 def clear_interrupted_copies() -> list[Thread]:
-    """Settle what the copies cut short by a brutal stop left behind.
+    """Settle what the copies and the deletions cut short by a brutal stop left behind.
 
     To be called as the application starts: the notes are listed at once, before
     a copy of this run can add its own. Each is settled in a thread of its own,
@@ -108,6 +155,9 @@ def _settle(note: Path) -> None:
 
 def _settle_or_raise(note: Path) -> None:
     told = json.loads(note.read_bytes())
+    if _ASIDE_NAME.fullmatch(note.name):
+        _settle_aside(note, told)
+        return
     scratch = _ensure_within_media_roots(told["scratch"])
     if scratch is None or scratch.name != note.name or not _SCRATCH_NAME.fullmatch(note.name):
         logger.warning("[MOVE] Note of an interrupted copy ignored: %r", note.name)
@@ -121,15 +171,18 @@ def _settle_or_raise(note: Path) -> None:
 
 
 def _write_note(copy: _Copy) -> None:
-    told = {
+    _keep_note(copy.note, {
         "scratch": str(copy.scratch), "source": str(copy.source), "target": copy.target.name,
         "state": copy.state, "folder": copy.folder, "around_source": copy.around_source,
-    }
+    })
+
+
+def _keep_note(note: Path, told: dict) -> None:
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
-        copy.note.write_text(json.dumps(told), encoding="ascii")
+        note.write_text(json.dumps(told), encoding="ascii")
     except OSError as exc:
-        logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", copy.scratch, exc)
+        logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", note.name, exc)
 
 
 def _rescue(copy: _Copy) -> str | None:

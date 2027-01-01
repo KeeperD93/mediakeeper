@@ -5,11 +5,19 @@ import os
 import sys
 from pathlib import Path
 
+from _media_helpers import single_media_root
 from _subtitle_fakes import _FakeResponse
 
+from services import duplicates
 from services.emby import library as emby_library
 
 LONG_AGO = 1_700_000_000
+
+
+def media_root(monkeypatch, tmp_path: Path) -> Path:
+    """An empty media folder, on a disk that answers at once."""
+    monkeypatch.setattr(duplicates, "LATE_NAMES_S", 0)
+    return single_media_root(monkeypatch, tmp_path)
 
 
 def copy(media: Path, folder: str, content: str | None = None, name: str = "Test Movie.mkv") -> Path:

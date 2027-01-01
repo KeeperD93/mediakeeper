@@ -11,10 +11,10 @@ from _duplicates_bench import (
     delete,
     link_folder,
     listed,
+    media_root,
     media_server,
     shown,
 )
-from _media_helpers import single_media_root
 from _subtitle_fakes import _FakeResponse
 
 from services import duplicates
@@ -27,7 +27,7 @@ SIDE_BY_SIDE_S = 5
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    return single_media_root(monkeypatch, tmp_path)
+    return media_root(monkeypatch, tmp_path)
 
 
 async def test_the_last_copy_is_never_deleted(authed_client, media):
@@ -45,9 +45,9 @@ async def test_two_requests_at_once_leave_one_copy(authed_client, media, monkeyp
     first, second = copy(media, "A"), copy(media, "B")
     delete_file = duplicates.delete_file
 
-    async def slow_delete(path):
+    async def slow_delete(path, refuses):
         await asyncio.sleep(0.05)
-        return await delete_file(path)
+        return await delete_file(path, refuses)
 
     monkeypatch.setattr(duplicates, "delete_file", slow_delete)
 

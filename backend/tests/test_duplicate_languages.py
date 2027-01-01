@@ -4,15 +4,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, media_server_items, movie, shown, titles
-from _media_helpers import single_media_root
+from _duplicates_bench import copy, media_root, media_server_items, movie, shown, titles
 
 from services.duplicate_versions import languages_of, read_cuts
 
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    return single_media_root(monkeypatch, tmp_path)
+    return media_root(monkeypatch, tmp_path)
 
 
 async def _delete(client, target: dict, *kept: dict, **told) -> dict:

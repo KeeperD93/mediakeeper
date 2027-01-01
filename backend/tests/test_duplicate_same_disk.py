@@ -1,0 +1,168 @@
+"""Duplicates screen: one film seen by two ways is not two, and a copy is only gone once that is sure."""
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from _duplicates_bench import copy, delete, link_folder, media_root
+from _media_helpers import files_left, start_again
+
+from services import duplicates
+from services.media_manager import _scratch
+from services.media_manager import move as move_mod
+
+REFUSED = {"error": "no_other_copy"}
+
+
+@pytest.fixture
+def media(monkeypatch, tmp_path) -> Path:
+    return media_root(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def notes(monkeypatch, tmp_path) -> Path:
+    monkeypatch.setattr(_scratch, "_NOTES_DIR", tmp_path / "notes")
+    return tmp_path / "notes"
+
+
+def _pool(monkeypatch, pool: Path, disk: Path) -> None:
+    """``pool`` shows what ``disk`` holds under numbers of its own, and nothing says that it leads there."""
+    link_folder(pool, disk)
+    look_up = duplicates._look_up
+
+    def seen(path: str):
+        found = look_up(path)
+        if found.stat is None or pool not in Path(path).parents:
+            return found
+        told = {name: getattr(found.stat, name) for name in ("st_mode", "st_size", "st_mtime", "st_mtime_ns")}
+        return duplicates._Copy(Path(path), SimpleNamespace(st_ino=found.stat.st_ino + 1, **told))
+
+    monkeypatch.setattr(duplicates, "_look_up", seen)
+
+
+@pytest.mark.parametrize("through", ["the disk", "the pool"])
+async def test_a_disk_and_the_pool_it_belongs_to_hold_one_film(authed_client, media, monkeypatch, notes, through):
+    film = copy(media, "Disk 1/Films")
+    _pool(monkeypatch, media / "Pool", media / "Disk 1")
+    pooled = media / "Pool" / "Films" / film.name
+    going, kept = (film, pooled) if through == "the disk" else (pooled, film)
+
+    assert await delete(authed_client, going, kept) == REFUSED
+
+    assert film.exists()
+    assert files_left(media / "Disk 1") == {"Films/Test Movie.mkv": "Disk 1/Films"}
+    assert list(notes.iterdir()) == []
+
+
+async def test_the_same_film_by_another_way_does_not_hide_a_real_copy(authed_client, media, monkeypatch):
+    film, other = copy(media, "Disk 1/Films"), copy(media, "B")
+    _pool(monkeypatch, media / "Pool", media / "Disk 1")
+
+    assert await delete(authed_client, film, media / "Pool" / "Films" / film.name, other) == {"success": True}
+
+    assert (film.exists(), other.exists()) == (False, True)
+
+
+async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, media, monkeypatch):
+    film, other = copy(media, "A", "same"), copy(media, "B", "same")
+    look_up, slept = duplicates._look_up, []
+
+    def from_memory(path: str):
+        # ``other`` is the same film by another way: it goes with it, but is still named at first.
+        return duplicates._Copy(other, gone=True) if slept and Path(path) == other else look_up(path)
+
+    monkeypatch.setattr(duplicates, "_look_up", from_memory)
+    monkeypatch.setattr(duplicates.time, "sleep", slept.append)
+
+    assert await delete(authed_client, film, other) == REFUSED
+    assert slept == [duplicates.LATE_NAMES_S]
+    assert film.exists()
+
+
+async def test_two_real_copies_of_one_size_and_date(authed_client, media, notes):
+    film, other = copy(media, "A", "same"), copy(media, "B", "same")
+
+    assert await delete(authed_client, film, other) == {"success": True}
+
+    assert files_left(media) == {"B/Test Movie.mkv": "same"}
+    assert list(notes.iterdir()) == []
+
+
+async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client, media, monkeypatch, notes):
+    film, other = copy(media, "A"), copy(media, "B")
+
+    def refused(_path):
+        raise PermissionError
+
+    monkeypatch.setattr(move_mod, "_sync_delete", refused)
+
+    assert await delete(authed_client, film, other) == {"error": "delete_failed"}
+    assert files_left(media) == {"A/Test Movie.mkv": "A", "B/Test Movie.mkv": "B"}
+    assert list(notes.iterdir()) == []
+
+
+def _cut_short(film: Path) -> Path:
+    """A brutal stop while the film is out of sight: its hidden place, and the note that says so."""
+    hidden = film.with_name(f".mediakeeper-{'0' * 32}.aside")
+    _scratch._keep_note(
+        _scratch._NOTES_DIR / hidden.name,
+        {"hidden": str(hidden), "name": film.name, "folder": film.parent.stat().st_ino},
+    )
+    film.rename(hidden)
+    return hidden
+
+
+def test_the_next_start_gives_its_name_back(media, notes):
+    film = copy(media, "A")
+    _cut_short(film)
+
+    start_again()
+
+    assert files_left(media) == {"A/Test Movie.mkv": "A"}
+    assert list(notes.iterdir()) == []
+
+
+def test_the_name_taken_meanwhile_stays_with_the_new_file(media, notes):
+    film = copy(media, "A")
+    _cut_short(film)
+    film.write_text("new")
+
+    start_again()
+
+    assert files_left(media) == {"A/Test Movie.mkv": "new", "A/Test Movie (MediaKeeper).mkv": "A"}
+
+
+def test_a_deletion_that_was_over_leaves_nothing_to_give_back(media, notes):
+    _cut_short(copy(media, "A")).unlink()
+
+    start_again()
+
+    assert files_left(media) == {}
+    assert list(notes.iterdir()) == []
+
+
+def test_a_volume_away_is_waited_for(media, notes):
+    film = copy(media, "A")
+    hidden = _cut_short(film)
+    hidden.rename(media / "elsewhere")
+    film.parent.rmdir()
+    film.parent.mkdir()  # the mount point, empty: another folder
+
+    start_again()
+    assert len(list(notes.iterdir())) == 1
+
+    film.parent.rmdir()
+    hidden.parent.mkdir()
+    (media / "elsewhere").rename(hidden)
+    start_again()
+    assert files_left(media) == {"A/Test Movie.mkv": "A"}
+
+
+def test_a_note_about_a_place_outside_the_media_is_ignored(media, notes, tmp_path):
+    outside = copy(tmp_path, "Elsewhere")
+    hidden = _cut_short(outside)
+
+    start_again()
+
+    assert hidden.exists()

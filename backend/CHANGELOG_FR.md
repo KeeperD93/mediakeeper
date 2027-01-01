@@ -13,6 +13,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Fixed
 - Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
 - Doublons — la fenêtre de « Garder » écrivait « Garder ce fichier » au-dessus du nom du fichier supprimé. Elle nomme maintenant ce qui reste et ce qui part, avec le dossier, la définition et la taille, et prévient quand une langue disparaît.
+- Doublons — un film vu par deux chemins, son disque et le groupe de disques, passait pour deux copies : en supprimer une supprimait le film. MediaKeeper vérifie maintenant que l'autre version est toujours là avant de supprimer pour de bon.
 - Doublons — un fichier supprimé n'apparaissait dans l'historique qu'après un rechargement. Il y est tout de suite.
 - Doublons — une version longue et la version cinéma passaient pour des copies. Les règles n'y touchent plus quand le nom du fichier le dit.
 - Doublons — une règle modifiée n'était pas enregistrée, et l'ancienne revenait au rechargement. Chaque changement est maintenant gardé, et les règles sont les mêmes pour tous les administrateurs.

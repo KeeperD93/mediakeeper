@@ -13,6 +13,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Duplicates — a rule could delete the only version of a film in your language. Each version now shows its languages, and the only one to speak one is never deleted by a rule any more.
 - Duplicates — the window of "Keep" read "Keep this file" above the name of the file it deleted. It now names what stays and what goes, with the folder, the definition and the size, and warns when a language goes too.
+- Duplicates — a film seen by two paths, its disk and the pool of disks, was taken for two copies: deleting one deleted the film. MediaKeeper now checks that the other version is still there before it deletes for good.
 - Duplicates — a deleted file only showed in the history once the page was reloaded. It is there at once.
 - Duplicates — an extended cut and the theatrical one were taken for copies. The rules leave them alone when the file name says so.
 - Duplicates — a changed rule was not saved, and the former one came back with the page. Every change is now kept, and the rules are the same for every administrator.

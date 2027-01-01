@@ -9,8 +9,8 @@ import threading
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, delete
-from _media_helpers import files_left, link_file, single_media_root
+from _duplicates_bench import copy, delete, media_root
+from _media_helpers import files_left, link_file
 
 from services import duplicates, media_manager
 from services.media_manager import _claims
@@ -24,7 +24,7 @@ BUSY = {"error": "item_busy"}
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    media = single_media_root(monkeypatch, tmp_path)
+    media = media_root(monkeypatch, tmp_path)
     (media / "Elsewhere").mkdir()
     return media
 
@@ -171,7 +171,7 @@ async def test_the_media_manager_waits_for_the_deletion(authed_client, media, mo
     movie, other = copy(media, "A"), copy(media, "B")
 
     done, answers = await _meanwhile(
-        monkeypatch, move_mod, "_force_delete",
+        monkeypatch, move_mod, "_delete_unless",
         delete(authed_client, movie, other), lambda: _ask_the_media_manager(media),
     )
 
