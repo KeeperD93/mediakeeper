@@ -198,8 +198,13 @@ describe('getDeleteTargets', () => {
     ['vc-1', 'VC1'],
     ['mpeg2', 'MPEG2VIDEO'],
   ])('still looks for "%s" in what the media server says', (value, codec) => {
-    const old = { ...lo, codec, path: '/3' }
-    expect(getDeleteTargets({ sources: [hi, old] }, [{ field: 'codec', value }])).toEqual([hi])
+    // Beside one the table does not know either.
+    const [better, old] = [
+      { ...hi, codec: 'VP9' },
+      { ...lo, codec, path: '/3' },
+    ]
+    const gone = getDeleteTargets({ sources: [better, old] }, [{ field: 'codec', value }])
+    expect(gone).toEqual([better])
   })
   it('returns nothing without rules or with a single source', () => {
     expect(getDeleteTargets(item, [])).toEqual([])
