@@ -2,10 +2,11 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
+
 from models.library_title import LibraryTitle
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
-from sqlalchemy import update
 from tests._recreated_series_helpers import (
     MINUTES,
     SHELVED_AT,
