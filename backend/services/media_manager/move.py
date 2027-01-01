@@ -18,24 +18,28 @@ from ._transfer import _fast_move
 logger = logging.getLogger("mediakeeper.media_manager")
 
 
-def _sync_delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+type _Asked = Callable[[Path], str | None]
+
+
+def _sync_delete_unless(target: Path, refuses: _Asked, put_away: _Asked | None = None) -> str | None:
     with out_of_sight(target) as hidden:
         refusal = refuses(hidden)
         if refusal is None:
-            _sync_delete(hidden)
+            refusal = put_away(hidden) if put_away else _sync_delete(hidden)
         return refusal
 
 
-async def _delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+async def _delete_unless(target: Path, refuses: _Asked, put_away: _Asked | None) -> str | None:
     """In one thread from end to end: a request given up half way leaves nothing out of sight."""
-    return await asyncio.to_thread(_sync_delete_unless, target, refuses)
+    return await asyncio.to_thread(_sync_delete_unless, target, refuses, put_away)
 
 
-async def delete_file(path: str, refuses: Callable[[Path], str | None] | None = None) -> dict:
+async def delete_file(path: str, refuses: _Asked | None = None, put_away: _Asked | None = None) -> dict:
     """Delete a file, a folder with all it holds, or a link and nothing else.
 
     ``refuses``: asked last, once the file is out of sight under the path it is given. The code it
-    answers gives the file its name back."""
+    answers gives the file its name back. ``put_away``: what then takes the file instead of deleting it, given
+    the same path; its code gives the name back too."""
     target = _entry_within_media_roots(path)
     if target is None or _must_stay(target):
         return {"error": "path_not_allowed"}
@@ -49,7 +53,7 @@ async def delete_file(path: str, refuses: Callable[[Path], str | None] | None = 
         with claim(target):
             if refuses is None:
                 await _force_delete(target)
-            elif refusal := await _delete_unless(target, refuses):
+            elif refusal := await _delete_unless(target, refuses, put_away):
                 return {"error": refusal}
         return {"success": True}
     except Exception:

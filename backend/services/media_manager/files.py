@@ -4,6 +4,7 @@ import logging
 import os
 from pathlib import Path
 
+from constants.duplicate_trash import TRASH_FOLDER
 from services.path_config import is_path_within_backup_dir
 
 from ._io import _REBUILT_BY_THE_SYSTEM, _is_link
@@ -66,10 +67,11 @@ def _scan_dir(target: Path) -> dict:
     NAS directories.
 
     ``hidden`` counts what the list leaves out: without it, a folder of
-    subtitles or disc images reads as an empty one.
+    subtitles or disc images reads as an empty one. The trash of the Duplicates
+    page is none of it: every media folder would say so for ever.
     """
     entries = sorted(target.iterdir(), key=lambda e: e.name.lower())
-    described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM]
+    described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM | {TRASH_FOLDER}]
     items = [item for item in described if item]
     return {"items": items, "hidden": len(described) - len(items)}
 

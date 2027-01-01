@@ -2,9 +2,11 @@
 from typing import Final
 
 __all__ = [
+    "ALREADY_DONE",
     "COPY_CHANGED",
     "COPY_NOT_VERIFIED",
     "COPY_RECENT",
+    "DELETE_FAILED",
     "DIFFERENT_VERSION",
     "ITEM_BUSY",
     "KEPT_ELSEWHERE",
@@ -12,8 +14,11 @@ __all__ = [
     "NOT_FOUND",
     "NO_OTHER_COPY",
     "PATH_NOT_ALLOWED",
+    "RESTORE_FAILED",
     "RULES_CHANGED",
     "SAME_FILE",
+    "TRASH_FULL",
+    "TRASH_REFUSED",
 ]
 
 NO_OTHER_COPY: Final[str] = "no_other_copy"
@@ -37,3 +42,11 @@ PATH_NOT_ALLOWED: Final[str] = "path_not_allowed"
 RULES_CHANGED: Final[str] = "rules_changed"
 #: The version that stays went out of sight with the copy: one film, seen by two ways.
 SAME_FILE: Final[str] = "same_file"
+#: The disk refused. What was asked may be half done, and asked again.
+DELETE_FAILED: Final[str] = "delete_failed"
+RESTORE_FAILED: Final[str] = "restore_failed"
+#: Put back or deleted from the trash since the page listed it.
+ALREADY_DONE: Final[str] = "already_done"
+#: No media folder on the volume of the file takes a trash, or its disk is full.
+TRASH_REFUSED: Final[str] = "trash_refused"
+TRASH_FULL: Final[str] = "trash_full"

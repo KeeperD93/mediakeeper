@@ -1,0 +1,111 @@
+"""What the trash writes beside the files it holds: where each comes from, and how long it has waited."""
+import json
+import logging
+import os
+from dataclasses import asdict, dataclass
+from pathlib import Path, PurePath
+
+from services.path_config import is_in_trash
+
+logger = logging.getLogger("mediakeeper.duplicates")
+
+CARD, DAYS = "card.json", "days.json"
+_CARD_MAX, _DAYS_MAX = 512 * 1024, 4 * 1024 * 1024
+# The history holds no longer title.
+TITLE_MAX = 500
+# A few minutes less than a day: a daily task is never on time to the second.
+_A_DAY_S = 86400 - 600
+
+
+@dataclass(frozen=True)
+class Card:
+    """Where a file of the trash comes from. Written once: nothing can cut it short afterwards."""
+
+    folder: str  # from the media folder on, to follow it to another place
+    name: str
+    title: str
+    size: int
+    at: int
+    kept: list[str]  # the versions that stood for it, from the media folder on when they are in it
+
+
+def write_whole(path: Path, told: object) -> None:
+    """The old file or the new one, never half of either."""
+    half = path.with_name(path.name + ".part")
+    with open(half, "w", encoding="ascii") as f:
+        f.write(json.dumps(told))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(half, path)
+
+
+def write_card(entry: Path, card: Card) -> None:
+    write_whole(entry / CARD, asdict(card))
+
+
+def _read(path: Path, longest: int) -> object:
+    """``None`` for a file that is gone or says nothing; a disk that refuses raises."""
+    try:
+        with open(path, "rb") as f:
+            return json.loads(f.read(longest))
+    except FileNotFoundError:
+        return None
+    except (ValueError, RecursionError):
+        logger.warning("[DUPLICATES] Unreadable in the trash: %r", str(path))
+        return None
+
+
+def read_card(entry: Path) -> Card | None:
+    """``None`` when it no longer says where the file comes from. Anything else that cannot be read is replaced."""
+    told = _read(entry / CARD, _CARD_MAX)
+    if not isinstance(told, dict):
+        return None
+    folder, name = told.get("folder"), told.get("name")
+    if not (isinstance(folder, str) and isinstance(name, str)) or not _stays_inside(folder, name):
+        return None
+    size, at, kept = told.get("size"), told.get("at"), told.get("kept")
+    return Card(
+        folder=folder, name=name, title=shown(told.get("title")) or shown(name),
+        size=size if type(size) is int and size >= 0 else 0, at=at if type(at) is int and at >= 0 else 0,
+        kept=[path for path in kept if isinstance(path, str) and "\0" not in path] if isinstance(kept, list) else [],
+    )
+
+
+def _stays_inside(folder: str, name: str) -> bool:
+    """Whether a place read from a card, where anybody may write, is one of the media folder."""
+    above = PurePath(folder)
+    return (
+        "\0" not in folder + name and not above.anchor and ".." not in above.parts and not is_in_trash(folder)
+        and name not in ("", ".", "..") and PurePath(name).name == name
+    )
+
+
+def shown(text: object) -> str:
+    """What an answer can carry: one name badly written on the disk would take the whole list down."""
+    return text.encode("utf-8", "replace").decode()[:TITLE_MAX] if isinstance(text, str) else ""
+
+
+type Days = dict[str, tuple[int, float]]
+
+
+def read_days(trash: Path) -> Days:
+    """By entry: the days counted, and when the last one was. What cannot be read starts again from none."""
+    told = _read(trash / DAYS, _DAYS_MAX)
+    days: Days = {}
+    for entry_id, counted in told.items() if isinstance(told, dict) else ():
+        match counted:
+            case [int(number), int() | float() as at] if number >= 0:
+                days[entry_id] = number, at
+    return days
+
+
+def next_day(counted: tuple[int, float] | None, now: float) -> tuple[int, float]:
+    """One more day for each day spent running, never two at once, whatever the clock says.
+
+    A last count more than a day ahead: the clock was wrong, the day counted under it is taken back."""
+    if counted is None:
+        return 0, now
+    number, at = counted
+    if -86400 < now - at < _A_DAY_S:
+        return counted
+    return (number + 1 if now > at else max(0, number - 1)), now

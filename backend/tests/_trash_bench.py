@@ -1,0 +1,61 @@
+"""Files put in the trash as the Duplicates page puts them, without the page."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from services.duplicate_trash import _gestures, _sweep, _trash
+from services.media_manager import categories
+from services.media_manager.move import _sync_delete_unless
+
+# Written out: under another name, the trashes already on the disks would be forgotten.
+TRASH = ".mediakeeper-trash"
+A_DAY = 86_400
+START = 1_800_000_000.0
+ENTRY_RE = re.compile("[0-9a-f]{32}")
+
+
+def put(film: Path, *kept: Path, title: str = "Test Movie") -> str | None:
+    """The code that says why it stayed, ``None`` once it is in the trash."""
+    return _sync_delete_unless(
+        film, lambda _hidden: None, lambda hidden: _gestures.put(hidden, film, title, list(kept)),
+    )
+
+
+def put_id(media: Path, film: Path, *kept: Path) -> str:
+    before = {entry["id"] for entry in _trash.read_trash(media / TRASH)}
+    assert put(film, *kept) is None
+    [entry_id] = {entry["id"] for entry in _trash.read_trash(media / TRASH)} - before
+    return entry_id
+
+
+def waiting(media: Path) -> list[dict]:
+    return _trash.read_trash(media / TRASH)
+
+
+def days_pass(media: Path, number: int, *, start: int = 0, limit: int = 30) -> list[int]:
+    """One passage a day, deleting what is due whatever is kept. The days on which something was."""
+    gone = []
+    for day in range(start, start + number):
+        for due in _sweep.count_a_day(media / TRASH, limit, START + day * A_DAY):
+            assert not isinstance(_gestures.erase(media / TRASH, due.entry_id, by_hand=False), str)
+            gone.append(day)
+    return gone
+
+
+def media_folders(monkeypatch, *folders: Path) -> None:
+    for folder in folders:
+        folder.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(categories, "_categories_cache", [
+        {"key": f"m{n}", "label": folder.name, "path": str(folder)} for n, folder in enumerate(folders)
+    ])
+
+
+def seen(folder: Path) -> dict[str, str]:
+    """Every file there, what the trash writes for itself set aside, its entries under one name."""
+    left = {}
+    for path in sorted(folder.rglob("*")):
+        parts = path.relative_to(folder).parts
+        if path.is_file() and path.name.removesuffix(".part") not in {".ignore", ".embyignore", "card.json", "days.json"}:
+            left["/".join("<id>" if ENTRY_RE.match(part) else part for part in parts)] = path.read_text()
+    return left
