@@ -9,7 +9,17 @@ from pathlib import Path
 
 import pytest
 from _duplicates_bench import copy, link_folder, media_root
-from _trash_bench import A_DAY, START, TRASH, media_folders, put, put_id, seen, waiting
+from _trash_bench import (
+    A_DAY,
+    START,
+    TRASH,
+    media_folders,
+    put,
+    put_id,
+    seen,
+    silent_disk,
+    waiting,
+)
 from sqlalchemy import select
 
 from models.duplicate_cleanup import DoublonCleanup
@@ -36,7 +46,7 @@ def days_pass(monkeypatch, db_session, media):
         nonlocal day
         await media_manager.save_categories(db_session, categories._categories_cache[:])
         for _ in range(number):
-            monkeypatch.setattr(_task.time, "time", lambda: START + day * A_DAY)
+            monkeypatch.setattr(_task.time, "time", lambda now=START + day * A_DAY: now)
             await empty_trash(db_session)
             day += 1
 
@@ -131,7 +141,7 @@ async def test_the_media_folders_are_those_of_the_settings_today(media, db_sessi
 
     for day in range(31):
         monkeypatch.setattr(categories, "_categories_cache", only_films[:])  # as this program read them at its start
-        monkeypatch.setattr(_task.time, "time", lambda day=day: START + day * A_DAY)
+        monkeypatch.setattr(_task.time, "time", lambda now=START + day * A_DAY: now)
         await empty_trash(db_session)
 
     assert [entry["id"] for entry in waiting(films)] == [removed]
@@ -170,7 +180,7 @@ async def test_a_disk_that_does_not_answer_holds_nothing_up(media, db_session, m
         return answering(path)
 
     monkeypatch.setattr(_folders.os.path, "isdir", isdir)
-    monkeypatch.setattr(_folders, "ANSWER_TIMEOUT_S", 0.05)
+    silent_disk(monkeypatch, _folders, mute)
     await set_setting(db_session, "duplicates.trash_days", "1")
     try:
         async with asyncio.timeout(SIDE_BY_SIDE_S):
@@ -194,7 +204,7 @@ async def test_a_disk_that_stops_while_it_erases_lets_the_other_tasks_go_on(medi
         sync_delete(path)
 
     monkeypatch.setattr(_gestures, "_sync_delete", stuck)
-    monkeypatch.setattr(_task, "ERASE_TIMEOUT_S", 0.05)
+    silent_disk(monkeypatch, _task, media)
     await set_setting(db_session, "duplicates.trash_days", "1")
     try:
         async with asyncio.timeout(SIDE_BY_SIDE_S):

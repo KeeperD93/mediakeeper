@@ -52,6 +52,18 @@ def media_folders(monkeypatch, *folders: Path) -> None:
     ])
 
 
+def silent_disk(monkeypatch, module, silent: Path) -> None:
+    """``module`` soon gives up on this media folder alone: the others have all the time they need, since a busy
+    machine is no silent disk."""
+    ask = module.ask
+
+    async def give_up_on_it(folder, work, *args, seconds):
+        assert seconds, "would wait for it for ever"
+        return await ask(folder, work, *args, seconds=0.05 if Path(folder) == silent else None)
+
+    monkeypatch.setattr(module, "ask", give_up_on_it)
+
+
 def seen(folder: Path) -> dict[str, str]:
     """Every file there, what the trash writes for itself set aside, its entries under one name."""
     left = {}

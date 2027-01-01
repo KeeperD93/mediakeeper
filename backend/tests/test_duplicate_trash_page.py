@@ -17,6 +17,7 @@ from _trash_bench import (
     put,
     put_id,
     seen,
+    silent_disk,
     trash,
     waiting,
 )
@@ -210,7 +211,7 @@ async def test_a_media_folder_that_does_not_answer_hides_none_of_the_others(auth
         return answering(path)
 
     monkeypatch.setattr(_folders.os.path, "isdir", isdir)
-    monkeypatch.setattr(_folders, "ANSWER_TIMEOUT_S", 0.2)
+    silent_disk(monkeypatch, _folders, mute)
     try:
         async with asyncio.timeout(SIDE_BY_SIDE_S):
             told = await trash(authed_client)
