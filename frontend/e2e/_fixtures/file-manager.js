@@ -73,6 +73,81 @@ export const PLACES = [
   { key: 'films', label: 'Films', path: '/media/films' },
 ]
 
+export const NAMING = {
+  language: '',
+  digits: 2,
+  series: '{title} - S{season}E{episode} - {name}',
+  movie: '{title} ({year})',
+  rules: [],
+  saved: [],
+}
+const two = number => String(number).padStart(2, '0')
+const SERIES = {
+  id: 1,
+  title: 'Test Show',
+  original: 'Test Show',
+  year: '2005',
+  poster: '',
+  vote: 7.9,
+  overview: 'A made-up series.',
+  tmdb_url: 'https://www.themoviedb.org/tv/1',
+}
+
+// A season of seven episodes, as the server names it. A file whose name tells no number takes its rank.
+export function proposeNames({ files, title, season, start, find, replace, naming = NAMING }) {
+  const episodes = files.map(({ path, season: own, holds_two: isTwo }, i) => {
+    const current = path.split('/').at(-1)
+    const [, s, e] = /s(\d+)e(\d+)/.exec(current) ?? []
+    const number = Number(e ?? i + 1) + (start === null || start === undefined ? 0 : start - 1)
+    const of = own ?? season ?? Number(s ?? 1)
+    const last = number + (isTwo ? 1 : 0)
+    const words = {
+      title: title?.title ?? SERIES.title,
+      year: SERIES.year,
+      season: two(of),
+      episode: isTwo ? `${two(number)}-E${two(last)}` : two(number),
+      name: `Part ${number}`,
+    }
+    const filled = naming.series.replace(/\{(\w+)\}/g, (_, word) => words[word] ?? '')
+    const stem = find ? filled.replaceAll(find, replace) : filled
+    const why = e ? null : 'by_order'
+    return {
+      path,
+      name: `${stem}.mkv`,
+      state: why ? 'check' : `${stem}.mkv` === current ? 'done' : 'sure',
+      why,
+      title: 0,
+      season: of,
+      first: number,
+      last,
+    }
+  })
+  const there = new Set(episodes.map(one => one.first))
+  return {
+    files: episodes,
+    titles: [
+      {
+        is_series: true,
+        searched: 'Test Show',
+        found: title ?? SERIES,
+        others: [SERIES, { ...SERIES, id: 2, title: 'Another Test Show', year: '2019' }],
+        is_sure: true,
+        seasons: [1, 2, 3].map(number => ({
+          number,
+          name: `Season ${number}`,
+          episodes: 7,
+          date: '2005-01-01',
+        })),
+        missing: [1, 2, 3, 4, 5, 6, 7]
+          .filter(number => !there.has(number))
+          .map(number => ({ season: 1, number, name: `Part ${number}` })),
+      },
+    ],
+    is_silent: false,
+    is_partial: false,
+  }
+}
+
 /**
  * Answers every call of the page and gives back what it sent, method and address first.
  * ``answers`` replaces some of them: a path, and what is answered to its request.
@@ -91,6 +166,9 @@ export async function mockFileManager(page, { version = 'new', answers = {}, loc
     '/api/portal/auth/me': ADMIN_SIGN_IN_ANSWER,
     '/api/auth/preferences': request =>
       request.method() === 'GET' ? { file_manager: version } : { success: true },
+    '/api/media/naming': request =>
+      request.method() === 'GET' ? NAMING : request.postDataJSON().settings,
+    '/api/media/naming/propose': request => proposeNames(request.postDataJSON()),
     '/api/media/categories': PLACES,
     '/api/media/categories/order': request => ({
       categories: request.postDataJSON().keys.map(key => PLACES.find(one => one.key === key)),

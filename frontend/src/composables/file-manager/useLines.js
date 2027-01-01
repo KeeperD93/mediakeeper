@@ -9,6 +9,8 @@ export function useLines(folder) {
   const filter = ref('')
   const sort = ref({ by: SORT.NAME, isReversed: false })
   const ticked = ref(new Set())
+  // Whether somebody ticked here: until then, the page may do it.
+  const wasTicked = ref(false)
   const showsOthers = ref(false)
   const drawn = ref(LINES_AT_ONCE)
   // Where a selection with Shift starts from.
@@ -40,6 +42,7 @@ export function useLines(folder) {
   const tickedLines = computed(() => lines.value.filter(one => ticked.value.has(one.path)))
 
   function tick(path, { isRange = false, isAlone = false } = {}) {
+    wasTicked.value = true
     const paths = lines.value.map(one => one.path)
     const start = paths.indexOf(from)
     const end = paths.indexOf(path)
@@ -54,11 +57,17 @@ export function useLines(folder) {
     ticked.value = next
   }
   const tickAll = () => {
+    wasTicked.value = true
     const isAll = tickedLines.value.length === lines.value.length
     ticked.value = new Set(isAll ? [] : lines.value.map(one => one.path))
   }
   const untick = () => {
+    wasTicked.value = true
     ticked.value = new Set()
+  }
+  /** Ticked by the page, unless somebody did. */
+  const tickThese = paths => {
+    if (!wasTicked.value) ticked.value = new Set(paths)
   }
 
   // Elsewhere, nothing is ticked any more. Read again, what is gone is not either.
@@ -67,7 +76,8 @@ export function useLines(folder) {
     showsOthers.value = false
     drawn.value = LINES_AT_ONCE
     from = null
-    untick()
+    ticked.value = new Set()
+    wasTicked.value = false
   })
   watch(folder.listing, ({ items }) => {
     const there = new Set(items.map(one => one.path))
@@ -88,5 +98,6 @@ export function useLines(folder) {
     tick,
     tickAll,
     untick,
+    tickThese,
   }
 }

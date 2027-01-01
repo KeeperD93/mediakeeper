@@ -13,3 +13,43 @@ export const NEW_FILE_MS = 24 * 60 * 60 * 1000
 
 /** Lines drawn at once: a folder can hold thousands of them. */
 export const LINES_AT_ONCE = 150
+
+/** Files named without being asked: beyond, or for every place at once, the page asks first. */
+export const NAMED_AT_ONCE = 300
+
+/** How the letters of every new name are written. */
+export const NAME_CASE = Object.freeze({
+  AS_IS: 'as_is',
+  TITLE: 'title',
+  UPPER: 'upper',
+  LOWER: 'lower',
+} as const)
+
+/** What the page says of a new name. The last three are decided here, the others by the server. */
+export const NAME_STATE = Object.freeze({
+  SURE: 'sure',
+  CHECK: 'check',
+  UNKNOWN: 'unknown',
+  WAITING: 'waiting',
+  DONE: 'done',
+  MINE: 'mine',
+  KEPT: 'kept',
+} as const)
+
+/** Why a name is to be checked, or why there is none. ``MOVED`` is decided here. */
+export const NAME_WHY = Object.freeze({
+  TITLE_UNKNOWN: 'title_unknown',
+  TITLE_UNSURE: 'title_unsure',
+  TMDB_SILENT: 'tmdb_silent',
+  SEASON_DIFFERS: 'season_differs',
+  SEASON_GUESSED: 'season_guessed',
+  BY_ORDER: 'by_order',
+  NUMBER_ALONE: 'number_alone',
+  COUNTED_ON: 'counted_on',
+  NO_NUMBER: 'no_number',
+  NOT_ON_TMDB: 'not_on_tmdb',
+  SAME_NAME: 'same_name',
+  NAME_TAKEN: 'name_taken',
+  NOTHING_LEFT: 'nothing_left',
+  MOVED: 'moved',
+} as const)

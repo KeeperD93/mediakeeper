@@ -1,12 +1,13 @@
 <template>
   <div
     class="fm-line"
-    :class="{ on: isTicked, 'fm-line--folder': isFolder }"
+    :class="{ on: isTicked, 'fm-line--names': hasNames, 'fm-line--target': isTarget }"
     role="row"
     :aria-selected="isTicked"
     :tabindex="isFirstStop ? 0 : -1"
     @click="onClick"
     @dblclick="isFolder && emit('open')"
+    @contextmenu.prevent="emit('menu', { x: $event.clientX, y: $event.clientY })"
   >
     <span
       role="gridcell"
@@ -31,24 +32,52 @@
       <i v-if="where" class="fm-tag">{{ where }}</i>
       <i v-if="isNewFile" class="fm-tag fm-tag--new">{{ $t('fileManager.list.new') }}</i>
     </span>
+    <template v-if="hasNames">
+      <ArrowRight v-if="!isFolder" class="fm-arrow" :size="14" aria-hidden="true" />
+      <FmNewName
+        v-if="!isFolder"
+        ref="newName"
+        :line="line"
+        :can-move="named.get(line.path)?.name != null"
+        @hold="emit('hold', $event)"
+        @go="emit('go', $event)"
+      />
+    </template>
     <span role="gridcell" class="fm-size">{{ isFolder ? '' : formatBytes(line.size) }}</span>
+    <span role="gridcell">
+      <button
+        type="button"
+        class="fm-line-more"
+        tabindex="-1"
+        aria-haspopup="menu"
+        :aria-label="$t('fileManager.line.more', { name: line.name })"
+        @click.stop="openMenu"
+        @dblclick.stop
+      >
+        <Ellipsis :size="16" aria-hidden="true" />
+      </button>
+    </span>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { Check, Folder } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { ArrowRight, Check, Ellipsis, Folder } from 'lucide-vue-next'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { NEW_FILE_MS, SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { formatBytes } from '@/utils/bytes'
+import FmNewName from './FmNewName.vue'
 
 const props = defineProps({
   line: { type: Object, required: true },
   isFirstStop: { type: Boolean, default: false },
+  // Whether the list shows the new names, and a name held by the mouse is over this line.
+  hasNames: { type: Boolean, default: false },
+  isTarget: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open', 'tick'])
-const { spot, ticked } = useFileManager()
+const emit = defineEmits(['open', 'tick', 'menu', 'hold', 'go'])
+const { spot, ticked, named } = useFileManager()
 
 const isFolder = computed(() => props.line.type === FILE_TYPE.FOLDER)
 const isTicked = computed(() => ticked.value.has(props.line.path))
@@ -69,12 +98,20 @@ const tickFrom = (event, isAdded) =>
     isAlone: !isAdded && !event.ctrlKey && !event.metaKey && !event.shiftKey,
   })
 const onClick = event => tickFrom(event, false)
+
+function openMenu(event) {
+  const { right, bottom } = event.currentTarget.getBoundingClientRect()
+  emit('menu', { x: right, y: bottom })
+}
+
+const newName = ref(null)
+defineExpose({ edit: () => newName.value?.edit() })
 </script>
 
 <style scoped>
 .fm-line {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 80px;
+  grid-template-columns: 20px minmax(0, 1fr) 72px 28px;
   align-items: center;
   gap: var(--space-3);
   min-height: 38px;
@@ -93,6 +130,41 @@ const onClick = event => tickFrom(event, false)
 
 .fm-line.on {
   background: rgb(var(--accent-rgb), 0.16);
+}
+
+.fm-line--names {
+  grid-template-columns: 20px minmax(0, 0.75fr) 14px minmax(0, 1.4fr) 150px 72px 28px;
+}
+
+.fm-line--target {
+  border-color: var(--accent-400);
+}
+
+.fm-line--names > .fm-name:has(+ .fm-size) {
+  grid-column: 2 / 6; /* a folder has no new name here */
+}
+
+.fm-arrow {
+  color: var(--text-faint);
+}
+
+.fm-line-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fm-line-more:hover {
+    color: var(--text-primary);
+    background: var(--surface-3);
+  }
 }
 
 .fm-line:focus-visible {

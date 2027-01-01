@@ -33,14 +33,31 @@
     aria-multiselectable="true"
     @keydown="onKeydown"
   >
+    <div v-if="hasNames" class="fm-heads" role="row">
+      <span />
+      <span role="columnheader">{{ $t('fileManager.list.current') }}</span>
+      <span />
+      <span role="columnheader">{{ $t('fileManager.list.newName') }}</span>
+      <span role="columnheader">{{ $t('fileManager.list.state') }}</span>
+      <span role="columnheader" class="fm-heads-size">{{ $t('fileManager.bar.by.size') }}</span>
+    </div>
     <FmLine
       v-for="(line, i) in shown"
       :key="line.path"
+      ref="drawnLines"
       :line="line"
+      :has-names="hasNames"
       :is-first-stop="i === stop"
+      :is-target="target === line.path"
       @focusin="stop = i"
       @open="open(line)"
       @tick="tick(line.path, $event)"
+      @menu="openMenu($event, line)"
+      @hold="holdName($event, line.path)"
+      @go="editName(i + $event)"
+      @dragover="aim($event, line)"
+      @drop="letGo($event, line)"
+      @dragend="held = target = null"
     />
     <div v-if="shown.length < lines.length" ref="more" class="fm-more"><MkSpinner /></div>
     <template v-if="showsOthers">
@@ -53,6 +70,8 @@
       </p>
     </template>
   </div>
+  <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
+  <FmTitleWindow v-if="titled" :paths="titled" @close="titled = null" />
 </template>
 
 <script setup>
@@ -65,8 +84,12 @@ import MkSpinner from '@/components/common/MkSpinner.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { useLineMenu } from '@/composables/file-manager/useLineMenu'
+import { useNameDrag } from '@/composables/file-manager/useNameDrag'
 import { formatBytes } from '@/utils/bytes'
 import FmLine from './FmLine.vue'
+import FmMenu from './FmMenu.vue'
+import FmTitleWindow from './FmTitleWindow.vue'
 
 const {
   places,
@@ -88,6 +111,8 @@ const {
   openFolder,
   climb,
   reload,
+  files,
+  waitsForConsent,
 } = useFileManager()
 const { t } = useI18n()
 
@@ -125,6 +150,25 @@ async function focusLine(i) {
   stop.value = at
   lineAt(at)?.focus()
 }
+// The new names, beside the files once there are any to name.
+const hasNames = computed(() => files.value.length > 0 && !waitsForConsent.value)
+const drawnLines = ref([])
+async function editName(i) {
+  // The folders, above, have none.
+  const at = Math.max(i, lines.value.length - files.value.length)
+  if (at >= lines.value.length) return
+  await focusLine(at)
+  const { path } = lines.value[at]
+  drawnLines.value.find(one => one.$props.line.path === path)?.edit()
+}
+
+const { menu, titled, openMenu } = useLineMenu({
+  open,
+  edit: line => editName(lines.value.indexOf(line)),
+})
+
+const { held, target, holdName, aim, letGo } = useNameDrag()
+
 const holdsFocus = () => Boolean(list.value?.contains(document.activeElement))
 
 const PAGE = 15
@@ -146,6 +190,7 @@ function onKeydown(event) {
   else if (event.key === ' ') act = () => tick(line.path, { isRange: event.shiftKey })
   else if (event.key === 'Enter') act = () => open(line)
   else if (event.key === 'Escape') act = untick
+  else if (event.key === 'F2' && hasNames.value) act = () => editName(stop.value)
   else if (event.key === 'Backspace') act = climb
   else if (isCtrl && event.key.toLowerCase() === 'a') act = tickAll
   if (!act) return
@@ -188,6 +233,23 @@ defineExpose({ focusLine, holdsFocus })
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-1);
+}
+
+.fm-heads {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-base);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 0.75fr) 14px minmax(0, 1.4fr) 150px 72px 28px;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  background: var(--bg-primary);
+}
+
+.fm-heads-size {
+  text-align: right;
 }
 
 .fm-more {

@@ -2,6 +2,7 @@
   <div class="fm mk-page-root">
     <FmPlaces />
     <FmPath />
+    <FmNames />
     <FmBar ref="bar" />
     <FmList ref="list" />
   </div>
@@ -13,10 +14,11 @@ import { createFileManager } from '@/composables/file-manager/useFileManager'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import FmBar from '@/components/file-manager/FmBar.vue'
 import FmList from '@/components/file-manager/FmList.vue'
+import FmNames from '@/components/file-manager/FmNames.vue'
 import FmPath from '@/components/file-manager/FmPath.vue'
 import FmPlaces from '@/components/file-manager/FmPlaces.vue'
 
-const { loadPlaces, around, openSibling, climb, reload } = createFileManager()
+const { loadPlaces, loadNaming, around, openSibling, climb, reload } = createFileManager()
 const bar = ref(null)
 const list = ref(null)
 
@@ -41,6 +43,7 @@ function onKeydown(event) {
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
+  loadNaming()
   loadPlaces()
 })
 onUnmounted(() => document.removeEventListener('keydown', onKeydown))

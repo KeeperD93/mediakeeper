@@ -100,8 +100,7 @@ async def test_the_backups_are_never_named(authed_client, media, monkeypatch):
 
 @needs_symlinks
 async def test_a_name_no_answer_can_hold_is_only_counted(authed_client, media):
-    with open(os.path.join(os.fsencode(media), b"caf\xe9.mkv"), "wb"):
-        pass
+    os.close(os.open(os.path.join(os.fsencode(media), b"caf\xe9.mkv"), os.O_CREAT | os.O_WRONLY))
     told = await _open(authed_client)
     assert (told["items"], told["others"], told["unnamed"]) == ([], [], 1)
 

@@ -26,6 +26,16 @@ export const listing = (items, more = {}) => ({
   ...more,
 })
 
+export const NAMING = {
+  language: '',
+  digits: 2,
+  series: '{title} - S{season}E{episode} - {name}',
+  movie: '{title} ({year})',
+  rules: [],
+  saved: [],
+}
+const NO_NAMES = { files: [], titles: [], is_silent: false, is_partial: false }
+
 export const lines = () => [...document.querySelectorAll('.fm-line')]
 export const names = () => lines().map(one => one.querySelector('.fm-name').title)
 export const tickedNames = () =>
@@ -70,7 +80,12 @@ export function held(answer) {
  */
 export async function openFileManager(answers, query = {}) {
   const sent = []
-  const all = { '/api/media/categories': PLACES, ...answers }
+  const all = {
+    '/api/media/categories': PLACES,
+    '/api/media/naming': NAMING,
+    '/api/media/naming/propose': NO_NAMES,
+    ...answers,
+  }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (address, { method = 'GET', body } = {}) => {

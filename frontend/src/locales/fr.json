@@ -1723,7 +1723,177 @@
       "noMatch": "Aucun nom ne correspond à ce filtre",
       "empty": "Ce dossier est vide",
       "unread": "Emplacement illisible : {names} | Emplacements illisibles : {names}",
-      "unnamed": "{n} autre élément, dont le nom ne peut pas être affiché | {n} autres éléments, dont les noms ne peuvent pas être affichés"
+      "unnamed": "{n} autre élément, dont le nom ne peut pas être affiché | {n} autres éléments, dont les noms ne peuvent pas être affichés",
+      "current": "Nom actuel",
+      "newName": "Nouveau nom",
+      "state": "État"
+    },
+    "names": {
+      "title": "Nouveaux noms",
+      "many": "{n} fichier à nommer. | {n} fichiers à nommer : la recherche peut prendre un moment.",
+      "nameAll": "Proposer les noms",
+      "changeTitle": "Changer",
+      "giveTitle": "Donner un titre à tous",
+      "season": "Saison",
+      "seasonRead": "Automatique",
+      "seasonOf": "Saison {number} ({n} épisode) | Saison {number} ({n} épisodes)",
+      "specials": "Épisodes spéciaux",
+      "start": "Commence à",
+      "model": "Modèle de nom",
+      "usualModel": "Modèle habituel",
+      "replace": "Remplacer dans les noms",
+      "find": "ce texte",
+      "by": "par ceci",
+      "tools": "Réglages des noms",
+      "looking": "Recherche du titre",
+      "several": "{n} titre ici | {n} titres ici",
+      "noTitle": "Titre non trouvé",
+      "recognized": "Titre reconnu",
+      "unsure": "Titre à vérifier",
+      "eachItsOwn": "Chaque fichier a le sien",
+      "failed": "Les noms n'ont pas pu être mis à jour : ceux affichés sont les derniers reçus.",
+      "silent": "TMDB ne répond pas, ou sa clé manque : les noms viennent des fichiers seuls."
+    },
+    "title": {
+      "window": "Choisir le titre",
+      "forThese": "Pour {n} fichier. | Pour {n} fichiers.",
+      "kind": "Genre de titre",
+      "series": "Série",
+      "film": "Film",
+      "words": "Titre à chercher",
+      "year": "Année",
+      "look": "Chercher",
+      "results": "Titres trouvés",
+      "vote": "note {vote}",
+      "none": "Aucun titre trouvé. Vérifiez l'orthographe, ou gardez le titre tapé.",
+      "forget": "Reconnaître tout seul",
+      "useTyped": "Garder ce que j'ai tapé"
+    },
+    "model": {
+      "window": "Modèles et remplacements",
+      "series": "Séries",
+      "movie": "Films",
+      "insert": "Ajouter ce mot à l'endroit du curseur",
+      "saved": "Modèles gardés",
+      "savedName": "Nom de ce modèle",
+      "keep": "Garder celui-ci",
+      "forgetSaved": "Oublier « {name} »",
+      "save": "Enregistrer pour tous",
+      "words": {
+        "title": "titre",
+        "year": "année",
+        "season": "saison",
+        "episode": "épisode",
+        "name": "nom",
+        "quality": "qualité",
+        "audio": "langue",
+        "date": "date"
+      },
+      "example": {
+        "series": "Ma série",
+        "movie": "Mon film",
+        "name": "Nom de l'épisode"
+      }
+    },
+    "rules": {
+      "title": "Remplacements automatiques",
+      "hint": "Appliqués à chaque nouveau nom, dans cet ordre.",
+      "on": "Appliquer ce remplacement",
+      "nothing": "rien",
+      "expression": "Expression",
+      "expressionHint": "Pour les habitués : une expression régulière, sans tenir compte des majuscules.",
+      "remove": "Retirer ce remplacement",
+      "add": "Ajouter un remplacement"
+    },
+    "tools": {
+      "language": "Titres en",
+      "pageLanguage": "langue de la page",
+      "languages": {
+        "fr-FR": "français",
+        "en-US": "anglais",
+        "de-DE": "allemand",
+        "es-ES": "espagnol",
+        "it-IT": "italien",
+        "pt-BR": "portugais",
+        "ja-JP": "japonais"
+      },
+      "threeDigits": "Numéros à trois chiffres",
+      "spaces": "Points en espaces",
+      "changes": "Montrer les différences",
+      "case": "Majuscules",
+      "cases": {
+        "title": "Majuscules Au Début",
+        "upper": "TOUT EN MAJUSCULES",
+        "lower": "tout en minuscules"
+      }
+    },
+    "missing": {
+      "title": "Saison incomplète :",
+      "episodes": "il manque l'épisode {numbers}. | il manque les épisodes {numbers}.",
+      "many": "il manque {n} épisodes.",
+      "copy": "Copier la liste"
+    },
+    "line": {
+      "more": "Actions pour {name}",
+      "newName": "Nouveau nom de {name}",
+      "type": "Tapez un nom",
+      "kept": "Garde son nom",
+      "moveName": "Glissez ce nom sur une autre ligne"
+    },
+    "menu": {
+      "open": "Ouvrir",
+      "together": "Ouvrir ensemble les dossiers cochés",
+      "rename": "Écrire le nom",
+      "title": "Donner un autre titre",
+      "holdsTwo": "Deux épisodes dans ce fichier",
+      "holdsOne": "Un seul épisode dans ce fichier",
+      "skipsOne": "Sauter un numéro avant celui-ci",
+      "skipsNone": "Ne plus sauter de numéro",
+      "keep": "Garder son nom actuel",
+      "name": "Lui proposer un nom",
+      "proposed": "Revenir au nom proposé",
+      "copy": "Copier le nouveau nom"
+    },
+    "state": {
+      "sure": "Reconnu",
+      "check": "À vérifier",
+      "unknown": "Inconnu",
+      "waiting": "Recherche…",
+      "done": "Déjà bon",
+      "mine": "Choisi par vous",
+      "kept": "Pas touché"
+    },
+    "why": {
+      "title_unknown": "Titre introuvable",
+      "title_unsure": "Titre à vérifier",
+      "tmdb_silent": "TMDB muet",
+      "season_differs": "Saison différente",
+      "season_guessed": "Saison à vérifier",
+      "by_order": "Numéro deviné",
+      "number_alone": "Numéro à vérifier",
+      "counted_on": "Numéro recalculé",
+      "no_number": "Sans numéro",
+      "not_on_tmdb": "Absent de TMDB",
+      "same_name": "Nom en double",
+      "name_taken": "Existe déjà",
+      "nothing_left": "Nom vide",
+      "moved": "Nom déplacé"
+    },
+    "whyLong": {
+      "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
+      "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
+      "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
+      "season_differs": "Le nom et le dossier n'annoncent pas la même saison. Celle du nom est proposée.",
+      "season_guessed": "Ni le nom ni le dossier ne disent la saison.",
+      "by_order": "Le nom ne dit aucun numéro : celui-ci suit l'ordre de la liste.",
+      "number_alone": "Un seul fichier porte ce numéro : rien ne le confirme.",
+      "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
+      "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
+      "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
+      "same_name": "Un autre fichier de la liste porterait le même nom.",
+      "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
+      "nothing_left": "Il ne reste rien du nom après les remplacements.",
+      "moved": "Ce nom a été pris sur une autre ligne."
     }
   },
   "settings": {
@@ -2575,11 +2745,25 @@
       "title": "Utilisateurs",
       "subtitle": "Comptes Emby et locaux : import, activation, rôles, accès, audit.",
       "empty": "Aucun utilisateur ne correspond aux filtres.",
-      "search": { "placeholder": "Rechercher par pseudo, identifiant ou email…" },
-      "view": { "table": "Vue tableau", "cards": "Vue cartes" },
+      "search": {
+        "placeholder": "Rechercher par pseudo, identifiant ou email…"
+      },
+      "view": {
+        "table": "Vue tableau",
+        "cards": "Vue cartes"
+      },
       "filters": {
-        "source": { "all": "Toute source", "emby": "Emby", "local": "Local" },
-        "role": { "all": "Tous les rôles", "viewer": "Utilisateur", "moderator": "Modérateur", "admin": "Administrateur" },
+        "source": {
+          "all": "Toute source",
+          "emby": "Emby",
+          "local": "Local"
+        },
+        "role": {
+          "all": "Tous les rôles",
+          "viewer": "Utilisateur",
+          "moderator": "Modérateur",
+          "admin": "Administrateur"
+        },
         "status": {
           "all": "Tous les statuts",
           "active": "Actifs",
@@ -2587,7 +2771,9 @@
           "expired": "Expirés",
           "never_logged_in": "Jamais connectés"
         },
-        "tag": { "all": "Tous les tags" },
+        "tag": {
+          "all": "Tous les tags"
+        },
         "expires_soon": "Expire bientôt",
         "expires_within_days": "Expire dans (j)",
         "show_deleted": "Afficher supprimés"
@@ -5117,7 +5303,7 @@
         "avatarReplace": "Remplacer",
         "avatarRemove": "Retirer",
         "avatarSavedNow": "L'image est enregistrée dès que vous la choisissez, sans passer par « Enregistrer ».",
-      "avatarHint": "JPG, PNG, WebP ou GIF. 5 Mo maximum.",
+        "avatarHint": "JPG, PNG, WebP ou GIF. 5 Mo maximum.",
         "avatarOverride": "Cet avatar remplace celui d'Emby.",
         "avatarEmby": "Avatar synchronisé depuis Emby.",
         "avatarUploading": "Envoi…",

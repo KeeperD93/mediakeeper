@@ -1723,7 +1723,177 @@
       "noMatch": "No name matches this filter",
       "empty": "This folder is empty",
       "unread": "Place that could not be read: {names} | Places that could not be read: {names}",
-      "unnamed": "{n} other item, whose name cannot be shown | {n} other items, whose names cannot be shown"
+      "unnamed": "{n} other item, whose name cannot be shown | {n} other items, whose names cannot be shown",
+      "current": "Current name",
+      "newName": "New name",
+      "state": "State"
+    },
+    "names": {
+      "title": "New names",
+      "many": "{n} file to name. | {n} files to name: the search may take a while.",
+      "nameAll": "Propose names",
+      "changeTitle": "Change",
+      "giveTitle": "Give them all a title",
+      "season": "Season",
+      "seasonRead": "Automatic",
+      "seasonOf": "Season {number} ({n} episode) | Season {number} ({n} episodes)",
+      "specials": "Specials",
+      "start": "Starts at",
+      "model": "Name model",
+      "usualModel": "Usual model",
+      "replace": "Replace in the names",
+      "find": "this text",
+      "by": "with this",
+      "tools": "Name settings",
+      "looking": "Looking for the title",
+      "several": "{n} title here | {n} titles here",
+      "noTitle": "Title not found",
+      "recognized": "Title recognized",
+      "unsure": "Title to check",
+      "eachItsOwn": "Each file has its own",
+      "failed": "The names could not be updated: those shown are the last received.",
+      "silent": "TMDB does not answer, or its key is missing: the names come from the files alone."
+    },
+    "title": {
+      "window": "Choose the title",
+      "forThese": "For {n} file. | For {n} files.",
+      "kind": "Kind of title",
+      "series": "Series",
+      "film": "Film",
+      "words": "Title to look up",
+      "year": "Year",
+      "look": "Search",
+      "results": "Titles found",
+      "vote": "rated {vote}",
+      "none": "No title found. Check the spelling, or keep the title typed.",
+      "forget": "Recognize by itself",
+      "useTyped": "Keep what I typed"
+    },
+    "model": {
+      "window": "Models and replacements",
+      "series": "Series",
+      "movie": "Films",
+      "insert": "Add this word where the cursor is",
+      "saved": "Saved models",
+      "savedName": "Name of this model",
+      "keep": "Keep this one",
+      "forgetSaved": "Forget \"{name}\"",
+      "save": "Save for everyone",
+      "words": {
+        "title": "title",
+        "year": "year",
+        "season": "season",
+        "episode": "episode",
+        "name": "name",
+        "quality": "quality",
+        "audio": "language",
+        "date": "date"
+      },
+      "example": {
+        "series": "My series",
+        "movie": "My film",
+        "name": "Name of the episode"
+      }
+    },
+    "rules": {
+      "title": "Automatic replacements",
+      "hint": "Applied to each new name, in this order.",
+      "on": "Apply this replacement",
+      "nothing": "nothing",
+      "expression": "Expression",
+      "expressionHint": "For those used to them: a regular expression, whatever the capitals.",
+      "remove": "Remove this replacement",
+      "add": "Add a replacement"
+    },
+    "tools": {
+      "language": "Titles in",
+      "pageLanguage": "the language of the page",
+      "languages": {
+        "fr-FR": "French",
+        "en-US": "English",
+        "de-DE": "German",
+        "es-ES": "Spanish",
+        "it-IT": "Italian",
+        "pt-BR": "Portuguese",
+        "ja-JP": "Japanese"
+      },
+      "threeDigits": "Three-digit numbers",
+      "spaces": "Dots as spaces",
+      "changes": "Show the differences",
+      "case": "Capitals",
+      "cases": {
+        "title": "Capitals At The Start",
+        "upper": "ALL CAPITALS",
+        "lower": "no capitals"
+      }
+    },
+    "missing": {
+      "title": "Incomplete season:",
+      "episodes": "episode {numbers} is missing. | episodes {numbers} are missing.",
+      "many": "{n} episodes are missing.",
+      "copy": "Copy the list"
+    },
+    "line": {
+      "more": "Actions for {name}",
+      "newName": "New name of {name}",
+      "type": "Type a name",
+      "kept": "Keeps its name",
+      "moveName": "Drag this name to another line"
+    },
+    "menu": {
+      "open": "Open",
+      "together": "Open the ticked folders together",
+      "rename": "Write the name",
+      "title": "Give another title",
+      "holdsTwo": "Two episodes in this file",
+      "holdsOne": "One episode in this file",
+      "skipsOne": "Skip a number before this one",
+      "skipsNone": "Skip no number any more",
+      "keep": "Keep its current name",
+      "name": "Propose a name for it",
+      "proposed": "Back to the proposed name",
+      "copy": "Copy the new name"
+    },
+    "state": {
+      "sure": "Recognized",
+      "check": "To check",
+      "unknown": "Unknown",
+      "waiting": "Looking…",
+      "done": "Already right",
+      "mine": "Chosen by you",
+      "kept": "Left alone"
+    },
+    "why": {
+      "title_unknown": "Title not found",
+      "title_unsure": "Title to check",
+      "tmdb_silent": "TMDB silent",
+      "season_differs": "Season differs",
+      "season_guessed": "Season to check",
+      "by_order": "Number guessed",
+      "number_alone": "Number to check",
+      "counted_on": "Number worked out",
+      "no_number": "No number",
+      "not_on_tmdb": "Not on TMDB",
+      "same_name": "Same name twice",
+      "name_taken": "Already there",
+      "nothing_left": "Empty name",
+      "moved": "Name moved"
+    },
+    "whyLong": {
+      "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
+      "title_unsure": "Several titles look alike: check that it is the right one.",
+      "tmdb_silent": "TMDB does not answer: the name comes from the file alone.",
+      "season_differs": "The name and the folder tell two seasons. That of the name is proposed.",
+      "season_guessed": "Neither the name nor the folder tells the season.",
+      "by_order": "The name tells no number: this one follows the order of the list.",
+      "number_alone": "One file alone has this number: nothing confirms it.",
+      "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
+      "no_number": "No number was found, and no episode is left.",
+      "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
+      "same_name": "Another file of the list would have the same name.",
+      "name_taken": "A file of this name is already in the folder.",
+      "nothing_left": "Nothing is left of the name once the replacements are made.",
+      "moved": "This name was taken from another line."
     }
   },
   "settings": {
@@ -2575,11 +2745,25 @@
       "title": "Users",
       "subtitle": "Emby and local accounts: import, activation, roles, access, audit.",
       "empty": "No user matches the current filters.",
-      "search": { "placeholder": "Search by name, username or email…" },
-      "view": { "table": "Table view", "cards": "Card view" },
+      "search": {
+        "placeholder": "Search by name, username or email…"
+      },
+      "view": {
+        "table": "Table view",
+        "cards": "Card view"
+      },
       "filters": {
-        "source": { "all": "Any source", "emby": "Emby", "local": "Local" },
-        "role": { "all": "All roles", "viewer": "User", "moderator": "Moderator", "admin": "Administrator" },
+        "source": {
+          "all": "Any source",
+          "emby": "Emby",
+          "local": "Local"
+        },
+        "role": {
+          "all": "All roles",
+          "viewer": "User",
+          "moderator": "Moderator",
+          "admin": "Administrator"
+        },
         "status": {
           "all": "Any status",
           "active": "Active",
@@ -2587,7 +2771,9 @@
           "expired": "Expired",
           "never_logged_in": "Never logged in"
         },
-        "tag": { "all": "All tags" },
+        "tag": {
+          "all": "All tags"
+        },
         "expires_soon": "Expiring soon",
         "expires_within_days": "Expires within (d)",
         "show_deleted": "Show deleted"
@@ -5117,7 +5303,7 @@
         "avatarReplace": "Replace",
         "avatarRemove": "Remove",
         "avatarSavedNow": "The image is saved as soon as you choose it, without going through \"Save\".",
-      "avatarHint": "JPG, PNG, WebP or GIF. 5 MB max.",
+        "avatarHint": "JPG, PNG, WebP or GIF. 5 MB max.",
         "avatarOverride": "This avatar overrides the Emby one.",
         "avatarEmby": "Avatar synced from Emby.",
         "avatarUploading": "Uploading…",

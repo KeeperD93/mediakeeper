@@ -1,0 +1,128 @@
+/** The names the server proposes for the files of the list, asked again at each change. */
+import { computed, ref, watch } from 'vue'
+import { useApi } from '@/composables/useApi'
+import { NAMED_AT_ONCE, NAME_CASE, SCOPE } from '@/constants/fileManager'
+import { FILE_TYPE } from '@/constants/mediaManager'
+
+/** The time for a word to be typed before the server is asked. */
+const PAUSE_MS = 250
+/** How many calls one list may need: each goes on from where the one before stopped. */
+const CALLS_MAX = 40
+
+const AS_READ = Object.freeze({
+  title: null,
+  season: null,
+  start: null,
+  find: '',
+  replace: '',
+  spaces: false,
+  case: NAME_CASE.AS_IS,
+})
+
+export function useProposal(folder, naming) {
+  const { apiPost } = useApi()
+  // What is asked of them all, then what was decided for some, by path.
+  const wanted = ref({ ...AS_READ })
+  const wishes = ref(new Map())
+  const proposal = ref(null)
+  const isNaming = ref(false)
+  const hasFailed = ref(false)
+  // A long list, or that of every place, asks a lot of TMDB: only once wanted.
+  const isAskedFor = ref(false)
+
+  const files = computed(() =>
+    folder.listing.value.items.filter(one => one.type === FILE_TYPE.FILE),
+  )
+  const isTooLong = computed(
+    () => folder.spot.value.scope === SCOPE.ALL || files.value.length > NAMED_AT_ONCE,
+  )
+  const waitsForConsent = computed(
+    () => isTooLong.value && !isAskedFor.value && files.value.length > 0,
+  )
+
+  let turn = 0
+  let timer
+  function forget() {
+    turn++
+    clearTimeout(timer)
+    isNaming.value = false
+  }
+
+  async function ask(mine) {
+    const body = {
+      ...wanted.value,
+      files: files.value.map(({ path }) => ({ path, ...wishes.value.get(path) })),
+      ...(naming.value && { naming: naming.value }),
+    }
+    try {
+      for (let call = 0; call < CALLS_MAX; call++) {
+        const found = await apiPost('/api/media/naming/propose', body)
+        if (mine !== turn) return
+        proposal.value = found
+        hasFailed.value = false
+        if (!found.is_partial) break
+      }
+    } catch (e) {
+      if (mine !== turn) return
+      console.error('[useProposal.ask]', e)
+      // The names shown before stay: they are still those of these files.
+      hasFailed.value = true
+    }
+    isNaming.value = false
+  }
+
+  function propose(pause = 0) {
+    forget()
+    if (!files.value.length || waitsForConsent.value) {
+      proposal.value = null
+      return
+    }
+    isNaming.value = true
+    const mine = turn
+    timer = setTimeout(() => ask(mine), pause)
+  }
+
+  /** Give up what was decided by hand, and take the names as they were proposed. */
+  const startOver = () => {
+    wanted.value = { ...AS_READ }
+    wishes.value = new Map()
+  }
+  const wish = (path, changes) => {
+    const all = new Map(wishes.value)
+    all.set(path, { ...all.get(path), ...changes })
+    wishes.value = all
+  }
+  const nameAll = () => {
+    isAskedFor.value = true
+    propose()
+  }
+
+  watch(folder.spot, () => {
+    forget()
+    proposal.value = null
+    isAskedFor.value = false
+    startOver()
+  })
+  watch(files, () => propose())
+  watch([wanted, wishes, naming], () => propose(PAUSE_MS), { deep: true })
+
+  const isChanged = computed(
+    () => wishes.value.size > 0 || JSON.stringify(wanted.value) !== JSON.stringify(AS_READ),
+  )
+
+  return {
+    files,
+    wanted,
+    wishes,
+    wish,
+    proposal,
+    isNaming,
+    hasFailed,
+    waitsForConsent,
+    nameAll,
+    propose,
+    startOver,
+    isChanged,
+    stopNaming: forget,
+  }
+}
