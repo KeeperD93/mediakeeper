@@ -153,7 +153,7 @@ describe('duplicates page — deletions', () => {
     expect(listed()).toEqual(['big1.mkv', 'small1.mkv'])
     expect(history.map(entry => entry.filename)).toEqual(['small2.mkv'])
     expect(toasts()).toEqual([
-      '1 file not deleted. No other version exists on the disk: run the detection again.',
+      expect.stringMatching(/^1 file not deleted\. MediaKeeper could not check on the disk/),
       '1 file deleted by the rules',
     ])
   })
@@ -292,6 +292,31 @@ describe('duplicates page — deletions', () => {
     await accept()
     expect(toasts().at(-1)).not.toContain(keep)
   })
+
+  it.each([
+    ['en', 'no_other_copy'],
+    ['en', 'copy_not_verified'],
+    ['fr', 'no_other_copy'],
+    ['fr', 'copy_not_verified'],
+  ])(
+    'a rule that cannot see every version it keeps leads to "Delete" (%s, %s)',
+    async (lang, error) => {
+      i18n.global.locale.value = lang
+      const byHand = i18n.global.t('duplicates.deleteFile')
+      library = [title(1, source('a.mkv', 9 * GB), source('b.mkv', GB))]
+      answer = ({ every_kept }) => (every_kept ? { error } : { success: true })
+      await openPage()
+
+      await click(find('.doub-btn-accent'))
+      await accept()
+      expect(toasts()[0]).toContain(byHand)
+
+      // And there it goes: by hand, one version seen on the disk is enough.
+      await click(document.querySelectorAll('.doub-delete-btn')[1])
+      await accept()
+      expect(listed()).toEqual([])
+    },
+  )
 
   // The same name and the same size: one film by two paths, or a true copy moved or unplugged since.
   // The page cannot tell, and says what is sure.

@@ -965,6 +965,7 @@
       "failed": "Try again in a moment.",
       "no_other_copy": "No other version exists on the disk: run the detection again.",
       "copy_not_verified": "MediaKeeper could not check on the disk that another version exists.",
+      "kept_not_verified": "MediaKeeper could not check on the disk every version that stays. Run the detection again; if nothing changes, use \"Delete\" on this file.",
       "copy_changed": "The version to keep no longer has the size shown: run the detection again once the library is scanned.",
       "copy_recent": "The version to keep was changed a moment ago, it may still be copying: try again in a few minutes.",
       "different_version": "It is not a copy of the version to keep.",

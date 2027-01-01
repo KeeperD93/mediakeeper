@@ -17,7 +17,11 @@ import {
 const DELETE_CHUNK = 10
 const NOT_FOUND = 'not_found'
 // What a refusal says once known who asked: to keep another version only helps whoever wants the file gone.
-const SAID_FOR = { unwanted: { same_file: 'same_file_unwanted' } }
+const SAID_FOR = {
+  unwanted: { same_file: 'same_file_unwanted' },
+  // A rule asks for every version it keeps, a deletion by hand for one.
+  rules: { no_other_copy: 'kept_not_verified', copy_not_verified: 'kept_not_verified' },
+}
 
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
@@ -57,7 +61,7 @@ export function useDuplicateDeletions({
       confirmLabel: t('common.delete'),
     })
     if (!confirmed) return
-    const deleted = await deleteCopies(targets, { byRules: true })
+    const deleted = await deleteCopies(targets, { by: 'rules' })
     if (deleted)
       showToast(t('duplicates.filesDeletedByRules', { count: deleted }, deleted), TOAST_TYPE.OK)
   }
@@ -87,7 +91,7 @@ export function useDuplicateDeletions({
             kept: kept.map(shown),
             despite_difference: !!told.differs,
             despite_languages: told.lost ?? [],
-            every_kept: !!told.byRules,
+            every_kept: told.by === 'rules',
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
