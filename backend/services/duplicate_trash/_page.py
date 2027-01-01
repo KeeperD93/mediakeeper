@@ -67,7 +67,6 @@ async def _one_by_one(
     db: AsyncSession, entry_ids: list[str], gesture: Callable[[str, Path], Awaitable[Done | str]], action: str,
 ) -> list[dict]:
     """One result for each, in the order asked: ``success`` with the name of the file, or an ``error`` code."""
-    await release_connection(db)
     answers = await ask_each(_held)
     places = {id_of(entry): (folder, entry) for folder, held in answers.items() for entry in held or ()}
     missing = errs.NO_ANSWER if None in answers.values() else errs.ALREADY_DONE

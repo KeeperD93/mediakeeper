@@ -201,8 +201,8 @@ async def get_history(
 
 @router.get("/history/stats")
 async def get_history_stats(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    total_res = await db.execute(select(func.count(DoublonCleanup.id)).where(DoublonCleanup.action == "deleted"))
-    size_res = await db.execute(select(func.coalesce(func.sum(DoublonCleanup.size_bytes), 0)).where(DoublonCleanup.action == "deleted"))
+    total_res = await db.execute(select(func.count(DoublonCleanup.id)).where(DoublonCleanup.action == DELETED))
+    size_res = await db.execute(select(func.coalesce(func.sum(DoublonCleanup.size_bytes), 0)).where(DoublonCleanup.action == DELETED))
     return {
         "total_deleted": total_res.scalar() or 0,
         "total_bytes_freed": size_res.scalar() or 0,

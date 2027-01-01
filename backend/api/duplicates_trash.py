@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.auth import get_current_user
+from api.auth import admin_at_the_files, get_current_user
 from constants.duplicate_errors import TRASH_SETTINGS_CHANGED
 from constants.duplicate_trash import TRASH_DAYS_MAX
 from core.database import get_db
@@ -47,7 +47,7 @@ class EntriesRequest(BaseModel):
 @router.post("/restore")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
 async def restore_entries(
-    req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+    req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(admin_at_the_files),
 ):
     results = await restore_from_trash(db, req.ids)
     forget_list()
@@ -57,7 +57,7 @@ async def restore_entries(
 @router.post("/delete")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
 async def delete_entries(
-    req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+    req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(admin_at_the_files),
 ):
     return {"results": await delete_from_trash(db, req.ids)}
 
