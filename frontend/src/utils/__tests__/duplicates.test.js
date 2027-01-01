@@ -71,14 +71,38 @@ describe('getDeleteTargets', () => {
     expect(getDeleteTargets(item, [{ field: 'keep_largest' }])).toEqual([lo])
     expect(getDeleteTargets(item, [{ field: 'keep_smallest' }])).toEqual([hi])
   })
-  it('keeps the highest qualifying resolution', () => {
-    expect(getDeleteTargets(item, [{ field: 'resolution', value: '1080p' }])).toEqual([lo])
+  it('takes a minimum resolution for a minimum: the next rule, or the best, decides above it', () => {
+    const small = { ...lo, height: 720, path: '/4', size_bytes: 1e9 }
+    const minimum = { field: 'resolution', value: '1080p' }
+    const sources = [hi, lo, small]
+    expect(getDeleteTargets({ sources }, [minimum])).toEqual([lo, small])
+    expect(getDeleteTargets({ sources }, [minimum, { field: 'keep_smallest' }])).toEqual([
+      hi,
+      small,
+    ])
   })
+  it.each(['4K', '4k', 'UHD', '2160p', '1080p', '1080', 'FHD', '8K'])(
+    'never lets the sharpest go for a better codec when asked for "%s"',
+    value => {
+      const old = { ...hi, codec: 'H264', size_bytes: 3e9, bitrate: 1e6 }
+      const sources = [old, { ...lo, codec: 'AV1', size_bytes: 9e9, bitrate: 25e6 }]
+      expect(getDeleteTargets({ sources }, [{ field: 'resolution', value }])).toEqual([sources[1]])
+    },
+  )
   it('keeps the matching codec', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'H264' }])).toEqual([hi])
   })
   it('falls back to the best source when no rule resolves', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'AV1' }])).toEqual([lo])
+  })
+
+  it.each(['H264', 'x264', 'h.264', 'AVC', ' avc '])('knows the codec typed as "%s"', value => {
+    expect(getDeleteTargets(item, [{ field: 'codec', value }])).toEqual([hi])
+  })
+
+  it.each(['H265', 'x265', 'hevc '])('knows the codec typed as "%s"', value => {
+    const newer = { ...hi, codec: 'AV1', path: '/3' }
+    expect(getDeleteTargets({ sources: [hi, newer] }, [{ field: 'codec', value }])).toEqual([newer])
   })
   it('returns nothing without rules or with a single source', () => {
     expect(getDeleteTargets(item, [])).toEqual([])

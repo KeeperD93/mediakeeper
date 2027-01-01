@@ -951,6 +951,7 @@
     "ignoredUnread": "The list of ignored titles could not be read: the rules wait, so as not to touch them.",
     "rulesUnread": "The rules could not be read.",
     "rulesNotSaved": "The rules were not saved: try again in a moment.",
+    "rulesReplaced": "The rules are now the same for every administrator. Those of this browser were different and have been replaced: check them before you apply them.",
     "noAnswer": "The server did not answer in time, the deletion may go on. The list was read again: check what is left.",
     "differs": {
       "episodes": "Careful: these files do not hold the same episodes.",

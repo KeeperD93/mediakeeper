@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { getDeleteTargets, srcScore } from '@/utils/duplicates'
 
+const CODECS = { hevc: 'HEVC', HEVC: 'HEVC', x265: 'HEVC', h264: 'H264', AVC: 'H264', av1: 'AV1' }
 const FLOOR = { '4K': 2100, '1080p': 1000, '720p': 700 }
 let seed = 7
 const pick = list => list[(seed = (seed * 48271) % 2147483647) % list.length]
@@ -10,7 +11,7 @@ const pick = list => list[(seed = (seed * 48271) % 2147483647) % list.length]
 const copy = (i, audio = ['eng']) => ({
   path: `/media/${i}.mkv`,
   height: pick([2160, 1080, 1072, 720, 480]),
-  codec: pick(['hevc', 'HEVC', 'h264', 'x265', 'av1']),
+  codec: pick(Object.keys(CODECS)),
   size_bytes: pick([1e9, 3e9, 6e9, 9e9]),
   bitrate: pick([2e6, 8e6, 25e6]),
   audio,
@@ -24,18 +25,15 @@ const rule = () =>
     ...['HEVC', 'H264', 'AV1'].map(value => ({ field: 'codec', value })),
   ])
 
-const withMost = (copies, of) => copies.filter(c => of(c) === Math.max(...copies.map(of)))
 // 1072 lines and 1080 are the same "1080p" on the page.
 const definition = c => Object.values(FLOOR).find(lines => c.height >= lines) ?? 0
+const withMost = (copies, of) => copies.filter(c => of(c) === Math.max(...copies.map(of)))
 // The copies a rule may keep; none when it has nothing to say about this title.
 const promised = (copies, { field, value }) => {
   if (field === 'keep_largest') return withMost(copies, c => c.size_bytes)
   if (field === 'keep_smallest') return withMost(copies, c => -c.size_bytes)
-  if (field === 'codec') return copies.filter(c => c.codec.toUpperCase().includes(value))
-  return withMost(
-    copies.filter(c => c.height >= FLOOR[value]),
-    definition,
-  )
+  if (field === 'codec') return copies.filter(c => CODECS[c.codec] === value)
+  return copies.filter(c => c.height >= FLOOR[value])
 }
 // One rule after the other, on what is left: the best of the last ones may stay.
 const mayStay = (copies, rules) => {
@@ -43,7 +41,8 @@ const mayStay = (copies, rules) => {
     (some, r) => (promised(some, r).length ? promised(some, r) : some),
     copies,
   )
-  return withMost(left, srcScore)
+  const asksForOne = rules.some(({ field }) => field === 'resolution')
+  return withMost(asksForOne ? withMost(left, definition) : left, srcScore)
 }
 const keptOf = (sources, rules) => {
   const gone = getDeleteTargets({ sources }, rules)

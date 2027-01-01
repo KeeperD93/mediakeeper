@@ -19,6 +19,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — une version longue et la version cinéma passaient pour des copies. Les règles n'y touchent plus quand le nom du fichier le dit.
 - Doublons — une règle modifiée n'était pas enregistrée, et l'ancienne revenait au rechargement. Chaque changement est maintenant gardé, et les règles sont les mêmes pour tous les administrateurs.
 - Doublons — entre deux versions qui suivaient la même règle, la première de la liste était gardée, même la moins bonne. Les règles suivantes départagent maintenant, puis la meilleure reste.
+- Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
+- Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit, puis la meilleure version reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
 
 ## [1.0.0-rc.12] - 2026-12-31

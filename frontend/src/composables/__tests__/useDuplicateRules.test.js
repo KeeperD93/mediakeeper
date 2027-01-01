@@ -11,6 +11,7 @@ vi.mock('@/composables/useApi', () => ({
   resolveScopedError: (_scope, code, fallback) => (code === 'rules_changed' ? code : fallback),
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
 
 import { useDuplicateRules } from '@/composables/useDuplicateRules'
 
@@ -73,6 +74,27 @@ describe('useDuplicateRules', () => {
 
     expect(server).toEqual([{ field: 'keep_smallest', value: '' }, HEVC])
   })
+
+  it.each([
+    ['other rules', [HEVC], 1],
+    ['the same rules', [{ field: 'keep_largest' }], 0],
+    ['no rule', [], 0],
+    ['something else', { field: 'codec' }, 0],
+  ])(
+    'says once that the rules of all replace those of this browser: %s',
+    async (_, former, times) => {
+      server = [LARGEST]
+      localStorage.setItem(FORMER_KEY, JSON.stringify(former))
+
+      await open()
+      const { rules } = await open()
+
+      expect(rules.value).toEqual([LARGEST])
+      expect(showToast.mock.calls.map(([message]) => message)).toEqual(
+        Array(times).fill('duplicates.rulesReplaced'),
+      )
+    },
+  )
 
   it('brings over the rules this browser held, once', async () => {
     localStorage.setItem(FORMER_KEY, JSON.stringify([HEVC, { field: 'keep_largest' }]))

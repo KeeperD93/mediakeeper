@@ -951,6 +951,7 @@
     "ignoredUnread": "La liste des titres ignorés n'a pas pu être lue : les règles attendent, pour ne pas y toucher.",
     "rulesUnread": "Les règles n'ont pas pu être lues.",
     "rulesNotSaved": "Les règles n'ont pas été enregistrées : réessayez dans un instant.",
+    "rulesReplaced": "Les règles sont maintenant les mêmes pour tous les administrateurs. Celles de ce navigateur étaient différentes et ont été remplacées : vérifiez-les avant de les appliquer.",
     "noAnswer": "Le serveur n'a pas répondu à temps, la suppression peut continuer. La liste a été relue : vérifiez ce qu'il reste.",
     "differs": {
       "episodes": "Attention : ces fichiers ne contiennent pas les mêmes épisodes.",

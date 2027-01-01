@@ -25,6 +25,22 @@ export function copySets(item) {
 // The fewest lines of each definition the cards name, the sharpest first.
 const LINES = { '4K': 2100, '1080p': 1000, '720p': 700 }
 
+// One name for each codec, as typed in a rule or told by the media server: "H.265" and "x265" are HEVC.
+const codecOf = text =>
+  (text || '')
+    .toUpperCase()
+    .replace(/[^A-Z\d]/g, '')
+    .replace(/[HX]265/, 'HEVC')
+    .replace(/[HX]264/, 'AVC')
+
+// A definition as people type it: "4k", "UHD", "2160p", "1080". Any will do for one not understood.
+const TYPED = [
+  [/4K|UHD|2160/, '4K'],
+  [/1080|FHD/, '1080p'],
+  [/720/, '720p'],
+]
+const linesAsked = text => LINES[TYPED.find(([typed]) => typed.test(text.toUpperCase()))?.[1]] ?? 0
+
 const linesOf = src => src.height || 0
 const sizeOf = src => src.size_bytes || 0
 const definitionOf = src => Object.values(LINES).find(lines => linesOf(src) >= lines) ?? 0
@@ -36,10 +52,10 @@ export function srcScore(src) {
   else if (h >= LINES['1080p']) s += 30
   else if (h >= LINES['720p']) s += 20
   else s += 5
-  const codec = (src.codec || '').toUpperCase()
-  if (codec.includes('HEVC') || codec.includes('H265') || codec.includes('X265')) s += 25
+  const codec = codecOf(src.codec)
+  if (codec.includes('HEVC')) s += 25
   else if (codec.includes('AV1')) s += 30
-  else if (codec.includes('H264') || codec.includes('AVC') || codec.includes('X264')) s += 15
+  else if (codec.includes('AVC')) s += 15
   else s += 5
   const mb = sizeOf(src) / 1048576
   if (mb > 5000) s += 15
@@ -105,17 +121,14 @@ const withMost = (sources, of) => {
 const RULES = {
   keep_largest: sources => withMost(sources, sizeOf),
   keep_smallest: sources => withMost(sources.filter(sizeOf), src => -sizeOf(src)),
-  resolution: (sources, value) =>
-    withMost(
-      sources.filter(src => linesOf(src) >= (LINES[value] ?? 0)),
-      definitionOf,
-    ),
-  codec: (sources, value) =>
-    sources.filter(src => (src.codec || '').toUpperCase().includes(value.toUpperCase())),
+  // "At least": the next rule decides between those that reach it.
+  resolution: (sources, value) => sources.filter(src => linesOf(src) >= linesAsked(value)),
+  codec: (sources, value) => sources.filter(src => codecOf(src.codec).includes(codecOf(value))),
 }
 const NEEDS_VALUE = new Set(['resolution', 'codec'])
 
-// Each rule chooses among what the one before left, then the best of them wins.
+// Each rule chooses among what the one before left, then the best of them wins: the sharpest first
+// for whoever asks for a definition, a lower one never wins on its codec.
 function chosen(sources, rules) {
   let left = sources
   for (const { field, value } of rules) {
@@ -123,6 +136,8 @@ function chosen(sources, rules) {
     const kept = RULES[field]?.(left, value) ?? []
     if (kept.length) left = kept
   }
+  if (rules.some(({ field, value }) => field === 'resolution' && value))
+    left = withMost(left, definitionOf)
   return [...left].sort(byMerit)[0]
 }
 
