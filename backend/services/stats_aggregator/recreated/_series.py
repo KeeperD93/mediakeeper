@@ -94,13 +94,15 @@ class Moves(NamedTuple):
 async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Known) -> Moves:
     ids: dict[int, tuple[str | None, str]] = {}
     names: dict[int, tuple[str, str, str]] = {}
+    found_in = {item_id: one.id for one in found for item_id in one.back}
+    bearers: dict[str | None, set[str]] = defaultdict(set)
     for one in found:
-        others = [other for other in found if other.id != one.id]
-        taken = {item_id for other in others for item_id in other.back}
-        has_a_rival = one.group.key in {other.group.key for other in others}
+        bearers[one.group.key].add(one.id)
+    for one in found:
+        has_a_rival = len(bearers[one.group.key]) > 1
         plays = []
         for play in await _plays_near(db, one):
-            if play.item_id in one.back or not (play.item_id in taken or known.never_moved(play, one.id)):
+            if play.item_id in one.back or not (found_in.get(play.item_id, one.id) != one.id or known.never_moved(play, one.id)):
                 plays.append(play)
             elif play.series_name in one.group.names:
                 has_a_rival = True

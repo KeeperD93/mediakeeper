@@ -9,7 +9,7 @@ Most are found by their name. What the libraries hold is read for the others alo
 after a folder that holds them all was renamed, it would be the whole of it.
 """
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Set
+from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass, field, replace
 from itertools import batched
 
@@ -102,9 +102,12 @@ async def pair_orphans(db: AsyncSession, server: Server, known: Known, history: 
         result.settle(past, film and film.id, film.name if film else reason)
     await _pair_episodes(db, server, known, history, episodes, result)
     # Under any other name as well, those left aside included.
-    rows = [row for past in orphans for row in past.rows]
+    rows_of = defaultdict(list)
+    for past in orphans:
+        for row in past.rows:
+            rows_of[row.series_id].append(row)
     for one in result.series:
-        one.known_as = await _known_as(server, rows, one)
+        one.known_as = await _known_as(server, rows_of, one)
     return result
 
 
@@ -119,21 +122,28 @@ async def _pair_episodes(
         for case in some:
             if judged := await _by_files(server, known, library, case.group):
                 case.series, case.verdicts = judged
-    found = [case.series for case in cases if case.series]
+    found_as = _found_as(cases)
     for case in cases:
+        found = found_as[case.group.key]
         if case.is_open and not case.group.series_id and (judged := await _with_the_others(server, known, case.group, found, ids)):
             case.series, case.verdicts = judged
 
     result.series = [case.series for case in cases if case.series]
-    found_as = defaultdict(list)
-    for one in result.series:
-        found_as[one.group.key].append(one)
     for one in result.series:
         one.is_alone = one.is_alone and _is_alone(one, found_as[one.group.key], known, ids)
     for case in cases:
         for past in case.group.pasts:
             new_id, reason = case.verdicts[past.item_id]
             result.settle(past, new_id, case.series.name if case.series and new_id else reason)
+
+
+def _found_as(cases: Iterable[_Case]) -> Mapping[str | None, list[SeriesFound]]:
+    """The series found again, by the name each was played under."""
+    found_as = defaultdict(list)
+    for case in cases:
+        if case.series:
+            found_as[case.group.key].append(case.series)
+    return found_as
 
 
 def _bearers(found: Collection[Found], group: Group) -> dict[str, Found]:
@@ -198,9 +208,9 @@ async def _by_files(server: Server, known: Known, library: Library, group: Group
 async def _with_the_others(
     server: Server, known: Known, group: Group, found: Collection[SeriesFound], ids: Mapping[str | None, Set[str]],
 ) -> Judged | None:
-    """Plays that do not say their series, when every one the history knows of under that name is the same, found again:
-    they are compared along with its episodes, since a few without a title prove nothing alone."""
-    same = [one for one in found if one.group.key == group.key and one.by == BY_NAME]
+    """Plays that do not say their series, when every one the history knows of under that name is the same, ``found``
+    again: they are compared along with its episodes, since a few without a title prove nothing alone."""
+    same = [one for one in found if one.by == BY_NAME]
     named = _bearers(await server.titles(group.name, SERIES) or [], group)
     if not same or named.keys() != {one.id for one in same} or not ids[group.key] <= {one.group.series_id for one in same} | named.keys():
         return None
@@ -264,15 +274,17 @@ def _back(verdicts: Mapping[str, Verdict]) -> set[str]:
     return {item_id for item_id, (new_id, _) in verdicts.items() if new_id}
 
 
-async def _known_as(server: Server, orphans: list, series: SeriesFound) -> set[tuple[str, str | None]]:
-    """The other names the series found again was played under: the server may have corrected it.
+async def _known_as(server: Server, rows_of: Mapping[str | None, list], series: SeriesFound) -> set[tuple[str, str | None]]:
+    """The other names the series found again was played under: the server may have corrected it. ``rows_of``: what the
+    history holds of the orphans, by the id of their series.
 
     The id they share is only where to look: a server installed again counts from one, and gives
     it to another series. Under each name, the episodes have to be those of the series found.
     """
     names = defaultdict(list)
-    for row in orphans:
-        if row.series_id in series.group.ids and (key := series_key(row.series_name)) != series.group.key:
-            names[row.series_id, key].append(row)
+    for series_id in series.group.ids:
+        for row in rows_of.get(series_id, ()):
+            if (key := series_key(row.series_name)) != series.group.key:
+                names[series_id, key].append(row)
     episodes = await server.episodes(series.id) if names else None
     return {name for name, rows in names.items() if episodes and _compare(episodes, by_item(rows))[1].same}
