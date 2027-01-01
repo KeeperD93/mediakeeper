@@ -11,8 +11,9 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Fixed
-- Statistics — when Emby created a series again, it could receive the plays of another one of the same name, or those of a whole import on a single episode. MediaKeeper now tells series apart by their number, and leaves aside what stays uncertain.
-- Statistics — a series or a film with a translated name stayed "not found" among the recreated titles. MediaKeeper now recognises them by their files, and the list says for each title how many episodes are concerned, and why.
+- Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
+- Statistics — a series or a film created again under a translated name stayed "not found". MediaKeeper now finds it by the length of its files, if enough episodes of the series were watched.
+- Statistics — the list of recreated titles repeated the name of a series for each of its episodes. They are now grouped, with their number and the reason.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

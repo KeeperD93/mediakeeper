@@ -49,8 +49,8 @@ from services.stats_aggregator.recreated._played import EPISODE, by_item
 from services.stats_aggregator.recreated._report import (
     MOST_LINES,
     count_of,
-    episodes_played,
     lines_of,
+    titles_played,
 )
 from services.stats_aggregator.recreated._series import (
     forget_given_lengths,
@@ -148,8 +148,8 @@ async def repair_recreated_items(
     await release_connection(db)
     pairing = await pair_orphans(db, Server(client, url, api_key), known, history, orphans)
     pairs = pairing.pairs
-    found = lines_of(pairing.found, "to", lambda past: {pairs[past.item_id]})
-    left = lines_of(pairing.left, "reason", episodes_played)
+    found = lines_of(pairing.found, "to", lambda pasts: len({pairs[past.item_id] for past in pasts}))
+    left = lines_of(pairing.left, "reason", titles_played)
 
     result = {
         "candidates": count_of(found) + count_of(left),

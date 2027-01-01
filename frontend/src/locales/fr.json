@@ -828,7 +828,7 @@
         "episode_not_found": "absent de la série d'aujourd'hui, ou en double | absents de la série d'aujourd'hui, ou en double",
         "movie_not_found": "aucun film de ce nom sur le serveur média",
         "several_movies": "plusieurs films portent ce nom, rien ne dit lequel c'était",
-        "title_uncertain": "même nom, mais rien ne prouve que c'est le même titre",
+        "title_uncertain": "un titre correspond, mais rien ne prouve que c'est le même",
         "nothing_to_match_on": "ni nom de série ni titre enregistré",
         "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
       }

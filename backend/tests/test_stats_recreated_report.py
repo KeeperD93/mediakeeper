@@ -17,6 +17,7 @@ from tests._recreated_series_helpers import (
     shelve,
     shelve_films,
     story,
+    untitled,
 )
 from tests._stats_recreated_helpers import _movie, _run
 
@@ -51,6 +52,38 @@ async def test_an_episode_known_by_two_ids_counts_once(db_session):
     await db_session.commit()
     assert (await _run(db_session, server_of()))["skipped"] == 2
     assert (await _run(db_session, server_of(held("new", (1, 2), title=story))))["paired"] == 2
+
+
+@pytest.mark.parametrize(("other", "count"), [
+    ({"title": histoire, "seconds": lambda n: of_a_file(n) + 90}, 16), ({"title": untitled, "seconds": lambda n: of_a_file(n) + 90}, 16),
+    ({"title": histoire, "seconds": of_a_file}, 8), ({"title": untitled, "seconds": lambda n: 0}, 8),
+], ids=["other titles", "other lengths", "the same files in another language", "nothing tells"])
+async def test_two_series_of_one_name_left_aside_count_for_two(db_session, other, count):
+    """Each holds an episode of its own at the same place."""
+    plays = [*plays_of("one", range(1, 9), series_id="one", title=story, seconds=of_a_file), *plays_of("two", range(1, 9), series_id="two", **other)]
+    out = await relink(db_session, plays)
+    assert [line["count"] for line in out["skipped_titles"]] == [count]
+    assert out["skipped"] == count
+
+
+async def test_a_film_is_not_in_the_line_of_a_series_of_its_name(db_session):
+    """Both are uncertain: the server holds another film and another series of that name."""
+    film = {"Id": "film-new", "Name": "Test Series", "ProductionYear": 2021, "RunTimeTicks": 1}
+    db_session.add_all([*plays_of("old", (1, 2), title=story), *plays_of("spelt", (3,), name="Test-Series", title=story), _movie("film", "film-old", name="Test Series")])
+    await db_session.commit()
+    server = server_of(held("new", range(1, 4), title=histoire, seconds=of_a_file))
+    answer = server.get.side_effect
+
+    async def get(url, params=None, headers=None):
+        if (params or {}).get("IncludeItemTypes") == "Movie":
+            return SimpleNamespace(status_code=200, json=lambda: {"Items": [film]})
+        return await answer(url, params=params, headers=headers)
+
+    server.get.side_effect = get
+    out = await _run(db_session, server)
+    assert sorted((line["title"], line["reason"], line["kind"], line["count"]) for line in out["skipped_titles"]) == [
+        ("Test Series", "title_uncertain", "episode", 3), ("Test Series", "title_uncertain", "movie", 1),
+    ]
 
 
 async def test_what_would_be_relinked_is_shown_with_its_name_of_today(db_session):
