@@ -3,7 +3,7 @@
 Two series can bear one name: the plays tell them apart by the id their series had, when they know it.
 """
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -12,7 +12,7 @@ from sqlalchemy import Row
 from constants.stats_repair import NOTHING_TO_MATCH_ON, TITLE_UNCERTAIN
 from services.portal.named_ids import is_named
 from services.stats_aggregator.libraries._listing import series_key
-from services.stats_aggregator.recreated._lookup import Number
+from services.stats_aggregator.recreated._lookup import MOVIE, Number
 from services.title_evidence import Clues
 
 EPISODE = "Episode"
@@ -42,7 +42,7 @@ class Past:
     @property
     def doubt(self) -> str:
         """Why the id cannot even be searched for, or ``""``."""
-        if not self.values("item_type") <= {"Movie", EPISODE}:
+        if not self.values("item_type") <= {MOVIE, EPISODE}:
             return NOTHING_TO_MATCH_ON
         # An id given to another title since, by a server installed again.
         if len({(row.item_type, series_key(row.series_name)) for row in self.rows}) > 1 or len(self.series_ids) > 1:
@@ -63,8 +63,16 @@ class Past:
         return self.rows[0].item_type == EPISODE
 
     @cached_property
-    def numbers(self) -> set[Number]:
-        return {(row.season_number, row.episode_number) for row in self.rows}
+    def clues_at(self) -> Mapping[Number, Clues]:
+        """What is known of it under each number it was played with."""
+        rows_at = defaultdict(list)
+        for row in self.rows:
+            rows_at[row.season_number, row.episode_number].append(row)
+        return {number: clues_of(rows) for number, rows in rows_at.items()}
+
+    @property
+    def numbers(self) -> Collection[Number]:
+        return self.clues_at.keys()
 
     @cached_property
     def series_ids(self) -> set[str]:
@@ -119,14 +127,21 @@ def by_item(rows: Iterable[Row]) -> list[Past]:
     return [Past(item_id, rows) for item_id, rows in rows_of.items()]
 
 
-def group_by_series(episodes: Iterable[Past], history: Iterable[Past], still_there: Collection[str]) -> list[Group]:
-    """``episodes``, by the name and the id of their series. Without an id, one goes with the others when the whole
-    ``history`` knows of a single one under that name, else with those that have none. Not with those of a series that
-    is ``still_there``: that one never moved, and they may be of another that did."""
+def ids_by_name(history: Iterable[Past]) -> Mapping[str | None, Set[str]]:
+    """Every id of series the ``history`` knows of under each name."""
     ids = defaultdict(set)
     for past in history:
         if past.is_episode:
             ids[past.key] |= past.series_ids
+    return ids
+
+
+def group_by_series(
+    episodes: Iterable[Past], ids: Mapping[str | None, Set[str]], still_there: Collection[str],
+) -> list[Group]:
+    """``episodes``, by the name and the id of their series. Without an id, one goes with the others when the history
+    knows of a single one under that name (``ids``), else with those that have none. Not with those of a series that
+    is ``still_there``: that one never moved, and they may be of another that did."""
     groups = defaultdict(list)
     for past in episodes:
         known = past.series_ids or (ids[past.key] - set(still_there) if len(ids[past.key]) == 1 else set())

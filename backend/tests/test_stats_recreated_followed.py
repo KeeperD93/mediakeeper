@@ -129,8 +129,8 @@ async def test_what_followed_can_be_put_back(db_session):
 
 @pytest.mark.parametrize("name", ["Test Series", "Test\0 Series " + "é" * 600], ids=["short", "cut by the history"])
 async def test_a_name_already_followed_is_written_once(db_session, name):
-    for name in (FOLDER, name, name, name):
-        await next_pass(db_session, _under(name), plays=_seen() if name == FOLDER else ())
+    for shown in (FOLDER, name, name, name):
+        await next_pass(db_session, _under(shown), plays=_seen() if shown == FOLDER else ())
     assert len((await db_session.scalars(select(AdminAuditLog.id))).all()) == 2
 
 
@@ -143,7 +143,7 @@ async def test_a_recalculation_that_runs_puts_the_name_off(db_session):
     assert await _names(db_session) == {"Test Series"}
 
 
-async def test_looking_changes_no_name_and_asks_nothing_more(db_session):
+async def test_looking_changes_no_name(db_session):
     await next_pass(db_session, _under(FOLDER), plays=_seen())
     await db_session.execute(update(LibraryTitle).values(series_key="testseries"))
     await db_session.commit()
@@ -151,7 +151,9 @@ async def test_looking_changes_no_name_and_asks_nothing_more(db_session):
     await _run(db_session, server)
     assert await _names(db_session) == {FOLDER}
     await _run(db_session, server, apply=True)
-    assert (await _names(db_session), server.get.await_count) == ({"Test Series"}, 2)
+    assert await _names(db_session) == {"Test Series"}
+    # Each time which titles are there, then which series and under what name: nothing for those that changed it.
+    assert server.get.await_count == 4
 
 
 async def test_a_name_written_by_an_earlier_version_is_followed_too(db_session):

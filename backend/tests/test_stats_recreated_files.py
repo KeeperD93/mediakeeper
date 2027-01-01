@@ -1,4 +1,4 @@
-"""A series made again under another name, or next to a namesake: its files tell it, or its titles deny the other."""
+"""A series made again under another name, or next to a namesake: its files tell it."""
 from datetime import timedelta
 
 import pytest
@@ -18,9 +18,11 @@ from tests._recreated_series_helpers import (
     plays_of,
     read,
     relink,
+    server_of,
     shelve,
     story,
 )
+from tests._stats_recreated_helpers import _run
 
 pytestmark = pytest.mark.asyncio
 TRANSLATED = "La Série d'essai"
@@ -99,30 +101,14 @@ async def test_the_series_that_still_bears_the_name_comes_first(db_session, toda
     assert {title["reason"] for title in out["skipped_titles"]} <= {"episode_not_found", "title_uncertain"}
 
 
-async def test_titles_tell_two_namesakes_when_they_deny_the_other(db_session):
-    plays = plays_of("old", range(1, 4), title=story)
-    out = await next_pass(db_session, held("new", range(1, 4), title=story), held("other", range(1, 4), title=histoire), plays=plays)
-    assert out["paired"] == 3
-    assert {series_id for _, _, series_id in (await history(db_session)).values()} == {"new"}
-
-
 @pytest.mark.parametrize("original", [
-    held("original", range(1, 5), title=story), held("original", range(1, 5), title=lambda n: f"S01E{n:02d}"),
-    held("original", range(1, 9), season=2, title=histoire), held("original", ()),
-], ids=["the same titles", "not described yet", "the episodes played were deleted", "empty"])
-async def test_a_remake_of_the_same_titles_takes_nothing(db_session, original):
+    held("original", range(1, 5), title=histoire), held("original", range(1, 5), title=story),
+    held("original", range(1, 5), title=lambda n: f"S01E{n:02d}"), held("original", range(1, 9), season=2, title=histoire), held("original", ()),
+], ids=["other titles", "the same titles", "not described yet", "the episodes played were deleted", "empty"])
+async def test_between_two_namesakes_titles_prove_nothing(db_session, original):
+    """A remake can share them all, and the one played be in another language by now."""
     remake = held("remake", range(1, 5), title=story, seconds=lambda n: MINUTES - 600)
     await _nothing_moves(db_session, plays_of("old", range(1, 5), title=story), original, remake)
-
-
-async def test_tmdb_tells_two_namesakes_of_the_same_titles(db_session):
-    db_session.add(RemovedTitle(emby_item_id="old", tmdb_id=111, media_type="tv", title="Test Series"))
-    remake = held("remake", range(1, 5), title=story, seconds=lambda n: MINUTES - 600, tmdb_id=222)
-    out = await next_pass(
-        db_session, remake, held("new", range(1, 5), title=story, tmdb_id=111), plays=plays_of("old", range(1, 5), series_id="old", title=story),
-    )
-    assert out["paired"] == 4
-    assert {series_id for _, _, series_id in (await history(db_session)).values()} == {"new"}
 
 
 @pytest.mark.parametrize("numbered", [False, True])
@@ -141,13 +127,52 @@ async def test_an_id_given_since_to_a_namesake_of_the_same_titles_tells_nothing(
     )
 
 
-async def test_a_namesake_the_libraries_do_not_list_yet_is_a_doubt(db_session):
-    """It came since they were read."""
-    old, new = held("other", range(1, 4), title=histoire), held("new", range(1, 4), title=story)
-    await shelve(db_session, new, old)
+COPY = held("copy", range(1, 7), name=TRANSLATED, title=histoire, seconds=of_a_file)
+
+
+@pytest.mark.parametrize("quiet", [None, 0], ids=["it came since they were read", "its library still grows"])
+async def test_a_series_of_that_name_the_libraries_do_not_tell_of_is_a_doubt(db_session, quiet):
+    """The server gives it, and it may be the one played: another holds the same files."""
+    bearer = held("bearer", range(1, 7), title=_other_story, seconds=lambda n: of_a_file(n) + 90)
+    await shelve(db_session, COPY)
     await read(db_session)
-    out = await relink(db_session, plays_of("old", range(1, 4), title=story), new, old, held("just-came", range(1, 4), title=story))
-    assert out["paired"] == 0
+    if quiet is not None:
+        await shelve(db_session, bearer, library_id="more")
+        await read(db_session, "more", quiet_readings=quiet)
+    plays = plays_of("old", range(1, 7), title=story, seconds=of_a_file)
+    assert (await relink(db_session, plays, COPY, bearer))["paired"] == 0
+
+    await shelve(db_session, bearer, library_id="more")
+    await read(db_session, "more")
+    assert (await relink(db_session, (), COPY, bearer))["paired"] == 6
+
+
+async def test_a_series_of_that_name_the_search_leaves_out_is_a_doubt_as_well(db_session):
+    """It gives twenty series at most, those whose name is close included."""
+    await shelve(db_session, COPY, held("bearer", range(7, 13), title=story, seconds=of_a_file))
+    await read(db_session)
+    plays = plays_of("old", range(1, 7), title=story, seconds=of_a_file)
+    assert (await relink(db_session, plays, COPY))["paired"] == 0
+
+
+async def test_when_the_search_fails_nothing_is_guessed_from_the_files(db_session):
+    """It would have told of the series that bears the name played."""
+    await shelve(db_session, COPY)
+    await read(db_session)
+    db_session.add_all(plays_of("old", range(1, 7), title=story, seconds=of_a_file))
+    await db_session.commit()
+    server = server_of(COPY)
+    answer = server.get.side_effect
+
+    async def get(url, params=None, headers=None):
+        if "SearchTerm" in (params or {}):
+            raise TimeoutError
+        return await answer(url, params=params, headers=headers)
+
+    server.get.side_effect = get
+    out = await _run(db_session, server, apply=True)
+    assert (out["paired"], len(out["unanswered"])) == (0, 6)
+    assert {title["reason"] for title in out["skipped_titles"]} == {"lookup_failed"}
 
 
 @pytest.mark.parametrize("reading", [
@@ -162,15 +187,21 @@ async def test_nothing_is_guessed_while_titles_are_on_their_way(db_session, read
     assert {name for _, name, _ in (await history(db_session)).values()} == {TRANSLATED}
 
 
-@pytest.mark.parametrize(("fields", "paired"), [
-    ({}, 6), ({"quiet_readings": 0}, 0), ({"listed_at": EARLIER, "updated_at": EARLIER}, 0),
-    ({"listed_at": EARLIER, "updated_at": EARLIER, "collection_type": "music"}, 6),
-], ids=["at rest too", "it still grows", "it did not answer this time", "it holds no video"])
-async def test_every_library_counts(db_session, fields, paired):
+@pytest.mark.parametrize("fields", [
+    {}, {"quiet_readings": 0}, {"listed_at": EARLIER, "updated_at": EARLIER}, {"listed_at": None, "updated_at": None},
+], ids=["at rest too", "it still grows", "it did not answer this time", "it is never read whole"])
+async def test_each_library_is_judged_by_itself(db_session, fields):
+    """One where a film comes every hour, or that the server never gives whole, would hold back the series of all the others."""
     await read(db_session, "more", **fields)
     plays = plays_of("old", range(1, 7), title=story, seconds=of_a_file)
-    out = await next_pass(db_session, held("new", range(1, 7), name=TRANSLATED, title=histoire, seconds=of_a_file), plays=plays)
-    assert out["paired"] == paired
+    assert (await next_pass(db_session, COPY, plays=plays))["paired"] == 6
+
+
+async def test_a_library_that_did_not_answer_this_time_is_not_at_rest(db_session):
+    """What it holds is that of an earlier reading."""
+    await read(db_session, "more")
+    plays = plays_of("old", range(1, 7), title=story, seconds=of_a_file)
+    await _nothing_moves(db_session, plays, COPY, listed_at=EARLIER, updated_at=EARLIER)
 
 
 @pytest.mark.parametrize("gone", [{"missed_readings": 1}, {"item_id": None}])
@@ -215,21 +246,14 @@ async def test_next_to_a_namesake_a_title_is_not_enough_for_an_episode(db_sessio
     assert {key for key, (item, _, _) in (await history(db_session)).items() if item.startswith("other-gone")} == {"other-gone-1", "other-gone-2"}
 
 
-async def test_an_episode_of_another_title_stays_though_it_lasts_about_as_long(db_session):
-    """Told by its titles from its namesake, or by its files under another name."""
-    odd = plays_of("odd", (7,), title=_other_story, seconds=lambda n: of_a_file(n) + 0.5)
+@pytest.mark.parametrize(("title", "seconds"), [
+    (_other_story, lambda n: of_a_file(n) + 0.5), (story, lambda n: of_a_file(n) + 90), (story, lambda n: 0),
+], ids=["about as long", "the same title, another file", "the same title, imported"])
+async def test_an_episode_whose_file_is_not_the_same_stays_when_the_files_told_its_series(db_session, title, seconds):
+    """Another series can have been played under that name, a remake with the same titles above all."""
     out = await next_pass(
-        db_session, held("new", range(1, 8), title=story, seconds=of_a_file), held("other", range(1, 8), title=histoire),
-        plays=[*plays_of("old", range(1, 7), title=story, seconds=lambda n: of_a_file(n) + 0.1), *odd],
+        db_session, held("new", range(1, 8), name=TRANSLATED, title=story, seconds=of_a_file),
+        plays=[*plays_of("old", range(1, 7), title=story, seconds=of_a_file), *plays_of("odd", (7,), title=title, seconds=seconds)],
     )
-    assert (out["paired"], (await history(db_session, "odd"))["odd-7"][0]) == (6, "odd-7")
-
-    await next_pass(
-        db_session, held("new", range(1, 8), title=story, seconds=of_a_file), held("other", range(1, 8), title=histoire),
-        held("far", range(1, 8), name=TRANSLATED, title=histoire, seconds=lambda n: of_a_file(n) + 300), plays=[
-            *plays_of("far-old", range(1, 7), name="Far Series", title=story, seconds=lambda n: of_a_file(n) + 300),
-            *plays_of("far-odd", (7,), name="Far Series", title=_other_story, seconds=lambda n: of_a_file(n) + 300.5),
-        ],
-    )
-    after = await history(db_session, "far")
-    assert (after["far-old-1"][0], after["far-odd-7"]) == ("far-1", ("far-odd-7", "Far Series", None))
+    assert out["paired"] == 6
+    assert (await history(db_session, "odd"))["odd-7"] == ("odd-7", "Test Series", None)

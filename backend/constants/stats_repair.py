@@ -17,7 +17,6 @@ __all__ = [
     "LOOKUP_FAILED",
     "BY_NAME",
     "BY_FILES",
-    "BY_TITLES",
 ]
 
 #: No series carries that name any more.
@@ -53,6 +52,3 @@ BY_NAME: Final[str] = "name"
 
 #: Whatever its name: it holds the very files that were played.
 BY_FILES: Final[str] = "files"
-
-#: One of several of that name: its titles prove it and deny the others.
-BY_TITLES: Final[str] = "titles"

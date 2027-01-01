@@ -15,6 +15,7 @@ from tests._recreated_series_helpers import (
     relink,
     server_of,
     shelve,
+    shelve_films,
     story,
 )
 from tests._stats_recreated_helpers import _movie, _run
@@ -59,6 +60,7 @@ async def test_what_would_be_relinked_is_shown_with_its_name_of_today(db_session
     db_session.add_all([*plays_of("old", range(1, 7), title=story, seconds=of_a_file), _movie("film", "film-old", runtime=60_000_000_001)])
     await db_session.commit()
     await shelve(db_session, library)
+    await shelve_films(db_session, film)
     await read(db_session)
 
     server = server_of(library)

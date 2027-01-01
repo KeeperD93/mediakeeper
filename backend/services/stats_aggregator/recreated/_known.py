@@ -45,8 +45,8 @@ class Known:
         return there not in (None, series_id) and (play.series_id == there or series_key(play.series_name) == key)
 
 
-async def read_known(db: AsyncSession, history: Iterable[Past], orphans: Collection[Past]) -> Known:
-    """``orphans``: those of the ``history`` the server no longer knows."""
+async def read_known(db: AsyncSession, history: Iterable[Past], orphans: Collection[Past], alive: Collection[str]) -> Known:
+    """``orphans``: those of the ``history`` the server no longer knows. ``alive``: the series it does, by their id."""
     if not orphans:
         return Known()
     gone, series = {past.item_id for past in orphans}, {past.key for past in orphans if past.is_episode}
@@ -54,7 +54,8 @@ async def read_known(db: AsyncSession, history: Iterable[Past], orphans: Collect
     places = await _places(db, beside)
     played = {(series_id, past.key) for past in orphans if past.is_episode for series_id in past.series_ids}
     still_there = {series_id for item_id, (series_id, _) in places.items() if series_id in beside[item_id].series_ids}
-    return Known(await _numbers(db), places, still_there | await _still_there(db, played))
+    # A library that is never read whole goes on holding what left it.
+    return Known(await _numbers(db), places, {one for one in still_there | await _still_there(db, played) if one in alive})
 
 
 async def _numbers(db: AsyncSession) -> dict[tuple[str, str | None], set[int]]:

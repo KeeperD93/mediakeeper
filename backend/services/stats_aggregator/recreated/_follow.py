@@ -32,7 +32,7 @@ type Named = tuple[str, str]
 async def follow_new_names(
     db: AsyncSession, history: Iterable[Row], alive: Mapping[str, str], *, admin_user_id: int | None,
 ) -> None:
-    """``alive``: what the media server calls each series it knows today, empty for any other title."""
+    """``alive``: what the media server calls today each series it knows, by its id."""
     # As the history writes it, or one it had to cut would look new every hour.
     names = {series_id: storable(name, _NAME_LENGTH) for series_id, name in alive.items() if name}
     played: dict[Named, list[Row]] = defaultdict(list)

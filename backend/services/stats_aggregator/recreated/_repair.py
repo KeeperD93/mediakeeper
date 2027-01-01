@@ -39,8 +39,11 @@ from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._follow import follow_new_names
 from services.stats_aggregator.recreated._journal import journal_relink
 from services.stats_aggregator.recreated._known import read_known
-from services.stats_aggregator.recreated._library import read_library
-from services.stats_aggregator.recreated._lookup import Server, _known_ids
+from services.stats_aggregator.recreated._lookup import (
+    Server,
+    known_ids,
+    names_of_series,
+)
 from services.stats_aggregator.recreated._pairing import pair_orphans
 from services.stats_aggregator.recreated._played import EPISODE, by_item
 from services.stats_aggregator.recreated._report import (
@@ -133,17 +136,17 @@ async def repair_recreated_items(
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     try:
-        played = {r.item_id for r in rows} | {r.series_id for r in rows if r.series_id and not is_named(r.series_id)}
-        alive = await _known_ids(client, url, api_key, sorted(played))
+        alive = await known_ids(client, url, api_key, {r.item_id for r in rows})
+        names = await names_of_series(client, url, api_key, {r.series_id for r in rows if r.series_id and not is_named(r.series_id)})
     except Exception as exc:  # noqa: BLE001 -- nothing was written, say so plainly
         logger.warning("[RECREATED] could not list the live ids: %s", exc)
         return {"error": "lookup_failed"}
 
     history = by_item(rows)
     orphans = [past for past in history if past.item_id not in alive]
-    known, library = await read_known(db, history, orphans), await read_library(db, orphans)
+    known = await read_known(db, history, orphans, names)
     await release_connection(db)
-    pairing = await pair_orphans(Server(client, url, api_key), known, library, history, orphans)
+    pairing = await pair_orphans(db, Server(client, url, api_key), known, history, orphans)
     pairs = pairing.pairs
     found = lines_of(pairing.found, "to", lambda past: {pairs[past.item_id]})
     left = lines_of(pairing.left, "reason", episodes_played)
@@ -190,5 +193,5 @@ async def repair_recreated_items(
                 len(pairs), sum(rewritten.values()), len(pairing.left),
             )
     if apply:
-        await follow_new_names(db, rows, alive, admin_user_id=admin_user_id)
+        await follow_new_names(db, rows, names, admin_user_id=admin_user_id)
     return result

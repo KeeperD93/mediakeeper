@@ -2,14 +2,25 @@
 titles now carry a given name, and which episodes a series now holds."""
 import logging
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+)
 from dataclasses import dataclass, field
+from itertools import batched
 
 from services.emby.paths import item_file_name
 from services.title_evidence import Clues
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
+# What the server calls a film and a series.
+MOVIE = "Movie"
+SERIES = "Series"
 # The season of an episode, then its place there.
 type Number = tuple[int | None, int | None]
 
@@ -19,21 +30,28 @@ ID_CHUNK = 200
 SEARCH_LIMIT = 20
 
 
-async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> dict[str, str]:
-    """Those of ``ids`` the media server still knows, each series with its name of today."""
-    alive: dict[str, str] = {}
-    for start in range(0, len(ids), ID_CHUNK):
-        chunk = ids[start:start + ID_CHUNK]
+async def _titles_of(client, url: str, api_key: str, ids: Iterable[str], **params: str) -> AsyncIterator[dict]:
+    """What the media server says of those of ``ids`` it still knows."""
+    for some in batched(sorted(ids), ID_CHUNK, strict=False):
         res = await client.get(
-            f"{url}/Items",
-            params={"Ids": ",".join(chunk), "Recursive": "true", "Fields": "Id"},
-            headers={"X-Emby-Token": api_key},
+            f"{url}/Items", params={"Ids": ",".join(some), **params, "Fields": "Id"}, headers={"X-Emby-Token": api_key},
         )
         if res.status_code != 200:
             raise RuntimeError(f"items_lookup_http_{res.status_code}")
         for item in (res.json() or {}).get("Items", []):
-            alive[str(item.get("Id", ""))] = item.get("Name") or "" if item.get("Type") == "Series" else ""
-    return alive
+            yield item
+
+
+async def known_ids(client, url: str, api_key: str, ids: Iterable[str]) -> set[str]:
+    """The subset of ``ids`` the media server still knows."""
+    return {str(item.get("Id", "")) async for item in _titles_of(client, url, api_key, ids, Recursive="true")}
+
+
+async def names_of_series(client, url: str, api_key: str, ids: Iterable[str]) -> dict[str, str]:
+    """What the media server calls today each series it still knows. The id of one can be that of a film by now."""
+    return {
+        str(item.get("Id", "")): item.get("Name") or "" async for item in _titles_of(client, url, api_key, ids) if item.get("Type") == SERIES
+    }
 
 
 def _tmdb_id(item: dict) -> int | None:
@@ -123,13 +141,7 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
 
 
 async def _name_of(client, url: str, api_key: str, series_id: str) -> str:
-    """What the server calls a series today."""
-    res = await client.get(
-        f"{url}/Items", params={"Ids": series_id, "Fields": "Id"}, headers={"X-Emby-Token": api_key},
-    )
-    if res.status_code != 200:
-        raise RuntimeError(f"name_http_{res.status_code}")
-    return next((item.get("Name") or "" for item in (res.json() or {}).get("Items", [])), "")
+    return (await names_of_series(client, url, api_key, [series_id])).get(series_id, "")
 
 
 class Server:

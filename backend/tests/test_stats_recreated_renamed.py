@@ -121,7 +121,7 @@ async def test_a_series_that_comes_back_little_by_little_ends_whole(db_session):
 async def test_the_journal_says_what_told_each_series_and_puts_it_back(db_session):
     plays = [
         *plays_of("old", range(1, 7), series_id="old", title=story, seconds=of_a_file),
-        *plays_of("same", range(1, 4), name="Other Series", title=_paper), *plays_of("twin", range(1, 4), name="Twin Series", title=_paper),
+        *plays_of("same", range(1, 4), name="Other Series", title=_paper),
     ]
     db_session.add_all(plays)
     await db_session.flush()
@@ -141,12 +141,9 @@ async def test_the_journal_says_what_told_each_series_and_puts_it_back(db_sessio
     await next_pass(
         db_session, held("new", range(1, 7), name=TRANSLATED, title=histoire, seconds=of_a_file),
         held("same-new", range(1, 4), name="Other-Series", title=_paper),
-        held("twin-new", range(1, 4), name="Twin Series", title=_paper), held("twin-other", range(1, 4), name="Twin Series", title=histoire),
     )
     entry = (await db_session.scalars(select(AdminAuditLog))).one()
-    assert {(one["id"], one["by"], len(one["from"])) for one in entry.payload["found"]} == {
-        ("new", "files", 6), ("same-new", "name", 3), ("twin-new", "titles", 3),
-    }
+    assert {(one["id"], one["by"], len(one["from"])) for one in entry.payload["found"]} == {("new", "files", 6), ("same-new", "name", 3)}
     for column, moves in (
         ("item_id", [{"from": old, **move} for old, move in entry.payload["items"].items()]),
         ("series_name", entry.payload["series"]), ("series_id", entry.payload["series_ids"]),

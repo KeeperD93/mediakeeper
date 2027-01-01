@@ -72,14 +72,23 @@ async def read(db, lib_id: str = "shows", **fields) -> None:
     await db.commit()
 
 
-async def shelve(db, *library: dict) -> None:
+async def shelve(db, *library: dict, library_id: str = "shows") -> None:
     """As the hourly pass lists them, just before the relink."""
-    await db.execute(delete(LibraryTitle))
+    await db.execute(delete(LibraryTitle).where(LibraryTitle.library_id == library_id))
     db.add_all([LibraryTitle(
-        library_id="shows", item_id=episode["Id"], item_type="Episode", name=episode["Name"], series_id=series["Id"],
+        library_id=library_id, item_id=episode["Id"], item_type="Episode", name=episode["Name"], series_id=series["Id"],
         series_key=plain(series["Name"]), season_number=episode["ParentIndexNumber"], episode_number=episode["IndexNumber"],
         runtime_ticks=episode["RunTimeTicks"], arrived_at=SHELVED_AT, missed_readings=0,
     ) for series in library for episode in series["episodes"]])
+    await db.commit()
+
+
+async def shelve_films(db, *films: dict, library_id: str = "shows") -> None:
+    """Films a search gives, as the same pass lists them."""
+    db.add_all([LibraryTitle(
+        library_id=library_id, item_id=film["Id"], item_type="Movie", name=film["Name"], runtime_ticks=film.get("RunTimeTicks"),
+        arrived_at=SHELVED_AT, missed_readings=0,
+    ) for film in films])
     await db.commit()
 
 

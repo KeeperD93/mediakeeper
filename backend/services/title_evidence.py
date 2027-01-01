@@ -136,19 +136,19 @@ class SeriesProof:
     by_titles: bool = False
     # Two works can share their titles, a remake above all.
     by_titles_alone: bool = False
-    # How far from each other the runtimes of one file can be, in ticks.
-    within: int = TICKS_PER_SECOND
-    # Another series of that name is there: the title of an episode does not tell which it was of.
-    has_a_namesake: bool = False
+    # Found whatever its name: another series can have been played under it, with the same titles.
+    to_the_tick: bool = False
 
     def covers(self, past: Clues, now: Clues) -> bool:
         """Whether an episode of the series is still the one listed there: the number of a
         special, above all, can be given to another."""
         if not self.same:
             return False
-        if not past.files.isdisjoint(now.files) or same_episode(past, now) and not self.has_a_namesake:
+        if not past.files.isdisjoint(now.files):
             return True
-        return self.by_files and same_runtime(past, now, self.within)
+        if self.to_the_tick:
+            return same_runtime(past, now, within=0)
+        return same_episode(past, now) or self.by_files and same_runtime(past, now)
 
 
 def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:
