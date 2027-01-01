@@ -78,6 +78,25 @@ for (const [width, height] of [
 }
 
 for (const compact of [false, true]) {
+  test(`keeps the lines of an XP boost apart, ${compact ? 'compact' : 'full'} view`, async ({
+    page,
+  }) => {
+    const boost = {
+      id: 1,
+      name: 'Double XP',
+      description: 'For everyone:\n- movies\n- series\n\nEnjoy!',
+      multiplier: 2,
+      ends_at: new Date(Date.now() + 86400e3).toISOString(),
+      ends_local: '2027-01-02T10:00:00',
+      actions: [],
+      libraries: [],
+    }
+    await openDigest(page, compact, { news: NEWS, xp_boosts: [boost] })
+    await page.locator('.dd-boost-row > button, .dd-more-item--boost > button').click()
+    const text = page.getByText('For everyone:')
+    expect(await text.evaluate(one => one.innerText)).toBe('For everyone:\n- movies\n- series')
+  })
+
   test(`reads well for everyone, ${compact ? 'compact' : 'full'} view`, async ({ page }) => {
     await openDigest(page, compact, { news: NEWS })
     await page.getByRole('button', { name: 'Lire la suite' }).click()
