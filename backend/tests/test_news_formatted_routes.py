@@ -58,6 +58,29 @@ async def test_an_item_saved_before_the_editor_reads_as_it_did(client, db_sessio
 
 
 @pytest.mark.asyncio
+async def test_an_old_text_saved_untouched_stays_as_the_version_before_wrote_it(client, db_session):
+    """Pinned from the new form, it would show its tags after a return to that version."""
+    old = News(
+        title="Old", content="Hello,\n\n- a < b\n- c & d", type="announcement", pinned=False,
+        notify_discord=False,
+    )
+    db_session.add(old)
+    await db_session.commit()
+    await _as(client, db_session, "alice", "admin")
+    [item] = (await client.get("/api/portal/news/admin")).json()["items"]
+
+    for sent, stored in (
+        (item["content"], "Hello,\n\n- a < b\n- c & d"), ("<p>New</p><p>text</p>", "<p>New</p>\n\n<p>text</p>"),
+    ):
+        answer = await client.put(
+            f"/api/portal/news/{old.id}", json={"title": "Old", "content": sent, "pinned": True},
+        )
+        assert answer.status_code == 200
+        await db_session.refresh(old)
+        assert (old.pinned, old.content) == (True, stored)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("content", "code"), [
     (TOO_LONG, "content_too_long"), ("<p></p>", "content_required"),
 ])

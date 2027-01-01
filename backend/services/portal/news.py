@@ -181,7 +181,11 @@ async def update_news(db: AsyncSession, news_id: int, data: dict) -> dict:
     if "image_url" in data:
         data = {**data, "image_url": _clean_image_url(data["image_url"])}
     if data.get("content") is not None:
-        data = {**data, "content": clean_content(data["content"])}
+        kept = clean_content(data["content"])
+        # Saved untouched, a text from before the editor stays readable by the version it is from.
+        if content_html(kept) == content_html(article.content):
+            kept = article.content
+        data = {**data, "content": kept}
     for key in (
         "title", "content", "image_url", "type", "pinned",
         "notify_discord", "start_at", "end_at",
