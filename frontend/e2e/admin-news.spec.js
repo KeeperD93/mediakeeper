@@ -164,3 +164,22 @@ test('a draft is thrown away only once that is confirmed', async ({ page }) => {
   await expect(dialog.getByLabel('Titre')).toHaveValue('')
   await expect(dialog).toBeFocused()
 })
+
+test('a text published from another tab is no draft any more', async ({ page, context }) => {
+  await openNews(page)
+  let dialog = await openForm(page)
+  await dialog.getByLabel('Titre').fill('Happy new year')
+  await expect(dialog.getByText(/Brouillon enregistré/)).toBeVisible()
+
+  const other = await context.newPage()
+  await openNews(other)
+  dialog = await openForm(other)
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Happy new year')
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(dialog).toBeHidden()
+
+  await expect(page.getByText(/Brouillon enregistré/)).toBeHidden()
+  await page.goto('about:blank')
+  dialog = await openForm(other)
+  await expect(dialog.getByLabel('Titre')).toHaveValue('')
+})

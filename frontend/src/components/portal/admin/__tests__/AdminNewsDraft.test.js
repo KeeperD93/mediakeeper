@@ -274,21 +274,65 @@ describe('the draft ends', () => {
 
 describe('two tabs on the same draft', () => {
   const KEY = 'mk_news_draft:alice:new'
-  // What the other one does once it has published.
-  const publishElsewhere = () => localStorage.removeItem(KEY)
-
-  it.each([
-    ['its window closes', () => press('Annuler')],
-    ['its page closes', () => window.dispatchEvent(new Event('pagehide'))],
-    ['it is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
-  ])('keep what one wrote after the other published: %s', async (_, then) => {
+  const title = () => JSON.parse(localStorage.getItem(KEY)).fields.title
+  const writeElsewhere = words => {
+    const draft = JSON.parse(localStorage.getItem(KEY))
+    draft.fields.title = words
+    localStorage.setItem(KEY, JSON.stringify(draft))
+  }
+  // What the other one does once it has published, and what the browser says of it here.
+  const publishElsewhere = (said = {}) => {
+    const event = { key: KEY, oldValue: localStorage.getItem(KEY), newValue: null, ...said }
+    localStorage.removeItem(KEY)
+    window.dispatchEvent(new StorageEvent('storage', event))
+  }
+  const writeHere = async () => {
     show()
     await openNew()
     await field('Titre').setValue('Written here')
     await settle()
+  }
+
+  const LEAVING = [
+    ['its window closes', () => press('Annuler')],
+    ['its page closes', () => window.dispatchEvent(new Event('pagehide'))],
+    ['it is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ]
+
+  it.each(LEAVING)('keep what one wrote when the other published more: %s', async (_, then) => {
+    await writeHere()
+    writeElsewhere('Written there')
     publishElsewhere()
     await then()
-    expect(JSON.parse(localStorage.getItem(KEY)).fields.title).toBe('Written here')
+    expect(title()).toBe('Written here')
+  })
+
+  it.each(LEAVING)('bring nothing back of what the other published: %s', async (_, then) => {
+    await writeHere()
+    publishElsewhere()
+    await nextTick()
+    expect(page.find('.pt-draft-status').exists()).toBe(false)
+    await then()
+    expect(kept()).toEqual([])
+  })
+
+  it('keep what one goes on writing once the other has published', async () => {
+    await writeHere()
+    publishElsewhere()
+    await field('Titre').setValue('Written here, further')
+    await settle()
+    expect(title()).toBe('Written here, further')
+  })
+
+  it.each([
+    ['another draft', { key: 'mk_news_draft:alice:1' }],
+    ['a draft saved again', { newValue: '{}' }],
+    ['no draft', { oldValue: 'not json' }],
+  ])('keep what one wrote when the browser speaks of %s', async (_, said) => {
+    await writeHere()
+    publishElsewhere(said)
+    await press('Annuler')
+    expect(title()).toBe('Written here')
   })
 
   it('bring nothing back that was only read', async () => {

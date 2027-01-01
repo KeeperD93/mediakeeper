@@ -45,6 +45,14 @@ export function useNewsDraft({ form, newsId, version }) {
     if (waiting || (JSON.stringify(form) !== settled && !drafts.read(newsId))) save()
   }
 
+  // Published or thrown away in another tab, the very text this one holds is settled here too.
+  function onStorage(event) {
+    const now = JSON.stringify(form)
+    if (JSON.stringify(drafts.removedElsewhere(newsId, event)?.fields) !== now) return
+    settled = now
+    savedAt.value = null
+  }
+
   /** Published, or not wanted any more: nothing still waiting may write it again. */
   function forget() {
     clearTimeout(timer)
@@ -66,10 +74,12 @@ export function useNewsDraft({ form, newsId, version }) {
     timer = setTimeout(save, SAVE_DELAY_MS)
   })
 
+  window.addEventListener('storage', onStorage)
   // A page closed, or put aside on a phone, may never come back to its timer.
   window.addEventListener('pagehide', saveNow)
   document.addEventListener('visibilitychange', saveNow)
   onBeforeUnmount(() => {
+    window.removeEventListener('storage', onStorage)
     window.removeEventListener('pagehide', saveNow)
     document.removeEventListener('visibilitychange', saveNow)
     saveNow()

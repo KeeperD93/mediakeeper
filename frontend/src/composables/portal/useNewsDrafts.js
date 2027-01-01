@@ -13,6 +13,18 @@ function fieldsOf(kept) {
   return whole && TYPES.includes(kept.fields.type) ? Object.fromEntries(entries) : null
 }
 
+/** What `text` keeps, or null when it is not a draft. */
+function draftIn(text) {
+  try {
+    const kept = JSON.parse(text)
+    const fields = fieldsOf(kept)
+    if (!fields || !Number.isFinite(kept.savedAt)) return null
+    return { fields, savedAt: kept.savedAt, version: kept.version ?? null }
+  } catch {
+    return null
+  }
+}
+
 /**
  * The news items an administrator has started and not published: one for a new item, one for
  * each item being edited. Kept by this browser alone, under the account that writes them, as
@@ -26,14 +38,16 @@ export function useNewsDrafts() {
   function read(newsId) {
     if (!account) return null
     try {
-      const kept = JSON.parse(localStorage.getItem(nameOf(newsId)))
-      const fields = fieldsOf(kept)
-      if (!fields || !Number.isFinite(kept.savedAt)) return null
-      return { fields, savedAt: kept.savedAt, version: kept.version ?? null }
+      return draftIn(localStorage.getItem(nameOf(newsId)))
     } catch {
-      // Storage refused, or holding something else: nothing to take up again.
+      // Storage refused: nothing to take up again.
       return null
     }
+  }
+
+  /** The draft another tab has just removed, from what the browser says of it, or null. */
+  function removedElsewhere(newsId, { key, oldValue, newValue }) {
+    return key === nameOf(newsId) && newValue === null ? draftIn(oldValue) : null
   }
 
   /** False when it is not kept: storage full or closed, or nobody known to keep it for. */
@@ -55,5 +69,5 @@ export function useNewsDrafts() {
     }
   }
 
-  return { read, keep, drop }
+  return { read, removedElsewhere, keep, drop }
 }
