@@ -243,10 +243,7 @@ describe('duplicates page — deletions', () => {
     expect(listed()).toEqual([])
   })
 
-  it.each([
-    ['en', 'ignore this title'],
-    ['fr', 'ignorez ce titre'],
-  ])('a file seen by two paths: the refusal leads to "Keep" (%s)', async (lang, otherwise) => {
+  it.each(['en', 'fr'])('a file seen by two paths that the user wants gone (%s)', async lang => {
     i18n.global.locale.value = lang
     library = [
       title(1, source('a.mkv', 3 * GB), source('disk/b.mkv', GB), source('pool/b.mkv', GB)),
@@ -258,9 +255,9 @@ describe('duplicates page — deletions', () => {
     await click(document.querySelectorAll('.doub-delete-btn')[1])
     await accept()
     expect(listed()).toHaveLength(3)
-    // The word of the button, and what is left to a title of this file alone.
-    for (const told of [i18n.global.t('duplicates.keep'), otherwise])
-      expect(toasts()[0]).toContain(told)
+    // To ignore the title comes first, then the word of the button that does delete it.
+    const advice = new RegExp(`(Ignore|Ignorez) .*${i18n.global.t('duplicates.keep')}`)
+    expect(toasts()[0]).toMatch(advice)
 
     await click(find('.doub-keep-btn'))
     await accept()
@@ -268,6 +265,32 @@ describe('duplicates page — deletions', () => {
       ['/media/disk/b.mkv', ['/media/a.mkv']],
       ['/media/pool/b.mkv', ['/media/a.mkv']],
     ])
+  })
+
+  it.each(['en', 'fr'])('a file seen by two paths that a rule keeps (%s)', async lang => {
+    i18n.global.locale.value = lang
+    const keep = i18n.global.t('duplicates.keep')
+    library = [
+      title(1, source('disk/a.mkv', 9 * GB), source('pool/a.mkv', 9 * GB), source('b.mkv', GB)),
+    ]
+    answer = ({ path }) => (path.includes('a.mkv') ? { error: 'same_file' } : { success: true })
+    await openPage()
+
+    // To "Keep" another version would delete the very file the rule, or the user, keeps.
+    await click(find('.doub-btn-accent'))
+    await accept()
+    expect(toasts()[0]).toMatch(/Ignore|Ignorez/)
+    expect(toasts()[0]).not.toContain(keep)
+
+    await click(find('.doub-keep-btn'))
+    await accept()
+    expect(toasts().at(-1)).toMatch(/Ignore|Ignorez/)
+    expect(toasts().at(-1)).not.toContain(keep)
+
+    // Nor is there another one to keep, once the title holds this file alone.
+    await click(find('.doub-delete-btn'))
+    await accept()
+    expect(toasts().at(-1)).not.toContain(keep)
   })
 
   // The same name and the same size: one film by two paths, or a true copy moved or unplugged since.

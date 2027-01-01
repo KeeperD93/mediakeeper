@@ -972,7 +972,8 @@
       "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
       "language_lost": "Cette version est la seule à parler une de ses langues : relancez la détection.",
       "rules_changed": "Un autre administrateur a changé les règles entre-temps : voici les siennes.",
-      "same_file": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Pour vous en défaire, utilisez « Garder » sur une autre version ; sinon, ignorez ce titre.",
+      "same_file": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Ignorez ce titre pour ne plus le voir ici.",
+      "same_file_unwanted": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Ignorez ce titre ; pour enlever quand même ce fichier, utilisez « Garder » sur une autre version.",
       "path_not_allowed": "Emby voit ce fichier dans un dossier que MediaKeeper ne connaît pas : montez les médias au même chemin que dans Emby.",
       "delete_failed": "Vérifiez les droits d'accès."
     }

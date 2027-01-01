@@ -972,7 +972,8 @@
       "kept_elsewhere": "This file is kept for another title.",
       "language_lost": "This version is the only one that speaks one of its languages: run the detection again.",
       "rules_changed": "Another administrator changed the rules meanwhile: here are theirs.",
-      "same_file": "This file is listed twice, by two paths: deleting it would remove both. To get rid of it, use \"Keep\" on another version; otherwise, ignore this title.",
+      "same_file": "This file is listed twice, by two paths: deleting it would remove both. Ignore this title to stop seeing it here.",
+      "same_file_unwanted": "This file is listed twice, by two paths: deleting it would remove both. Ignore this title; to remove this file all the same, use \"Keep\" on another version.",
       "path_not_allowed": "Emby sees this file in a folder MediaKeeper does not know: mount the media at the same path as in Emby.",
       "delete_failed": "Check the access rights."
     }

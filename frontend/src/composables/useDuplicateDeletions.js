@@ -16,6 +16,8 @@ import {
 // Files per request, so that each one is answered before a proxy gives up on it.
 const DELETE_CHUNK = 10
 const NOT_FOUND = 'not_found'
+// What a refusal says once known who asked: to keep another version only helps whoever wants the file gone.
+const SAID_FOR = { unwanted: { same_file: 'same_file_unwanted' } }
 
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
@@ -108,7 +110,8 @@ export function useDuplicateDeletions({
     deleting.value = false
     if (deleted) await loadHistory()
     for (const [code, count] of failures) {
-      const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
+      const said = SAID_FOR[told.by]?.[code] ?? code
+      const reason = resolveScopedError('duplicates.errors', said, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
     }
     if (gone) showToast(t('duplicates.gone', { count: gone }, gone), TOAST_TYPE.INFO)
@@ -186,7 +189,9 @@ export function useDuplicateDeletions({
       confirmLabel: t('common.delete'),
     })
     if (!confirmed) return
-    if (await deleteCopies(targets, told)) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+    const by = others.length > 1 ? 'unwanted' : undefined
+    if (await deleteCopies(targets, { ...told, by }))
+      showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
   }
   async function keepSource(item, keepSrc) {
     const targets = item.sources
