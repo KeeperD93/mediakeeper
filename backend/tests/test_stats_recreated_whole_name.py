@@ -1,10 +1,11 @@
-"""A series found again under another name, when some of its episodes had been deleted before: it keeps one name."""
+"""A series found again under another name, when some of its episodes had been deleted before: it stays one series."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from services.portal.trophy_rules import load_player
 from tests._full_recalc_helpers import hold, plan_of, said_of, two_players
 from tests._recreated_series_helpers import (
     held,
@@ -46,14 +47,16 @@ async def _names(db, start: str = "") -> set[str]:
 
 
 async def test_the_episodes_deleted_before_take_the_name_along(db_session):
-    """Nothing else bears it, and they stand where the series has lost its first ones."""
+    """Nothing else bears it, and they stand where the series has lost its first ones. They take its id too, or nothing
+    would say later that they are of it."""
     await next_pass(db_session, _today(), plays=_ten())
     after = await history(db_session)
     assert {name for _, name, _ in after.values()} == {TRANSLATED}
-    assert [after[f"lost-{n}"] for n in (1, 2)] == [(f"lost-{n}", TRANSLATED, None) for n in (1, 2)]
+    assert [after[f"lost-{n}"] for n in (1, 2)] == [(f"lost-{n}", TRANSLATED, "new") for n in (1, 2)]
 
 
-async def test_a_day_of_it_still_counts_as_one(db_session):
+@pytest.mark.parametrize("names", [(TRANSLATED,), ("Test-Series", TRANSLATED)], ids=["translated", "spelt otherwise, translated since"])
+async def test_a_day_of_it_still_counts_as_one(db_session, names):
     """Ten episodes in a day won a trophy, that a full recalculation would take back with its XP."""
     alice = (await two_players(db_session))["alice"]
     plays = _ten()
@@ -67,9 +70,30 @@ async def test_a_day_of_it_still_counts_as_one(db_session):
     await next_pass(db_session, held("old", range(3, 13), title=story, seconds=of_a_file), plays=plays)
     assert said_of(await plan_of(db_session, alice), "absolute_binge_1") is None
 
-    await next_pass(db_session, _today())
-    assert await _names(db_session) == {TRANSLATED}
-    assert said_of(await plan_of(db_session, alice), "absolute_binge_1") is None
+    for name in names:
+        await next_pass(db_session, _today(name))
+        assert await _names(db_session) == {name}
+        assert said_of(await plan_of(db_session, alice), "absolute_binge_1") is None
+
+
+@pytest.mark.parametrize(("given", "to"), [("tmdb:777:testseries", (1, 2)), ("old", range(1, 8))], ids=["an id of ours", "that it had, half gone"])
+async def test_the_episodes_deleted_before_keep_the_number_of_their_series(db_session, given, to):
+    """What is known of a series by the id it had only answers for the name it had."""
+    alice = (await two_players(db_session))["alice"]
+    plays = plays_of("old", range(1, 14), title=story, seconds=of_a_file)
+    for play in plays:
+        play.user_id, play.user_name, play.measured = "emby-alice", "alice", True
+        play.watched_seconds = play.exclusive_seconds = 1400
+        play.started_at = play.ended_at = play.completed_at = datetime(2026, 3, 14, 10, tzinfo=UTC)
+        play.series_id = given if play.episode_number in to else None
+    db_session.add_all([
+        RemovedTitle(emby_item_id=given, tmdb_id=777, media_type="tv", title="Test Series"),
+        EmbyTmdbIndex(emby_item_id="new", tmdb_id=777, media_type="tv", title=TRANSLATED),
+    ])
+    await next_pass(db_session, held("new", range(5, 14), name=TRANSLATED, title=histoire, seconds=of_a_file), plays=plays)
+    db_session.expire_all()
+    player = await load_player(db_session, alice, ["decades_watched"])
+    assert [player.series_number(play) for play in player.finished] == [777] * 13
 
 
 @pytest.mark.parametrize(("numbers", "season"), [
@@ -119,6 +143,19 @@ async def test_next_to_a_namesake_they_keep_the_former_name(db_session, namesake
     assert await _names(db_session, "lost") == {"Test Series"}
 
 
+async def test_what_another_series_had_under_the_same_id_stays_with_it(db_session):
+    """The server was installed again between the two, and had dealt « old » to another before."""
+    await next_pass(db_session, _today(), plays=[*_ten(), *plays_of("else", (1, 2), name="Other Series", series_id="old", title=_paper)])
+    assert {(name, series_id) for _, name, series_id in (await history(db_session, "else")).values()} == {("Other Series", "old")}
+
+
+async def test_what_was_watched_since_under_the_former_name_takes_the_new_one(db_session):
+    """An episode that does not say its series, and one that does, gone by now."""
+    since = [*plays_of("new", (5,), title=story, seconds=of_a_file), *plays_of("gone", (14,), series_id="new", title=story, seconds=of_a_file)]
+    await next_pass(db_session, _today(), plays=[*_ten(), *since])
+    assert await _names(db_session) == {TRANSLATED}
+
+
 async def test_next_to_plays_of_another_series_found_again_they_keep_the_former_name(db_session):
     """Made again twice, and another one of its name translated too: what says nothing of its series is of either."""
     plays = [
@@ -154,7 +191,6 @@ async def test_a_play_of_a_namesake_that_comes_meanwhile_keeps_its_name(db_sessi
 
 
 async def test_they_follow_the_name_put_right_since_as_well(db_session):
-    """Nothing but the journal says which series they are of by then."""
     await next_pass(db_session, _today(FOLDER), plays=_ten())
     assert await _names(db_session) == {FOLDER}
     for name in (FOLDER.replace(".", " "), TRANSLATED):

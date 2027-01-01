@@ -1,7 +1,8 @@
 """What changes on the plays of a series found again: its id, then its name.
 
 Another series can bear that name: it left, it was found again too, or it never moved. So what is written goes to
-the plays proved to be of this one, and to those that bear the id it had once most of its episodes are back.
+the plays proved to be of this one, and to those that bear the id it had once most of its episodes are back. Its name
+and its id go together: what has the one without the other would not follow when the series is called otherwise again.
 """
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -39,7 +40,7 @@ class SeriesFound:
     # Where it holds an episode today.
     numbers: Collection[Number]
     # Whether nothing tells of another series that would have borne the name it was played under.
-    is_alone: bool = False
+    is_alone: bool = True
     # ``{(old id, name)}``: what else it is proved to have been played as.
     known_as: set[tuple[str, str | None]] = field(default_factory=set)
 
@@ -108,17 +109,20 @@ async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Know
                 has_a_rival = True
 
         followed = _followed(one, plays)
-        moved = [play for play in plays if play.item_id in one.back or play.series_id in followed and one.is_of(play)]
+        new_names = one.new_names
+        moved = [
+            play for play in plays if play.item_id in one.back or play.series_id in followed and one.is_of(play)
+            # Left behind, they would cut a series in two, and a day of it with them.
+            or play.series_name in new_names and not has_a_rival and one.has_lost(play)
+        ]
         ids |= {play.id: (play.series_id, one.id) for play in moved if play.series_id != one.id}
 
         # Only spelled another way, it takes along whatever is left of that name, that nobody else has a claim on.
-        all_follow, new_names = one.is_respelled and not has_a_rival, one.new_names
+        all_follow = one.is_respelled and not has_a_rival
         sure = {play.id for play in moved}
         names |= {
             play.id: (play.series_name, one.name, one.id) for play in plays if play.series_name in new_names and (
                 all_follow or play.id in sure or play.series_id == one.id or play.item_id in one.today
-                # Left behind, they would cut a series in two, and a day of it with them.
-                or not has_a_rival and one.has_lost(play)
             )
         }
     return Moves(_by_value(ids, "from", "to"), _by_value(names, "from", "to", "of"))

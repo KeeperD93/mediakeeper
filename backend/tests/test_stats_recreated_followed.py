@@ -120,13 +120,14 @@ async def test_what_the_libraries_remember_of_episodes_gone_proves_nothing(db_se
     assert await _names(db_session) == {FOLDER}
 
 
-async def test_a_series_no_relink_named_keeps_the_names_it_was_played_under(db_session):
+@pytest.mark.parametrize("name", ["Other Series", FOLDER], ids=["its own", "the one the relink wrote"])
+async def test_a_series_no_relink_named_keeps_the_names_it_was_played_under(db_session, name):
     """Next to one that was, and that the server calls otherwise the same day."""
     other = held("other", NUMBERS, name="Other Series Revisited", title=histoire, seconds=lambda n: of_a_file(n) + 300)
-    plays = plays_of("other", NUMBERS, name="Other Series", series_id="other", title=histoire, seconds=lambda n: of_a_file(n) + 300)
+    plays = plays_of("other", NUMBERS, name=name, series_id="other", title=histoire, seconds=lambda n: of_a_file(n) + 300)
     await next_pass(db_session, _under(FOLDER), other, plays=[*_seen(), *plays])
     await next_pass(db_session, _under("Test Series"), other)
-    assert (await _names(db_session, "old"), await _names(db_session, "other")) == ({"Test Series"}, {"Other Series"})
+    assert (await _names(db_session, "old"), await _names(db_session, "other")) == ({"Test Series"}, {name})
 
 
 async def test_plays_left_aside_under_that_name_do_not_follow_to_another(db_session):
@@ -191,13 +192,17 @@ async def test_looking_changes_no_name(db_session):
     assert server.get.await_count == 4
 
 
-async def test_a_name_written_by_an_earlier_version_is_followed_too(db_session):
-    """Its journal listed the moves by the former name."""
-    plays = plays_of("new", NUMBERS, name=FOLDER, series_id="new", title=story, seconds=of_a_file)
+async def test_a_name_written_by_an_earlier_version_stays(db_session):
+    """It relinked ten plays, and gave its name alone to two of them, of episodes deleted before: only eight would
+    follow. Its journal listed the moves by the former name."""
+    plays = [
+        *plays_of("new", range(3, 11), name="Test-Series", series_id="new", title=story, seconds=of_a_file),
+        *plays_of("lost", (1, 2), name="Test-Series", title=story, seconds=of_a_file),
+    ]
     db_session.add_all(plays)
     await db_session.flush()
     db_session.add(AdminAuditLog(action="system.history_relinked", payload={
-        "items": {}, "series": {"Test Series": {"to": FOLDER, "plays": [play.id for play in plays]}}, "series_ids": [],
+        "items": {}, "series": {"Test Series": {"to": "Test-Series", "plays": [play.id for play in plays]}}, "series_ids": [],
     }))
-    await next_pass(db_session, _under("Test Series"))
-    assert await _names(db_session) == {"Test Series"}
+    await next_pass(db_session, held("new", range(3, 13), name="La Série d'essai", title=histoire, seconds=of_a_file))
+    assert await _names(db_session) == {"Test-Series"}
