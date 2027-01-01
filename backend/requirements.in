@@ -2,8 +2,8 @@
 # and the security audit install: see "Adding a dependency" in CONTRIBUTING.md.
 # Test-only tooling (pytest, aiosqlite) lives in requirements-dev.in and is
 # installed in CI only, never shipped in the public image.
-fastapi==0.168.3
-uvicorn[standard]==0.56.0
+fastapi==0.170.2
+uvicorn[standard]==0.58.0
 sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 pydantic==2.14.4
