@@ -2,7 +2,7 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -115,14 +115,25 @@ async def get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
     return [_serialize(n) for n in result.scalars().all()]
 
 
-async def list_active_for_user(
-    db: AsyncSession, user_id: int, *, limit: int | None,
-) -> list[dict]:
-    """Live news, pinned first then newest; ``is_new`` until the user has a read row."""
-    rows = await db.execute(
-        select(News, NewsRead.id)
+def _live_for(user_id: int, *columns) -> Select:
+    """Live news, each with what the user has read of it: new to them until it has a read row."""
+    return (
+        select(*columns)
+        .select_from(News)
         .outerjoin(NewsRead, (NewsRead.news_id == News.id) & (NewsRead.user_id == user_id))
         .where(live_at(datetime.now(UTC)))
+    )
+
+
+async def count_new_for_user(db: AsyncSession, user_id: int) -> int:
+    """How many live news are new to the user, their texts left alone."""
+    return await db.scalar(_live_for(user_id, func.count(News.id)).where(NewsRead.id.is_(None))) or 0
+
+
+async def list_active_for_user(db: AsyncSession, user_id: int, *, limit: int) -> list[dict]:
+    """Live news, pinned first then newest, as the digest shows them."""
+    rows = await db.execute(
+        _live_for(user_id, News, NewsRead.id)
         .order_by(News.pinned.desc(), News.id.desc())
         .limit(limit)
     )
