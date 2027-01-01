@@ -25,13 +25,16 @@ export function copySets(item) {
 // The fewest lines of each definition, the sharpest first: a few are lost when a film is encoded.
 const LINES = { '8K': 4200, '5K': 2800, '4K': 2100, '1440p': 1400, '1080p': 1000, '720p': 700 }
 
-// One name for each codec, as typed in a rule or told by the media server: "H.265" and "x265" are HEVC.
-const codecOf = text =>
-  (text || '')
-    .toUpperCase()
-    .replace(/[^A-Z\d]/g, '')
-    .replace(/[HX]265/, 'HEVC')
-    .replace(/[HX]264/, 'AVC')
+const lettersOf = text => (text || '').toUpperCase().replace(/[^A-Z\d]/g, '')
+const firstSaid = (names, text) => names.find(([said]) => said.test(lettersOf(text)))?.[1]
+
+// One name for each codec, as typed in a rule or told by the media server: "265", "x265 10bit", "hvc1".
+const CODECS = [
+  [/HEVC|HVC1|HEV1|265/, 'HEVC'],
+  [/AVC|264/, 'AVC'],
+  [/AV1/, 'AV1'],
+]
+const codecOf = text => firstSaid(CODECS, text) ?? lettersOf(text)
 
 // A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080". "2K" is 1080 lines
 // in a cinema and 1440 on a screen: the higher, never to keep less than was meant.
@@ -44,10 +47,7 @@ const TYPED = [
   // Alone: "HDR" tells of the colours, "HDTV" of where the file comes from.
   [/720|^HD(READY)?$/, '720p'],
 ]
-const linesAsked = text => {
-  const typed = text.toUpperCase().replace(/[^A-Z\d]/g, '')
-  return LINES[TYPED.find(([name]) => name.test(typed))?.[1]]
-}
+const linesAsked = text => LINES[firstSaid(TYPED, text)]
 
 const linesOf = src => src.height || 0
 const sizeOf = src => src.size_bytes || 0

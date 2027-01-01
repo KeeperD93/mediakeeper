@@ -171,13 +171,35 @@ describe('getDeleteTargets', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'AV1' }])).toEqual([lo])
   })
 
-  it.each(['H264', 'x264', 'h.264', 'AVC', ' avc '])('knows the codec typed as "%s"', value => {
+  it.each(
+    [
+      ['H264', 'x264', 'h.264', 'AVC', ' avc '],
+      ['264', 'avc1', 'H264/AVC', 'AVC (H.264)', 'x264 10bit'],
+    ].flat(),
+  )('knows the codec typed as "%s"', value => {
     expect(getDeleteTargets(item, [{ field: 'codec', value }])).toEqual([hi])
   })
 
-  it.each(['H265', 'x265', 'hevc '])('knows the codec typed as "%s"', value => {
+  it.each(
+    [
+      ['H265', 'x265', 'hevc '],
+      ['265', 'x265 10bit', 'HEVC 10 bits', 'H265/HEVC', 'hvc1', 'hev1'],
+    ].flat(),
+  )('knows the codec typed as "%s"', value => {
     const newer = { ...hi, codec: 'AV1', path: '/3' }
     expect(getDeleteTargets({ sources: [hi, newer] }, [{ field: 'codec', value }])).toEqual([newer])
+  })
+  it.each(['AV1', 'av1 ', 'AV1 10-bit'])('knows the codec typed as "%s"', value => {
+    const newer = { ...lo, codec: 'AV1', path: '/3' }
+    expect(getDeleteTargets({ sources: [hi, newer] }, [{ field: 'codec', value }])).toEqual([hi])
+  })
+  it.each([
+    ['MPEG-4', 'MPEG4'],
+    ['vc-1', 'VC1'],
+    ['mpeg2', 'MPEG2VIDEO'],
+  ])('still looks for "%s" in what the media server says', (value, codec) => {
+    const old = { ...lo, codec, path: '/3' }
+    expect(getDeleteTargets({ sources: [hi, old] }, [{ field: 'codec', value }])).toEqual([hi])
   })
   it('returns nothing without rules or with a single source', () => {
     expect(getDeleteTargets(item, [])).toEqual([])
