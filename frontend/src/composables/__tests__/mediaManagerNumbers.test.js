@@ -268,7 +268,56 @@ describe('naming a season', () => {
       ['Test Show - S01E02 - Title 2.mkv', true],
       ['Test Show - S01E01 - Title 1.mkv', false],
       ['Test Show - S01E03 - Title 3.mkv', true],
-      ['Test Show - S01E04 - Title 4.mkv', true],
+      ['Test Show - S01E400 - Episode 400.mkv', true],
+    ])
+  })
+
+  it.each([
+    ['fr-FR', 'Épisode'],
+    ['de-DE', 'Folge'],
+    ['en-US', 'Episode'],
+  ])(
+    'keeps the number of an episode TMDB skips, as the end of a double one: %s',
+    async (lang, word) => {
+      const rules = state.anomalyRules.value
+      state.anomalyRules.value = { ...rules, _tmdbLang: lang }
+      const without3 = [1, 2, 4, 5].map(number => ({ number, name: `Title ${number}` }))
+      fetch.mockImplementation(async () => new Response(JSON.stringify(without3)))
+
+      // One episode of the season has no file: its name must not go to the one left over.
+      await named('Show.S01E01.mkv', 'Show.S01E02.mkv', 'Show.S01E03.mkv', 'Show.S01E04.mkv')
+      state.anomalyRules.value = rules
+
+      expect(state.newNames.value.map(one => [one.name, one.isUnknown])).toEqual([
+        ['Test Show - S01E01 - Title 1.mkv', false],
+        ['Test Show - S01E02 - Title 2.mkv', false],
+        [`Test Show - S01E03 - ${word} 3.mkv`, true],
+        ['Test Show - S01E04 - Title 4.mkv', false],
+      ])
+    },
+  )
+
+  it.each([
+    ['does not answer', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['answers an error', async () => new Response(JSON.stringify({ error: 'tmdb_down' }))],
+    ['has no episode yet', async () => new Response('[]')],
+  ])('says of no episode that TMDB lacks it when TMDB %s', async (_why, answer) => {
+    fetch.mockImplementation(answer)
+
+    expect(await named('Show.S01E01.mkv', 'Show.S01E02.mkv')).toEqual([
+      ['Test Show - S01E01 - Episode 1.mkv', true],
+      ['Test Show - S01E02 - Episode 2.mkv', true],
+    ])
+    expect(state.newNames.value.some(one => one.isUnknown)).toBe(false)
+  })
+
+  it('guesses in order when no number helps: numbered since the first season', async () => {
+    const two = [1, 2].map(number => ({ number, name: `Title ${number}` }))
+    fetch.mockImplementation(async () => new Response(JSON.stringify(two)))
+
+    expect(await named('Episode 27.mkv', 'Episode 28.mkv')).toEqual([
+      ['Test Show - S01E01 - Title 1.mkv', true],
+      ['Test Show - S01E02 - Title 2.mkv', true],
     ])
   })
 
