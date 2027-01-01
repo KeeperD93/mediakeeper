@@ -6,7 +6,9 @@ vi.mock('vue-i18n', async importOriginal => {
   return {
     ...actual,
     // Echo the key back so tests can match on the i18n token directly.
-    useI18n: () => ({ t: key => key }),
+    useI18n: () => ({
+      t: (key, named) => (named ? `${named.action} | ${named.title}` : key),
+    }),
   }
 })
 
@@ -142,6 +144,22 @@ describe('PosterCard — bookmark + blacklist emits', () => {
     const w = mountCard({ blacklisted: true, showBlacklist: true })
     const buttons = w.findAll('button.mk-iconbtn')
     expect(buttons[1].classes()).toContain('mk-iconbtn--red')
+  })
+})
+
+describe('PosterCard — names read out', () => {
+  it('says which title each button acts on', () => {
+    const w = mountCard({ availability: 'full', showBlacklist: true })
+    expect(w.findAll('button').map(button => button.attributes('aria-label'))).toEqual([
+      'portal.posterCard.actionPlay | Sample Movie',
+      'portal.posterCard.btnBookmark | Sample Movie',
+      'portal.posterCard.btnBlacklist | Sample Movie',
+    ])
+  })
+
+  it('keeps the plain action as the tooltip of the mouse', () => {
+    const [bookmark] = mountCard({}).findAll('button.mk-iconbtn')
+    expect(bookmark.attributes('title')).toBe('portal.posterCard.btnBookmark')
   })
 })
 

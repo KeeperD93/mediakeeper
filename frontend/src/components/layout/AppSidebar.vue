@@ -201,6 +201,7 @@
         </span>
         <span v-if="hasNewChangelog" class="sb-version-dot" />
       </router-link>
+      <ProjectLinks :stacked="collapsed" />
       <router-link
         v-if="!collapsed"
         to="/about"
@@ -227,6 +228,7 @@ import SidebarLink from './SidebarLink.vue'
 import SidebarSubLink from './SidebarSubLink.vue'
 import SidebarSection from './SidebarSection.vue'
 import SidebarUpdateNotice from './SidebarUpdateNotice.vue'
+import ProjectLinks from '@/components/common/ProjectLinks.vue'
 import { useSidebarCounters } from '@/composables/useSidebarCounters'
 import { useAppSidebar } from '@/composables/useAppSidebar'
 import { useRecalcAwaited } from '@/composables/portal/useRecalcAwaited'

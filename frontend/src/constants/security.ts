@@ -3,6 +3,7 @@
  * the scopes of `VALID_SCOPES` in `api/security.py` and the error codes the tab
  * acts on, plus the reason the tab writes on a block.
  */
+import { PROJECT_LINK } from '@/constants/links'
 
 /** What a block or an attempt applies to. */
 export const SECURITY_SCOPE = Object.freeze({
@@ -44,8 +45,7 @@ export const SECURITY_ERROR = Object.freeze({
 export type SecurityError = (typeof SECURITY_ERROR)[keyof typeof SECURITY_ERROR]
 
 /** Where the transport notice sends an operator whose instance answers in the clear. */
-export const TLS_GUIDE_URL =
-  'https://github.com/KeeperD93/mediakeeper/blob/main/docs/operations/tls-deployment.md'
+export const TLS_GUIDE_URL = `${PROJECT_LINK.REPOSITORY}/blob/main/docs/operations/tls-deployment.md`
 
 /** The scheme that needs no notice; anything else is served in the clear. */
 export const SECURE_SCHEME = 'https'
