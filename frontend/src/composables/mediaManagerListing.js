@@ -33,6 +33,13 @@ export async function collectFiles(found, cat, sub, stopped = () => false) {
   }
 }
 
+/** Every file of these folders, as [tab, place in it], with what the lists leave out. */
+export async function listInside(folders, stopped) {
+  const found = { files: [], hidden: 0, unreadable: 0 }
+  for (const [cat, sub] of folders) await collectFiles(found, cat, sub, stopped)
+  return found
+}
+
 /**
  * What these folders hold: ``files``, unknown when they could not be counted,
  * and a ``sentence`` for the question about them, since the list shows neither

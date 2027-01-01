@@ -21,6 +21,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
 - Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
 - Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
+- Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

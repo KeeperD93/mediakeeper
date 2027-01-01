@@ -7,7 +7,7 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { loadFiles } from './mediaManagerNavigation'
+import { loadFiles, takeOut } from './mediaManagerNavigation'
 import { countContents } from './mediaManagerListing'
 import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -40,6 +40,7 @@ async function _askAndDelete(targets) {
   })
   if (!ok) return
   setProgress(30)
+  let isSure = false
   try {
     // The number the user agreed to: with another one by now, nothing is deleted.
     const { error, results } = await apiPost('/api/media/delete-batch', {
@@ -47,14 +48,18 @@ async function _askAndDelete(targets) {
       expected_files: (await counted)?.files,
     })
     if (error) showToast(mediaManagerErrorMessage(error), TOAST_TYPE.ERR, 8000)
-    else _tellResults(results)
+    else {
+      _tellResults(results)
+      isSure = results.every(r => !r.error)
+    }
   } catch (e) {
     console.error('[mediaManagerDelete.askAndDelete] request failed', e)
     showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
   }
   endProgress()
-  // After a failure too: a deletion that ran out of time may have been done.
-  loadFiles()
+  if (isSure) takeOut(new Set(targets.map(f => f.path)))
+  // After a failure: a deletion that ran out of time may have been done.
+  else loadFiles()
 }
 
 function _tellResults(results) {

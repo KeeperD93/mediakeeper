@@ -9,7 +9,6 @@ import {
   dragSrc,
   dragSources,
   modalConfirm,
-  expandedMode,
   renameHistory,
   _saveRenameHistory,
   fileRenameStatus,
@@ -148,7 +147,6 @@ export async function execRename() {
   // Those for other files were generated meanwhile.
   const done = new Set(toRename.map(n => n.path))
   newNames.value = newNames.value.filter(n => n.path && !done.has(n.path))
-  expandedMode.value = false
   if (errCount > 0) {
     renameErrors.value = errors
     showRenameErrorsModal.value = true
