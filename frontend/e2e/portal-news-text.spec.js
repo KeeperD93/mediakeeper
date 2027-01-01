@@ -111,6 +111,26 @@ test('keeps the space under a quote that is not cut', async ({ page }) => {
   )
 })
 
+for (const compact of [false, true]) {
+  test(`cuts no number of a list, ${compact ? 'compact' : 'full'} view`, async ({ page }) => {
+    const line = '<li><p>Line</p></li>'
+    const content = `<p>${WORDS}</p><ol>${line.repeat(120)}</ol><ol start="2027">${line}</ol>`
+    await openDigest(page, compact, { news: [item(1, { content })] })
+    await page.getByRole('button', { name: 'Lire la suite' }).click()
+    const room = await page.locator('.news-text ol').evaluateAll(lists =>
+      lists.map(list => {
+        const style = getComputedStyle(list)
+        const ruler = document.createElement('canvas').getContext('2d')
+        ruler.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const last = list.start + list.children.length - 1
+        return parseFloat(style.paddingLeft) - ruler.measureText(`${last}.`).width
+      }),
+    )
+    expect(room).toHaveLength(2)
+    for (const left of room) expect(left).toBeGreaterThan(0)
+  })
+}
+
 test('a link past the two lines opens the text when the keyboard reaches it', async ({ page }) => {
   const content = `<p>The start, <a href="/portal">near</a>. ${WORDS}<a href="/portal">Far</a></p>`
   await openDigest(page, true, { news: [item(1, { content })] })

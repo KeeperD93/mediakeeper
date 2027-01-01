@@ -32,15 +32,19 @@
 .news-text strong {
   color: var(--portal-text-primary-solid);
 }
-.news-text :is(ul, ol) {
-  padding-left: 1.4em;
-}
 /* The reset of the page takes the markers away. */
 .news-text ul {
+  padding-left: 1.4em;
   list-style: disc;
 }
+/* The edge cuts what sticks out: room for three figures, and for a year when the list has a
+ * start of its own. */
 .news-text ol {
+  padding-left: 2.2em;
   list-style: decimal;
+}
+.news-text ol[start] {
+  padding-left: 3em;
 }
 .news-text li::marker {
   color: var(--portal-accent-light);

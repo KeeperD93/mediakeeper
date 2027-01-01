@@ -1,4 +1,31 @@
+import { InputRule } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
+import StarterKit from '@tiptap/starter-kit'
 import { HIGHLIGHT_COLORS, TEXT_COLORS, TEXT_SIZES } from '@/constants/richText'
+
+const startsWithAYear = event => /^\s*\d{3,}\./.test(event.clipboardData?.getData('text/plain'))
+
+/** A numbered list that one or two figures start by themselves, typed or pasted, and no more. */
+const withShortNumbers = list =>
+  list.extend({
+    addInputRules() {
+      return this.parent().map(rule => new InputRule({ ...rule, find: /^(\d{1,2})\.\s$/ }))
+    },
+    addProseMirrorPlugins() {
+      return this.parent().map(({ props }) => {
+        const handlePaste = (view, event) =>
+          !startsWithAYear(event) && props.handlePaste(view, event)
+        return new Plugin({ props: { ...props, handlePaste } })
+      })
+    },
+  })
+
+/** The usual tools of the editor, where « 2027. A good year » stays a sentence. */
+export const EditorKit = StarterKit.extend({
+  addExtensions() {
+    return this.parent().map(tool => (tool.name === 'orderedList' ? withShortNumbers(tool) : tool))
+  },
+})
 
 const probe = document.createElement('i')
 

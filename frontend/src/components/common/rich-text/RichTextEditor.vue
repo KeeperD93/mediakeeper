@@ -8,14 +8,13 @@
 <script setup>
 import { onBeforeUnmount, watch } from 'vue'
 import { Editor, EditorContent } from '@tiptap/vue-3'
-import StarterKit from '@tiptap/starter-kit'
 import { TextStyle, Color, FontSize } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
 
 import RichTextToolbar from './RichTextToolbar.vue'
-import { keepPaletteStyles } from '@/utils/richText'
+import { EditorKit, keepPaletteStyles } from '@/utils/richText'
 import '@/assets/styles/rich-text-editor.css'
 
 const props = defineProps({
@@ -36,7 +35,7 @@ const editor = new Editor({
   extensions: [
     // StarterKit bundles Link and Underline since v3. The trailing empty
     // paragraph it adds by default is disabled to keep the stored HTML unchanged.
-    StarterKit.configure({
+    EditorKit.configure({
       link: { openOnClick: false, autolink: true, linkOnPaste: true },
       trailingNode: false,
     }),

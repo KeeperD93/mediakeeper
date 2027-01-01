@@ -65,6 +65,46 @@ describe('RichTextEditor', () => {
     expect(wrapper.find('.rte-btn.active').attributes('aria-pressed')).toBe('true')
   })
 
+  /** Key by key, as the rules that turn a beginning into a list wait for it. */
+  const type = text => {
+    const { view } = wrapper.vm.editor
+    for (const key of text) {
+      const { from, to } = view.state.selection
+      const taken = view.someProp('handleTextInput', rule => rule(view, from, to, key))
+      if (!taken) view.dispatch(view.state.tr.insertText(key, from, to))
+    }
+  }
+
+  it.each([
+    ['1. First', '<ol><li><p>First</p></li></ol>'],
+    ['24. Christmas Eve', '<ol start="24"><li><p>Christmas Eve</p></li></ol>'],
+    ['2027. A good year', '<p>2027. A good year</p>'],
+    ['365. days', '<p>365. days</p>'],
+    ['- First', '<ul><li><p>First</p></li></ul>'],
+  ])('makes a list of a short number alone: %s', (typed, html) => {
+    mountEditor('')
+    type(typed)
+    expect(written()).toBe(html)
+  })
+
+  it.each([
+    ['2027. A good year', '<p>2027. A good year</p>'],
+    ['1. One\n2. Two', '<ol><li><p>One</p></li><li><p>Two</p></li></ol>'],
+  ])('does so too with a plain text pasted: %s', (text, html) => {
+    mountEditor('')
+    const clipboardData = { getData: type => (type === 'text/plain' ? text : '') }
+    const paste = Object.assign(new Event('paste'), { clipboardData })
+    wrapper.vm.editor.view.pasteText(text, paste)
+    expect(written()).toBe(html)
+  })
+
+  it('goes on with the list the next number follows', () => {
+    mountEditor('<ol><li><p>First</p></li></ol><p></p>')
+    wrapper.vm.editor.commands.focus('end')
+    type('2. Second')
+    expect(written()).toBe('<ol><li><p>First</p></li><li><p>Second</p></li></ol>')
+  })
+
   it('names the size of the text the caret is in, for the same one to be picked again', async () => {
     mountEditor('<p>one</p><p>two</p>')
     const caret = place => wrapper.vm.editor.commands.setTextSelection(place)
