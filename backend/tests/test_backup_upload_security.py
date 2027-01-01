@@ -1,10 +1,12 @@
 """Integration tests covering the upload-restore archive validators."""
 import io
 import zipfile
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from services.backup import create as backup_create
 from tests._session_tokens import session_token
 
 
@@ -165,3 +167,54 @@ async def test_upload_restore_still_rejects_wrong_extension(
     )
     assert resp.status_code == 400
     assert resp.json()["detail"] == "file_must_be_zip"
+
+
+async def _restore_settings(client, archive: Path, folder: Path, *, upload: bool):
+    """Put the settings back, from the list of the screen or from a file of the computer."""
+    if upload:
+        return await client.post(
+            "/api/backup/upload-restore",
+            files={"file": (archive.name, archive.read_bytes(), "application/zip")},
+            data={"components": '{"settings": true}'},
+        )
+    with patch("api.backup._restore.resolve_backup_dir", AsyncMock(return_value=folder)):
+        return await client.post(
+            "/api/backup/restore", json={"filename": archive.name, "components": {"settings": True}},
+        )
+
+
+@pytest.mark.parametrize("upload", [False, True])
+@pytest.mark.asyncio
+async def test_the_screen_takes_back_what_the_application_made(
+    authed_client, db_session, workspace_tmp_path, monkeypatch, upload,
+):
+    """The database and the log files are not read there: neither their size nor how well they
+    compress is a reason to refuse the settings beside them."""
+    monkeypatch.setenv("BACKUP_PATH", str(workspace_tmp_path))
+    logs = workspace_tmp_path / "logs"
+    logs.mkdir()
+    (logs / "mediakeeper.txt").write_text("the same line\n" * 60_000, encoding="utf-8")
+    monkeypatch.setattr(backup_create, "LOG_DIR", logs)
+    dump = b"1\t\\N\t\\N\tfalse\n" * 100_000
+    monkeypatch.setattr(backup_create, "dump_database", AsyncMock(return_value=dump))
+    monkeypatch.setattr("api.backup._restore.MAX_BACKUP_UNCOMPRESSED_BYTES", len(dump) // 2)
+    made = await backup_create.create_backup(db_session, components={"logs": True})
+    assert made.failed == ()
+
+    resp = await _restore_settings(authed_client, made.path, workspace_tmp_path, upload=upload)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["results"]["settings"] == "ok"
+
+
+@pytest.mark.parametrize("part", ["manifest", "settings", "preferences", "scheduler", "watchlist"])
+@pytest.mark.asyncio
+async def test_all_the_restore_reads_is_still_measured(authed_client, workspace_tmp_path, part):
+    path = workspace_tmp_path / "mediakeeper_backup_20270101_000000.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{part}.json", b" " * (256 * 1024))
+
+    resp = await _restore_settings(authed_client, path, workspace_tmp_path, upload=False)
+
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "archive_compression_ratio_suspicious"
