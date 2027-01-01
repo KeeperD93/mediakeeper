@@ -47,11 +47,10 @@ def _client(*, alive=(), series=(), episodes=(), movies=(), names=None):
         params = params or {}
         if endpoint.endswith("/Items") and "Ids" in params:
             asked = params["Ids"].split(",")
-            known = [i for i in asked if i in alive]
-            # A single id is also how the caller reads a series' current name.
-            if len(asked) == 1 and asked[0] in names:
-                return _answer({"Items": [{"Id": asked[0], "Name": names[asked[0]]}]})
-            return _answer({"Items": [{"Id": i} for i in known]})
+            return _answer({"Items": [
+                {"Id": i, "Type": "Series", "Name": names[i]} if i in names else {"Id": i, "Type": "Episode", "Name": "Test Story"}
+                for i in asked if i in alive or i in names
+            ]})
         if endpoint.endswith("/Items"):
             wanted = params.get("IncludeItemTypes")
             pool = series if wanted == "Series" else movies

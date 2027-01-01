@@ -61,7 +61,8 @@ class SeriesFound:
 
 
 class Moves(NamedTuple):
-    """``{"from", "to", "plays"}`` each: no old value tells a series by itself, two can have borne it."""
+    """``{"from", "to", "plays"}`` each: no old value tells a series by itself, two can have borne it. And for a name,
+    the series it is now that ``of``."""
 
     series_ids: list[dict]
     names: list[dict]
@@ -69,7 +70,7 @@ class Moves(NamedTuple):
 
 async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Known) -> Moves:
     ids: dict[int, tuple[str | None, str]] = {}
-    names: dict[int, tuple[str, str]] = {}
+    names: dict[int, tuple[str, str, str]] = {}
     for one in found:
         others = [other for other in found if other.id != one.id]
         taken = {item_id for other in others for item_id in other.back}
@@ -89,10 +90,10 @@ async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Know
         all_follow, new_names = one.is_respelled and not has_a_rival, one.new_names
         sure = {play.id for play in moved}
         names |= {
-            play.id: (play.series_name, one.name) for play in plays if play.series_name in new_names
+            play.id: (play.series_name, one.name, one.id) for play in plays if play.series_name in new_names
             and (all_follow or play.id in sure or play.series_id == one.id or play.item_id in one.today)
         }
-    return Moves(_by_value(ids), _by_value(names))
+    return Moves(_by_value(ids, "from", "to"), _by_value(names, "from", "to", "of"))
 
 
 async def _plays_near(db: AsyncSession, one: SeriesFound) -> Sequence[Row]:
@@ -113,11 +114,11 @@ def _followed(one: SeriesFound, plays: Iterable[Row]) -> set[str]:
     return {series_id for series_id, items in under.items() if 2 * len(items & one.back) > len(items)}
 
 
-def _by_value(moves: Mapping[int, tuple[str | None, str]]) -> list[dict]:
-    plays: dict[tuple[str | None, str], list[int]] = defaultdict(list)
+def _by_value(moves: Mapping[int, tuple], *said: str) -> list[dict]:
+    plays: dict[tuple, list[int]] = defaultdict(list)
     for play_id, move in moves.items():
         plays[move].append(play_id)
-    return [{"from": old, "to": new, "plays": ids} for (old, new), ids in plays.items()]
+    return [{**dict(zip(said, move, strict=True)), "plays": ids} for move, ids in plays.items()]
 
 
 async def write_moves(db: AsyncSession, moves: Moves) -> int:

@@ -100,13 +100,19 @@ async def _read_files(db: AsyncSession, lengths: Collection[int]) -> dict[tuple[
     return files
 
 
-async def _is_at_rest(db: AsyncSession) -> bool:
+async def at_rest(db: AsyncSession) -> set[str]:
+    """The libraries the last reading went through whole, and where it found nothing new."""
     libraries = [
         library for library in await db.execute(
-            select(LibraryCache.collection_type, LibraryCache.quiet_readings, LibraryCache.listed_at, LibraryCache.updated_at)
-        ) if library.collection_type in LISTED_COLLECTION_TYPES
+            select(LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.quiet_readings, LibraryCache.listed_at, LibraryCache.updated_at)
+        ) if library.collection_type in LISTED_COLLECTION_TYPES and library.listed_at
     ]
-    # One date for all: a library that said nothing this time keeps those of the time before.
-    return len({library.listed_at for library in libraries}) == 1 and all(
-        library.quiet_readings and library.listed_at and library.listed_at == library.updated_at for library in libraries
-    )
+    # One that said nothing this time keeps the date of the time before.
+    last = max((library.listed_at for library in libraries), default=None)
+    return {library.lib_id for library in libraries if library.quiet_readings and library.listed_at == library.updated_at == last}
+
+
+async def _is_at_rest(db: AsyncSession) -> bool:
+    """All of them."""
+    listed = await db.execute(select(LibraryCache.lib_id, LibraryCache.collection_type))
+    return await at_rest(db) == {library.lib_id for library in listed if library.collection_type in LISTED_COLLECTION_TYPES} != set()

@@ -132,6 +132,8 @@ class SeriesProof:
     # ``None`` when nothing tells.
     same: bool | None
     by_files: bool
+    # Half of those that can be compared bear the same title of their own, or the same name of file.
+    by_titles: bool = False
     # Two works can share their titles, a remake above all.
     by_titles_alone: bool = False
     # How far from each other the runtimes of one file can be, in ticks.
@@ -159,9 +161,9 @@ def compare_series(episodes: Collection[tuple[Clues, Clues]]) -> SeriesProof:
     files = [_same_file(past, now) for past, now in episodes]
     votes = [is_file or same_title(past, now) for is_file, (past, now) in zip(files, episodes, strict=True)]
     votes = [vote for vote in votes if vote is not None]
-    by_files = _same_files(episodes)
-    if by_files or (votes and sum(votes) * 2 >= len(votes)):
-        return SeriesProof(True, by_files, by_titles_alone=not by_files and sum(files) * 2 < len(votes))
+    by_files, by_titles = _same_files(episodes), bool(votes) and sum(votes) * 2 >= len(votes)
+    if by_files or by_titles:
+        return SeriesProof(True, by_files, by_titles, by_titles_alone=not by_files and sum(files) * 2 < len(votes))
     return SeriesProof(False if votes else None, by_files)
 
 

@@ -33,8 +33,10 @@ from models.playback_stats import (
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from services.portal.named_ids import is_named
 from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
+from services.stats_aggregator.recreated._follow import follow_new_names
 from services.stats_aggregator.recreated._journal import journal_relink
 from services.stats_aggregator.recreated._known import read_known
 from services.stats_aggregator.recreated._library import read_library
@@ -131,7 +133,8 @@ async def repair_recreated_items(
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     try:
-        alive = await _known_ids(client, url, api_key, sorted({r.item_id for r in rows}))
+        played = {r.item_id for r in rows} | {r.series_id for r in rows if r.series_id and not is_named(r.series_id)}
+        alive = await _known_ids(client, url, api_key, sorted(played))
     except Exception as exc:  # noqa: BLE001 -- nothing was written, say so plainly
         logger.warning("[RECREATED] could not list the live ids: %s", exc)
         return {"error": "lookup_failed"}
@@ -186,4 +189,6 @@ async def repair_recreated_items(
                 "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
                 len(pairs), sum(rewritten.values()), len(pairing.left),
             )
+    if apply:
+        await follow_new_names(db, rows, alive, admin_user_id=admin_user_id)
     return result

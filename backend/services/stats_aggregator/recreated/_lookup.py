@@ -19,9 +19,9 @@ ID_CHUNK = 200
 SEARCH_LIMIT = 20
 
 
-async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> set[str]:
-    """The subset of ``ids`` the media server still knows."""
-    alive: set[str] = set()
+async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> dict[str, str]:
+    """Those of ``ids`` the media server still knows, each series with its name of today."""
+    alive: dict[str, str] = {}
     for start in range(0, len(ids), ID_CHUNK):
         chunk = ids[start:start + ID_CHUNK]
         res = await client.get(
@@ -32,7 +32,7 @@ async def _known_ids(client, url: str, api_key: str, ids: list[str]) -> set[str]
         if res.status_code != 200:
             raise RuntimeError(f"items_lookup_http_{res.status_code}")
         for item in (res.json() or {}).get("Items", []):
-            alive.add(str(item.get("Id", "")))
+            alive[str(item.get("Id", ""))] = item.get("Name") or "" if item.get("Type") == "Series" else ""
     return alive
 
 

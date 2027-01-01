@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.playback_stats import PlaybackSession
+from models.portal.audit import AdminAuditLog
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import ACTION_SYSTEM_HISTORY_RELINKED
 
@@ -28,6 +29,18 @@ async def _plays_under(db: AsyncSession, moved: dict[str, str]) -> dict[str, dic
         for old, play_id in rows:
             kept[old]["plays"].append(play_id)
     return kept
+
+
+async def plays_named_by_us(db: AsyncSession) -> dict[int, str | None]:
+    """Those a relink gave another name of series, with the id of that series when its line says it."""
+    ours: dict[int, str | None] = {}
+    for moves in await db.scalars(
+        select(AdminAuditLog.payload["series"]).where(AdminAuditLog.action == ACTION_SYSTEM_HISTORY_RELINKED).order_by(AdminAuditLog.id)
+    ):
+        # Listed by the former name, before two series could share one.
+        for move in moves.values() if isinstance(moves, dict) else moves:
+            ours |= dict.fromkeys(move["plays"], move.get("of"))
+    return ours
 
 
 async def journal_relink(
