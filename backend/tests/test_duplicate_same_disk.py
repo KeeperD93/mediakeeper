@@ -83,8 +83,11 @@ async def test_the_same_film_by_another_way_was_told_to_stay(authed_client, medi
     assert (film.exists(), other.exists()) == (False, True)
 
 
-async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, media, monkeypatch):
+@pytest.mark.parametrize("by_a_rule", [False, True], ids=["by hand", "by a rule"])
+async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, media, monkeypatch, by_a_rule):
     film, other = copy(media, "A", "same"), copy(media, "B", "same")
+    # A rule keeps two versions, the one it chose and one that alone speaks a language: the second look asks for both.
+    kept = [other, copy(media, "C")] if by_a_rule else [other]
     look_up, slept = duplicates._look_up, []
 
     def from_memory(path: str):
@@ -94,7 +97,7 @@ async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, m
     monkeypatch.setattr(duplicates, "_look_up", from_memory)
     monkeypatch.setattr(duplicates.time, "sleep", slept.append)
 
-    assert await delete(authed_client, film, other) == REFUSED
+    assert await delete(authed_client, film, *kept, every_kept=by_a_rule) == REFUSED
     assert slept == [duplicates.LATE_NAMES_S]
     assert film.exists()
 
