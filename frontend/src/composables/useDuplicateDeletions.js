@@ -17,10 +17,6 @@ import {
 const DELETE_CHUNK = 10
 const NOT_FOUND = 'not_found'
 
-// One film that two paths list, a disk and the pool it belongs to.
-const isSameFile = (a, b) =>
-  a.item === b.item && a.src.name === b.src.name && a.src.size_bytes === b.src.size_bytes
-
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
   duplicates,
@@ -76,7 +72,8 @@ export function useDuplicateDeletions({
    * of, refused otherwise. Resolves to the number deleted.
    */
   async function deleteCopies(targets, told = {}) {
-    const deleted = []
+    let deleted = 0
+    let gone = 0
     const failures = new Map()
     deleting.value = true
     for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
@@ -92,12 +89,15 @@ export function useDuplicateDeletions({
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
-        deleted.push(...done)
+        deleted += done.length
         chunk.forEach((copy, n) => {
           const { error } = results[n]
-          // It went from both paths at once: the second was not left behind.
-          if (error === NOT_FOUND && deleted.some(other => isSameFile(other, copy))) unlist(copy)
-          else if (error) failures.set(error, (failures.get(error) || 0) + 1)
+          // It went with another path to the same film, or it was moved or unplugged since: only its
+          // absence is sure.
+          if (error === NOT_FOUND) {
+            unlist(copy)
+            gone++
+          } else if (error) failures.set(error, (failures.get(error) || 0) + 1)
         })
         await forgetCopies(done)
       } catch (e) {
@@ -106,12 +106,13 @@ export function useDuplicateDeletions({
       }
     }
     deleting.value = false
-    if (deleted.length) await loadHistory()
+    if (deleted) await loadHistory()
     for (const [code, count] of failures) {
       const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
     }
-    return deleted.length
+    if (gone) showToast(t('duplicates.gone', { count: gone }, gone), TOAST_TYPE.INFO)
+    return deleted
   }
   // The server may have deleted some, and go on: only the list can tell.
   async function afterNoAnswer(error) {

@@ -959,6 +959,7 @@
       "duration": "Careful: these files do not have the same length.",
       "identity": "Careful: these files have the same name, nothing says it is the same film."
     },
+    "gone": "{count} file was no longer in its place: its row was removed. | {count} files were no longer in their place: their rows were removed.",
     "notDeleted": "{count} file not deleted. {reason} | {count} files not deleted. {reason}",
     "errors": {
       "failed": "Try again in a moment.",
@@ -972,7 +973,6 @@
       "language_lost": "This version is the only one that speaks one of its languages: run the detection again.",
       "rules_changed": "Another administrator changed the rules meanwhile: here are theirs.",
       "same_file": "This file is listed twice, by two paths: deleting it would remove both. To get rid of it, use \"Keep\" on another version; otherwise, ignore this title.",
-      "not_found": "No longer on the disk: run the detection again.",
       "path_not_allowed": "Emby sees this file in a folder MediaKeeper does not know: mount the media at the same path as in Emby.",
       "delete_failed": "Check the access rights."
     }

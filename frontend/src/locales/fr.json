@@ -959,6 +959,7 @@
       "duration": "Attention : ces fichiers n'ont pas la même durée.",
       "identity": "Attention : ces fichiers portent le même nom, rien ne dit que c'est le même film."
     },
+    "gone": "{count} fichier n'était plus à sa place : sa ligne est retirée. | {count} fichiers n'étaient plus à leur place : leurs lignes sont retirées.",
     "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
     "errors": {
       "failed": "Réessayez dans un instant.",
@@ -972,7 +973,6 @@
       "language_lost": "Cette version est la seule à parler une de ses langues : relancez la détection.",
       "rules_changed": "Un autre administrateur a changé les règles entre-temps : voici les siennes.",
       "same_file": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Pour vous en défaire, utilisez « Garder » sur une autre version ; sinon, ignorez ce titre.",
-      "not_found": "Plus présent sur le disque : relancez la détection.",
       "path_not_allowed": "Emby voit ce fichier dans un dossier que MediaKeeper ne connaît pas : montez les médias au même chemin que dans Emby.",
       "delete_failed": "Vérifiez les droits d'accès."
     }

@@ -270,13 +270,15 @@ describe('duplicates page — deletions', () => {
     ])
   })
 
-  it('a film listed by two paths goes from both at once, and is told once', async () => {
-    const twice = ['disk', 'pool'].map(folder => ({
-      ...source(`${folder}/b.mkv`, GB),
-      name: 'b.mkv',
-    }))
-    library = [title(1, source('a.mkv', 3 * GB), ...twice, source('c.mkv', GB))]
-    // The other path to the film leads nowhere any more; the last file was gone before.
+  // The same name and the same size: one film by two paths, or a true copy moved or unplugged since.
+  // The page cannot tell, and says what is sure.
+  const alike = ['disk', 'pool'].map(folder => ({
+    ...source(`${folder}/b.mkv`, GB),
+    name: 'b.mkv',
+  }))
+
+  it('a file no longer there leaves the page, which says so without a word of failure', async () => {
+    library = [title(1, source('a.mkv', 3 * GB), ...alike)]
     answer = ({ path }) => (path.includes('disk') ? { success: true } : { error: 'not_found' })
     await openPage()
 
@@ -284,11 +286,43 @@ describe('duplicates page — deletions', () => {
     await accept()
 
     expect(toasts()).toEqual([
-      '1 file not deleted. No longer on the disk: run the detection again.',
+      '1 file was no longer in its place: its row was removed.',
       '1 version deleted',
     ])
-    expect(listed()).toEqual(['a.mkv', 'c.mkv'])
+    expect(listed()).toEqual([])
+    // What MediaKeeper did not delete is not in its history.
     expect(history.map(entry => entry.filename)).toEqual(['b.mkv'])
+  })
+
+  it('a file refused stays on the page with the reason, even like one just deleted', async () => {
+    library = [title(1, source('a.mkv', 3 * GB), ...alike)]
+    answer = ({ path }) => (path.includes('disk') ? { success: true } : { error: 'item_busy' })
+    await openPage()
+
+    await click(find('.doub-keep-btn'))
+    await accept()
+
+    expect(toasts()).toEqual([
+      expect.stringMatching(/^1 file not deleted\. Another operation is under way/),
+      '1 version deleted',
+    ])
+    expect(listed()).toEqual(['a.mkv', 'b.mkv'])
+  })
+
+  it.each([
+    ['of another name and size', () => [title(1, source('a.mkv', 3 * GB), source('c.mkv', GB))]],
+    ['and nothing else to delete', () => [title(1, source('a.mkv', 3 * GB), alike[1])]],
+  ])('a file no longer there %s is told the same way', async (_, titles) => {
+    library = titles()
+    answer = () => ({ error: 'not_found' })
+    await openPage()
+
+    await click(document.querySelectorAll('.doub-delete-btn')[1])
+    await accept()
+
+    expect(toasts()).toEqual(['1 file was no longer in its place: its row was removed.'])
+    expect(listed()).toEqual([])
+    expect(history).toEqual([])
   })
 
   it('files of different programmes: no rule, and a warning by hand', async () => {
