@@ -49,7 +49,7 @@
         <span class="pt-don-label">
           {{ $t('portal.admin.settings.donation.messageLabel') }}
         </span>
-        <HelpEditor v-model="message" />
+        <RichTextEditor v-model="message" />
       </div>
 
       <div class="pt-don-actions">
@@ -68,7 +68,7 @@ import { onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Save } from 'lucide-vue-next'
 import MkToggle from '@/components/common/MkToggle.vue'
-import HelpEditor from '@/components/portal/help/HelpEditor.vue'
+import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'
 import { useDonationAdmin } from '@/composables/portal/useDonationAdmin'
 import { useDonationConfig } from '@/composables/useDonationConfig'
 import { useToast } from '@/composables/useToast'

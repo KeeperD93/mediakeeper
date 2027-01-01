@@ -1,6 +1,6 @@
 /**
  * Help Center admin layer — sidebar buttons, card edit pencil, edit-view
- * shell, trash list. Tiptap editor + toolbar live in help-overlay-editor.css
+ * shell, trash list. The editor has its own in rich-text-editor.css
  * to keep each file under the 300-line file-size cap.
  *
  * All selectors prefixed by .pt-help-* to simulate Vue scoped CSS. Tokens

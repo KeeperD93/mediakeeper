@@ -39,6 +39,11 @@ export function usePortalNews() {
     return await apiPut(`/api/portal/news/${newsId}`, data)
   }
 
+  /** What the members would get of this text, filtered by the server. Nothing is stored. */
+  async function previewNews(content) {
+    return await apiPost('/api/portal/news/preview', { content })
+  }
+
   async function deleteNews(newsId) {
     return await apiDelete(`/api/portal/news/${newsId}`)
   }
@@ -51,6 +56,7 @@ export function usePortalNews() {
     markRead,
     createNews,
     updateNews,
+    previewNews,
     deleteNews,
     loading,
     error,

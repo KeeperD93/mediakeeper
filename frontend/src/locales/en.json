@@ -283,6 +283,41 @@
       "moD": "{mo} mo {d}d"
     }
   },
+  "richText": {
+    "h2": "Heading 2",
+    "h3": "Heading 3",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "highlight": "Highlight",
+    "color": "Text colour",
+    "size": "Text size",
+    "sizeDefault": "Size",
+    "sizeS": "Small",
+    "sizeM": "Large",
+    "sizeL": "Extra large",
+    "sizeXL": "Huge",
+    "bulletList": "Bullet list",
+    "orderedList": "Numbered list",
+    "alignLeft": "Align left",
+    "alignCenter": "Align center",
+    "alignRight": "Align right",
+    "link": "Insert link",
+    "quote": "Quote",
+    "table": "Insert table",
+    "colors": {
+      "white": "White",
+      "grey": "Grey",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "violet": "Violet",
+      "none": "Remove the colour"
+    }
+  },
   "attribution": {
     "githubLink": "source code on GitHub",
     "credits": {
@@ -4418,30 +4453,6 @@
         "fieldCategory": "Category",
         "fieldIcon": "Icon",
         "fieldOrder": "Order"
-      },
-      "editor": {
-        "h2": "Heading 2",
-        "h3": "Heading 3",
-        "bold": "Bold",
-        "italic": "Italic",
-        "underline": "Underline",
-        "strike": "Strikethrough",
-        "highlight": "Highlight",
-        "color": "Text colour",
-        "size": "Text size",
-        "sizeDefault": "Size",
-        "sizeS": "Small",
-        "sizeM": "Large",
-        "sizeL": "Extra large",
-        "sizeXL": "Huge",
-        "bulletList": "Bullet list",
-        "orderedList": "Numbered list",
-        "alignLeft": "Align left",
-        "alignCenter": "Align center",
-        "alignRight": "Align right",
-        "link": "Insert link",
-        "quote": "Quote",
-        "table": "Insert table"
       }
     },
     "wizardHelp": {
@@ -5696,10 +5707,33 @@
         "confirmDelete": "Permanently delete this news entry?",
         "editMode": "Edit news entry",
         "editSave": "Save",
+        "count": "{n} / {max} characters",
+        "tooHeavy": "Too much formatting: remove some colours or sizes.",
+        "preview": {
+          "open": "Preview",
+          "back": "Back",
+          "full": "What the members will see",
+          "compact": "In the compact view",
+          "failed": "The preview could not be prepared."
+        },
+        "draft": {
+          "found": "Draft of {date} found.",
+          "outdated": "The news item has been saved again since: this draft starts from an older version.",
+          "restart": "Start over",
+          "restartEdit": "Go back to the saved version",
+          "eraseTitle": "Erase this draft?",
+          "eraseMessage": "What it says will be lost.",
+          "erase": "Erase the draft",
+          "keep": "Keep the draft",
+          "saved": "Draft saved at {time}",
+          "refused": "This browser cannot keep a draft: closing the window will erase the text."
+        },
         "errors": {
           "start_at_must_precede_end_at": "The end date must come after the start date.",
           "invalid_image_url": "Image address refused: only TMDB and Imgur are displayed in the portal.",
           "validation_failed": "The title and the content are both required.",
+          "content_required": "The content is required.",
+          "content_too_long": "The content is too long: 10,000 characters at most, formatting not counted.",
           "not_found": "This news item no longer exists."
         }
       },

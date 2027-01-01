@@ -7,7 +7,6 @@
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
-        @click.self="close"
       >
         <form
           ref="panelRef"

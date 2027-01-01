@@ -56,3 +56,6 @@
 .dd-boost-row .ddc-rowbody p + p {
   margin-top: var(--portal-space-1);
 }
+.dd-boost-text {
+  white-space: pre-line;
+}

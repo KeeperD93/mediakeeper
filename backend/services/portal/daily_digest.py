@@ -28,7 +28,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
-from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT
+from constants.daily_digest import FOR_YOU_LIMIT
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
@@ -125,13 +125,13 @@ def _release_block(release: dict | None, prefs: dict) -> dict | None:
 
 async def headlines(
     db: AsyncSession, profile: UserProfile, *, now: datetime, zone: tzinfo, since: datetime,
-    news_limit: int | None = NEWS_LIMIT, for_you_limit: int | None = FOR_YOU_LIMIT,
+    for_you_limit: int | None = FOR_YOU_LIMIT,
 ) -> dict[str, Any]:
     """What happened to the viewer, the end of their access included. The daily summary
-    sent to the phones tells it too; the other blocks only show where they stand."""
+    sent to the phones tells it too, with how many news are new; the other blocks only show
+    where they stand."""
     return {
         "expiry": account.expiry(profile, now=now, zone=zone),
-        "news": await sources.latest_news(db, profile.user_id, news_limit),
         "for_you": await for_you.recent(db, profile.user_id, since=since, limit=for_you_limit),
     }
 
@@ -213,6 +213,7 @@ async def build_digest(
     streak = await sources.current_streak(db, user, profile)
     next_ach = await sources.closest_achievement(db, user.id)
     told = await headlines(db, profile, now=now, zone=zone, since=cutoff)
+    news = await sources.latest_news(db, user.id)
     level = {
         **sources.level_info(profile),
         "xp_yesterday": await account.xp_yesterday(db, user.id, now=now, zone=zone),
@@ -223,7 +224,7 @@ async def build_digest(
     has_content = bool(
         recent_adds or events or next_ach or streak
         or ranking["position"] or quota["used"] or tickets_open or level["xp"]
-        or told["expiry"] or told["for_you"] or any(item["is_new"] for item in told["news"])
+        or told["expiry"] or told["for_you"] or any(item["is_new"] for item in news)
         or (release_block and release_block["is_new"])
     )
 
@@ -232,6 +233,7 @@ async def build_digest(
         "empty": not has_content,
         "me": account.me(profile, name_lang),
         **told,
+        "news": news,
         "release": release_block,
         "level": level,
         "recent_adds": recent_adds,

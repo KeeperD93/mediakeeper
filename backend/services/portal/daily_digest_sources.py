@@ -27,6 +27,7 @@ from services.portal.available import get_recently_added
 from services.portal.available_localize import localize_emby_items
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.mk_events_crud import list_for_user as list_events_for_user
+from services.portal.news import count_new_for_user
 from services.portal.news import list_active_for_user as list_news_for_user
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import compute_streak
@@ -157,14 +158,20 @@ async def upcoming_events(db: AsyncSession, user_id: int) -> list[dict]:
     return out
 
 
-async def latest_news(
-    db: AsyncSession, user_id: int, limit: int | None = NEWS_LIMIT,
-) -> list[dict]:
+async def latest_news(db: AsyncSession, user_id: int) -> list[dict]:
     try:
-        return await list_news_for_user(db, user_id, limit=limit)
+        return await list_news_for_user(db, user_id, limit=NEWS_LIMIT)
     except Exception as e:  # noqa: BLE001
         logger.debug("[DIGEST] news failed: %s", e)
         return []
+
+
+async def new_news_count(db: AsyncSession, user_id: int) -> int:
+    try:
+        return await count_new_for_user(db, user_id)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("[DIGEST] news count failed: %s", e)
+        return 0
 
 
 async def open_tickets_count(db: AsyncSession, user_id: int) -> int:

@@ -1,15 +1,15 @@
 /**
- * Help Center Tiptap editor — toolbar buttons, palette popovers, font
- * size select, and the contenteditable prose surface. Split out of
- * help-overlay-admin.css to keep file sizes manageable.
+ * The rich text editor (`components/common/rich-text/`): toolbar buttons, palette popovers,
+ * size menu and the text being written. Used by the help center of the portal and by the
+ * administration, both on the surfaces of the portal.
  *
- * The contenteditable area mirrors the read-only ``.pt-help-article-body``
- * prose so admins see exactly what users will see.
+ * The text mirrors the read-only ``.pt-help-article-body`` prose so admins see exactly what
+ * users will see.
  */
 
 /* ─────────────────────────── Editor wrapper ─────────────────────────── */
 
-.pt-help-editor {
+.rte {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -21,7 +21,7 @@
 
 /* ─────────────────────────── Toolbar ─────────────────────────── */
 
-.pt-help-editor-toolbar {
+.rte-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -31,7 +31,7 @@
   border-bottom: 1px solid var(--portal-border-default);
 }
 
-.pt-help-tb-btn {
+.rte-btn {
   width: 32px;
   height: 32px;
   display: inline-flex;
@@ -48,45 +48,49 @@
     border-color 140ms ease;
 }
 @media (hover: hover) {
-  .pt-help-tb-btn:hover {
+  .rte-btn:hover {
     background: var(--portal-surface-4);
     color: var(--portal-text-primary);
   }
 }
-.pt-help-tb-btn.active {
+.rte-btn.active {
   background: rgb(var(--pt-help-rgb1), 0.2);
   border-color: rgb(var(--pt-help-rgb1), 0.45);
   color: var(--pt-help-c2);
 }
 
-.pt-help-tb-sep {
+.rte-sep {
   width: 1px;
   height: 22px;
   background: var(--portal-border-default);
   margin: 0 0.2rem;
 }
 
-.pt-help-tb-select {
+.rte-select {
   height: 32px;
-  padding: 0 0.5rem;
-  background: var(--portal-surface-4);
+  padding-block: 0;
+  padding-left: 0.5rem;
+  background-color: var(--portal-surface-4);
   border: 1px solid var(--portal-border-default);
   border-radius: var(--portal-radius-sm);
   color: var(--portal-text-body);
   font-size: var(--portal-text-xs);
   cursor: pointer;
 }
-.pt-help-tb-select option {
+.rte-select:not(.mk-select-chevron) {
+  padding-right: 0.5rem;
+}
+.rte-select option {
   background: var(--portal-chrome-bg);
   color: var(--portal-text-primary);
 }
 
 /* ─────────────────────────── Colour palettes ─────────────────────────── */
 
-.pt-help-tb-pop {
+.rte-pop {
   position: relative;
 }
-.pt-help-tb-palette {
+.rte-palette {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
@@ -100,12 +104,13 @@
   border-radius: var(--portal-radius-md);
   box-shadow: var(--portal-shadow-md);
 }
-.pt-help-tb-pop:hover .pt-help-tb-palette,
-.pt-help-tb-pop:focus-within .pt-help-tb-palette {
+/* stylelint-disable-next-line mediakeeper/hover-gated -- a tap shows the palette this way too */
+.rte-pop:hover .rte-palette,
+.rte-pop:focus-within .rte-palette {
   display: grid;
 }
 
-.pt-help-tb-swatch {
+.rte-swatch {
   width: 22px;
   height: 22px;
   border: 1px solid rgb(0, 0, 0, 0.3);
@@ -115,19 +120,19 @@
   font-size: 12px;
   line-height: 1;
 }
-.pt-help-tb-swatch--clear {
+.rte-swatch--clear {
   background: var(--portal-surface-3);
   color: var(--portal-text-secondary);
 }
 
 /* ─────────────────────────── Editor content (contenteditable) ─────────────────────────── */
 
-.pt-help-editor-content {
+.rte-content {
   display: block;
   background: var(--portal-surface-1);
 }
 
-.pt-help-editor-prose {
+.rte-prose {
   min-height: 240px;
   max-height: 440px;
   overflow-y: auto;
@@ -137,59 +142,59 @@
   line-height: var(--portal-lh-relaxed);
   outline: none;
 }
-.pt-help-editor-prose:focus {
+.rte-prose:focus {
   outline: none;
 }
 
-.pt-help-editor-prose :is(p, ul, ol, table, blockquote, pre) {
+.rte-prose :is(p, ul, ol, table, blockquote, pre) {
   margin: 0 0 0.85rem;
 }
-.pt-help-editor-prose :is(h1, h2, h3, h4) {
+.rte-prose :is(h1, h2, h3, h4) {
   margin: 1.2rem 0 0.4rem;
   color: var(--portal-text-primary);
   font-weight: var(--portal-font-bold);
   line-height: var(--portal-lh-tight);
 }
-.pt-help-editor-prose h2 {
+.rte-prose h2 {
   font-size: var(--portal-text-xl);
 }
-.pt-help-editor-prose h3 {
+.rte-prose h3 {
   font-size: var(--portal-text-lg);
 }
-.pt-help-editor-prose strong {
+.rte-prose strong {
   color: var(--portal-text-primary);
 }
-.pt-help-editor-prose :is(ul, ol) {
+.rte-prose :is(ul, ol) {
   padding-left: 1.4rem;
 }
-.pt-help-editor-prose li {
+.rte-prose li {
   margin-bottom: 0.3rem;
 }
-.pt-help-editor-prose code {
+.rte-prose code {
   padding: 0.05rem 0.35rem;
   background: var(--portal-surface-3);
   border-radius: var(--portal-radius-sm);
-  font-family: var(--portal-font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-family: var(--portal-font-mono);
   font-size: 0.9em;
   color: var(--pt-help-c2);
 }
-.pt-help-editor-prose a {
+.rte-prose a {
   color: var(--pt-help-c2);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.pt-help-editor-prose blockquote {
+.rte-prose blockquote {
   padding: 0.55rem 1rem;
   background: var(--portal-surface-2);
   border-left: 3px solid var(--pt-help-c1);
   border-radius: var(--portal-radius-md);
   color: var(--portal-text-body);
 }
-.pt-help-editor-prose mark {
+.rte-prose mark {
   padding: 0.05rem 0.25rem;
   border-radius: 4px;
 }
-.pt-help-editor-prose table {
+.rte-prose table {
   width: 100%;
   border-collapse: collapse;
   background: var(--portal-surface-2);
@@ -197,23 +202,102 @@
   border-radius: var(--portal-radius-md);
   overflow: hidden;
 }
-.pt-help-editor-prose :is(th, td) {
+.rte-prose :is(th, td) {
   padding: 0.45rem 0.65rem;
   border-bottom: 1px solid var(--portal-border-default);
   font-size: var(--portal-text-sm);
   text-align: left;
 }
-.pt-help-editor-prose th {
+.rte-prose th {
   background: var(--portal-surface-3);
   color: var(--portal-text-primary);
   font-weight: var(--portal-font-bold);
 }
 
 /* Tiptap placeholder for empty paragraphs (gives the admin a hint) */
-.pt-help-editor-prose p.is-editor-empty:first-child::before {
+.rte-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
   color: var(--portal-text-muted);
   pointer-events: none;
+}
+
+/* ─────────────────────────── A short text (a news item) ─────────────────────────── */
+
+.rte--short {
+  --pt-help-c1: var(--portal-accent-500);
+  --pt-help-c2: var(--portal-accent-light);
+  --pt-help-rgb1: var(--portal-accent-500-rgb);
+  --rte-target: var(--portal-touch-target);
+}
+.rte--short .rte-toolbar {
+  position: relative;
+  padding: var(--portal-space-1);
+}
+.rte--short .rte-sep {
+  display: none;
+}
+.rte--short .rte-btn {
+  width: var(--rte-target);
+  height: var(--rte-target);
+}
+.rte--short .rte-btn:focus-visible,
+.rte--short .rte-select:focus-visible,
+.rte--short .rte-swatch:focus-visible,
+.rte--short:has(.rte-prose:focus-visible) {
+  outline: var(--portal-focus-ring);
+}
+.rte--short .rte-select {
+  height: var(--rte-target);
+}
+/* On a phone the palette opens under the whole toolbar: under its button, it would leave it. */
+.rte--short .rte-pop {
+  position: static;
+}
+.rte--short .rte-palette {
+  right: 0;
+  background: var(--portal-bg-primary);
+  grid-template-columns: repeat(5, var(--rte-target));
+  justify-content: center;
+}
+.rte--short .rte-swatch {
+  width: var(--rte-target);
+  height: var(--rte-target);
+}
+.rte--short .rte-prose {
+  min-height: 160px;
+  overflow-wrap: anywhere;
+}
+/* As the members will read it: the markers of the lists, dark words on a light highlight. */
+.rte--short .rte-prose ul {
+  list-style: disc;
+}
+.rte--short .rte-prose ol {
+  list-style: decimal;
+}
+.rte--short .rte-prose li > p {
+  margin: 0;
+}
+.rte--short .rte-prose mark {
+  color: var(--portal-bg-primary) !important;
+}
+
+@media (min-width: 768px) {
+  .rte--short {
+    --rte-target: 32px;
+  }
+  .rte--short .rte-toolbar {
+    padding: 0.45rem 0.6rem;
+  }
+  .rte--short .rte-sep {
+    display: inline;
+  }
+  .rte--short .rte-pop {
+    position: relative;
+  }
+  .rte--short .rte-palette {
+    right: auto;
+    justify-content: start;
+  }
 }

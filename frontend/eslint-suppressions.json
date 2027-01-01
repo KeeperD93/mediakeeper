@@ -37,11 +37,6 @@
       "count": 2
     }
   },
-  "src/components/portal/help/HelpEditor.vue": {
-    "mediakeeper/select-chevron": {
-      "count": 1
-    }
-  },
   "src/components/settings/SchedulerTaskRow.vue": {
     "mediakeeper/select-chevron": {
       "count": 1

@@ -8,6 +8,7 @@ import {
 import { getLocale } from '@/i18n'
 import { localizedDate, localizedDateTime } from '@/utils/datetime'
 import { localizedNumber } from '@/utils/localizedNumber'
+import { newsParts } from '@/utils/portal/newsContent'
 
 const NEWS_TYPES = Object.values(NEWS_TYPE)
 const RELEASE_CATEGORIES = Object.values(RELEASE_CATEGORY)
@@ -18,9 +19,9 @@ const NEWS_RANK = {
   [NEWS_TYPE.EVENT]: DIGEST_ROW_RANK.EVENT,
 }
 
-/** Paragraphs of a news text: split on blank lines, or on line breaks when it has none. */
-export function newsParagraphs(content) {
-  const text = (content || '').trim()
+/** Paragraphs of a plain text: split on blank lines, or on line breaks when it has none. */
+function paragraphsOf(description) {
+  const text = (description || '').trim()
   if (!text) return []
   const separator = /\n\s*\n/.test(text) ? /\n\s*\n/ : /\n/
   return text
@@ -29,7 +30,7 @@ export function newsParagraphs(content) {
     .filter(Boolean)
 }
 
-/** A news item as the digest draws it: type badge, short date and paragraphs. */
+/** A news item as the digest draws it: type badge, short date, and its text in two parts. */
 export function newsView(item) {
   const type = NEWS_TYPES.includes(item.type) ? item.type : NEWS_TYPE.OTHER
   const tone = NEWS_BADGE_TONE[type]
@@ -43,7 +44,8 @@ export function newsView(item) {
     typeKey: `portal.news.types.${type}`,
     badgeClass: tone ? `dd-badge--${tone}` : '',
     date: item.created_at ? localizedDate(item.created_at, { day: 'numeric', month: 'short' }) : '',
-    paragraphs: newsParagraphs(item.content),
+    html: item.content,
+    ...newsParts(item.content),
   }
 }
 
@@ -118,7 +120,7 @@ export function boostView(boost, now = Date.now()) {
     leftKey: `portal.dailyDigest.boost.left.${left.unit}`,
     left: left.n,
     leftLabel: localizedNumber(left.n),
-    paragraphs: newsParagraphs(boost.description),
+    paragraphs: paragraphsOf(boost.description),
     actions: boost.actions.map(action => ({
       key: `portal.dailyDigest.boost.actions.${action}`,
       action,

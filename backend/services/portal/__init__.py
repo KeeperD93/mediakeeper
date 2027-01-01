@@ -7,8 +7,9 @@ length so the stored payload is clean for plain-text rendering.
 The actual XSS boundary lives elsewhere:
 - Vue auto-escapes ``{{ }}`` interpolation, which is how every field
   cleaned by these helpers is rendered today.
-- :mod:`services.portal.help_sanitize` runs ``bleach`` with a strict
-  whitelist for the only HTML field rendered with ``v-html``.
+- ``sanitize_html`` (:mod:`services.portal._html_sanitize`) runs ``bleach``
+  with a strict whitelist for the HTML fields rendered with ``v-html``:
+  help articles, privacy texts, the donation message and, narrower, news.
 
 Never feed the output of :func:`strip_tags_and_trim` directly into a
 template that uses ``v-html`` — call ``sanitize_html`` instead.

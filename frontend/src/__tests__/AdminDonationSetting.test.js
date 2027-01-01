@@ -36,7 +36,7 @@ function buildCard() {
           template:
             '<button class="mk-toggle-stub" @click="$emit(\'update:model-value\', !modelValue)" />',
         },
-        HelpEditor: true,
+        RichTextEditor: true,
       },
     },
   })

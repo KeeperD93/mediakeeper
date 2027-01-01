@@ -70,6 +70,7 @@
     "POST /api/portal/events/seasonal",
     "POST /api/portal/featured",
     "POST /api/portal/news",
+    "POST /api/portal/news/preview",
     "POST /api/portal/polls",
     "POST /api/portal/polls/{poll_id}/answers/remove",
     "POST /api/portal/polls/{poll_id}/close",
