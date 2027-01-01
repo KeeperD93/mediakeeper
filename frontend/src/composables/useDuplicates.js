@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useDuplicateDeletions } from '@/composables/useDuplicateDeletions'
 import { useDuplicateRules } from '@/composables/useDuplicateRules'
+import { useDuplicateTrash } from '@/composables/useDuplicateTrash'
 import { formatBytes } from '@/utils/bytes'
 import { doubKey, reclaimableBytes } from '@/utils/duplicates'
 
@@ -143,6 +144,11 @@ export function useDuplicates() {
       showToast(t('common.networkError'), TOAST_TYPE.ERR)
     }
   }
+  const trash = useDuplicateTrash({
+    // A file put back may be a copy again. A list that could not be read stays as it was.
+    afterGesture: () =>
+      Promise.all([readDuplicates().catch(() => {}), loadHistory(), loadHistoryStats()]),
+  })
   const { deleting, rulesMatchCount, applyRules, deleteSource, keepSource } = useDuplicateDeletions(
     {
       duplicates,
@@ -152,6 +158,7 @@ export function useDuplicates() {
       readDuplicates,
       loadHistory,
       loadHistoryStats,
+      trash,
     },
   )
   function refresh() {
@@ -187,5 +194,6 @@ export function useDuplicates() {
     deleteSource,
     keepSource,
     refresh,
+    ...trash,
   }
 }

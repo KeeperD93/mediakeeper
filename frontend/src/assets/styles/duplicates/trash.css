@@ -1,0 +1,122 @@
+/* Trash panel, its rows (DupTrashPanel, DupTrashRow) and its settings (DupTrashSettings). */
+.cinema-duplicates .trash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.cinema-duplicates .trash-sum {
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+}
+.cinema-duplicates .trash-hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+}
+.cinema-duplicates .trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cinema-duplicates .trash-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-btn);
+  background: var(--surface-1);
+  border: 0.5px solid var(--border-subtle);
+}
+.cinema-duplicates .trash-info {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.cinema-duplicates .trash-title {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.cinema-duplicates .trash-file {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.cinema-duplicates .trash-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.cinema-duplicates .trash-state-warn {
+  color: var(--color-warning);
+}
+.cinema-duplicates .trash-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.cinema-duplicates .trash-acts {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--space-2);
+}
+.cinema-duplicates .trash-acts .doub-btn {
+  flex: 1;
+  justify-content: center;
+}
+.cinema-duplicates .trash-settings {
+  margin-top: var(--space-8);
+}
+.cinema-duplicates .trash-settings-title {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  color: var(--text-primary);
+}
+.cinema-duplicates .trash-setting {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.cinema-duplicates .rule-input.trash-days {
+  width: auto;
+}
+@media (min-width: 768px) {
+  /* The same columns for every row, whatever its buttons are. */
+  .cinema-duplicates .trash-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+  .cinema-duplicates .trash-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .cinema-duplicates .trash-meta {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-half);
+  }
+  .cinema-duplicates .trash-acts {
+    justify-content: flex-end;
+  }
+  .cinema-duplicates .trash-acts .doub-btn {
+    flex: none;
+  }
+}

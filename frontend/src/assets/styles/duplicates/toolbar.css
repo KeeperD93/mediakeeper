@@ -78,3 +78,13 @@
     color: var(--color-warning-light);
   }
 }
+.cinema-duplicates .doub-btn-danger {
+  background: rgb(var(--color-error-rgb), 0.1);
+  color: var(--color-error);
+  border-color: rgb(var(--color-error-rgb), 0.3);
+}
+@media (hover: hover) {
+  .cinema-duplicates .doub-btn-danger:hover:not(:disabled) {
+    background: rgb(var(--color-error-rgb), 0.25);
+  }
+}

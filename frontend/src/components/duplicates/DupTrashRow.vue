@@ -1,0 +1,66 @@
+<template>
+  <li class="trash-row">
+    <div class="trash-info">
+      <div class="trash-title">{{ entry.title || entry.name || $t('common.unknown') }}</div>
+      <div class="trash-file">{{ place }}</div>
+      <div class="trash-state" :class="{ 'trash-state-warn': warning }">
+        <TriangleAlert v-if="warning" class="ic-sm" />
+        {{ warning || $t('duplicates.trash.left', { n: entry.left }, entry.left) }}
+      </div>
+    </div>
+    <div class="trash-meta">
+      <span class="hist-size">{{ formatBytes(entry.size) }}</span>
+      <span class="hist-date">{{ entry.at ? fmtDate(entry.at * 1000) : '' }}</span>
+    </div>
+    <div class="trash-acts">
+      <button
+        v-if="canReturn"
+        class="doub-btn doub-btn-primary"
+        :disabled="busy"
+        :aria-label="named('restoreNamed')"
+        @click="emit('restore')"
+      >
+        <Undo2 class="ic" />
+        {{ $t('duplicates.trash.restore') }}
+      </button>
+      <button
+        class="doub-btn doub-btn-danger"
+        :disabled="busy"
+        :aria-label="named(isMissing ? 'forgetNamed' : 'deleteNamed')"
+        @click="emit('delete')"
+      >
+        {{ $t(`duplicates.trash.${isMissing ? 'forget' : 'deleteNow'}`) }}
+      </button>
+    </div>
+  </li>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { TriangleAlert, Undo2 } from 'lucide-vue-next'
+import { TRASH_STATE } from '@/constants/duplicateTrash'
+import { formatBytes } from '@/utils/bytes'
+import { fmtDate } from '@/utils/duplicates'
+
+const props = defineProps({
+  entry: { type: Object, required: true },
+  busy: { type: Boolean, default: false },
+})
+const emit = defineEmits(['restore', 'delete'])
+const { t } = useI18n()
+
+const isMissing = computed(() => props.entry.state === TRASH_STATE.MISSING)
+const canReturn = computed(() => !isMissing.value && props.entry.state !== TRASH_STATE.LEAVING)
+const place = computed(() =>
+  [props.entry.folder, props.entry.name].filter(part => part && part !== '.').join('/'),
+)
+const named = key => t(`duplicates.trash.${key}`, { title: props.entry.title || props.entry.name })
+
+// Why it does not simply wait for its day.
+const warning = computed(() => {
+  const { state, replaced } = props.entry
+  if (state !== TRASH_STATE.HERE) return t(`duplicates.trash.states.${state}`)
+  return replaced ? '' : t('duplicates.trash.states.last')
+})
+</script>

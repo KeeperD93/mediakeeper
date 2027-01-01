@@ -92,6 +92,9 @@ beforeEach(() => {
             })
       } else if (route.startsWith('/history?'))
         body = { items: history.map((entry, id) => ({ id, ...entry })).reverse(), has_more: false }
+      // Off: what the page does of a file that goes for good.
+      else if (route === '/trash/settings') body = { on: false, days: 30 }
+      else if (route === '/trash') body = { items: [], silent: [], task: null }
       else if (route === '/history/stats')
         body = {
           total_deleted: history.length,
@@ -153,7 +156,7 @@ describe('duplicates page — deletions', () => {
     expect(toasts()).toEqual(['2 files deleted by the rules'])
     // Without opening the page again.
     expect(texts('.hist-title')).toEqual(['Test Movie 2', 'Test Movie 1'])
-    expect(texts('.doub-kpi .kpi-val').slice(2)).toEqual(['2', '2 GB'])
+    expect(texts('.doub-kpi .kpi-val').slice(2, 4)).toEqual(['2', '2 GB'])
   })
 
   it('a refused copy stays listed, with the reason, and out of the history', async () => {

@@ -10,6 +10,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Added
+- Duplicates — a deleted file was gone at once. It now waits in a trash, for 30 days or the time chosen, and can be put back. Its space is only freed afterwards.
+
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.

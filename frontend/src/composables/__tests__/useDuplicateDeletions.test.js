@@ -47,6 +47,8 @@ function page(sources, rules = [{ field: 'keep_largest' }]) {
     readDuplicates: vi.fn(),
     loadHistory: vi.fn(),
     loadHistoryStats: vi.fn(),
+    // Off: what the questions say of a file gone for good.
+    trash: { loadTrashSettings: async () => ({ on: false, days: 30 }), loadTrash: vi.fn() },
   })
   return { item, duplicates, ...deletions }
 }

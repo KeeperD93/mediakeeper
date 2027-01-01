@@ -47,8 +47,8 @@ right away", which needs no trash.
 
 - **No media folder on the disk of the file.** The trash is at the top of a
   media folder of the settings, and a file never changes disk: if
-  `/media` is a media folder and `/media/movies` is another disk, add
-  `/media/movies` to the media folders too.
+  `/media` is a media folder and `/media/movies` is another disk, or a
+  mount of its own, add `/media/movies` to the media folders too.
 - **MediaKeeper may not create a folder there.** It needs to write at the
   top of the media folder, not only in the folder of the film.
 - **A pool of disks that refuses to make a folder on the disk of the file**

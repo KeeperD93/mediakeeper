@@ -8,6 +8,7 @@
           :reclaimable="totalReclaimable"
           :deleted-count="historyStats.total_deleted"
           :freed-bytes="historyStats.total_bytes_freed"
+          :trash-bytes="trashRead ? trashBytes : null"
         />
 
         <!-- Actions -->
@@ -93,6 +94,23 @@
         />
       </div>
 
+      <!-- ══════ TAB: Trash ══════ -->
+      <div v-show="activeTab === 'trash'" class="tab-panel">
+        <DupTrashPanel
+          :items="trashItems"
+          :bytes="trashBytes"
+          :read="trashRead"
+          :silent="trashSilent"
+          :task="trashTask"
+          :settings="trashSettings"
+          :busy="trashBusy"
+          @retry="loadTrash"
+          @restore="restoreFromTrash"
+          @delete="deleteFromTrash"
+          @empty="emptyTrash"
+        />
+      </div>
+
       <!-- ══════ TAB: Rules ══════ -->
       <div v-show="activeTab === 'rules'" class="tab-panel">
         <DupUnread
@@ -101,6 +119,11 @@
           @retry="loadRules"
         />
         <DupRulesPanel v-else-if="rulesRead" v-model="rules" />
+        <DupTrashSettings
+          v-if="trashSettings"
+          :settings="trashSettings"
+          @save="saveTrashSettings"
+        />
       </div>
     </div>
   </div>
@@ -120,6 +143,8 @@ import DupKpiBar from '@/components/duplicates/DupKpiBar.vue'
 import DupCard from '@/components/duplicates/DupCard.vue'
 import DupHistoryList from '@/components/duplicates/DupHistoryList.vue'
 import DupRulesPanel from '@/components/duplicates/DupRulesPanel.vue'
+import DupTrashPanel from '@/components/duplicates/DupTrashPanel.vue'
+import DupTrashSettings from '@/components/duplicates/DupTrashSettings.vue'
 import DupUnread from '@/components/duplicates/DupUnread.vue'
 import { formatAgo as formatAgoUtil } from '@/utils/formatAgo'
 import '@/assets/styles/duplicates-view.css'
@@ -156,6 +181,18 @@ const {
   deleteSource,
   keepSource,
   refresh,
+  trashItems,
+  trashSilent,
+  trashTask,
+  trashRead,
+  trashSettings,
+  trashBusy,
+  trashBytes,
+  loadTrash,
+  saveTrashSettings,
+  restoreFromTrash,
+  deleteFromTrash,
+  emptyTrash,
 } = useDuplicates()
 
 const TAB_IDS = SIDEBAR_SUB_TABS['/duplicates'].map(tab => tab.id)
@@ -178,6 +215,7 @@ onMounted(async () => {
     loadRules(),
     loadHistory(),
     loadHistoryStats(),
+    loadTrash(),
   ])
 })
 </script>
