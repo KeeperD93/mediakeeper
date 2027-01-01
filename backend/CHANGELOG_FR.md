@@ -24,7 +24,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — une règle modifiée n'était pas enregistrée, et l'ancienne revenait au rechargement. Chaque changement est maintenant gardé, et les règles sont les mêmes pour tous les administrateurs.
 - Doublons — entre deux versions qui suivaient la même règle, la première de la liste était gardée, même la moins bonne. Les règles suivantes départagent maintenant, puis la meilleure reste.
 - Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
-- Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit, puis la meilleure version reste.
+- Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit parmi les versions assez hautes, et si aucune ne l'est, la plus haute reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.

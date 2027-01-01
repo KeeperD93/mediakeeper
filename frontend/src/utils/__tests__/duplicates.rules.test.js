@@ -33,7 +33,9 @@ const promised = (copies, { field, value }) => {
   if (field === 'keep_largest') return withMost(copies, c => c.size_bytes)
   if (field === 'keep_smallest') return withMost(copies, c => -c.size_bytes)
   if (field === 'codec') return copies.filter(c => CODECS[c.codec] === value)
-  return copies.filter(c => c.height >= FLOOR[value])
+  const enough = copies.filter(c => c.height >= FLOOR[value])
+  // Too much to ask of this title: the sharpest it has.
+  return enough.length ? enough : withMost(copies, definition)
 }
 // One rule after the other, on what is left: the best of the last ones may stay.
 const mayStay = (copies, rules) => {

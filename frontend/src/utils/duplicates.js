@@ -125,10 +125,11 @@ const withMost = (sources, of) => {
 const RULES = {
   keep_largest: sources => withMost(sources, sizeOf),
   keep_smallest: sources => withMost(sources.filter(sizeOf), src => -sizeOf(src)),
-  // "At least": the next rule decides between those that reach it. Not understood, the sharpest.
+  // "At least": the next rule decides between those that reach it. When none does, or what was typed
+  // is no definition, the sharpest stays.
   resolution: (sources, value) => {
-    const lines = linesAsked(value)
-    return lines ? sources.filter(src => linesOf(src) >= lines) : withMost(sources, definitionOf)
+    const enough = sources.filter(src => linesOf(src) >= linesAsked(value))
+    return enough.length ? enough : withMost(sources, definitionOf)
   },
   codec: (sources, value) => sources.filter(src => codecOf(src.codec).includes(codecOf(value))),
 }
