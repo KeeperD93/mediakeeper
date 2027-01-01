@@ -81,15 +81,18 @@ def _forget_list() -> None:
     _cache["items"] = None
 
 
-async def delete_copy(target: dict, kept: list[dict], despite_difference: bool = False) -> dict:
+async def delete_copy(
+    target: dict, kept: list[dict], *, despite_difference: bool = False, despite_languages: bool = False,
+) -> dict:
     """Delete one copy, once one of the ``kept`` ones was seen whole on the disk.
 
-    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``.
-    ``despite_difference``: the user was told that they are not the same programme."""
+    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``.
+    ``despite_difference``: the user was told that they are not the same programme;
+    ``despite_languages``: that a language spoken in this copy alone goes with it."""
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
-            result = await _delete_alone(target, kept, despite_difference)
+            result = await _delete_alone(target, kept, despite_difference, despite_languages)
         except TimeoutError:
             result = {"error": errs.COPY_NOT_VERIFIED}
         finally:
@@ -101,7 +104,7 @@ async def delete_copy(target: dict, kept: list[dict], despite_difference: bool =
     return result
 
 
-async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool) -> dict:
+async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool) -> dict:
     """Check then delete, while no move, rename or track removal works on any of these files."""
     copy, versions = await _on_disk(_places, target, kept)
     if copy is None:
@@ -111,7 +114,7 @@ async def _delete_alone(target: dict, kept: list[dict], despite_difference: bool
     # One that holds the copy, or is in it, vouches for nothing: claimed, it would refuse the deletion.
     with claim(*(version for version in versions if not _overlap(version, copy))):
         with claim(copy):
-            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference)
+            refusal = await _on_disk(_why_it_stays, target, kept, despite_difference, despite_languages)
         if refusal:
             return {"error": refusal}
         # Claims the copy again before anything else can run.
@@ -199,7 +202,7 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
         return errs.COPY_NOT_VERIFIED
 
 
-def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool) -> str | None:
+def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool, despite_languages: bool) -> str | None:
     """The code that keeps a copy on the disk, ``None`` when it may go."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
     if not same and not despite_difference:
@@ -213,11 +216,12 @@ def _why_it_stays(target: dict, kept: list[dict], despite_difference: bool) -> s
         return errs.NOT_FOUND
     if copy.stat is None:
         return errs.COPY_NOT_VERIFIED
-    refusals = {
-        _why_it_does_not_vouch(_look_up(other["path"]), other["size_bytes"], copy) for other in kept
-    }
-    if None in refusals:
-        return None
+    verdicts = [(other, _why_it_does_not_vouch(_look_up(other["path"]), other["size_bytes"], copy)) for other in kept]
+    left = [other for other, refusal in verdicts if refusal is None]
+    if left:
+        spoken = {language for other in left for language in other["audio"]}
+        return None if despite_languages or spoken.issuperset(target["audio"]) else errs.LANGUAGE_LOST
+    refusals = {refusal for _, refusal in verdicts}
     # The one that leaves most hope first: waiting, detecting again.
     return next(
         code for code in (errs.COPY_RECENT, errs.COPY_CHANGED, errs.COPY_NOT_VERIFIED, errs.NO_OTHER_COPY)

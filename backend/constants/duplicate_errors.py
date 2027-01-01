@@ -8,6 +8,7 @@ __all__ = [
     "DIFFERENT_VERSION",
     "ITEM_BUSY",
     "KEPT_ELSEWHERE",
+    "LANGUAGE_LOST",
     "NOT_FOUND",
     "NO_OTHER_COPY",
     "PATH_NOT_ALLOWED",
@@ -26,5 +27,7 @@ DIFFERENT_VERSION: Final[str] = "different_version"
 ITEM_BUSY: Final[str] = "item_busy"
 #: The same request keeps this file for another title.
 KEPT_ELSEWHERE: Final[str] = "kept_elsewhere"
+#: Spoken in this copy alone, and the user was not told so.
+LANGUAGE_LOST: Final[str] = "language_lost"
 NOT_FOUND: Final[str] = "not_found"
 PATH_NOT_ALLOWED: Final[str] = "path_not_allowed"

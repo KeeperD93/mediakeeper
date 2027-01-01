@@ -5,7 +5,13 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { formatBytes } from '@/utils/bytes'
-import { copySets, getRuleDeletions, shortPath } from '@/utils/duplicates'
+import {
+  copySets,
+  getRuleDeletions,
+  languageNames,
+  languagesLost,
+  shortPath,
+} from '@/utils/duplicates'
 
 // Files per request, so that each one is answered before a proxy gives up on it.
 const DELETE_CHUNK = 20
@@ -20,7 +26,7 @@ export function useDuplicateDeletions({
   readDuplicates,
   loadHistoryStats,
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { apiPost } = useApi()
   const { showToast } = useToast()
   const mkConfirm = useConfirm()
@@ -55,12 +61,14 @@ export function useDuplicateDeletions({
     path: src.path,
     size_bytes: src.size_bytes || 0,
     duration_s: src.duration_s || 0,
+    audio: src.audio,
   })
   /**
    * Delete copies, each with the versions the user was told would stay: the
-   * server checks one of them on the disk first. Resolves to the number deleted.
+   * server checks one of them on the disk first. ``told``: what the user was warned
+   * of, refused otherwise. Resolves to the number deleted.
    */
-  async function deleteCopies(targets, despiteDifference = false) {
+  async function deleteCopies(targets, told = {}) {
     let deleted = 0
     const failures = new Map()
     deleting.value = true
@@ -71,7 +79,8 @@ export function useDuplicateDeletions({
           copies: chunk.map(({ src, kept }) => ({
             ...shown(src),
             kept: kept.map(shown),
-            despite_difference: despiteDifference,
+            despite_difference: !!told.differs,
+            despite_languages: !!told.lost,
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
@@ -131,18 +140,27 @@ export function useDuplicateDeletions({
   // A deletion by hand may go against the limits of the rules, once told so.
   function warningFor(item, targets) {
     const differs = targets.some(({ src, kept }) => kept.every(s => s.version !== src.version))
+    const lost = languagesLost(
+      targets.map(({ src }) => src),
+      targets.flatMap(({ kept }) => kept),
+    )
+    const languages = languageNames(lost, locale.value, t('duplicates.unknownLanguage')).join(', ')
     const warnings = [
       differs && t(`duplicates.differs.${item.differs_by}`),
+      lost.length && t('duplicates.languagesLost', { languages }, lost.length),
       targets.some(({ src }) => src.shared) && t('duplicates.sharedWarning'),
     ].filter(Boolean)
-    return { differs, warning: warnings.map(w => ` ${w}`).join('') }
+    return {
+      told: { differs, lost: lost.length > 0 },
+      warning: warnings.map(w => ` ${w}`).join(''),
+    }
   }
   async function deleteSource(item, src) {
     const others = item.sources.filter(s => s.path !== src.path)
     // Another programme only vouches, once told so, where there is no copy of this one.
     const same = others.filter(s => s.version === src.version)
     const targets = [{ item, src, kept: same.length ? same : others }]
-    const { differs, warning } = warningFor(item, targets)
+    const { told, warning } = warningFor(item, targets)
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.delete'),
       message: t('duplicates.deleteOneConfirm') + warning,
@@ -151,14 +169,14 @@ export function useDuplicateDeletions({
       confirmLabel: t('common.delete'),
     })
     if (!confirmed) return
-    if (await deleteCopies(targets, differs)) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+    if (await deleteCopies(targets, told)) showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
   }
   async function keepSource(item, keepSrc) {
     const targets = item.sources
       .filter(s => s.path !== keepSrc.path)
       .map(src => ({ item, src, kept: [keepSrc] }))
     if (!targets.length) return
-    const { differs, warning } = warningFor(item, targets)
+    const { told, warning } = warningFor(item, targets)
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.keepOne'),
       message: t('duplicates.keepConfirm', { n: targets.length }) + warning,
@@ -166,7 +184,7 @@ export function useDuplicateDeletions({
       variant: warning ? 'danger' : 'warn',
     })
     if (!confirmed) return
-    const deleted = await deleteCopies(targets, differs)
+    const deleted = await deleteCopies(targets, told)
     if (deleted) showToast(t('duplicates.cleaned', { n: deleted }), TOAST_TYPE.OK)
   }
 

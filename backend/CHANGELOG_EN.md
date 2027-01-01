@@ -11,6 +11,10 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Fixed
+- Duplicates — a rule could delete the only version of a film in your language. Each version now shows its languages, and the only one to speak one is never deleted by a rule any more.
+- Duplicates — by hand, the window warns when a language goes with the file.
+- Duplicates — an extended cut and the theatrical one were taken for copies. The rules leave them alone when the file name says so.
+- Duplicates — between two versions that matched the same rule, the first in the list was kept, even the lesser one. The next rules now decide, then the best one stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
 
 ## [1.0.0-rc.12] - 2026-12-31

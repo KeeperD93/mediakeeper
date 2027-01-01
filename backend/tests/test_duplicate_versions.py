@@ -17,6 +17,7 @@ from _duplicates_bench import (
     listed,
     media_server_items,
     movie,
+    shown,
     titles,
 )
 from _media_helpers import single_media_root
@@ -102,7 +103,7 @@ async def test_another_length_is_another_version(authed_client, media, monkeypat
     assert await _versions(authed_client) == ([2, 0, 0, 1], "duration")
 
     response = await authed_client.post("/api/duplicates/delete", json={"copies": [{
-        "path": str(paths[3]), "duration_s": 7800, "kept": [{"path": str(paths[1]), "duration_s": 6000}],
+        **shown(paths[3], duration_s=7800), "kept": [shown(paths[1], duration_s=6000)],
     }]})
     assert response.json() == {"results": [{"error": "different_version"}]}
     assert paths[3].exists()
@@ -131,7 +132,7 @@ async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, mon
     assert marks == [{"A": False, "B": True}, {"Link": True, "C": False}]
 
     response = await authed_client.post("/api/duplicates/delete", json={"copies": [
-        {"path": str(first), "kept": [{"path": str(both)}]}, {"path": str(both), "kept": [{"path": str(last)}]},
+        {**shown(first), "kept": [shown(both)]}, {**shown(both), "kept": [shown(last)]},
     ]})
     assert response.json() == {"results": [{"success": True}, {"error": "kept_elsewhere"}]}
     assert both.exists()

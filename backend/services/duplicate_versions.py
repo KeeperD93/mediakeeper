@@ -2,11 +2,14 @@
 
 The media server groups files by title, and may put another episode, a double
 episode, the second half or a longer cut there. Two files are only copies of each
-other when nothing says otherwise: the episodes and the parts in their names, then
-their length.
+other when nothing says otherwise: the episodes, the parts and the cut in their names,
+then their length.
 """
 import re
+from collections.abc import Iterable
 from typing import NamedTuple
+
+from services.opensubtitles._tracks import one_code
 
 # Two lengths of one programme may differ by a few minutes: credits, or the
 # speed-up of a PAL release (4 %).
@@ -15,6 +18,7 @@ DURATION_SLACK_S = 120
 
 BY_EPISODES = "episodes"
 BY_PARTS = "parts"
+BY_CUT = "cut"
 BY_DURATION = "duration"
 BY_IDENTITY = "identity"
 
@@ -43,7 +47,17 @@ _PART_RE = re.compile(
     r"|(?<![a-z0-9])(?:s\d{1,4}[ ._-]{0,3}e|\d{1,2}x|e(?:p(?:isode)?[ ._-]?)?)\d{1,4}(?P<letter>[a-d])(?![a-z0-9])",
     re.IGNORECASE,
 )
+# The cut a name announces: a few minutes apart, their lengths would not tell.
+_CUT_RE = re.compile(
+    r"(?<![a-z0-9])(?:(?P<theatrical>theatrical|version[ ._-]cin[eé]ma)|(?P<extended>extended|version[ ._-]longue)"
+    r"|(?P<director>director['’]?s[ ._-]?cut|version[ ._-]du[ ._-]r[eé]alisateur)|(?P<final>final[ ._-]?cut)"
+    r"|(?P<uncut>uncut|unrated|uncensored|non[ ._-]censur[eé]e?)|(?P<special>(?:special|ultimate)[ ._-](?:edition|cut))"
+    r")(?![a-z0-9])",
+    re.IGNORECASE,
+)
 _LAST_NUMBER_RE = re.compile(r"(\d+)(?!.*\d)")
+# What a track that names no language is taken for: another language than all of those named.
+UNKNOWN_LANGUAGE = "und"
 
 
 class Episodes(NamedTuple):
@@ -78,6 +92,16 @@ def read_parts(name: str) -> tuple[int, ...]:
     )
 
 
+def read_cuts(name: str) -> set[str]:
+    """The cuts a file name announces, none for the one that says nothing."""
+    return {match.lastgroup for match in _CUT_RE.finditer(name) if match.lastgroup}
+
+
+def languages_of(tracks: Iterable[str | None]) -> list[str]:
+    """One code per language, whatever the spelling of each track."""
+    return sorted({one_code(language or "") or UNKNOWN_LANGUAGE for language in tracks})
+
+
 def _same_episodes(a: Episodes | None, b: Episodes | None) -> bool:
     if a is None or b is None:
         return True
@@ -97,6 +121,8 @@ def why_not_copies(a: dict, b: dict) -> str | None:
     # Named by one alone, a part may be in the title of the episode: their lengths tell.
     if parts_a != parts_b and (parts_a and parts_b or not lengths_known):
         return BY_PARTS
+    if read_cuts(a["name"]) != read_cuts(b["name"]):
+        return BY_CUT
     if not _same_duration(a.get("duration_s") or 0, b.get("duration_s") or 0):
         return BY_DURATION
     # Grouped by a bare name: only their lengths can say it is one film.
@@ -132,12 +158,15 @@ def sort_versions(sources: list[dict]) -> tuple[list[dict], str | None]:
     reasons = {
         why_not_copies(a, b) for n, held in enumerate(versions) for other in versions[n + 1:] for a in held for b in other
     }
-    told_by = next((reason for reason in (BY_EPISODES, BY_PARTS, BY_DURATION, BY_IDENTITY) if reason in reasons), None)
+    told_by = next((reason for reason in (BY_EPISODES, BY_PARTS, BY_CUT, BY_DURATION, BY_IDENTITY) if reason in reasons), None)
     numbered = [
         {
             **{key: value for key, value in source.items() if key not in ("listed_episodes", "loose_id")},
             "version": numbers[i],
             "episodes": str(_episodes_of(source) or ""),
+            # A file whose sound the media server says nothing of may speak any language.
+            "audio": languages_of(source.get("audio") or [None]),
+            "subtitles": languages_of(source.get("subtitles") or []),
         }
         for i, source in enumerate(sources)
     ]

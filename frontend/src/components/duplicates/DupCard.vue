@@ -57,6 +57,7 @@
               <th>{{ $t('duplicates.resolution') }}</th>
               <th>{{ $t('duplicates.codec') }}</th>
               <th>{{ $t('duplicates.size') }}</th>
+              <th>{{ $t('subtitles.languages') }}</th>
               <th>{{ $t('duplicates.score') }}</th>
               <th></th>
             </tr>
@@ -71,6 +72,9 @@
               <td>{{ src.resolution }}</td>
               <td>{{ src.codec }}</td>
               <td>{{ fmtSize(src.size_bytes) }}</td>
+              <td>
+                <p v-for="line in spoken(src, Infinity)" :key="line">{{ line }}</p>
+              </td>
               <td>
                 <span class="cmp-score" :style="{ color: scoreColor(srcScore(src)) }">
                   {{ srcScore(src) }}
@@ -103,6 +107,7 @@
               <span class="doub-tag">{{ src.resolution || 'N/A' }}</span>
               <span class="doub-tag">{{ src.codec || 'N/A' }}</span>
               <span class="doub-tag">{{ fmtSize(src.size_bytes) }}</span>
+              <span v-for="line in spoken(src)" :key="line" class="doub-tag">{{ line }}</span>
               <span v-if="item.differs_by && apart(src)" class="doub-tag doub-tag-apart">
                 {{ apart(src) }}
               </span>
@@ -133,12 +138,14 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { EyeOff, Files, Film, Zap } from 'lucide-vue-next'
 import { fmtSize } from '@/utils/statsFormat'
 import {
   bestSource,
   formatDuration,
   isBest,
+  languageNames,
   reclaimableFor,
   scoreColor,
   srcScore,
@@ -149,6 +156,20 @@ defineProps({
   isCompareOpen: { type: Boolean, default: false },
 })
 const emit = defineEmits(['keep', 'delete', 'ignore', 'toggle-compare'])
+const { t, locale } = useI18n()
+
+// A disc may hold thirty subtitles: a tag names the first ones.
+const MOST_NAMED = 3
+function named(codes, most) {
+  const names = languageNames(codes, locale.value, t('duplicates.unknownLanguage'))
+  const more = names.length - most
+  return names.slice(0, most).join(', ') + (more > 0 ? ` +${more}` : '')
+}
+const spoken = (src, most = MOST_NAMED) =>
+  [
+    t('duplicates.audioIn', { languages: named(src.audio, most) }),
+    src.subtitles.length && t('duplicates.subtitlesIn', { languages: named(src.subtitles, most) }),
+  ].filter(Boolean)
 
 // What sets a file apart from the others of its title: its episodes and its length.
 const apart = src =>

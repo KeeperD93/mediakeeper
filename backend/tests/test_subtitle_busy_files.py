@@ -44,7 +44,7 @@ class _Held:
 
 
 def _shown(path) -> dict:
-    return {"path": str(path), "size_bytes": 0, "duration_s": 0}
+    return {"path": str(path), "size_bytes": 0, "duration_s": 0, "audio": ["und"]}
 
 
 async def test_no_track_leaves_a_file_being_moved(bench, monkeypatch):

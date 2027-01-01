@@ -7,7 +7,7 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
-from .streams import lines_of, resolution_of
+from .streams import language_of_track, lines_of, resolution_of, tracks_of
 
 logger = logging.getLogger("mediakeeper.emby")
 
@@ -174,6 +174,8 @@ def _add_sources(sources: dict[str, dict], item: dict) -> None:
             "height": lines_of(video_stream),
             "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
             "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
+            "audio": [language_of_track(track) for track in tracks_of(src, "Audio")],
+            "subtitles": [language_of_track(track) for track in tracks_of(src, "Subtitle")],
             "listed_episodes": _listed_episodes(item),
             "loose_id": _loose_id(item),
         }

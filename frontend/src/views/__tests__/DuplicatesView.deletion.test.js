@@ -15,7 +15,14 @@ vi.mock('@/composables/useTabSync', async () => {
 })
 
 const GB = 1024 ** 3
-const source = (name, size) => ({ path: `/media/${name}`, name, size_bytes: size, height: 1080 })
+const source = (name, size) => ({
+  path: `/media/${name}`,
+  name,
+  size_bytes: size,
+  height: 1080,
+  audio: ['eng'],
+  subtitles: [],
+})
 const title = (n, ...sources) => ({
   id: `m${n}`,
   title: `Test Movie ${n}`,
@@ -118,8 +125,10 @@ describe('duplicates page — deletions', () => {
       path: '/media/small1.mkv',
       size_bytes: GB,
       duration_s: 0,
-      kept: [{ path: '/media/big1.mkv', size_bytes: 9 * GB, duration_s: 0 }],
+      audio: ['eng'],
+      kept: [{ path: '/media/big1.mkv', size_bytes: 9 * GB, duration_s: 0, audio: ['eng'] }],
       despite_difference: false,
+      despite_languages: false,
     })
     expect(history.map(entry => entry.filename)).toEqual(['small1.mkv', 'small2.mkv'])
     expect(listed()).toEqual([])

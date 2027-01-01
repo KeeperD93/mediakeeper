@@ -31,6 +31,8 @@ class ShownCopy(BaseModel):
     path: str = Field(min_length=1, max_length=4096)
     size_bytes: int = Field(default=0, ge=0)
     duration_s: int = Field(default=0, ge=0)
+    # Required: a page opened before languages were shown could not have warned of any.
+    audio: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=200)
 
 
 class CopyToDelete(ShownCopy):
@@ -38,6 +40,8 @@ class CopyToDelete(ShownCopy):
     kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
     # Set once the user was told that the version kept is another programme.
     despite_difference: bool = False
+    # Set once the user was told that a language goes with this copy.
+    despite_languages: bool = False
 
 
 class DeleteCopiesRequest(BaseModel):
@@ -58,7 +62,10 @@ async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = De
             results.append({"error": KEPT_ELSEWHERE})
             continue
         kept = [other.model_dump() for other in copy.kept]
-        results.append(await delete_copy(copy.model_dump(), kept, copy.despite_difference))
+        results.append(await delete_copy(
+            copy.model_dump(), kept,
+            despite_difference=copy.despite_difference, despite_languages=copy.despite_languages,
+        ))
     return {"results": results}
 
 

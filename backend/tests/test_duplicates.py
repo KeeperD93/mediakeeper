@@ -6,7 +6,14 @@ import os
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, delete, link_folder, listed, media_server
+from _duplicates_bench import (
+    copy,
+    delete,
+    link_folder,
+    listed,
+    media_server,
+    shown,
+)
 from _media_helpers import single_media_root
 from _subtitle_fakes import _FakeResponse
 
@@ -58,7 +65,7 @@ async def test_the_version_chosen_to_stay_is_the_one_checked(authed_client, medi
     gone, second, third = media / "A" / "Test Movie.mkv", copy(media, "B"), copy(media, "C")
 
     response = await authed_client.post("/api/duplicates/delete", json={"copies": [
-        {"path": str(path), "kept": [{"path": str(gone)}]} for path in (second, third)
+        {**shown(path), "kept": [shown(gone)]} for path in (second, third)
     ]})
 
     assert response.json() == {"results": [{"error": "no_other_copy"}, {"error": "no_other_copy"}]}
@@ -226,7 +233,7 @@ async def test_no_answer_is_not_no_duplicate(authed_client, media, monkeypatch, 
 
 async def test_the_request_names_what_stays(authed_client, media):
     movie = copy(media, "A")
-    for copies in ([], [{"path": str(movie)}], [{"path": str(movie), "kept": []}], [{"path": str(movie), "kept": ["/b.mkv"]}]):
+    for copies in ([], [shown(movie)], [{**shown(movie), "kept": []}], [{**shown(movie), "kept": ["/b.mkv"]}]):
         response = await authed_client.post("/api/duplicates/delete", json={"copies": copies})
         assert response.status_code == 422
     assert movie.exists()
@@ -236,7 +243,7 @@ async def test_deleting_a_copy_needs_a_sign_in(client, media):
     first, second = copy(media, "A"), copy(media, "B")
 
     response = await client.post(
-        "/api/duplicates/delete", json={"copies": [{"path": str(first), "kept": [{"path": str(second)}]}]},
+        "/api/duplicates/delete", json={"copies": [{**shown(first), "kept": [shown(second)]}]},
     )
 
     assert response.status_code == 401
