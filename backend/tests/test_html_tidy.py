@@ -4,7 +4,11 @@ import random
 
 import pytest
 
-from constants.portal_content import CONTENT_TOO_LONG, CONTENT_UNREADABLE, NEWS_HTML_MAX_CHARS
+from constants.portal_content import (
+    CONTENT_TOO_LONG,
+    CONTENT_UNREADABLE,
+    NEWS_HTML_MAX_CHARS,
+)
 from models.portal.news import News
 from services.portal._html_sanitize import sanitize_html
 from services.portal._html_tidy import HtmlRefused
