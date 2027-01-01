@@ -1506,6 +1506,8 @@
     "seasonMismatchTitle": "Saison différente : fichier S{src} → S{prop}",
     "epMismatchTitle": "Fichier E{src} mais proposition E{prop}",
     "uncertainMatch": "Correspondance incertaine",
+    "notOnTmdb": "Absent de TMDB",
+    "notOnTmdbTitle": "TMDB n'a pas d'épisode à ce numéro dans cette saison : le numéro du fichier est gardé. C'est souvent la seconde moitié d'un épisode double.",
     "diffBefore": "avant",
     "diffAfter": "après",
     "noMoveHistory": "Aucun déplacement enregistré",

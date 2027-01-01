@@ -96,6 +96,7 @@ describe('getDeleteTargets', () => {
     ['1 080p', '/2'],
     ['1440p', '/2'],
     ['HD', '/4'],
+    ['HD Ready', '/4'],
     ['720', '/4'],
     ['4k', '/1'],
     ['UHD', '/1'],
@@ -105,6 +106,9 @@ describe('getDeleteTargets', () => {
     // Not understood: the sharpest, never the smallest of them all.
     ['SD', '/1'],
     ['best', '/1'],
+    ['HDR', '/1'],
+    ['HDR10+', '/1'],
+    ['HDTV', '/1'],
   ])('"%s", then the smallest, keeps %s', (value, path) => {
     const sources = [hi, lo, { ...lo, height: 720, path: '/4', size_bytes: 1e9 }]
     const gone = getDeleteTargets({ sources }, [

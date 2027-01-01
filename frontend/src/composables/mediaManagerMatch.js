@@ -37,6 +37,7 @@ import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { TMDB_LANGS } from '@/constants/tmdbLangs'
 
 // ─── FILES OF THE CHOSEN FOLDERS ───
 // The place is read once, at the start: the user may open another tab meanwhile.
@@ -325,6 +326,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   const byFolder = !currentSeason.value || new Set(folders.filter(n => n !== null)).size > 1
   told.forEach((one, i) => (one.season ??= (byFolder ? folders[i] : null) ?? usualSeason))
   const _lang = titleLang.value
+  const episodeWord = TMDB_LANGS.find(one => one.code === _lang)?.episode ?? 'Episode'
   const allEps = {}
   for (const sNum of new Set(told.map(one => one.season))) {
     try {
@@ -344,21 +346,28 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     episodeIn,
   )
   const found = told.map(one => episodeIn(one.season, one.episode))
-  // The others are guessed, in the order of the list, among the episodes no file announced.
+  // The others are guessed, in the order of the list, among the episodes no file announced. Once
+  // some were told by their numbers, one that says its own keeps it: TMDB may have none of that
+  // number, as for the second half of a double episode.
+  const isNumbered = new Set(told.filter((_, i) => found[i]).map(one => one.season))
   const left = {}
   for (const sNum in allEps) left[sNum] = allEps[sNum].filter(e => !found.includes(e))
   matchFiles.forEach((f, i) => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    const ep = found[i] ?? left[told[i].season].shift()
-    const number = ep?.number ?? told[i].episode ?? i + 1
-    const sn = String(told[i].season).padStart(2, '0')
+    const { season, episode } = told[i]
+    const keepsNumber = episode !== null && isNumbered.has(season)
+    const ep = found[i] ?? (keepsNumber ? null : left[season].shift())
+    const number = ep?.number ?? episode ?? i + 1
+    const sn = String(season).padStart(2, '0')
     const en = String(number).padStart(2, '0')
     newNames.value.push({
-      name: sanitize(`${fr} - S${sn}E${en} - ${ep?.name ?? `Episode ${number}`}${ext}`),
+      name: sanitize(`${fr} - S${sn}E${en} - ${ep?.name ?? `${episodeWord} ${number}`}${ext}`),
       ext: ext.replace('.', ''),
       path: f.path,
       oldName: f.name,
       mismatch: !found[i] || alone.has(i),
+      // Said only of a season TMDB told of: it may have given no answer.
+      isUnknown: !ep && episode !== null && allEps[season].length > 0,
     })
   })
 }
