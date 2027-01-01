@@ -30,6 +30,10 @@ response (visible in MediaKeeper logs as
 DSM 7.2+ also honours HTTP/2 in this same tab — leave it on for
 better Vue bundle delivery.
 
+In the **Advanced Settings** tab, raise **Proxy read timeout** from 60 to
+300 seconds. Moving a large file to another disk, or making a backup, can
+take more than a minute: MediaKeeper goes on, but the page no longer knows.
+
 ## 2. MediaKeeper environment
 
 Set these variables in the `environment:` section of MediaKeeper's

@@ -27,7 +27,7 @@ test.describe('Login page — render smoke', () => {
     await expect(submitButton).toBeEnabled()
 
     await expect(page.locator('[data-test="login-version"]')).toBeVisible()
-    await expect(page.locator('[data-test="login-github-link"]')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'GitHub' })).toBeVisible()
 
     await expect(page).toHaveTitle('MediaKeeper · Connexion')
     await expect(page.locator('h1.sr-only')).toHaveText('Connexion')

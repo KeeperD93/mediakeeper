@@ -3,7 +3,7 @@ from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.auth import ADMIN_SCOPE, COOKIE_NAME, MUST_CHANGE_PASSWORD
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.proxy import get_client_ip
 from models.user import User
 from services.auth_sessions import load_admin_session, read_session
@@ -38,6 +38,15 @@ async def get_current_user(
             detail=MUST_CHANGE_PASSWORD,
         )
 
+    return user
+
+
+async def admin_at_the_files(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> User:
+    """The same, for a route that works on files: a disk may be long to answer, and a copy lasts for minutes.
+    The connection that served to check the session goes back first, or a few of them would leave every page without one."""
+    await release_connection(db)
     return user
 
 

@@ -90,10 +90,16 @@ describe('getDeleteTargets', () => {
     },
   )
   it.each([
+    ['1080', '/2'],
+    ['FHD', '/2'],
     ['Full HD', '/2'],
     ['1 080p', '/2'],
     ['1440p', '/2'],
     ['HD', '/4'],
+    ['720', '/4'],
+    ['4k', '/1'],
+    ['UHD', '/1'],
+    ['2160p', '/1'],
     ['Ultra HD', '/1'],
     ['4 K', '/1'],
     // Not understood: the sharpest, never the smallest of them all.

@@ -35,7 +35,11 @@ If your stack is not listed, the contract is identical to the others:
    publish MediaKeeper on the loopback only (`127.0.0.1:8888:8888`).
    After a wrong password, the Security tab of the settings should
    show your own address, not the proxy's.
-4. Set `FRONTEND_ORIGIN` to the public origin so the chat WebSocket
+4. Let an answer take up to 300 seconds (`proxy_read_timeout` in Nginx,
+   which gives up after 60 by default). Moving a large file to another
+   disk, or making a backup, can take longer than a minute: MediaKeeper
+   goes on, but the page no longer knows.
+5. Set `FRONTEND_ORIGIN` to the public origin so the chat WebSocket
    guard switches to strict-allowlist mode. Leaving it empty in Mode B
    triggers a one-shot startup WARN reminding you to set it (CORS
    preflights need it even though CSRF auto-derives).
@@ -97,6 +101,10 @@ Mount each media folder at the path Emby reads it at, the one shown for
 the folders of its libraries, and list it in `MEDIAKEEPER_PATH_ROOTS`.
 Emby names each file by that path, and MediaKeeper looks for it there.
 
+- **Each library mounted on its own**: between two mounts, even of the same
+  disk, Linux copies a file instead of renaming it, and moving a film from
+  one library to another takes minutes. Mount the folder that holds them
+  all when Emby reads them under one.
 - **Under another path**, no duplicate can be deleted: nothing says for
   certain that the file found is the one Emby means. A subtitle is still
   downloaded, and a track removed, when a single file found has the same

@@ -10,6 +10,10 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Changed
+- Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
+- Sign-in — the wiki icon now opens the GitHub wiki.
+
 ### Fixed
 - Duplicates — a rule could delete the only version of a film in your language. Each version now shows its languages, and the only one to speak one is never deleted by a rule any more.
 - Duplicates — the window of "Keep" read "Keep this file" above the name of the file it deleted. It now names what stays and what goes, with the folder, the definition and the size, and warns when a language goes too.
@@ -22,6 +26,13 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides, then the best version stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
+- Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
+- Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.
+- Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
+- Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+- Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
+- Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

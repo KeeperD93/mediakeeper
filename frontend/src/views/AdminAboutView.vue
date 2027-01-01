@@ -34,7 +34,7 @@
         <p data-test="ab-dependencies">
           <i18n-t keypath="attribution.about.dependenciesText" tag="span" scope="global">
             <template #link>
-              <a :href="repoUrl" target="_blank" rel="noopener noreferrer">
+              <a :href="PROJECT_LINK.REPOSITORY" target="_blank" rel="noopener noreferrer">
                 {{ linkLabels.repo }}
               </a>
             </template>
@@ -61,10 +61,9 @@
 <script setup>
 // Local import: vue-i18n is installed without its global components (fullInstall off).
 import { useI18n, I18nT } from 'vue-i18n'
+import { PROJECT_LINK } from '@/constants/links'
 
 const { t } = useI18n()
-
-const repoUrl = 'https://github.com/KeeperD93/mediakeeper'
 
 const stack = {
   backend: 'Python 3.14, FastAPI, SQLAlchemy, asyncpg, PostgreSQL',

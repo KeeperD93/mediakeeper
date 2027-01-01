@@ -12,8 +12,12 @@ from ._csrf import (
     require_csrf,
     rotate_csrf_cookie,
 )
+from ._deps import (
+    admin_at_the_files,
+    get_current_user,
+    resolve_valid_admin_session,
+)
 from ._portal import ensure_portal_admin_profile, grant_portal_admin_session
-from ._deps import get_current_user, resolve_valid_admin_session
 from .login import router as _login_router
 from .profile import router as _profile_router
 
@@ -25,6 +29,7 @@ __all__ = [
     "COOKIE_NAME",
     "CSRF_COOKIE_NAME",
     "PORTAL_COOKIE_NAME",
+    "admin_at_the_files",
     "ensure_portal_admin_profile",
     "ensure_csrf_cookie",
     "get_current_user",

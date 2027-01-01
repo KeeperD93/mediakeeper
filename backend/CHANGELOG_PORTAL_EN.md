@@ -16,9 +16,11 @@ This section intentionally has no date so it is not shown to users.
 
 ### Changed
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.
+- Sign-in — the wiki icon now opens the GitHub wiki.
 
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.
+- Posters — with a keyboard, the page of a title did not open and the buttons stayed invisible. Enter now opens the page, and a white outline shows which poster is selected.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 
 from constants.duplicate_trash import TRASH_FOLDER
@@ -61,6 +62,11 @@ def _describe(entry: Path) -> dict | None:
     }
 
 
+def by_name(entry: Path) -> list[str | int]:
+    """Sorts entries the way people count: "Season 2" before "Season 10"."""
+    return [int(part) if part.isdecimal() else part.lower() for part in re.split(r"(\d+)", entry.name)]
+
+
 def _scan_dir(target: Path) -> dict:
     """Synchronous directory scan, offloaded via ``asyncio.to_thread``:
     ``iterdir`` + per-entry ``stat``/``resolve`` block the event loop on large
@@ -70,7 +76,7 @@ def _scan_dir(target: Path) -> dict:
     subtitles or disc images reads as an empty one. The trash of the Duplicates
     page is none of it: every media folder would say so for ever.
     """
-    entries = sorted(target.iterdir(), key=lambda e: e.name.lower())
+    entries = sorted(target.iterdir(), key=by_name)
     described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM | {TRASH_FOLDER}]
     items = [item for item in described if item]
     return {"items": items, "hidden": len(described) - len(items)}

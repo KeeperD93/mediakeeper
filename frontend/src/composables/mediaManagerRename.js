@@ -9,7 +9,6 @@ import {
   dragSrc,
   dragSources,
   modalConfirm,
-  expandedMode,
   renameHistory,
   _saveRenameHistory,
   fileRenameStatus,
@@ -21,7 +20,8 @@ import {
 } from './mediaManagerState'
 import { loadFiles, applyRenameInPlace } from './mediaManagerNavigation'
 import { baseName } from './mediaManagerHelpers'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { filesFor } from './mediaManagerEpisodes'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { stopNaming } from './mediaManagerTurns'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -36,25 +36,32 @@ function _givenTo(n, { path, name }) {
   return { ...n, path, oldName: name, name: `${n.name.slice(0, -n.ext.length)}${ext}`, ext }
 }
 
-// Each name with its file. One made without a file ("Add season") takes
-// the next one free, among the ticked ones or else down the list, as the two
-// columns show them side by side.
-function _pairNames() {
+/**
+ * Each name, in the order of the column, with its file. Those made without one ("Add season") share
+ * the files no name has yet, among the ticked ones or else the whole list; some can be left without.
+ */
+export function pairedNames() {
   const taken = new Set(newNames.value.map(n => n.path))
   const ticked = [...checked.value].sort((a, b) => a - b).map(i => filtered.value[i])
   const free = (ticked.length ? ticked : filtered.value).filter(
     f => f?.type === FILE_TYPE.FILE && !taken.has(f.path),
   )
-  return newNames.value
-    .map(n => (n.path || !free.length ? { ...n } : _givenTo(n, free.shift())))
-    .filter(n => n.path)
+  const alone = newNames.value.filter(n => !n.path)
+  const given = filesFor(
+    alone.map(n => n.name),
+    free,
+  )
+  return newNames.value.map(n => {
+    const file = given[alone.indexOf(n)]
+    return file ? _givenTo(n, file) : { ...n }
+  })
 }
 
 // ─── RENOMMAGE BATCH ───
 // The window shows a copy, and that copy is what is sent: names may still be
 // generated behind it, and saying no must leave them as they were.
 export function startRename() {
-  const lines = _pairNames()
+  const lines = pairedNames().filter(n => n.path)
   if (!lines.length) {
     showToast(_t('mediaManager.noFilesToRename'), TOAST_TYPE.ERR)
     return
@@ -119,7 +126,7 @@ export async function execRename() {
       fileRenameStatus.value = { ...fileRenameStatus.value, [n.path]: 'error' }
       // A rate limit resolves to nothing (its toast says it), but each file in
       // the error list still needs a reason.
-      const reason = mediaManagerErrorMessage(e?.message) || _t('common.apiError.rate_limited')
+      const reason = mediaManagerFailureMessage(e) || _t('common.apiError.rate_limited')
       errors.push({ oldName: n.oldName, newName: n.name, path: n.path, reason })
       errCount++
     }
@@ -140,7 +147,6 @@ export async function execRename() {
   // Those for other files were generated meanwhile.
   const done = new Set(toRename.map(n => n.path))
   newNames.value = newNames.value.filter(n => n.path && !done.has(n.path))
-  expandedMode.value = false
   if (errCount > 0) {
     renameErrors.value = errors
     showRenameErrorsModal.value = true
@@ -182,8 +188,10 @@ export async function undoRename(historyIdx) {
     })
     const body = await res.json()
     if (Array.isArray(body)) results = body
-  } catch {
-    /* network / 429 → results stays empty, the whole entry is kept below */
+  } catch (e) {
+    // The whole entry is kept below.
+    console.error('[mediaManagerRename.undoRename] request failed', e)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
   }
   endProgress()
   // Keep the items that could NOT be reverted so the undo stays available for a
@@ -221,7 +229,7 @@ export function dDrop(toI) {
   const from = dragSrc.value
   dragSrc.value = null
   if (from === null || from === toI) return
-  const rows = newNames.value.map(n => ({ path: n.path, name: n.oldName }))
+  const rows = pairedNames().map(n => ({ path: n.path, name: n.oldName }))
   const names = [...newNames.value]
   names.splice(toI, 0, ...names.splice(from, 1))
   // Whoever moves a name vouches for the rows it passes, not for the others.

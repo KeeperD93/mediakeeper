@@ -47,8 +47,11 @@ vi.mock('@/composables/mediaManagerNavigation', () => ({
 }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => vi.fn() }))
 // A rate limit resolves to nothing; any other code to its message.
-vi.mock('@/composables/mediaManagerErrors', () => ({
-  mediaManagerErrorMessage: code => (code === 'rate_limited_notified' ? '' : `message:${code}`),
+const text = code => (code === 'rate_limited_notified' ? '' : `message:${code}`)
+vi.mock('@/composables/mediaManagerErrors', async original => ({
+  ...(await original()),
+  mediaManagerErrorMessage: code => text(code),
+  mediaManagerFailureMessage: err => text(err.message),
 }))
 
 import { _execMoveFiles } from '@/composables/mediaManagerMove'

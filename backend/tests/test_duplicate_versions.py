@@ -149,6 +149,17 @@ async def test_the_only_file_of_another_title_is_marked_too(authed_client, media
     assert [source["shared"] for source in title["sources"]] == [False, True]
 
 
+async def test_two_exact_copies_of_one_title_are_not_the_file_of_two(authed_client, media, monkeypatch):
+    item = movie(1, copy(media, "A"), copy(media, "B"), minutes=90)
+    for source in item["MediaSources"]:
+        source["Size"] = 7_000
+    media_server_items(monkeypatch, [item])
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, False]
+
+
 @pytest.mark.parametrize("sizes", [(9_000, 7_000), (0, 0)], ids=["sizes", "lengths alone"])
 async def test_the_only_file_of_another_title_is_marked_by_another_way_too(authed_client, media, monkeypatch, sizes):
     """One title lists it on its disk, the other through the pool of disks."""

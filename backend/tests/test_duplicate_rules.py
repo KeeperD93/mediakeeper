@@ -1,10 +1,15 @@
 """The rules of the Duplicates page: kept by the server, the same for every administrator."""
 from __future__ import annotations
 
-import pytest
+import asyncio
 
-from services.duplicate_rules import RULES_SETTING
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from services import duplicate_rules
+from services.duplicate_rules import RULES_SETTING, get_rules, save_rules
 from services.settings import set_setting
+from tests._postgres_database import needs_postgres, somebody_waits
 
 URL = "/api/duplicates/rules"
 LARGEST = {"field": "keep_largest", "value": ""}
@@ -34,6 +39,27 @@ async def test_a_page_left_open_does_not_write_over_newer_rules(authed_client):
         assert await _save(authed_client, [HEVC], stale) == (409, {"detail": "rules_changed"})
 
     assert (await authed_client.get(URL)).json() == {"rules": [LARGEST]}
+
+
+@needs_postgres
+async def test_of_two_administrators_at_the_same_instant_the_second_is_told(db_session, monkeypatch):
+    assert await save_rules(db_session, [LARGEST], None)
+    write = duplicate_rules.set_setting
+    second = None
+
+    async def slow_write(db, key, value):
+        nonlocal second
+        if second is None:
+            second = asyncio.create_task(save_rules(db_session, [HEVC], [LARGEST]))
+            await somebody_waits(db_session.bind)
+        await write(db, key, value)
+
+    monkeypatch.setattr(duplicate_rules, "set_setting", slow_write)
+    async with asyncio.timeout(20), AsyncSession(db_session.bind, expire_on_commit=False) as first:
+        assert await save_rules(first, [], [LARGEST]) is True
+        assert await second is False
+
+        assert await get_rules(first) == []
 
 
 async def test_rules_nobody_can_read_apply_nothing_and_can_be_replaced(authed_client, db_session):

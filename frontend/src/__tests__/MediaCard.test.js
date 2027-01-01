@@ -43,6 +43,11 @@ vi.mock('@/composables/portal/useMediaCardState', () => ({
 import MediaCard from '@/components/portal/MediaCard.vue'
 
 const stubs = {
+  RouterLink: {
+    name: 'RouterLink',
+    props: ['to'],
+    template: '<a class="stub-link"><slot /></a>',
+  },
   AddToListOverlay: {
     name: 'AddToListOverlay',
     // ``open`` is typed Boolean on the real component, so a bare attribute
@@ -196,6 +201,47 @@ describe('MediaCard — emits', () => {
     await w.find('.stub-bookmark').trigger('click')
     expect(w.emitted('addToList')).toHaveLength(1)
     expect(w.find('.stub-add-overlay').attributes('data-open')).toBe('true')
+  })
+})
+
+describe('MediaCard — keyboard', () => {
+  const link = w => w.findComponent({ name: 'RouterLink' })
+
+  it('carries a link to the page of its title, named after it', () => {
+    const w = mountCard({ id: 99, tmdb_id: 12345, title: 'Test Series', media_type: 'tv' })
+    expect(link(w).text()).toBe('Test Series')
+    expect(link(w).props('to')).toEqual({
+      name: 'portal-media-detail',
+      params: { type: 'tv', id: 12345 },
+    })
+  })
+
+  it('takes a title without a type for a movie, as a click does', () => {
+    const w = mountCard({ tmdb_id: 12345, title: 'Test Movie' })
+    expect(link(w).props('to').params.type).toBe('movie')
+  })
+
+  it('has no link without a TMDB number: `id` is then the one of the media server', () => {
+    const w = mountCard({ id: '12345', tmdb_id: null, title: 'Home video' })
+    expect(link(w).exists()).toBe(false)
+  })
+
+  it('leaves the click on its link to the link', async () => {
+    const w = mountCard({ tmdb_id: 12345, title: 'Test Movie' })
+    await link(w).trigger('click')
+    expect(w.emitted('select')).toBeUndefined()
+  })
+
+  it.each([
+    ['scrolls to the whole poster when the keyboard reaches it', true, 1],
+    ['stays where it is when a mouse click gives the focus to a button', false, 0],
+  ])('%s', async (_, fromKeyboard, scrolls) => {
+    const w = mountCard({ tmdb_id: 12345, title: 'Test Movie' })
+    w.element.scrollIntoView = vi.fn()
+    const button = w.find('.stub-request')
+    button.element.matches = selector => selector === ':focus-visible' && fromKeyboard
+    await button.trigger('focusin')
+    expect(w.element.scrollIntoView).toHaveBeenCalledTimes(scrolls)
   })
 })
 

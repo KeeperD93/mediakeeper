@@ -92,6 +92,22 @@ describe('mediaManagerErrorMessage', () => {
   })
 })
 
+describe('media manager — an answer lost on the way', () => {
+  it.each([
+    ['cut by the network', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the page of a proxy', async () => new Response('<html>504</html>', { status: 200 })],
+    ['the refusal of a proxy', async () => new Response('<html>504</html>', { status: 504 })],
+  ])('says once that the move may go on: %s', async (_name, lose) => {
+    answer('move', {})
+    const answered = fetch.getMockImplementation()
+    fetch.mockImplementation(url => (String(url) === '/api/media/move' ? lose() : answered(url)))
+
+    await _execMoveFiles([FILE, { ...FILE, name: 'Other.mkv' }], '/media/b')
+
+    expect(errorToasts()).toEqual([TEXTS.no_answer])
+  })
+})
+
 describe('media manager — a failure the server explains', () => {
   it.each([
     ['a move', 'move', { error: 'source_not_found' }, () => _execMoveFiles([FILE], '/media/b')],

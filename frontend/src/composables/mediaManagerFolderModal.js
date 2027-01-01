@@ -26,7 +26,7 @@ import {
 import { baseName, sanitize, detectSeasonNum } from './mediaManagerHelpers'
 import { loadFiles, followRename } from './mediaManagerNavigation'
 import { renameOrAsk } from './mediaManagerMerge'
-import { mediaManagerErrorMessage } from './mediaManagerErrors'
+import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
 import { TOAST_TYPE } from '@/constants/toast'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { SEASON_WORDS, TMDB_LANGS } from '@/constants/tmdbLangs'
@@ -177,7 +177,7 @@ async function _renameOpenFolder(cat, sub, name) {
     return data?.new_path ?? null
   } catch (e) {
     console.error('[mediaManagerFolderModal.renameOpenFolder] failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR, 8000)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
     return null
   }
 }
@@ -192,7 +192,7 @@ async function _createSeasons(parentPath, names) {
     return true
   } catch (e) {
     console.error('[mediaManagerFolderModal.createSeasons] failed', e)
-    showToast(mediaManagerErrorMessage(e?.message), TOAST_TYPE.ERR, 8000)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
     return false
   }
 }
@@ -262,7 +262,7 @@ export async function execRenameAllFolders() {
       else renamed.set(path, data.new_path)
     } catch (e) {
       console.error('[mediaManagerFolderModal.execRenameAllFolders] request failed', e)
-      reasons.add(mediaManagerErrorMessage(e?.message))
+      reasons.add(mediaManagerFailureMessage(e))
     }
   }
   endProgress()
