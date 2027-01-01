@@ -1420,6 +1420,8 @@
     "seasonMismatchTitle": "Different season: file S{src} → S{prop}",
     "epMismatchTitle": "File E{src} but proposed E{prop}",
     "uncertainMatch": "Uncertain match",
+    "notOnTmdb": "Not on TMDB",
+    "notOnTmdbTitle": "TMDB has no episode of this number in this season: the number of the file is kept. It is often the second half of a double episode.",
     "diffBefore": "before",
     "diffAfter": "after",
     "noMoveHistory": "No moves recorded",
