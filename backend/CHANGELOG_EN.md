@@ -15,6 +15,7 @@ This section intentionally has no date so it is not shown to users.
 - Sign-in — the wiki icon now opens the GitHub wiki.
 
 ### Fixed
+- Dashboard — a member who had only left Emby open could show as "watching", paused and without a title, and count among what is playing. Only what is really playing or paused shows now.
 - Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
 - Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
