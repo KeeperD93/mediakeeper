@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Boolean, DateTime, ForeignKey, Index,
+    Column, Integer, String, Boolean, DateTime, ForeignKey, Index, false,
 )
 from models.base import Base
 
@@ -41,4 +41,6 @@ class UserAchievement(Base):
     progress        = Column(Integer, server_default="0", nullable=False)
     unlocked        = Column(Boolean, server_default="false", nullable=False)
     unlocked_at     = Column(DateTime(timezone=True), nullable=True)
+    # What the bell has said, then what the "Trophy unlocked!" window still has to show.
     notified        = Column(Boolean, server_default="false", nullable=False)
+    window_due      = Column(Boolean, default=False, server_default=false(), nullable=False)

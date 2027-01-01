@@ -45,6 +45,7 @@ from services.portal.profile_stats_ranking import (
     title_for_level,
 )
 from services.portal.streak_pauses import load_paused_days
+from services.portal.year_in_review import year_to_invite_to
 
 
 async def get_profile_full(
@@ -76,14 +77,15 @@ async def get_profile_full(
     my_requests = await fetch_my_requests(db, user)
     next_to_finish = await fetch_next_to_finish(db, user_filter, excl_filters)
     ranking = await compute_ranking(db, user, zone=zone, lang=lang)
+    year_in_review = await year_to_invite_to(db, user.id, (user_filter, *excl_filters), zone)
 
     total_plays, total_minutes = totals
     most_rewatched, most_rewatched_movie, most_rewatched_series = rewatched
 
     # Re-resolve the media-carousel titles (frozen Emby / request names) to
-    # the viewer's locale; the default locale is served as-is (no TMDB call).
-    recent_watches = await localize_titles(db, recent_watches, lang)
-    next_to_finish = await localize_titles(db, next_to_finish, lang)
+    # the viewer's locale; those already in it are served as-is (no TMDB call).
+    recent_watches = await localize_titles(db, recent_watches, lang, item_key="emby_item_id")
+    next_to_finish = await localize_titles(db, next_to_finish, lang, item_key="emby_item_id")
     my_requests = await localize_titles(db, my_requests, lang)
 
     level = profile.level if profile else 1
@@ -107,6 +109,7 @@ async def get_profile_full(
         "recent_watches": recent_watches,
         "my_requests": my_requests,
         "next_to_finish": next_to_finish,
+        "year_in_review": year_in_review,
     }
 
 

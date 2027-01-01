@@ -1,0 +1,164 @@
+/* Changelog looks, one per side. Its pieces show on admin and portal pages and the
+   two token families never mix: the admin look is the base, the portal one applies
+   outside the admin pages (the router marks those with html.mk-admin-section).
+   Everything under components/changelog reads only these --clg-*. */
+
+.clg {
+  --clg-page: var(--bg-primary);
+  --clg-fill: var(--surface-1);
+  --clg-fill-2: var(--surface-2);
+  --clg-fill-3: var(--surface-3);
+  --clg-raised: var(--bg-tertiary);
+  --clg-line-soft: var(--border-subtle);
+  --clg-line: var(--border-default);
+  --clg-line-strong: var(--border-intense);
+  --clg-line-width: var(--border-width);
+  --clg-text: var(--text-primary);
+  --clg-text-soft: var(--text-secondary);
+  --clg-text-muted: var(--text-muted);
+  --clg-text-faint: var(--text-faint);
+  --clg-accent: var(--accent-500);
+  --clg-accent-rgb: var(--accent-rgb);
+  --clg-accent-deep: var(--accent-700);
+  --clg-accent-light: var(--accent-300);
+  --clg-brand: var(--mk-brand-keeper);
+  --clg-action: var(--color-warning);
+  --clg-added: var(--color-success);
+  --clg-fixed: var(--color-info);
+  --clg-removed: var(--color-error);
+  --clg-radius: var(--radius-card);
+  --clg-radius-sm: var(--radius-btn);
+  --clg-radius-xs: var(--radius-input);
+  --clg-radius-pill: var(--radius-pill);
+  --clg-round: var(--radius-circle);
+  --clg-fs-2xs: var(--text-2xs);
+  --clg-fs-xs: var(--text-xs);
+  --clg-fs-sm: var(--text-sm);
+  --clg-fs-base: var(--text-base);
+  --clg-fs-md: var(--text-md);
+  --clg-fs-lg: var(--text-lg);
+  --clg-fs-title: var(--text-xl);
+  --clg-mono: var(--font-mono);
+  --clg-regular: var(--font-regular);
+  --clg-medium: var(--font-medium);
+  --clg-bold: var(--font-bold);
+  --clg-black: var(--font-extrabold);
+  --clg-caps: var(--tracking-widest);
+  --clg-tight: var(--tracking-tight);
+  --clg-lh-title: var(--lh-snug-tight);
+  --clg-lh-text: var(--lh-normal);
+  --clg-sp-1: var(--space-1);
+  --clg-sp-2: var(--space-2);
+  --clg-sp-3: var(--space-3);
+  --clg-sp-4: var(--space-4);
+  --clg-sp-5: var(--space-5);
+  --clg-sp-6: var(--space-6);
+  --clg-sp-8: var(--space-8);
+  --clg-touch: var(--touch-target);
+  --clg-disabled: var(--opacity-disabled);
+  --clg-fast: var(--duration-fast);
+  --clg-base: var(--duration-base);
+  --clg-shadow: var(--shadow-sm);
+  --clg-focus: var(--focus-ring);
+  --clg-focus-offset: var(--focus-ring-offset);
+  --clg-width: var(--container-wide);
+  --clg-menu-width: calc(var(--clg-sp-6) * 10);
+  /* Where what stays in sight stops, under the bars of the page. A length, even at zero: a
+     scroll margin takes no percentage. */
+  --clg-stick: calc(var(--space-1) * 0);
+}
+
+html:not(.mk-admin-section) .clg {
+  --clg-page: var(--portal-bg-primary);
+  --clg-fill: var(--portal-surface-1);
+  --clg-fill-2: var(--portal-surface-2);
+  --clg-fill-3: var(--portal-surface-3);
+  --clg-raised: var(--portal-bg-primary);
+  --clg-line-soft: var(--portal-border-faint);
+  --clg-line: var(--portal-border-subtle);
+  --clg-line-strong: var(--portal-border-strong);
+  --clg-line-width: var(--portal-border-width);
+  --clg-text: var(--portal-text-primary-solid);
+  --clg-text-soft: var(--portal-text-secondary-solid);
+  --clg-text-muted: var(--portal-text-muted-solid);
+  --clg-text-faint: var(--portal-text-muted);
+  --clg-accent: var(--portal-accent-500);
+  --clg-accent-rgb: var(--portal-accent-500-rgb);
+  --clg-accent-deep: var(--portal-accent);
+  --clg-accent-light: var(--portal-accent-light);
+  --clg-brand: var(--portal-brand-keeper);
+  --clg-action: var(--portal-color-warning);
+  --clg-added: var(--portal-color-success-light);
+  --clg-fixed: var(--portal-color-info-light);
+  --clg-removed: var(--portal-color-error-light);
+  --clg-radius: var(--portal-radius-lg);
+  --clg-radius-sm: var(--portal-radius-btn);
+  --clg-radius-xs: var(--portal-radius-xs);
+  --clg-radius-pill: var(--portal-radius-pill);
+  --clg-round: var(--portal-radius-circle);
+  --clg-fs-2xs: var(--portal-text-2xs);
+  --clg-fs-xs: var(--portal-text-xs);
+  --clg-fs-sm: var(--portal-text-sm);
+  --clg-fs-base: var(--portal-text-base);
+  --clg-fs-md: var(--portal-text-md);
+  --clg-fs-lg: var(--portal-text-xl);
+  --clg-fs-title: clamp(var(--portal-text-2xl), 3vw + 0.5rem, var(--portal-text-3xl));
+  --clg-mono: var(--portal-font-mono);
+  --clg-regular: var(--portal-font-regular);
+  --clg-medium: var(--portal-font-medium);
+  --clg-bold: var(--portal-font-bold);
+  --clg-black: var(--portal-font-extrabold);
+  --clg-caps: var(--portal-tracking-caps);
+  --clg-tight: var(--portal-tracking-tight);
+  --clg-lh-title: var(--portal-lh-display);
+  --clg-lh-text: var(--portal-lh-normal);
+  --clg-sp-1: var(--portal-space-1);
+  --clg-sp-2: var(--portal-space-2);
+  --clg-sp-3: var(--portal-space-3);
+  --clg-sp-4: var(--portal-space-4);
+  --clg-sp-5: var(--portal-space-5);
+  --clg-sp-6: var(--portal-space-6);
+  --clg-sp-8: var(--portal-space-8);
+  --clg-touch: var(--portal-touch-target);
+  --clg-disabled: var(--portal-opacity-disabled);
+  --clg-fast: var(--portal-dur-fast);
+  --clg-base: var(--portal-dur-base);
+  --clg-shadow: var(--portal-shadow-sm);
+  --clg-focus: var(--portal-focus-ring);
+  --clg-focus-offset: var(--portal-focus-ring-offset);
+  --clg-width: var(--portal-container-wide);
+  --clg-stick: calc(var(--portal-space-7) * 2 + env(safe-area-inset-top, 0px));
+}
+@media (min-width: 768px) {
+  html:not(.mk-admin-section) .clg {
+    --clg-stick: calc(var(--portal-space-12) * 2);
+  }
+}
+
+/* How many lines a side or a topic holds. */
+.clg-badge {
+  padding: 2px var(--clg-sp-2);
+  font-size: var(--clg-fs-2xs);
+  font-weight: var(--clg-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--clg-text-soft);
+  background: var(--clg-fill-3);
+  border-radius: var(--clg-radius-pill);
+}
+
+/* The colour of each kind, wherever it is told. */
+.clg-is-action {
+  --clg-kind: var(--clg-action);
+}
+.clg-is-added {
+  --clg-kind: var(--clg-added);
+}
+.clg-is-changed {
+  --clg-kind: var(--clg-accent-light);
+}
+.clg-is-fixed {
+  --clg-kind: var(--clg-fixed);
+}
+.clg-is-removed {
+  --clg-kind: var(--clg-removed);
+}

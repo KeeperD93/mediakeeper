@@ -20,6 +20,7 @@ import {
   Settings,
   LifeBuoy,
   Bell,
+  BellRing,
   Shuffle,
   CalendarDays,
   BookOpen,
@@ -46,11 +47,13 @@ export const HELP_ICON_MAP = {
   Settings,
   LifeBuoy,
   Bell,
+  BellRing,
   Shuffle,
   CalendarDays,
   BookOpen,
   MessageSquare,
   HelpCircle,
+  ListChecks,
 }
 
 export const HELP_CATEGORY_ICON = {

@@ -52,6 +52,13 @@ ADMIN, ADMIN_PASSWORD = "admin", "Example-Pass-123!"
 SECOND, SECOND_PASSWORD = "bob", "Example-Pass-456!"
 ARTICLE = "<p>Écrit par Alice.</p>"
 SECRETS = "sha256sum /data/.pg_password /data/.jwt_secret /data/.encryption_key"
+# The program itself, not the "su" that started it: only there is the name an argument of its own.
+KILL_TASKS = """
+import os, pathlib
+for line in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
+    if b"run_worker.py" in line.read_bytes().split(b"\\0"):
+        os.kill(int(line.parent.name), 9)
+"""
 
 # The migration in the middle of the update stops there, once: a sequence keeps counting when
 # its transaction is rolled back. Each statement is on one line, for "postgres --single".
@@ -214,6 +221,22 @@ def check_started_again(server: Installation, image: str) -> None:
     say("started again, nothing was done twice")
 
 
+def check_stops_as_a_whole(server: Installation) -> None:
+    """The background tasks die: the container ends, for Docker to start it again, its database closed first."""
+    def closed() -> int:
+        # An archive: "exec" would need a container that still runs.
+        return docker("cp", f"{CONTAINER}:/data/logs/postgresql.log", "-").count("database system is shut down")
+    before = closed()
+    docker("exec", CONTAINER, "python3", "-c", KILL_TASKS)
+    deadline = time.monotonic() + 30
+    while server.state() == "running":
+        check(time.monotonic() < deadline, "The container outlives its background tasks")
+        time.sleep(0.5)
+    check(server.state(".State.ExitCode") != "0", "The container ended as if nothing had happened")
+    check(closed() == before + 1, "The database was cut short, not closed")
+    say("stopped as a whole when its background tasks died")
+
+
 def check_kept(server: Installation, before: str) -> None:
     lost = server.rows("losses", stdin=before)
     check(not lost.strip(), f"Lost on the way:\n{lost}")
@@ -245,6 +268,7 @@ def install(image: str, compose: str = str(REPO_ROOT / "docker-compose.prod.yml"
         server.wait_until(lambda: server.state(".State.Health.Status") == "healthy", "Docker finds it healthy", 90)
         say("Docker finds it healthy")
         check_started_again(server, image)
+        check_stops_as_a_whole(server)
     except Exception:
         explain(server)
         raise

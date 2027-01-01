@@ -99,6 +99,8 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     cross, and commits."""
     new, changed = dict(listing.titles), []
     missed, unread, renumbered = [], [], []
+    # When the films it no longer shows as they were came, by how long they last, to the tick.
+    films_before: dict[int, datetime] = {}
     # Streamed: comparing tens of thousands of rows in one go would hold everybody else back.
     held = await db.stream(
         select(_TITLES).where(_TITLES.c.library_id == library.lib_id).execution_options(yield_per=_AT_ONCE)
@@ -108,15 +110,17 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
             title = listing.titles.get(row.item_id)
             if title is None:
                 missed.append(row.id)
+                _keep_day(films_before, row)
             elif _is_still(row, title):
                 del new[row.item_id]
                 values = _values(row.item_id, title, reading, tmdb_id=row.tmdb_id, arrived_at=row.arrived_at)
                 if not values.items() <= (row._asdict() | {"released_at": to_utc(row.released_at)}).items():
-                    changed.append(values)
+                    changed.append((row.runtime_ticks, values))
             elif row.runtime_ticks is None and _just_came(row, reading):
                 unread.append(row.id)
             else:
                 renumbered.append(row.id)
+                _keep_day(films_before, row)
 
     # A file the media server had not opened yet only had the name of its folder: nobody's title.
     await _on_rows(db, unread, delete(_TITLES))
@@ -124,9 +128,9 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
     await _on_rows(db, renumbered, update(_TITLES).values(item_id=None))
     # Little by little too: all of a library made again is new.
     for some in batched(new.items(), _AT_ONCE, strict=False):
-        await _write(db, library, await _first_seen(db, dict(some), reading))
+        await _write(db, library, await _first_seen(db, dict(some), reading, films_before))
     for some in batched(changed, _AT_ONCE, strict=False):
-        await _write(db, library, some)
+        await _write(db, library, [_with_its_day(length, values, films_before) for length, values in some])
 
     counts = listing.complete and reading.counts_after(library.listed_at)
     library.quiet_readings = 0 if new else library.quiet_readings + int(counts)
@@ -136,8 +140,29 @@ async def list_titles(db: AsyncSession, library: LibraryCache, listing: Listing,
         library.listed_at = reading.now
 
 
-async def _first_seen(db: AsyncSession, new: Mapping[str, Listed], reading: Reading) -> list[dict]:
+def _keep_day(films: dict[int, datetime], row: Row) -> None:
+    if row.item_type != EPISODE and row.runtime_ticks:
+        came = cast(datetime, assume_utc(row.arrived_at))
+        films[row.runtime_ticks] = min(came, films.get(row.runtime_ticks, came))
+
+
+def _with_its_day(length: int | None, values: dict, films_before: Mapping[int, datetime]) -> dict:
+    """A film that had no length was not opened yet: only now does it say that it was there, under another id."""
+    if length or values["item_type"] == EPISODE:
+        return values
+    came = cast(datetime, assume_utc(values["arrived_at"]))
+    return values | {"arrived_at": min(came, films_before.get(values["runtime_ticks"] or 0, came))}
+
+
+async def _first_seen(
+    db: AsyncSession, new: Mapping[str, Listed], reading: Reading, films_before: Mapping[int, datetime],
+) -> list[dict]:
     known_since = await _known_since(db, new)
+    # A film under another name, or another id once the media server is installed again, is the same file.
+    known_since |= {
+        item_id: came for item_id, title in new.items()
+        if title.item_type != EPISODE and (came := films_before.get(title.runtime_ticks or 0))
+    }
     return [
         _values(item_id, title, reading, arrived_at=known_since.get(item_id, reading.arrival))
         for item_id, title in new.items()

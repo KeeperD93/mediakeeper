@@ -36,8 +36,8 @@ export class FakeSocket {
     this.onclose?.()
   }
 
-  receive(message) {
-    this.onmessage?.({ data: JSON.stringify({ type: 'message', data: message }) })
+  receive(message, type = 'message') {
+    this.onmessage?.({ data: JSON.stringify({ type, data: message }) })
   }
 }
 

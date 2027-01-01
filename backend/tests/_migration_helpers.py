@@ -10,6 +10,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from services.portal.help_known_texts import KNOWN_TEXTS
+from services.portal.help_sanitize import fingerprint, sanitize_html
 from tests._empty_schema import empty_schema
 from tests._postgres_database import POSTGRES
 
@@ -55,3 +57,9 @@ def postgres_db_at(previous: str) -> tuple[Config, Callable]:
     cfg = _config()
     command.stamp(cfg, previous)
     return cfg, lambda step: asyncio.run(_run(step))
+
+
+def is_a_known_starter_text(slug: str, lang: str, title: str, body: str) -> bool:
+    """Whether the start of the server knows this text of the help, and so brings it up to date: what a
+    migration once wrote is not what the article says today."""
+    return fingerprint(title, sanitize_html(body)) in KNOWN_TEXTS[slug][lang]

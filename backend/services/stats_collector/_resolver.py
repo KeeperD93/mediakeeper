@@ -71,7 +71,8 @@ def _match_library_name(
                 if match:
                     return match, folder_id, True
             if library_aliases:
-                match = library_aliases["by_name"].get(_normalize_library_name(folder_name))
+                by_name = library_aliases["by_name"]
+                match = by_name.get(folder_name) or by_name.get(_normalize_library_name(folder_name))
                 if match:
                     return match, _id_of_known_name(library_aliases, match), True
             return folder_name, None, False

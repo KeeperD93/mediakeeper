@@ -13,6 +13,7 @@ from constants.quota import QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from models.user import User
 from models.portal.profile import UserProfile
 from services.auth_sessions import lock_account, revoke_sessions
+from services.portal import daily_digest as dd_svc
 
 from .admin_users_actions import set_account_active, update_permissions, update_role
 from .admin_users_audit import record_audit
@@ -118,6 +119,7 @@ async def soft_delete_user(
         commit=False,
     )
     await db.commit()
+    dd_svc.clear_cache()  # the digest podiums leave out a closed account
     return {"ok": True}
 
 
@@ -149,6 +151,7 @@ async def restore_user(
         commit=False,
     )
     await db.commit()
+    dd_svc.clear_cache()  # the digest podiums leave out a closed account
     return {"ok": True}
 
 

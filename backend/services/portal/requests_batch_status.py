@@ -1,5 +1,7 @@
-"""Global request status per TMDB id, for the portal "already requested" marks."""
-from sqlalchemy import select
+"""Global request status per title, for the portal "already requested" marks."""
+from collections.abc import Collection
+
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.requests import (
@@ -11,17 +13,21 @@ from constants.requests import (
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from services.portal._display_name import public_display_name
+from services.portal._leaderboard_helpers import UNNAMED
+from services.portal.title_key import title_key
 
 
 async def get_batch_status(
     db: AsyncSession,
-    tmdb_ids: list[int],
+    titles: Collection[tuple[str, int]],
     *,
     anonymize: bool = False,
+    name_everyone: bool = False,
+    viewer_id: int | None = None,
     lang: str = "fr",
 ) -> dict:
     """
-    Return the most relevant request status per tmdb_id.
+    Return the most relevant request status per title, a media type and a TMDB id, under its ``title_key``.
 
     Priority order (highest first):
         approved > pending > available > rejected
@@ -42,22 +48,29 @@ async def get_batch_status(
     for non-admins when the Portal-wide ``anonymize_requests`` flag is
     on; admins always see the full payload to moderate.
 
+    A private profile and a closed or deleted account are not named either, unless ``name_everyone``:
+    ``requested_by`` is then empty, for all but the admins.
+
+    ``reject_reason`` was written for the requester: it goes to them (``viewer_id``) and to the
+    admins.
+
     Archived requests are left out, like in the Requests lists.
     """
-    if not tmdb_ids:
+    if not titles:
         return {}
 
-    # Pick the "best" (highest priority) status per tmdb_id.
+    # Pick the "best" (highest priority) status per title.
     PRIO = {REQUEST_APPROVED: 3, REQUEST_PENDING: 2, REQUEST_AVAILABLE: 1, REQUEST_REJECTED: 0}
     rows = await db.execute(
         select(
             MediaRequest,
             UserProfile.display_name,
             UserProfile.display_name_must_set,
+            UNNAMED,
         )
         .join(UserProfile, UserProfile.user_id == MediaRequest.user_id, isouter=True)
         .where(
-            MediaRequest.tmdb_id.in_(tmdb_ids),
+            tuple_(MediaRequest.media_type, MediaRequest.tmdb_id).in_(titles),
             MediaRequest.status.in_(list(PRIO)),
             MediaRequest.archived_at.is_(None),
         )
@@ -65,8 +78,8 @@ async def get_batch_status(
     )
 
     out: dict[str, dict] = {}
-    for req, display, must_set in rows.all():
-        key = str(req.tmdb_id)
+    for req, display, must_set, unnamed in rows.all():
+        key = title_key(req.media_type, req.tmdb_id)
         existing = out.get(key)
         new_prio = PRIO.get(req.status, 0)
         if existing and PRIO.get(existing["status"], 0) >= new_prio:
@@ -78,8 +91,9 @@ async def get_batch_status(
             "retry_count": req.retry_count or 0,
         }
         if not anonymize:
+            theirs = name_everyone or (req.user_id is not None and req.user_id == viewer_id)
             entry["reject_reason"] = (
-                req.reject_reason if req.status == REQUEST_REJECTED else None
+                req.reject_reason if theirs and req.status == REQUEST_REJECTED else None
             )
             # ``user_id IS NULL`` after GDPR-purge (FK ``SET NULL`` since
             # migration 041). Flag it so the frontend renders an i18n
@@ -88,7 +102,7 @@ async def get_batch_status(
                 entry["requested_by"] = None
                 entry["requested_by_deleted"] = True
             else:
-                entry["requested_by"] = public_display_name(
+                entry["requested_by"] = None if unnamed and not name_everyone else public_display_name(
                     display, must_set, req.user_id, lang,
                 )
                 entry["requested_by_deleted"] = False

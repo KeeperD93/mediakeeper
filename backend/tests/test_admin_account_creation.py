@@ -99,18 +99,23 @@ async def test_name_must_be_spelled_as_declared(client, admin_user, db_session, 
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("username", [
-    "Élodie",  # the database lower() leaves a capital outside A-Z as it is
-    "Дмитрий",
-    unicodedata.normalize("NFD", "élodie"),  # pasted decomposed: never equals the name typed
-])
-async def test_refuses_a_name_the_database_may_not_match(
-    client, admin_user, db_session, monkeypatch, username,
-):
-    """SQLite here, PostgreSQL in the C locale in production."""
+async def test_refuses_a_name_pasted_in_pieces(client, admin_user, db_session, monkeypatch):
+    """An accent apart from its letter: it never equals the same name typed."""
+    in_pieces = unicodedata.normalize("NFD", "élodie")
+    monkeypatch.setenv("MK_ADMIN_USERS", f"admin,{in_pieces}")
+    assert await _create(client, admin_user, in_pieces) == {"error": "username_unmatchable"}
+    assert await _accounts_named(db_session, in_pieces) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("username", "typed"), [("Élodie", "élodie"), ("Дмитрий", "дмитрий"), ("Élodie", "ÉLODIE")])
+async def test_a_capital_outside_a_to_z_is_a_capital_as_any_other(client, admin_user, monkeypatch, username, typed):
+    """The database only knows those from A to Z in production: nothing asks it here."""
     monkeypatch.setenv("MK_ADMIN_USERS", f"admin,{username}")
-    assert await _create(client, admin_user, username) == {"error": "username_unmatchable"}
-    assert await _accounts_named(db_session, username) == 0
+    assert (await _create(client, admin_user, username))["ok"] is True
+    for name in (username, typed):
+        resp = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        assert resp.status_code == 200, resp.text
 
 
 @pytest.mark.asyncio
@@ -152,6 +157,7 @@ async def test_refuses_a_name_already_taken_in_another_case(
     (NEW_ADMIN, "  SECOND-ADMIN  "),
     (NEW_ADMIN, "\u017fecond-admin"),  # "ſ" meets "s" through capitals only
     ("kris", "\u212ari\u017f"),  # Kelvin sign through small letters, "ſ" through capitals
+    ("\u00e9lodie", "E\u0301lodie"),  # the accent typed apart from its letter
 ])
 async def test_refuses_an_emby_namesake(
     client, admin_user, db_session, monkeypatch, emby_users, username, emby_name,

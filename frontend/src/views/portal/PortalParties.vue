@@ -140,7 +140,7 @@ onMounted(() => fetchParties())
 
 <style scoped>
 .pt-parties {
-  max-width: 900px;
+  width: min(100%, 900px);
   margin: 0 auto;
   padding: 1.5rem;
 }
@@ -173,7 +173,7 @@ onMounted(() => fetchParties())
   text-align: center;
   font-size: var(--portal-text-xs);
   font-weight: var(--portal-font-bold);
-  color: var(--portal-accent);
+  color: var(--portal-accent-light);
   min-width: 60px;
 }
 .pt-party-info {

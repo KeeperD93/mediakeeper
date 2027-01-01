@@ -45,20 +45,18 @@
 </template>
 
 <script setup>
-import { useI18n } from 'vue-i18n'
 import { Calendar, X } from 'lucide-vue-next'
+import { localizedDate } from '@/utils/datetime'
 
 defineProps({ popup: { type: Object, required: true } })
 defineEmits(['close'])
-
-const { locale } = useI18n()
 
 function pad(n) {
   return String(n).padStart(2, '0')
 }
 function formatFullDate(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(locale.value, {
+  return localizedDate(d, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

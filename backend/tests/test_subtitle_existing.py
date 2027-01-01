@@ -39,6 +39,7 @@ async def test_get_existing_subtitles_resolves_path_from_media_categories(monkey
                     {
                         "MediaSources": [{
                             "Path": "/volume1/medias/Films/movie.mkv",
+                            "Size": len(b"fake-video"),
                             "MediaStreams": [],
                         }],
                     },
@@ -110,6 +111,7 @@ async def test_get_existing_subtitles_falls_back_to_emby_streams_when_ffprobe_fa
                     {
                         "MediaSources": [{
                             "Path": "/volume1/medias/Films/movie.mkv",
+                            "Size": len(b"fake-video"),
                             "MediaStreams": [
                                 {
                                     "Index": 1,

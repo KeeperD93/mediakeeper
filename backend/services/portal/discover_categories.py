@@ -1,5 +1,5 @@
 """
-Generic paginated discover layer — used by category & provider pages.
+Generic paginated discover layer — used by category & platform pages.
 
 `CATEGORY_FILTERS` is the single source of truth mapping UX category
 keys to TMDB query parameters. Each category specifies a media_type
@@ -8,32 +8,22 @@ release date, vote thresholds…). Asymmetric movie/tv genre ids are
 declared via `movie_genres` / `tv_genres`; setting `tv_genres: None`
 in mixed mode skips the TV query entirely.
 """
-import os
 import logging
+import os
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_external_client
+from services.instance_country import get_instance_country
 from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
 from services.portal.runtime_cache import resolve_runtimes
 from services.portal.adult_filter import ADULT_KEYWORDS_CSV, drop_adult
 from services.portal.adult_marks_cache import confirmed_marks
+from services.portal.discover_filters import CATEGORY_FILTERS, VALID_SORTS, _resolve_placeholder
 from services.portal.discover_lists import _normalize
 
 logger = logging.getLogger("mediakeeper.portal.discover")
 LANGUAGE = os.getenv("TMDB_LANGUAGE", "fr-FR")
-
-# Maps a short language code to the TMDB region code used for release-date
-# filtering and popularity ranking. When no explicit region is given,
-# `discover_paginated` derives it from the language.
-from services.portal.discover_filters import (
-    LANGUAGE_TO_REGION,
-    CATEGORY_FILTERS,
-    VALID_SORTS,
-    _resolve_placeholder,
-)
-
-
 
 async def discover_paginated(
     db: AsyncSession,
@@ -42,7 +32,6 @@ async def discover_paginated(
     *,
     sort: str = "popularity",
     language: str | None = None,
-    region: str | None = None,
     extra: dict | None = None,
     movie_extra: dict | None = None,
     tv_extra: dict | None = None,
@@ -85,14 +74,10 @@ async def discover_paginated(
     else:
         lang = LANGUAGE
 
-    # Region: derive from the user's language so "fr" users see content
-    # popular in France. Falls back to "US" for unknown languages.
-    if not region and language:
-        region = LANGUAGE_TO_REGION.get(language.lower()[:2], "US")
-
     base_params = {"language": lang, "sort_by": sort_param, **extra}
-    if region:
-        base_params["region"] = region
+    # Release dates are those of the country of the instance.
+    if country := await get_instance_country(db):
+        base_params["region"] = country
     # Exclude pornographic keywords TMDB does not flag as ``adult`` (hentai
     # et al.) unless the viewer has disabled hide_adult.
     base_params["include_adult"] = "true" if include_adult else "false"
@@ -257,27 +242,4 @@ async def discover_category(
         tv_extra=tv_extra,
         include_adult=include_adult,
         hide_genreless=hide_genreless,
-    )
-
-
-async def discover_provider(
-    db: AsyncSession, provider_id: int, page: int = 1,
-    sort: str = "popularity", language: str | None = None,
-    region: str = "FR", *, include_adult: bool = False,
-    hide_genreless: bool = True,
-) -> dict:
-    """
-    Paginated discover for a watch provider (Netflix=8, Prime=9,
-    Disney+=337, Max=384, Apple=350, Paramount=531, Crunchyroll=283…).
-
-    Returns a mixed movies + TV list — every item carries its
-    ``media_type`` so the front can render a SERIES/MOVIE tag accordingly.
-    """
-    extra = {
-        "with_watch_providers": str(provider_id),
-        "watch_region": region,
-    }
-    return await discover_paginated(
-        db, "mixed", page, sort=sort, language=language, extra=extra,
-        include_adult=include_adult, hide_genreless=hide_genreless,
     )

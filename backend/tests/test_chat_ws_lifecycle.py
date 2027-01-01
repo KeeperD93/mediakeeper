@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import jwt
 import pytest
@@ -172,21 +172,34 @@ async def test_a_socket_opened_just_after_a_revocation_stays_open(lounge, db_ses
     await leave((peer, task))
 
 
+class _Clock(datetime):
+    ahead = timedelta()
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime.now(tz) + cls.ahead
+
+
 @pytest.mark.asyncio
 async def test_recheck_error_is_logged_and_expiry_still_enforced(lounge, monkeypatch, caplog):
+    """The hours of the token pass on a clock of the test: however slow the machine is."""
     _, room = lounge
-    monkeypatch.setattr(chat, "WS_PERM_RECHECK_INTERVAL_SEC", 0.2)
+    monkeypatch.setattr(chat, "WS_PERM_RECHECK_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(chat, "datetime", _Clock)
+    failed = []
 
     async def _db_down(*_args, **_kwargs):
+        failed.append(True)
         raise RuntimeError("db down")
 
-    peer = ChatPeer(chat_token("chatter_a", lasts=2), room.id)
+    peer = ChatPeer(chat_token("chatter_a"), room.id)
     with caplog.at_level(logging.WARNING, logger="mediakeeper.portal.chat"):
         task = await open_socket(peer, room.id)
         monkeypatch.setattr(chat, "_ws_still_authorized", _db_down)
-        await asyncio.sleep(0.5)
+        await wait_until(lambda: len(failed) > 2, timeout=10)
         assert not task.done(), "a failed recheck must not drop the socket"
-        await asyncio.wait_for(task, timeout=4)
+        monkeypatch.setattr(_Clock, "ahead", timedelta(days=365))
+        await asyncio.wait_for(task, timeout=10)
     assert peer.close_codes() == [chat.WS_CLOSE_AUTH_FAILED]
     assert any("recheck failed" in record.message for record in caplog.records)
 

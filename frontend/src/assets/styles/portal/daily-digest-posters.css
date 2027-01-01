@@ -111,10 +111,13 @@
   box-shadow: var(--portal-shadow-arrow);
   color: var(--portal-text-primary-solid);
   cursor: pointer;
+  transition: opacity var(--portal-dur-base) ease;
 }
+/* Nothing more on this side: gone, and the poster below takes the click. Not `visibility`,
+   which would drop the keyboard focus of whoever just reached the end. */
 .dd-pnav:disabled {
-  opacity: var(--portal-opacity-disabled);
-  cursor: default;
+  opacity: 0;
+  pointer-events: none;
 }
 .dd-pnav--prev {
   left: -14px;
@@ -159,5 +162,8 @@
 @media (prefers-reduced-motion: reduce) {
   .dd-posters {
     scroll-behavior: auto;
+  }
+  .dd-pnav {
+    transition: none;
   }
 }

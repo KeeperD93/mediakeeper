@@ -1,4 +1,5 @@
 """The tracks of a file, and which of them an Emby session is playing."""
+from constants.playback import RESOLUTION_4K
 
 
 def tracks_of(described: dict, kind: str) -> list[dict]:
@@ -46,7 +47,7 @@ def codec_of(track: dict) -> str | None:
 def resolution_of(track: dict) -> str | None:
     height = track.get("Height") or 0
     if height >= 2100:
-        return "4K"
+        return RESOLUTION_4K
     if height >= 1000:
         return "1080p"
     if height >= 700:

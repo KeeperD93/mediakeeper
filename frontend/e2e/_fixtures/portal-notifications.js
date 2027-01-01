@@ -29,7 +29,7 @@ export const NOTIFICATION_FAMILIES = [
       'event_room_open',
     ),
   },
-  { key: 'lists', situations: lines('list_copied', 'list_contributor_added') },
+  { key: 'lists', situations: lines('list_copied', 'list_title_added') },
   { key: 'chat', situations: lines('chat_mention') },
   {
     key: 'library',
@@ -61,8 +61,8 @@ export const NOTIFICATION_FAMILIES = [
   {
     key: 'server',
     situations: [
-      ...locked('maintenance_started', 'news_published'),
-      line('portal_version_released'),
+      ...locked('maintenance_started', 'news_published', 'poll_opened'),
+      ...lines('poll_reminder', 'poll_result', 'portal_version_released'),
       ...locked('admin_message'),
     ],
   },

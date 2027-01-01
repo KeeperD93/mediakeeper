@@ -10,10 +10,9 @@
       />
       <select v-model="filterLang" class="sub-filter-sel mk-select-chevron" @change="reload">
         <option value="">{{ $t('subtitles.typeAll') }}</option>
-        <option value="fr">FR</option>
-        <option value="en">EN</option>
-        <option value="es">ES</option>
-        <option value="de">DE</option>
+        <option v-for="lang in historyLanguages" :key="lang" :value="lang">
+          {{ lang.toUpperCase() }}
+        </option>
       </select>
     </div>
 
@@ -68,7 +67,7 @@ import { Clock } from 'lucide-vue-next'
 import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import { localizedDate, localizedTime } from '@/utils/datetime'
 
-const { history, historyTotal, loadHistory } = useSubtitles()
+const { history, historyTotal, historyLanguages, loadHistory } = useSubtitles()
 
 const loading = ref(false)
 const searchText = ref('')

@@ -14,6 +14,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import env_vars
+from core.database import release_connection
 from core.env_flags import env_truthy
 from core.http_client import get_external_client
 from services.settings import get_setting, set_setting
@@ -118,6 +119,7 @@ async def get_update_status(db: AsyncSession, current_version: str) -> dict:
     """Update-check payload for the admin UI. No outbound call when disabled."""
     locked = env_truthy(env_vars.MK_DISABLE_UPDATE_CHECK)
     enabled = not locked and await is_update_check_enabled(db)
+    await release_connection(db)
     latest = _newest_release(await _published_tags(), current_version) if enabled else None
     return {
         "enabled": enabled,

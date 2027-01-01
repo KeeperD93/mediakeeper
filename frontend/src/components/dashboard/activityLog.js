@@ -3,7 +3,9 @@
 
 // Emby tags each entry with a machine-readable `type`, so the displayed verb
 // comes from our translations, not the localized `entry.name`. The name is
-// parsed only to recover username/media/device — FR + EN for either Emby locale.
+// parsed only to recover username/media/device — FR + EN for either Emby locale —
+// when the server did not find them by the ids of the entry (`user`, `media`,
+// `title`, `device`), which it does whatever the language.
 const PLAYBACK_TYPES = new Set(['playback.start', 'playback.stop'])
 const NAME_VERBS = {
   'playback.start': [
@@ -109,14 +111,14 @@ export function parseActivityLog(log, t) {
       device = remainder.slice(i + sep.length)
       break
     }
-    media = media.trim()
+    media = log.media || media.trim()
     return {
       user,
       action,
       media,
-      rawMediaName: extractBaseName(media),
+      rawMediaName: log.title || extractBaseName(media),
       // Match prior behavior: device shown on start, omitted on stop.
-      device: type === 'playback.start' ? device.trim() : '',
+      device: type === 'playback.start' ? log.device || device.trim() : '',
     }
   }
 

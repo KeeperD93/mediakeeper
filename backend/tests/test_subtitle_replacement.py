@@ -101,6 +101,7 @@ async def test_a_write_that_fails_changes_nothing(network, subtitle, monkeypatch
 async def test_a_batch_leaves_the_file_in_place(network, subtitle, monkeypatch):
     """A file nobody was asked about is skipped, not reported as a failure."""
     subtitle.write_bytes(BY_HAND.encode())
+    subtitle.with_name("movie.mkv").write_bytes(b"movie")
     best = {"file_id": 1, "language": "fr", "quality_score": 9}
     monkeypatch.setattr(subtitle_batch, "search_subtitles", AsyncMock(return_value={"results": [best]}))
     monkeypatch.setattr(subtitle_batch.asyncio, "sleep", AsyncMock())
@@ -111,7 +112,7 @@ async def test_a_batch_leaves_the_file_in_place(network, subtitle, monkeypatch):
     assert result == {"completed": [], "failed": [], "skipped": [
         {"item_id": "m1", "media_name": "Test Movie", "reason": "subtitle_exists"},
     ]}
-    assert _left(subtitle) == {"movie.fr.srt": BY_HAND.encode()}
+    assert _left(subtitle) == {"movie.fr.srt": BY_HAND.encode(), "movie.mkv": b"movie"}
 
 
 async def test_the_comparison_still_downloads_its_two_files(network):

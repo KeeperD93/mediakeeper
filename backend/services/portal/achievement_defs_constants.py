@@ -1,4 +1,5 @@
 """Constants for the achievement system: secret themes, title rewards, tier names."""
+from constants.achievements import NEEDS_4K, NEEDS_SERIES, NEEDS_TMDB
 
 # Map secret achievement IDs to their CSS theme class suffix.
 # Used by the frontend to apply unique thematic effects (particles, colors, etc.).
@@ -76,7 +77,7 @@ TITLE_REWARDS = {
 
 # Tier display names (1=Bronze..6=Supreme). Tier 6 is reserved for the
 # rarest standard families (and the hardest secrets) that warrant the
-# top "mythic" rarity colour — see _rarity_label in achievements_profile.
+# top "mythic" rarity colour — see rarity_name in achievements_rarity.
 TIER_NAMES = {1: "bronze", 2: "silver", 3: "gold", 4: "platinum", 5: "mythic", 6: "supreme"}
 
 # Secondary category for secret achievements so they also show in their
@@ -134,6 +135,8 @@ SECONDARY_CATEGORIES: dict[str, str] = {
 NEVER_REQUIRED: frozenset[str] = frozenset({
     "secret_total",       # a whole library: out of reach once it is large
     "longtime_member_4",  # ten years
+    # As many as the administrators ask, and no more.
+    "voter_1", "voter_2", "voter_3",
 })
 # Not asked for either where the ranking shows a single player: they take another one,
 # to rank against, to watch with or without, or to come to an evening.
@@ -147,13 +150,29 @@ NEEDS_SOMEBODY_ELSE: frozenset[str] = frozenset({
     "secret_pilot",
 })
 
+# Nor where the installation has nothing at all they could be earned with (``trophies_lacking``):
+# no series, no title in 4K, or no TMDB, that requests go through and whose word some rules wait for.
+_WHOLE_SERIES = (*(f"completionist_{tier}" for tier in range(1, 5)), *(f"season_binge_{tier}" for tier in range(1, 4)))
+NEEDS_SOME_OF: dict[str, frozenset[str]] = {
+    NEEDS_SERIES: frozenset({
+        *_WHOLE_SERIES,
+        *(f"serial_fan_{tier}" for tier in range(1, 6)),
+        *(f"absolute_binge_{tier}" for tier in range(1, 4)),
+    }),
+    NEEDS_4K: frozenset({"secret_4k"}),
+    NEEDS_TMDB: frozenset({
+        *_WHOLE_SERIES,
+        *(f"requester_{tier}" for tier in range(1, 6)),
+        *(f"ambassador_{tier}" for tier in range(1, 4)),
+        *(f"world_palette_{tier}" for tier in range(1, 4)),
+        "secret_purist",
+        "secret_triple",
+    }),
+}
+
 # Achievements whose check is intentionally a stub — the signal underneath is
 # not wired yet. They stay declared so the catalogue remains stable across
 # releases, but the runner skips their condition_type and the profile payload
 # excludes them from `total_count` / `items`, so the progression percentage the
-# UI shows reflects what is actually attainable.
-#
-# secret_total ("watch everything in a library") needs to know what a library
-# holds, title by title. Only its counters are collected, which cannot tell a
-# complete library from one that gained a title since.
-PLACEHOLDER_IDS: frozenset[str] = frozenset({"secret_total"})
+# UI shows reflects what is actually attainable. None today.
+PLACEHOLDER_IDS: frozenset[str] = frozenset()

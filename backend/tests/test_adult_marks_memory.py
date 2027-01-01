@@ -151,3 +151,33 @@ async def test_a_decision_saved_is_not_told_as_failed(db_session, caplog):
 
     assert "Decision saved" in caplog.text
     assert await confirmed_marks(db_session) == {(1, "movie")}
+
+
+@pytest.mark.asyncio
+async def test_a_decision_taken_in_another_process_is_known_a_minute_later(db_session, monkeypatch):
+    """The background tasks announce the titles, and nobody tells them what the web server saved."""
+    now = [1000.0]
+    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0], raising=False)
+    mark = await add_mark(db_session, 1, status=MARK_PENDING)
+    assert await confirmed_marks(db_session) == frozenset()
+
+    mark.status = MARK_CONFIRMED  # without a word to the memory of this process
+    await db_session.commit()
+    now[0] += 59
+    assert await confirmed_marks(db_session) == frozenset()
+    now[0] += 1
+    assert await confirmed_marks(db_session) == {(1, "movie")}
+
+
+@pytest.mark.asyncio
+async def test_the_titles_are_read_once_for_all_who_ask_when_the_minute_is_over(db_session, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(adult_marks_cache, "monotonic", lambda: now[0], raising=False)
+    await add_mark(db_session, 1)
+    await confirmed_marks(db_session)
+    now[0] += 60
+
+    reads = AsyncMock(wraps=adult_marks_cache.refresh_confirmed_marks)
+    monkeypatch.setattr(adult_marks_cache, "refresh_confirmed_marks", reads)
+    assert await asyncio.gather(*(confirmed_marks(db_session) for _ in range(5))) == [{(1, "movie")}] * 5
+    assert reads.await_count == 1

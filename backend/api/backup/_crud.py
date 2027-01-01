@@ -66,7 +66,7 @@ async def create_backup_endpoint(
         logger.warning("[backup] retention suspended until a complete backup: %s is incomplete", dest.name)
     else:
         try:
-            await apply_configured_retention(db)
+            await apply_configured_retention(db, dest)
         except Exception as e:
             logger.warning("[backup] retention pass failed after manual backup: %s", e, exc_info=True)
     return {

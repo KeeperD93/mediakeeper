@@ -13,6 +13,7 @@ const START_ERROR_KEYS = {
   missing_url_or_api_key: 'stats.repair.errNoConfig',
   lookup_failed: 'stats.recreated.errLookup',
   row_total_changed: 'stats.recreated.errRolledBack',
+  recalculation_running: 'common.apiError.recalculation_running',
 }
 
 /**
@@ -32,6 +33,8 @@ export function useStatsRecreated() {
 
   const paired = computed(() => report.value?.paired || 0)
   const skipped = computed(() => report.value?.skipped_titles || [])
+  // The server only names the first ones.
+  const skippedCount = computed(() => report.value?.skipped || 0)
 
   function failure(where, e) {
     console.error(`[useStatsRecreated.${where}]`, e)
@@ -69,7 +72,8 @@ export function useStatsRecreated() {
   /** Read-only pass: what would move, and what the server refuses to guess. */
   async function look() {
     const answer = await call(false)
-    if (!answer) return
+    // Titles left aside speak for themselves: "up to date" would deny them.
+    if (!answer || (!answer.paired && skipped.value.length)) return
     status.value = {
       type: answer.paired ? TOAST_TYPE.INFO : TOAST_TYPE.OK,
       text: answer.paired
@@ -91,5 +95,5 @@ export function useStatsRecreated() {
     status.value = { type: TOAST_TYPE.OK, text: t('stats.recreated.done', { rows }) }
   }
 
-  return { running, report, status, paired, skipped, look, relink }
+  return { running, report, status, paired, skipped, skippedCount, look, relink }
 }

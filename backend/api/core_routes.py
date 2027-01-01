@@ -19,7 +19,7 @@ from core.encryption import get_persistent_fernet_key
 from core.http_client import get_internal_client
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
-from core.database import engine, get_db
+from core.database import engine, get_db, release_connection
 from models.settings import Setting
 from models.user import User
 from services.auth_sessions import (
@@ -98,6 +98,7 @@ def register_health_route(app, version: str, is_db_ready_fn) -> None:
                             status["status"] = "degraded"
                             status["media_source_status"] = "misconfigured"
                         else:
+                            await release_connection(session)
                             try:
                                 response = await get_internal_client().get(
                                     f"{url}/System/Info",
@@ -224,6 +225,7 @@ async def emby_image(
     item_id: str,
     request: Request,
     type: str = "Primary",
+    large: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -232,7 +234,7 @@ async def emby_image(
     """
     await _authenticate_media_proxy_request(request, db)
 
-    result = await proxy_image(db, item_id, image_type=type)
+    result = await proxy_image(db, item_id, image_type=type, large=large)
     if not result:
         raise HTTPException(status_code=404, detail="image_not_available")
     image_bytes, content_type = result
@@ -247,11 +249,12 @@ async def emby_image(
 async def emby_user_image(
     user_id: str,
     request: Request,
+    large: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """Proxy image de profil user Emby."""
     await _authenticate_media_proxy_request(request, db)
-    result = await proxy_user_image(db, user_id)
+    result = await proxy_user_image(db, user_id, large=large)
     if not result:
         return Response(status_code=204)
     image_bytes, content_type = result

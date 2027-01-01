@@ -16,6 +16,10 @@
      hero's own bottom gradient handle the visual transition instead. */
   margin-top: 0;
 }
+/* No banner above: what comes first clears the bar at the top of the portal. */
+.pt-home-body:first-child {
+  padding-top: 5rem;
+}
 @media (min-width: 640px) {
   .pt-home-body {
     padding-top: 3rem;

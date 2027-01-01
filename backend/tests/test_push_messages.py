@@ -52,6 +52,7 @@ BELL_PAYLOAD = {
     "title": "Test Movie",
     "request_id": 7,
 }
+SHOW_PAYLOAD = BELL_PAYLOAD | {"media_type": "tv"}
 # The same for an event whose room has just opened.
 ROOM_PAYLOAD = {
     "event_id": 3,
@@ -79,16 +80,23 @@ PAYLOADS = {
     kinds_of.NOTIF_EVENT_REMOVED: {"event_id": 3, "title": "Test Movie night"},
     NOTIF_EVENT_ROOM_OPEN: ROOM_PAYLOAD,
     kinds_of.NOTIF_LIST_CONTRIBUTOR_ADDED: {"list_id": 5, "by_user_id": 3},
+    kinds_of.NOTIF_LIST_TITLE_ADDED: {"list_id": 5, "title": "Test Movie list", "first": 8, "count": 1},
+    kinds_of.NOTIF_LIST_TITLE_ADDED + OTHERWISE: {"list_id": 5, "title": "Test Movie list", "first": 8, "count": 4},
     kinds_of.NOTIF_REQUEST_SEASON_AVAILABLE: BELL_PAYLOAD | {"media_type": "tv", "season": 2},
     NOTIF_LIST_ITEM_AVAILABLE: BELL_PAYLOAD,
     NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: {"count": 4},
     NOTIF_FAVORITE_GENRE_ADDED: {"count": 1},
     NOTIF_FAVORITE_GENRE_ADDED + OTHERWISE: {"count": 4},
+    kinds_of.NOTIF_FOLLOWED_SERIES: SHOW_PAYLOAD | {"count": 1},
+    kinds_of.NOTIF_FOLLOWED_SERIES + OTHERWISE: SHOW_PAYLOAD | {"count": 4},
+    kinds_of.NOTIF_AWAITED_FILM: BELL_PAYLOAD,
+    kinds_of.NOTIF_AWAITED_FILM + OTHERWISE: BELL_PAYLOAD | {"in_library": True},
     kinds_of.NOTIF_ACHIEVEMENT_UNLOCKED: {"name_key": "portal.achievements.requester"},
     kinds_of.NOTIF_LEVEL_UP: {"level": 12},
     NOTIF_XP_BOOST_STARTED: {"name": "Test Boost", "multiplier": 2.0, **ENDING},
     kinds_of.NOTIF_LEADERBOARD_TOP3: {"rank": 2},
     kinds_of.NOTIF_LEADERBOARD_MONTH: {"rank": 7, "xp": 1240},
+    kinds_of.NOTIF_YEAR_IN_REVIEW: {"year": 2026},
     NOTIF_STREAK_AT_RISK: {"days": 12, "until": "2026-01-02T00:00:00+01:00"},
     NOTIF_NEW_DEVICE: {"device": "Firefox · Linux"},
     kinds_of.NOTIF_SIGN_IN_REFUSED: {},
@@ -100,6 +108,9 @@ PAYLOADS = {
     kinds_of.NOTIF_NEWS_PUBLISHED: {"news_id": 4, "title": "Test news"},
     kinds_of.NOTIF_NEWS_PUBLISHED + OTHERWISE: {"count": 4},
     kinds_of.NOTIF_PORTAL_VERSION: {"version": "1.2.3"},
+    kinds_of.NOTIF_POLL_OPENED: {"poll_id": 7, "title": "Which movie?", **ENDING},
+    kinds_of.NOTIF_POLL_REMINDER: {"poll_id": 7, "title": "Which movie?", **ENDING},
+    kinds_of.NOTIF_POLL_RESULT: {"poll_id": 7, "title": "Which movie?"},
     kinds_of.NOTIF_ADMIN_MESSAGE: {"title": "Test subject", "body": "Test text"},
     kinds_of.NOTIF_CHAT_MENTION: {"from": "Alice"},
     kinds_of.NOTIF_CHAT_MESSAGE_REPORTED: {"reporter_name": "Alice", "excerpt": "Test words"},
@@ -116,10 +127,15 @@ def _sent(way: str, language: str) -> dict[str, str]:
     return message
 
 
+@pytest.mark.parametrize("kind", ["poll_opened", "poll_reminder", "poll_result"])
+def test_what_is_said_of_a_poll_opens_the_window_on_it(kind):
+    assert _sent(kind, "en")["url"] == "/portal?open=digest&digest=7"
+
+
 def test_every_wording_is_covered_here_and_belongs_to_a_situation():
     assert kinds() - {TEST} == set(PAYLOADS)
-    # No choice about an event being edited: no screen does it yet.
-    no_line = {kinds_of.NOTIF_EVENT_MODIFIED}
+    # No choice about an event being edited, nor a person put on a list: no screen does either yet.
+    no_line = {kinds_of.NOTIF_EVENT_MODIFIED, kinds_of.NOTIF_LIST_CONTRIBUTOR_ADDED}
     assert {way.removesuffix(OTHERWISE) for way in PAYLOADS} - set(SITUATIONS) == no_line
     assert set(DESTINATIONS) <= set(PAYLOADS)
     assert set(EXPIRES_AT) <= set(PAYLOADS)
@@ -164,6 +180,10 @@ def test_what_the_bell_holds_is_enough_to_write_the_message(way):
     [
         (NOTIF_LIST_ITEM_AVAILABLE, "Test Movie est dans la bibliothèque."),
         (NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE, "4 titres sont dans la bibliothèque."),
+        (kinds_of.NOTIF_FOLLOWED_SERIES, "Test Movie : un nouvel épisode est dans la bibliothèque."),
+        (kinds_of.NOTIF_FOLLOWED_SERIES + OTHERWISE, "Test Movie : 4 nouveaux épisodes sont dans la bibliothèque."),
+        (kinds_of.NOTIF_AWAITED_FILM, "Test Movie est sorti."),
+        (kinds_of.NOTIF_AWAITED_FILM + OTHERWISE, "Test Movie est dans la bibliothèque."),
         (NOTIF_XP_BOOST_STARTED, "Test Boost : votre XP est multipliée par 2."),
         (NOTIF_ACCESS_ENDING, "Il vous reste 7 jours d'accès au portail."),
         (NOTIF_ACCESS_ENDING + OTHERWISE, "Il prend fin dans moins de deux jours."),
@@ -190,7 +210,10 @@ def test_a_locked_screen_shows_neither_the_device_nor_what_is_behind_a_report(la
 
 
 def test_every_title_but_the_administration_s_own_can_be_left_out():
-    from_the_administration = {kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE}
+    from_the_administration = {
+        kinds_of.NOTIF_NEWS_PUBLISHED, kinds_of.NOTIF_ADMIN_MESSAGE, kinds_of.NOTIF_POLL_OPENED,
+        kinds_of.NOTIF_POLL_REMINDER, kinds_of.NOTIF_POLL_RESULT,
+    }
     naming = {way for way, words in TEXTS.items() if "{title}" in words["fr"][1]}
 
     assert set(WITHOUT_TITLE) == naming - from_the_administration
@@ -202,8 +225,8 @@ def test_every_title_but_the_administration_s_own_can_be_left_out():
 @pytest.mark.parametrize("language", sorted(EXPECTED_LANGUAGES))
 @pytest.mark.parametrize("kind", sorted(WITHOUT_TITLE))
 def test_a_secret_title_is_left_out_and_the_rest_stays(kind, language):
-    said = payload_for(kind, language, PAYLOADS[kind])
-    unsaid = payload_for(kind, language, PAYLOADS[kind], secret_title=True)
+    said = _sent(kind, language)
+    unsaid = payload_for(kind.removesuffix(OTHERWISE), language, PAYLOADS[kind], secret_title=True)
 
     assert "Test Movie" in said["body"]
     assert "Test Movie" not in str(unsaid) and "{" not in unsaid["body"]
@@ -237,8 +260,13 @@ def test_every_message_opens_a_page_the_front_has():
         address = _sent(way, "fr")["url"]
         path, _, query = address.partition("#")[0].partition("?")
         assert any(page.fullmatch(path) for page in pages), address
-        if query:
-            assert f"'{parse_qs(query)['open'][0]}'" in overlays, address
+        asked = parse_qs(query)
+        if "open" in asked:
+            assert f"'{asked['open'][0]}'" in overlays, address
+        elif asked:
+            # The one page that reads its address for something else than a window to open.
+            assert (path, [*asked]) == ("/portal/wrapped", ["year"])
+            assert "route.query.year" in (FRONT / "views/portal/PortalWrapped.vue").read_text(encoding="utf-8")
 
 
 def test_the_available_request_points_at_the_media_page_and_names_it():

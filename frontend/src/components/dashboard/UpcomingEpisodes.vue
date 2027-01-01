@@ -188,7 +188,7 @@ function epLabel(item) {
 }
 function formatDate(dateStr) {
   if (!dateStr) return '—'
-  return localizedDate(new Date(dateStr + 'T00:00:00'), {
+  return localizedDate(dateStr, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

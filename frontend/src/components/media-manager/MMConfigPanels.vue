@@ -103,7 +103,7 @@ import MMFormatPanel from './MMConfigPanels/MMFormatPanel.vue'
 import MMProfilesPanel from './MMConfigPanels/MMProfilesPanel.vue'
 import MMAnomalyPanel from './MMConfigPanels/MMAnomalyPanel.vue'
 import MMLangPanel from './MMConfigPanels/MMLangPanel.vue'
-import { TMDB_LANGS } from './MMConfigPanels/tmdbLangs'
+import { TMDB_LANGS } from '@/constants/tmdbLangs'
 import {
   Briefcase,
   CircleCheck,
@@ -119,7 +119,8 @@ import {
 const { t } = useI18n()
 const { showToast } = useToast()
 
-const { anomalyRules, saveAnomalyRules, getAllProfiles, deleteProfile } = useMediaManager()
+const { anomalyRules, titleLang, saveAnomalyRules, getAllProfiles, deleteProfile } =
+  useMediaManager()
 
 const { newProfileName, applyProfileLocal, saveCurrentAsProfile } = useMMConfigPanels()
 
@@ -152,7 +153,7 @@ function _flashSaved(tab) {
 }
 
 const renameFormatDraft = ref({ movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}' })
-const tmdbLangDraft = ref('fr-FR')
+const tmdbLangDraft = ref(titleLang.value)
 const anomalyDraft = ref({})
 
 function openConfigPanel(tab = 'format') {
@@ -161,15 +162,14 @@ function openConfigPanel(tab = 'format') {
     ...(anomalyRules.value._renameFormat || { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}' }),
   }
   anomalyDraft.value = { ...anomalyRules.value }
-  tmdbLangDraft.value = anomalyRules.value._tmdbLang || 'fr-FR'
+  tmdbLangDraft.value = titleLang.value
   showConfigPanel.value = true
 }
 
 defineExpose({ openConfigPanel })
 
 const currentLangTags = computed(() => {
-  const saved = anomalyRules.value._tmdbLang || 'fr-FR'
-  return TMDB_LANGS.find(l => l.code === saved)?.tags || TMDB_LANGS[0].tags
+  return TMDB_LANGS.find(l => l.code === titleLang.value)?.tags || TMDB_LANGS[0].tags
 })
 
 const previewMovie = computed(

@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async importOriginal => ({
+  ...(await importOriginal()),
   useI18n: () => ({ t: key => key }),
 }))
 
@@ -26,7 +27,6 @@ vi.mock('@/composables/useLogs', () => ({
         modified: '2026-05-08T12:41:00Z',
         modified_label: '08/05/2026 12:41 UTC-RAW',
         size: 1024,
-        size_label: '1 KB',
       },
     ]),
     loadingFiles: ref(false),

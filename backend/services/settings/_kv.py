@@ -5,6 +5,8 @@ Sensitive keys (API keys, webhooks, passwords — see
 stored and decrypted on read. Callers keep using plaintext — encryption is
 transparent at this layer.
 """
+import json
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,15 +18,22 @@ from models.user_preferences import UserPreference
 from models.watchlist_scans import WatchlistScan
 
 
+def _without_blanks(key: str) -> str:
+    """A key pasted with a space or a line break, which no key holds, is refused by every service."""
+    return "".join(key.split())
+
+
 def _decode(key: str, value: str) -> str:
     if not value:
         return ""
     if is_sensitive_key(key):
-        return decrypt_value(value)
-    return value
+        value = decrypt_value(value)
+    return _without_blanks(value) if key.endswith(".api_key") else value
 
 
 def _encode(key: str, value: str) -> str:
+    if key.endswith(".api_key"):
+        value = _without_blanks(value or "")
     if not value:
         return ""
     if is_sensitive_key(key):
@@ -40,12 +49,12 @@ async def get_setting(db: AsyncSession, key: str) -> str:
 
 
 async def get_settings_map(db: AsyncSession, keys: list[str]) -> dict[str, str]:
-    """Return several settings in a single query."""
+    """Return several settings in a single query, as they are now: a row the session already
+    holds would keep the value it had, even read again under a lock."""
     if not keys:
         return {}
-    result = await db.execute(select(Setting).where(Setting.key.in_(keys)))
-    rows = result.scalars().all()
-    values = {row.key: _decode(row.key, row.value) for row in rows}
+    rows = await db.execute(select(Setting.key, Setting.value).where(Setting.key.in_(keys)))
+    values = {key: _decode(key, value) for key, value in rows}
     return {key: values.get(key, "") for key in keys}
 
 
@@ -155,6 +164,18 @@ async def get_user_preferences(
         if bind is not None and bind.dialect.name != "sqlite":
             stmt = stmt.with_for_update()
     return (await db.execute(stmt)).scalar_one_or_none()
+
+
+async def load_preferences(db: AsyncSession, user_id: int, *, lock_row: bool = False) -> dict:
+    """What the account keeps in its preferences; nothing when they cannot be read."""
+    row = await get_user_preferences(db, user_id, lock_row=lock_row)
+    if not row or not row.preferences:
+        return {}
+    try:
+        kept = json.loads(row.preferences)
+    except ValueError:
+        return {}
+    return kept if isinstance(kept, dict) else {}
 
 
 async def _ensure_preferences_row(db: AsyncSession, user_id: int) -> None:

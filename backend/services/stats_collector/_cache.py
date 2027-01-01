@@ -1,4 +1,8 @@
 """In-memory caches of the collector (library name, series genres, file name) + normalization."""
+from collections import Counter
+from collections.abc import Iterable
+
+from services.title_evidence import plain
 
 _MAX_CACHE = 10_000
 # Library of an item, by Emby item id: its name and its own id, the id being None
@@ -13,15 +17,16 @@ _item_file_cache: dict[str, str] = {}
 
 
 def _normalize_library_name(name: str) -> str:
-    return (
-        (name or "")
-        .lower()
-        .replace(" ", "")
-        .replace("&", "et")
-        .replace("é", "e")
-        .replace("è", "e")
-        .replace("ê", "e")
-    )
+    """What a library name and the name of its folder share, in any alphabet. Empty for a name of symbols."""
+    return plain((name or "").replace("&", "et"))
+
+
+def libraries_by_name(names: Iterable[str | None]) -> dict[str, str]:
+    """The libraries by their very name, then by what it shares with that of their folder: « Disney » and
+    « Disney+ » share it, and a folder « disney » is then said to be of neither."""
+    held = {name for name in names if name}
+    borne = Counter(map(_normalize_library_name, held))
+    return {key: name for name in held if borne[key := _normalize_library_name(name)] == 1 and key} | {name: name for name in held}
 
 
 def _remember(cache: dict, key: str, value) -> None:

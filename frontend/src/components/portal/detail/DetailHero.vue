@@ -5,7 +5,7 @@
       :style="media.backdrop ? { backgroundImage: `url(${media.backdrop})` } : null"
     />
 
-    <div class="vmd2-hero-content">
+    <div class="vmd2-hero-content" :class="{ 'vmd2-hero-content--no-poster': !media.poster }">
       <div v-if="media.poster" class="vmd2-poster-wrap">
         <img class="vmd2-poster" :src="media.poster" :alt="media.title" />
         <PremiumRibbon
@@ -104,7 +104,9 @@
             {{ requestBlockedReason }}
           </p>
 
-          <button v-if="trailerKey" class="vmd2-btn vmd2-btn--ghost" @click="$emit('open-trailer')">
+          <FollowButton :media="media" :in-library="!!availInfo?.emby_url" />
+
+          <button v-if="hasTrailer" class="vmd2-btn vmd2-btn--ghost" @click="$emit('open-trailer')">
             <Video :size="16" />
             {{ $t('portal.detail.watchTrailer') }}
           </button>
@@ -135,6 +137,7 @@ import { AVAILABILITY, POSTER_STATUS_RIBBON } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { Bookmark, Plus, RotateCcw, Video } from 'lucide-vue-next'
 import PremiumRibbon from '@/components/portal/PremiumRibbon.vue'
+import FollowButton from '@/components/portal/detail/FollowButton.vue'
 import ReportAdultButton from '@/components/portal/detail/ReportAdultButton.vue'
 import TitleViewers from '@/components/portal/detail/viewers/TitleViewers.vue'
 import { formatRuntime } from '@/utils/format'
@@ -155,7 +158,7 @@ const props = defineProps({
   // Non-empty when the viewer may NOT request this title (e.g. adult content
   // while the admin disallows adult requests): disables the button + shows why.
   requestBlockedReason: { type: String, default: '' },
-  trailerKey: { type: String, default: null },
+  hasTrailer: { type: Boolean, default: false },
 })
 
 defineEmits(['request', 'open-trailer', 'add-to-list', 'adult-confirmed'])

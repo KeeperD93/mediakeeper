@@ -7,9 +7,10 @@ vi.mock('vue-i18n', () => ({
 }))
 
 const mockAvailability = { value: null }
+const getAvailability = vi.fn(() => mockAvailability.value)
 vi.mock('@/composables/portal/useAvailability', () => ({
   useAvailability: () => ({
-    getAvailability: vi.fn(() => mockAvailability.value),
+    getAvailability: (...asked) => getAvailability(...asked),
   }),
 }))
 
@@ -31,6 +32,8 @@ describe('useMediaCardState — availData fallback chain', () => {
     const { availData } = useMediaCardState({ item })
     expect(availData.value.availability).toBe('partial')
     expect(availData.value.emby_url).toBe('/emby/123')
+    // The whole title: its number alone may be that of a movie and of a series.
+    expect(getAvailability).toHaveBeenCalledWith(item)
   })
 
   it('falls back to inline emby_url/availability when cache miss returns null', () => {
@@ -86,5 +89,11 @@ describe('useMediaCardState — "requested by" tooltip', () => {
     }
     const { postitTooltip } = useMediaCardState({ item: { tmdb_id: 12345 } })
     expect(postitTooltip.value).toBe('portal.card.tooltipRequestedBy')
+  })
+
+  it('says the date alone when the server gives no name', () => {
+    mockStatus.value = { status: 'pending', requested_at: '2026-11-13T10:00:00Z' }
+    const { postitTooltip } = useMediaCardState({ item: { tmdb_id: 12345 } })
+    expect(postitTooltip.value).toBe('portal.card.tooltipRequestedOn')
   })
 })

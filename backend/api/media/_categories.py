@@ -1,6 +1,5 @@
 """Endpoints for dynamic media category management."""
 import logging
-import re as _re
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
@@ -10,6 +9,11 @@ from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
 from services.media_manager import get_categories, save_categories
+from services.media_manager.categories import (
+    _make_unique_category_key,
+    _slugify_category_key,
+)
+from services.title_evidence import plain
 
 from ._helpers import _confine_browse_path
 
@@ -53,12 +57,11 @@ async def add_category(
     confined = _confine_browse_path(path)
     if confined is None:
         return {"error": "path_outside_allowed_zones"}
-    key = _re.sub(r'[^a-z0-9]+', '', label.lower().replace(' ', ''))
-    if not key:
-        return {"error": "invalid_name"}
     cats = await get_categories(db)
-    if any(c["key"] == key for c in cats):
+    if any(c["label"] == label or plain(label) and plain(c["label"]) == plain(label) for c in cats):
         return {"error": f"category_already_exists: {label}"}
+    # A name in another alphabet leaves nothing for a key, and two names can leave the same.
+    key = _make_unique_category_key(_slugify_category_key(label), {c["key"] for c in cats})
     cats.append({"key": key, "label": label, "path": confined})
     await save_categories(db, cats)
     logger.info("Category added: %s → %s by %s", label, confined, _.username)

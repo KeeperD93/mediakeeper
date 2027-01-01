@@ -24,6 +24,7 @@ from ._context import Context
 from ._plan import Plan
 
 type Month = tuple[int, int]
+type Rankings = dict[Month, list[MonthlyEntry]]
 
 
 @dataclass(frozen=True)
@@ -35,11 +36,12 @@ class MonthChanges:
     competitor_unjustified: dict[str, int]
 
 
-def _leaders(rankings: dict[Month, list[MonthlyEntry]]) -> dict[Month, frozenset[int]]:
+def _leaders(rankings: Rankings) -> dict[Month, frozenset[int]]:
     return {month: frozenset(e.user_id for e in entries if e.rank == 1) for month, entries in rankings.items()}
 
 
-async def month_changes(db: AsyncSession, ctx: Context, plan: Plan) -> MonthChanges:
+async def months_twice(db: AsyncSession, ctx: Context, plan: Plan) -> tuple[Rankings, Rankings]:
+    """The finished months ranked on the XP of today, then on what ``plan`` makes of it."""
     before = period_bounds(LeaderboardPeriod.MONTH, to_local(ctx.as_of, ctx.zone)).start
     excluded = await excluded_from_leaderboard(db)
     rows = await ranking_rows(db, before, excluded)
@@ -52,7 +54,11 @@ async def month_changes(db: AsyncSession, ctx: Context, plan: Plan) -> MonthChan
             if t.at < before and t.user_id not in excluded
         ),
     ], ctx.zone)
+    return current, recalculated
 
+
+async def month_changes(db: AsyncSession, ctx: Context, plan: Plan) -> MonthChanges:
+    current, recalculated = await months_twice(db, ctx, plan)
     leaders_now, leaders_after = _leaders(current), _leaders(recalculated)
     changed = sorted(m for m in leaders_now.keys() | leaders_after.keys() if leaders_now.get(m) != leaders_after.get(m))
 

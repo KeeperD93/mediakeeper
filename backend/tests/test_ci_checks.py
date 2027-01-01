@@ -57,6 +57,8 @@ def _pull_request_workflows() -> dict[str, dict]:
 
 
 WORKFLOWS = _pull_request_workflows()
+# Advisories no published version fixes: what would reach the flaw, that nothing here may use.
+IGNORED_ADVISORIES = {"GHSA-g75f-g53v-794x": r"linkif|\bLinker\b|parse_email"}
 JOBS = [(file, job["name"], job) for file, workflow in WORKFLOWS.items() for job in workflow["jobs"].values()]
 
 
@@ -81,6 +83,21 @@ def test_a_required_check_only_skips_what_is_surely_useless():
             allowed = {RUN_UNLESS_USELESS, "always()"} if "needs" in job else {None}
             assert job.get("if") in allowed, f"{file}: {name}"
             assert "continue-on-error" not in job, f"{file}: {name}"
+
+
+def test_an_advisory_is_ignored_only_while_nothing_reaches_it():
+    steps = WORKFLOWS["security.yml"]["jobs"]["pip-audit"]["steps"]
+    ignored = re.findall(r"--ignore-vuln[ =](\S+)", "\n".join(step.get("run", "") for step in steps))
+    assert sorted(ignored) == sorted(IGNORED_ADVISORIES)
+
+    backend = REPO_ROOT / "backend"
+    code = {
+        path.as_posix(): file.read_text(encoding="utf-8") for file in backend.rglob("*.py")
+        if not {"tests", ".pytest-temp", ".venv"} & set((path := file.relative_to(backend)).parts)
+    }
+    assert "bleach.clean(" in code["services/portal/_html_sanitize.py"]
+    reached = {path for flaw in IGNORED_ADVISORIES.values() for path, text in code.items() if re.search(flaw, text)}
+    assert reached == set()
 
 
 def test_a_workflow_runs_when_it_changes_itself():

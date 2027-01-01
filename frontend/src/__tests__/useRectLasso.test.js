@@ -219,7 +219,10 @@ describe('useRectLasso', () => {
   it('scales lasso coordinates by the admin zoom (pins the /z direction)', async () => {
     // clientX/Y are unzoomed; the rectangle/hit-test work in the zoomed
     // container space, so each coord maps through /0.5.
-    Object.defineProperty(document.documentElement, 'currentCSSZoom', { value: 0.5, configurable: true })
+    Object.defineProperty(document.documentElement, 'currentCSSZoom', {
+      value: 0.5,
+      configurable: true,
+    })
     const el = makeContainer()
     const container = ref(el)
     let api

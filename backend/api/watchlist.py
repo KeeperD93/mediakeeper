@@ -17,20 +17,20 @@ from core.i18n import get_request_locale
 from api.auth import get_current_user, require_csrf
 from models.user import User
 from models.watchlist_scans import WatchlistScan
-from services.tmdb import get_media_detail, tmdb_language
+from services.tmdb import get_media_detail, release_before_tmdb, tmdb_language
 from services.watchlist import (
     get_series_libraries, get_scan_results, get_scan_status,
-    full_scan, incremental_scan,
+    run_background_scan,
     get_calendar, refresh_calendar_month, invalidate_calendar_cache,
     get_ignored, add_ignored, remove_ignored,
     get_tracked, add_tracked, remove_tracked,
     search_tmdb_multi,
 )
-from services.watchlist_scanner import EmbyUnavailable
+from services.watchlist_scanner import EmbyUnavailable, ensure_cache_loaded
 from services.watchlist_scanner._localize import (
     localize_series_list, localize_calendar_items, localize_tracked_items,
 )
-from services.watchlist_scanner._state import get_cache
+from services.watchlist_scanner._state import get_cache, is_scanning, launch
 from services.watchlist_scanner._tmdb import _tmdb_series, _tmdb_season
 
 logger = logging.getLogger("mediakeeper.api.watchlist")
@@ -75,6 +75,11 @@ async def _invalidate_calendar_cache(db: AsyncSession):
     db.expire_all()
 
 
+def _shown(scan: dict) -> dict:
+    """Without what only the trophies read: the series the media server lists no more, those TMDB told about."""
+    return {key: value for key, value in scan.items() if key not in ("away", "told")}
+
+
 @router.get("/libraries")
 async def list_libraries(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
     with _emby_answers():
@@ -90,40 +95,33 @@ async def scan(
     """Latest scan results (from DB/cache), display fields localized to the
     viewer. Does not relaunch a scan."""
     results = await get_scan_results(db)
-    return {**results, "series": await localize_series_list(db, results.get("series", []), locale)}
+    return {**_shown(results), "series": await localize_series_list(db, results.get("series", []), locale)}
+
+
+def _launch_scan(*, full: bool) -> dict:
+    if is_scanning():
+        raise HTTPException(status_code=409, detail="scan_already_running")
+    launch(run_background_scan(full=full))
+    return {"success": True}
 
 
 @router.post("/scan/refresh")
-async def scan_refresh(
-    db: AsyncSession = Depends(get_db),
-    csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
-):
-    """Start an incremental scan (or a full one if no result exists)."""
-    with _emby_answers():
-        result = await incremental_scan(db)
-    if result.get("error") == "scan_already_running":
-        raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+async def scan_refresh(csrf_protected: None = Depends(require_csrf), _: User = Depends(get_current_user)):
+    """Start an incremental scan (or a full one if no result exists), and answer at once:
+    ``/scan/status`` says when it ends, and what stopped it."""
+    return _launch_scan(full=False)
 
 
 @router.post("/scan/full")
-async def scan_full(
-    db: AsyncSession = Depends(get_db),
-    csrf_protected: None = Depends(require_csrf),
-    _: User = Depends(get_current_user),
-):
-    """Force a full scan."""
-    with _emby_answers():
-        result = await full_scan(db)
-    if result.get("error") == "scan_already_running":
-        raise HTTPException(status_code=409, detail="scan_already_running")
-    return result
+async def scan_full(csrf_protected: None = Depends(require_csrf), _: User = Depends(get_current_user)):
+    """Force a full scan, in the same way."""
+    return _launch_scan(full=True)
 
 
 @router.get("/scan/status")
-async def scan_status(_: User = Depends(get_current_user)):
-    """Cache summary (for the dashboard tile)."""
+async def scan_status(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    """Cache summary (for the dashboard tile and the badge of the menu), and the scan under way."""
+    await ensure_cache_loaded(db)
     return get_scan_status()
 
 
@@ -234,8 +232,11 @@ async def track_remove(
 # Search
 
 @router.get("/search")
-async def search(q: str = Query(..., min_length=2), db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    return await search_tmdb_multi(db, q)
+async def search(
+    q: str = Query(..., min_length=2), locale: str = Depends(get_request_locale),
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+):
+    return await search_tmdb_multi(db, q, tmdb_language(locale))
 
 
 # TMDB detail
@@ -245,6 +246,7 @@ async def tmdb_detail(media_type: str, tmdb_id: int, locale: str = Depends(get_r
     """Full details of a movie or series from TMDB."""
     if media_type not in _MEDIA_TYPES:
         return {"error": "invalid_media_type"}
+    await release_before_tmdb(db)
     return await get_media_detail(media_type, tmdb_id, db, locale=locale)
 
 
@@ -264,6 +266,7 @@ async def upcoming_episodes(
     episode title are re-resolved here in the viewer's language via the
     per-(id, lang) TMDB cache, so a viewer in English sees English.
     """
+    await ensure_cache_loaded(db)
     scan_cache = get_cache()
     if not get_scan_status().get("ready") or not scan_cache:
         return []
@@ -290,6 +293,7 @@ async def upcoming_episodes(
     # 2) Resolve name / poster / episode title in the viewer's language.
     #    Memoized per request; the per-(id, lang) TMDB cache means the
     #    default locale hits the scanner's cache and others fetch once / 6h.
+    await release_before_tmdb(db)
     series_memo: dict[int, tuple[str, str]] = {}
     season_memo: dict[tuple[int, int], dict[int, str]] = {}
     out = []

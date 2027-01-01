@@ -38,6 +38,8 @@ export function useHealthCheck() {
     if (!scanStatus.value.total) return 0
     return Math.round((scanStatus.value.progress / scanStatus.value.total) * 100)
   })
+  // Why the last scan gave up, wherever it ran. The results shown are then those of the one before.
+  const scanError = computed(() => (scanStatus.value.running ? null : scanStatus.value.error))
   const libOptions = computed(() =>
     Object.keys(summary.value?.by_library || {}).filter(n => n && n !== '?' && n.trim()),
   )
@@ -175,6 +177,7 @@ export function useHealthCheck() {
     issues,
     groupedPosters,
     scanStatus,
+    scanError,
     loading,
     loadingMore,
     filterSev,

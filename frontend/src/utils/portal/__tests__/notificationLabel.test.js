@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 import {
   Bell,
   Film,
@@ -13,6 +14,8 @@ import {
   iconComponentForNotification,
   labelForNotification,
 } from '@/utils/portal/notificationLabel'
+import en from '@/locales/en.json'
+import fr from '@/locales/fr.json'
 
 describe('iconComponentForNotification', () => {
   it('returns Bell for an empty or unknown type', () => {
@@ -58,6 +61,18 @@ describe('labelForNotification', () => {
     expect(labelForNotification({ type: 'list_contributor_added' }, t)).toBe(
       'portal.notifications.tpl.listContributorAdded',
     )
+  })
+
+  it.each([
+    ['fr', 1, '"Test list" : 1 titre ajouté à votre liste'],
+    ['fr', 3, '"Test list" : 3 titres ajoutés à votre liste'],
+    ['en', 1, '"Test list": 1 title added to your list'],
+    ['en', 3, '"Test list": 3 titles added to your list'],
+  ])('counts the titles put in one of my lists (%s, %i)', (locale, count, told) => {
+    const { t: say } = createI18n({ legacy: false, locale, messages: { fr, en } }).global
+    const notif = { type: 'list_title_added', payload: { title: 'Test list', count } }
+
+    expect(labelForNotification(notif, say)).toBe(told)
   })
 
   it('shows the reason of a rejected request when the admin gave one', () => {
@@ -107,6 +122,15 @@ describe('labelForNotification', () => {
     // Grouped, not a bare 1240: the figure follows the reader's language.
     expect(String(params.xp)).not.toBe('1240')
     expect(String(params.xp)).toMatch(/1.240/)
+  })
+
+  it('names the year there is to look back on', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification({ type: 'year_in_review', payload: { year: 2026 } }, spy)
+
+    // As it is written, never grouped into « 2 026 ».
+    expect(spy).toHaveBeenCalledWith('portal.notifications.tpl.yearInReview', { year: 2026 })
   })
 
   it('names how many days a run at stake has behind it', () => {
@@ -204,6 +228,34 @@ describe('labelForNotification', () => {
     expect(spy.mock.calls).toEqual([
       ['portal.notifications.tpl.favoriteGenreAdded', { n: '3' }, 3],
       ['portal.notifications.tpl.favoriteGenreAdded', { n: '0' }, 0],
+    ])
+  })
+
+  it('counts the new episodes of a followed series', () => {
+    const spy = vi.fn(key => key)
+
+    labelForNotification(
+      { type: 'followed_series_episodes', payload: { title: 'Test Show', count: 3 } },
+      spy,
+    )
+
+    expect(spy).toHaveBeenCalledExactlyOnceWith(
+      'portal.notifications.tpl.followedSeries',
+      { title: 'Test Show', n: '3' },
+      3,
+    )
+  })
+
+  it('tells an awaited film that came out from one that landed', () => {
+    const spy = vi.fn(key => key)
+    const payload = { title: 'Test Movie' }
+
+    labelForNotification({ type: 'awaited_film', payload }, spy)
+    labelForNotification({ type: 'awaited_film', payload: { ...payload, in_library: true } }, spy)
+
+    expect(spy.mock.calls).toEqual([
+      ['portal.notifications.tpl.awaitedFilmOut', payload],
+      ['portal.notifications.tpl.awaitedFilmArrived', payload],
     ])
   })
 })

@@ -5,9 +5,13 @@ ignores ownership changes stops the start with a message that says why."""
 import re
 from pathlib import Path
 
-_ENTRYPOINT = Path(__file__).resolve().parents[2] / "entrypoint.sh"
+_ROOT = Path(__file__).resolve().parents[2]
+_ENTRYPOINT = _ROOT / "entrypoint.sh"
 # The secrets are the files the script writes with a single `>`.
 _SECRET_WRITE = re.compile(r'(?<!>)>\s*"\$(\w+)"')
+_DATA_FOLDER = re.compile(r"""DATA_ROOT / "([\w-]+)"|"/data/([\w-]+)""")
+# A folder of media some people mount there, which is not ours to make.
+_READ_ONLY = {"media"}
 
 
 def _code() -> list[str]:
@@ -71,3 +75,22 @@ def test_data_dirs_go_back_to_the_runtime_user_without_following_links():
         "mkdir -p /data/cache/images || true",
         "chown -h mkuser:users /data/cache /data/cache/images 2>/dev/null || true",
     ]
+
+
+def test_every_folder_the_code_keeps_in_data_is_made_for_it_and_named_in_the_guide():
+    named = set()
+    for path in (_ROOT / "backend").rglob("*.py"):
+        if not {"tests", "alembic"} & set(path.relative_to(_ROOT).parts):
+            named |= set(_DATA_FOLDER.findall(path.read_text(encoding="utf-8")))
+    folders = {first or second for first, second in named} - _READ_ONLY
+    assert {"avatars", "cache", "logs", "media-copies"} <= folders
+    code = _code()
+    made = {word for line in code if line.strip().startswith("mkdir -p ") for word in line.split()}
+    owned = {word for line in code if "chown " in line and "mkuser:users" in line for word in line.split()}
+    guide = (_ROOT / "docs" / "deployment" / "README.md").read_text(encoding="utf-8")
+    taken = guide.split("mount the folder of each library on its own")[1].split("taken there.")[0]
+    for folder in folders:
+        path = f"/data/{folder}"
+        assert any(one == path or one.startswith(f"{path}/") for one in made), folder
+        assert path in owned, folder
+        assert f"`{folder}`" in taken, folder

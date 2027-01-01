@@ -14,7 +14,7 @@ import {
   searchType,
   newNames,
   naming,
-  anomalyRules,
+  titleLang,
   expandedMode,
   moveHistory,
   _saveMoveHistory,
@@ -25,6 +25,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
+import { bareEpisodes, episodeOf } from './mediaManagerEpisodes'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
@@ -234,7 +235,7 @@ async function _generate(wanted, chosen, addMode = false) {
 }
 
 async function _doMatchFromTMDB(item, fr, wanted) {
-  const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+  const lang = titleLang.value
   const langParam = `?language=${encodeURIComponent(lang)}`
   const seasonsToLoad = []
   if (!currentSeason.value) {
@@ -256,9 +257,6 @@ async function _doMatchFromTMDB(item, fr, wanted) {
           path: '',
           oldName: '',
           mismatch: false,
-          mismatchStrong: false,
-          fileSeason: sNum,
-          targetSeason: sNum,
         })
     })
   }
@@ -283,7 +281,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
           )
           .trim()
         try {
-          const lang = anomalyRules.value._tmdbLang || 'fr-FR'
+          const lang = titleLang.value
           const results = await apiGet(
             `/api/media/tmdb/search/movie?q=${encodeURIComponent(guessTitle)}&language=${encodeURIComponent(lang)}`,
           )
@@ -313,17 +311,16 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     }
     return
   }
-  const neededSeasons = new Set()
-  matchFiles.forEach(f => {
-    const mSE = f.name.match(/[Ss](\d{1,2})[Ee](\d{1,2})/)
-    const mXx = f.name.match(/(\d{1,2})x(\d{2})/)
-    if (mSE) neededSeasons.add(parseInt(mSE[1]))
-    else if (mXx) neededSeasons.add(parseInt(mXx[1]))
-  })
-  if (neededSeasons.size === 0) neededSeasons.add(currentSeason.value || 1)
-  const _lang = anomalyRules.value._tmdbLang || 'fr-FR'
+  const told = matchFiles.map(f => episodeOf(f.name))
+  const firstTold = told
+    .map(one => one.season)
+    .filter(Boolean)
+    .sort((a, b) => a - b)[0]
+  const usualSeason = currentSeason.value || firstTold || 1
+  const seasons = told.map(one => one.season ?? usualSeason)
+  const _lang = titleLang.value
   const allEps = {}
-  for (const sNum of neededSeasons) {
+  for (const sNum of new Set(seasons)) {
     try {
       const data = await apiGet(
         `/api/media/tmdb/tv/${item.id}/season/${sNum}?language=${encodeURIComponent(_lang)}`,
@@ -334,44 +331,30 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     }
   }
   if (!wanted()) return
-  matchFiles.forEach(f => {
+  const episodeIn = (season, number) => allEps[season].find(e => e.number === number)
+  const found = told.map((one, i) => episodeIn(seasons[i], one.episode))
+  const silent = told.flatMap((one, i) => (one.episode === null ? [i] : []))
+  const bare = bareEpisodes(
+    silent.map(i => matchFiles[i].name),
+    number => episodeIn(usualSeason, number),
+  )
+  if (bare) silent.forEach((at, i) => (found[at] = episodeIn(usualSeason, bare[i])))
+  const lone = silent.length === 1 ? silent[0] : null
+  // The others are guessed, in the order of the list, among the episodes no file announced.
+  const left = {}
+  for (const sNum in allEps) left[sNum] = allEps[sNum].filter(e => !found.includes(e))
+  matchFiles.forEach((f, i) => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    let fileSeason = null,
-      fileEpNum = null
-    const mSE = f.name.match(/[Ss](\d{1,2})[Ee](\d{1,2})/)
-    const mXx = f.name.match(/(\d{1,2})x(\d{2})/)
-    const mEp = f.name.match(/[Ee](\d{1,2})/)
-    if (mSE) {
-      fileSeason = parseInt(mSE[1])
-      fileEpNum = parseInt(mSE[2])
-    } else if (mXx) {
-      fileSeason = parseInt(mXx[1])
-      fileEpNum = parseInt(mXx[2])
-    } else if (mEp) fileEpNum = parseInt(mEp[1])
-    const targetSeason = fileSeason || currentSeason.value || parseInt(Object.keys(allEps)[0]) || 1
-    const eps = allEps[targetSeason] || Object.values(allEps)[0] || []
-    let ep = null
-    if (fileEpNum !== null) ep = eps.find(e => e.number === fileEpNum)
-    if (!ep) ep = eps[matchFiles.indexOf(f)]
-    const epTitle = ep ? ep.name : `Episode ${fileEpNum || matchFiles.indexOf(f) + 1}`
-    const epN = ep ? ep.number : fileEpNum || matchFiles.indexOf(f) + 1
-    const sn = String(targetSeason).padStart(2, '0')
-    const en = String(epN).padStart(2, '0')
-    const name = sanitize(`${fr} - S${sn}E${en} - ${epTitle}${ext}`)
-    const mismatchStrong = fileSeason !== null && fileSeason !== targetSeason
-    const epMismatch = !mismatchStrong && fileEpNum !== null && ep && ep.number !== fileEpNum
+    const ep = found[i] ?? left[seasons[i]].shift()
+    const number = ep?.number ?? told[i].episode ?? i + 1
+    const sn = String(seasons[i]).padStart(2, '0')
+    const en = String(number).padStart(2, '0')
     newNames.value.push({
-      name,
+      name: sanitize(`${fr} - S${sn}E${en} - ${ep?.name ?? `Episode ${number}`}${ext}`),
       ext: ext.replace('.', ''),
       path: f.path,
       oldName: f.name,
-      mismatch: !mismatchStrong && !ep,
-      mismatchStrong,
-      fileSeason,
-      targetSeason,
-      epMismatch,
-      srcEp: fileEpNum,
-      propEp: epN,
+      mismatch: !found[i] || i === lone,
     })
   })
 }

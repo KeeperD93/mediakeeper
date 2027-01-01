@@ -22,6 +22,7 @@ from services.portal.push._keys import (
     VapidKeys,
     account_mark,
     ensure_keys,
+    known_key,
     read_keys,
     ready_keys,
 )
@@ -57,6 +58,7 @@ __all__ = [
     "forget_device_by_id",
     "generate_key_pair",
     "holds_device",
+    "known_key",
     "message_for",
     "place_for",
     "push_to",

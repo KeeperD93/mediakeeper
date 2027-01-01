@@ -202,7 +202,7 @@ const tmdbLegalText = 'This product uses the TMDB API but is not endorsed or cer
 }
 
 .pc-section a {
-  color: var(--accent-500);
+  color: var(--portal-accent-light);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

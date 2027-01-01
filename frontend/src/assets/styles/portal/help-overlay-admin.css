@@ -18,6 +18,15 @@
   border-top: 1px solid var(--portal-border-default);
 }
 
+@media (max-width: 860px) {
+  .pt-help-admin-side {
+    flex-direction: row;
+  }
+  .pt-help-admin-btn {
+    flex: 1;
+  }
+}
+
 .pt-help-admin-btn {
   display: inline-flex;
   align-items: center;
@@ -81,7 +90,7 @@
 @media (hover: hover) {
   .pt-help-card-edit:hover {
     background: rgb(var(--pt-help-rgb1), 0.2);
-    color: var(--pt-help-c1);
+    color: var(--pt-help-c2);
   }
 }
 

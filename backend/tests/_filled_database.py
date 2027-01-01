@@ -156,6 +156,19 @@ ROWS: dict[str, list[dict]] = {
             "item_name": "Test Movie", "item_type": "Movie", "pause_started_at": ago(39.97), "duration_seconds": 60,
         },
     ],
+    "finished_series": [
+        {"user_id": 105, "series_key": "tmdb:14", "season_number": 0, "series_name": "テスト", "plays": ["session-103"], "kept_at": ago(2)},
+    ],
+    "full_recalc_undo": [
+        {
+            "user_id": 105, "as_of": ago(2), "written_at": ago(2), "decorations": {"selected_title": ["portal.achievements.curator", None]},
+            "xp_removed": [[7, "watch_movie", "item-13:2026-03-10", 10, "2026-03-10T21:00:00+00:00"]], "xp_added": [],
+            "trophies": {"movie_buff_1": [None, {"unlocked": True, "unlocked_at": None, "progress": 10}]},
+        },
+    ],
+    "series_outlines": [
+        {"tmdb_id": 14, "seasons": {"1": [1, 2]}, "asked_at": ago(2)}, {"tmdb_id": 15, "seasons": None, "asked_at": ago(2)},
+    ],
     "xp_ledger": [
         {"user_id": member, "action": action, "reference": reference, "xp": 50, "created_at": ago(5)}
         for member in MEMBERS
@@ -184,7 +197,11 @@ ROWS: dict[str, list[dict]] = {
     "scheduler_tasks": [{"key": "essai", "label": "Essai", "interval_sec": 3600}],
     "request_quotas": [{"user_id": 101, "month": NOW.strftime("%Y-%m"), "used": 1, "max_allowed": 5, "updated_at": ago(1)}],
     "request_blacklist": [{"tmdb_id": 99, "media_type": "movie", "title": "Test Refused", "requesters": [101], "blocked_at": ago(9)}],
-    "release_reminders": [{"user_id": 101, "tmdb_id": 12, "media_type": "movie", "release_date": NOW + timedelta(days=60)}],
+    "release_reminders": [
+        {"user_id": 101, "tmdb_id": 12, "media_type": "movie", "title": "テスト映画", "release_date": NOW + timedelta(days=60)},
+    ],
+    "series_follows": [{"user_id": 101, "tmdb_id": 13, "title": "テスト", "created_at": ago(6)}],
+    "followed_series": [{"tmdb_id": 13, "known_episodes": {"1": [1, 2]}}],
     "user_ratings": [
         {"id": 101, "user_id": 101, "tmdb_id": 11, "media_type": "movie", "rating": 5, "review": "Très bien — 👍", "created_at": ago(7)},
     ],
@@ -227,6 +244,23 @@ ROWS: dict[str, list[dict]] = {
         {"article_id": 101, "lang": "fr", "title": "Essai", "body_html": "<p>Écrit ici</p>", "updated_at": ago(80)},
     ],
     "news_reads": [{"news_id": 101, "user_id": 101, "read_at": ago(11)}],
+    "polls": [
+        {
+            "id": 101, "author_id": 101, "question": "Quel film ?", "options": ["Comédie", "Drame"], "free_text": True,
+            "multiple": True, "anonymous": False, "results_visible": True, "names_visible": True, "audience": "everyone",
+            "revision": 2, "ballots": [], "result_days": 7, "ends_at": ago(3), "created_at": ago(10),
+        },
+        {
+            "id": 102, "author_id": None, "question": "Votre film préféré ?", "options": [], "free_text": True,
+            "multiple": False, "anonymous": True, "results_visible": True, "names_visible": False, "audience": "everyone",
+            "revision": 1, "ballots": [{"tag": "0" * 32, "picks": [0], "text": "Un western 🎬"}], "result_days": None,
+            "ends_at": NOW + timedelta(days=20), "created_at": ago(10),
+        },
+    ],
+    "poll_answers": [
+        {"id": 101, "poll_id": 101, "user_id": 105, "value": {"picks": [0, 2], "text": "Un muet"}, "xp_due": False},
+        {"id": 102, "poll_id": 102, "user_id": 103, "proof": "0" * 64, "xp_due": True},
+    ],
     "featured_heroes": [{"tmdb_id": 11, "media_type": "movie", "title": "Test Movie", "added_by": 101, "created_at": ago(12)}],
     "mk_events": [
         {
@@ -258,6 +292,7 @@ ROWS: dict[str, list[dict]] = {
     ],
     "adult_marks": [{"id": 101, "tmdb_id": 99, "media_type": "movie", "title": "Test Refused", "status": "confirmed", "created_at": ago(9)}],
     "adult_mark_reports": [{"mark_id": 101, "user_id": 101, "created_at": ago(9)}],
+    "adult_signals": [{"tmdb_id": 99, "media_type": "movie", "is_adult": True, "genreless": False, "asked_at": ago(1), "asked_in": "fr-FR"}],
 }
 
 # Written by a server as it starts, from its own code but for the pace an administrator gives a
@@ -287,6 +322,8 @@ KEPT = {
     "users": ["username", "hashed_password", "is_active"],
     "user_profiles": ["user_id", "bio", "emby_user_id", "role", "deleted_at"],
     "user_achievements": ["user_id", "achievement_id", "progress", "unlocked"],
+    "finished_series": ["user_id", "series_key", "season_number", "series_name", "plays"],
+    "full_recalc_undo": ["as_of", "xp_removed", "trophies"],
     "xp_ledger": ["user_id", "action", "reference", "xp"],
     "playback_sessions": ["user_id", "item_name", "started_at", "watched_seconds"],
     "playback_completions": ["user_id", "item_id", "completed_at", "watched_seconds"],
@@ -295,6 +332,7 @@ KEPT = {
     "user_list_items": ["list_id", "tmdb_id", "title"],
     "user_ratings": ["user_id", "rating", "review"],
     "chat_messages": ["user_id", "content"],
+    "poll_answers": ["user_id", "value"],
     "tickets": ["user_id", "description"],
     "ticket_replies": ["user_id", "content"],
 }

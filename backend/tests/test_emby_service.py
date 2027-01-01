@@ -4,7 +4,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 import services.emby as emby_service
+from services.emby import images
 from services.emby.users import list_emby_users
+from tests._answering_services import services  # noqa: F401 -- fixture
+from tests._profile_media_server import alice  # noqa: F401 -- fixture
 
 
 def _fake_response(*, status_code=200, payload=None, content=b"", headers=None):
@@ -62,6 +65,30 @@ async def test_proxy_image_reuses_memory_cache(db_session):
     assert second == first
     assert client.get.await_count == 1
     emby_service.invalidate_emby_config_cache()
+
+
+async def test_a_picture_is_small_unless_a_large_one_is_asked_for(services, alice, monkeypatch):  # noqa: F811
+    """One of two heights, never that of whoever asks. Each is kept apart, for the next ones to find theirs."""
+    images._reset_image_caches()
+    for path in ("/Items/f1/Images/Primary", "/Items/f1/Images/Backdrop", "/Users/u1/Images/Primary"):
+        services.gives[path] = lambda request: f"{request.url.params['maxHeight']} high"
+
+    async def drawn(address: str) -> str:
+        answer = await alice.get(f"/api/emby/{address}")
+        assert answer.status_code == 200, answer.text
+        return answer.text
+
+    for _ in range(2):
+        assert [await drawn(f"image/f1{more}") for more in ("", "?type=Primary", "?type=Primary&large=true")] == [
+            "300 high", "300 high", "900 high",
+        ]
+        assert [await drawn(f"image/f1?type=Backdrop{more}") for more in ("", "&large=true")] == ["500 high", "500 high"]
+        assert [await drawn(f"user-image/u1{more}") for more in ("", "?large=true")] == ["80 high", "400 high"]
+    assert services.times_asked("/Items/f1/Images/Primary") == services.times_asked("/Users/u1/Images/Primary") == 2
+
+    for address in ("image/f1", "user-image/u1"):
+        assert (await alice.get(f"/api/emby/{address}?large=5000")).status_code == 422
+    images._reset_image_caches()
 
 
 @pytest.mark.parametrize(("payload", "names"), [

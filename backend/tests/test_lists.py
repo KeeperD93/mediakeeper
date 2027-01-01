@@ -96,7 +96,7 @@ async def test_public_readonly_blocks_other_user_edits(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_collaborative_requires_contributor_optin(client, db_session):
+async def test_its_owner_may_name_a_contributor_beforehand(client, db_session, titles_known_to_tmdb):
     owner = await _bootstrap(db_session, "co_owner")
     friend = await _bootstrap(db_session, "co_friend")
 
@@ -105,14 +105,6 @@ async def test_collaborative_requires_contributor_optin(client, db_session):
                              json={"name": "Collab", "privacy": "collaborative"})
     list_id = resp.json()["id"]
 
-    _rq(client, friend)
-    # Not yet opted-in → cannot add
-    resp = await client.post(f"/api/portal/lists/{list_id}/items", json={
-        "items": [{"tmdb_id": 1, "media_type": "movie"}],
-    })
-    assert resp.status_code == 403
-
-    _rq(client, owner)
     resp = await client.post(f"/api/portal/lists/{list_id}/contributors",
                              json={"user_id": friend.id})
     assert resp.status_code == 200

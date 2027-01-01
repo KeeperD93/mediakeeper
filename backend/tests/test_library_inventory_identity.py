@@ -193,6 +193,53 @@ async def test_a_file_replaced_and_a_library_made_again_bring_nothing_new(db_ses
     }
 
 
+@pytest.mark.parametrize("change", [{"Name": "Film d'essai"}, {"Id": "dealt anew"}])
+async def test_a_film_renamed_or_under_another_id_keeps_its_day(db_session, change):
+    """The earliest of two that last the same: nothing tells them apart."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"].append(film(2, RunTimeTicks=film(1)["RunTimeTicks"]))
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(1, **change), film(3)]
+    await read(db_session, server, at)
+
+    came = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert (came[change.get("Id", "f1")], came["f3"]) == (START, at)
+
+
+@pytest.mark.parametrize("name", ["Test Movie 1", "test.movie.1.1080p"])
+async def test_a_film_listed_before_it_is_opened_gets_its_day_back(db_session, name):
+    """The media server was installed again: it lists the files, then opens them hour after hour."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"] = [film(number, Id=f"again-{number}", RunTimeTicks=None) for number in (1, 2)]
+    server.titles["films"][0]["Name"] = name
+    came = at
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(number, Id=f"again-{number}") for number in (1, 2)]
+    await read(db_session, server, at)
+
+    arrivals = {title.item_id: to_utc(title.arrived_at) for title in await titles(db_session)}
+    assert (arrivals["again-1"], arrivals["again-2"]) == (START, came)
+
+
+async def test_a_film_already_opened_does_not_take_the_day_of_another(db_session):
+    """They last the same, and the first one leaves the hour the other is given its accents."""
+    server = MediaServer(films=[film(1)])
+    at = await read(db_session, server)
+    server.titles["films"].append(film(2, RunTimeTicks=film(1)["RunTimeTicks"]))
+    came = at
+    at = await read(db_session, server, at)
+
+    server.titles["films"] = [film(2, Name="Tést Movie 2", RunTimeTicks=film(1)["RunTimeTicks"])]
+    await read(db_session, server, at)
+
+    [title] = await titles(db_session, item_id="f2")
+    assert (title.name, to_utc(title.arrived_at)) == ("Tést Movie 2", came)
+
+
 @pytest.mark.parametrize(("change", "is_new"), [
     # Two countries, two series of one name: neither the place nor a length that coincides is proof.
     ({"Name": "Another Story"}, True),

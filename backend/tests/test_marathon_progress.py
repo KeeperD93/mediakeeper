@@ -101,12 +101,12 @@ async def _accept_and_seat(
     return inv
 
 
-async def _index_tmdb(db, *, emby_item_id: str, tmdb_id: int) -> None:
+async def _index_tmdb(db, *, emby_item_id: str, tmdb_id: int, media_type: str = "movie") -> None:
     row = EmbyTmdbIndex(
         emby_item_id=emby_item_id,
         tmdb_id=tmdb_id,
-        media_type="movie",
-        title=f"Movie {tmdb_id}",
+        media_type=media_type,
+        title=f"Title {tmdb_id}",
     )
     db.add(row)
     await db.commit()

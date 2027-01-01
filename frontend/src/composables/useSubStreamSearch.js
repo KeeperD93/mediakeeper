@@ -4,6 +4,7 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useStreamRemoval } from '@/composables/useStreamRemoval'
+import { useRunningTotal } from '@/composables/useRunningTotal'
 
 /**
  * Library-side stream search: find existing audio/subtitle tracks
@@ -20,14 +21,30 @@ export function useSubStreamSearch() {
   const streamQuery = ref('')
   const streamTypeFilter = ref('all')
   const streamResults = ref([])
-  const streamTotal = ref(0)
+  const {
+    total: streamTotal,
+    atLeast: streamTotalAtLeast,
+    follow: followTotal,
+    stop: stopFollowing,
+  } = useRunningTotal()
   const streamSearching = ref(false)
   const streamSearched = ref(false)
   const selectedStreams = ref([])
   let _streamOffset = 0
 
+  function searchUrl(start, limit) {
+    const params = new URLSearchParams({
+      query: streamQuery.value.trim(),
+      stream_type: streamTypeFilter.value,
+      start: String(start),
+      limit: String(limit),
+    })
+    return `/api/subtitles/search-streams?${params}`
+  }
+
   async function doStreamSearch() {
     if (!streamQuery.value.trim()) return
+    stopFollowing()
     streamSearching.value = true
     streamResults.value = []
     streamTotal.value = 0
@@ -36,16 +53,11 @@ export function useSubStreamSearch() {
     _streamOffset = 0
     streamSearched.value = true
     try {
-      const params = new URLSearchParams({
-        query: streamQuery.value.trim(),
-        stream_type: streamTypeFilter.value,
-        start: '0',
-        limit: '50',
-      })
-      const d = await apiGet(`/api/subtitles/search-streams?${params}`)
+      const countUrl = searchUrl(0, 0)
+      const d = await apiGet(searchUrl(0, 50))
       if (d) {
         streamResults.value = d.items || []
-        streamTotal.value = d.total || 0
+        followTotal(d, countUrl)
         _streamOffset = streamResults.value.length
       }
     } catch {
@@ -57,13 +69,7 @@ export function useSubStreamSearch() {
   async function loadMoreStreams() {
     streamSearching.value = true
     try {
-      const params = new URLSearchParams({
-        query: streamQuery.value.trim(),
-        stream_type: streamTypeFilter.value,
-        start: String(_streamOffset),
-        limit: '50',
-      })
-      const d = await apiGet(`/api/subtitles/search-streams?${params}`)
+      const d = await apiGet(searchUrl(_streamOffset, 50))
       if (d && d.items) {
         streamResults.value.push(...d.items)
         _streamOffset += d.items.length
@@ -169,6 +175,7 @@ export function useSubStreamSearch() {
     streamTypeFilter,
     streamResults,
     streamTotal,
+    streamTotalAtLeast,
     streamSearching,
     streamSearched,
     selectedStreams,

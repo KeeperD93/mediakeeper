@@ -47,7 +47,7 @@
         <div
           v-if="expandedId === a.id"
           class="pt-help-card-content pt-help-article-body"
-          v-html="sanitizeHtml(a.body_html)"
+          v-html="unbroken(sanitizeHtml(a.body_html))"
         />
         <!-- eslint-enable vue/no-v-html -->
       </transition>
@@ -68,12 +68,16 @@ defineProps({
 })
 defineEmits(['toggle', 'edit'])
 
+// « Suivre » and its quotes, or « prévient : », never part at the end of a line.
+function unbroken(html) {
+  return html.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1')
+}
+
+// The first words of the text, whole, without a space where only a tag was.
 function excerpt(html) {
-  if (!html) return ''
-  const text = String(html)
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return text.length > 140 ? text.slice(0, 140) + '…' : text
+  const blocks = String(html || '').replace(/<\/(?:p|li|h\d|t[dhr]|div|blockquote)>|<br>/g, '$& ')
+  const { textContent } = new DOMParser().parseFromString(blocks, 'text/html').body
+  const text = textContent.replace(/\s+/g, ' ').trim()
+  return unbroken(text.length > 140 ? text.slice(0, 140).replace(/\s+\S*$/, '') + '…' : text)
 }
 </script>

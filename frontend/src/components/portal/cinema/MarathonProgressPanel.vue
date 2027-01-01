@@ -6,8 +6,8 @@
     </header>
     <ul class="pt-cr-marathon-list">
       <li v-for="p in participants" :key="p.user_id" class="pt-cr-marathon-row">
-        <span class="pt-cr-marathon-name">
-          {{ p.display_name }}
+        <span class="pt-cr-marathon-who">
+          <span class="pt-cr-marathon-name">{{ p.display_name }}</span>
           <span
             v-if="isMarathon && p.user_step != null && p.user_step < currentStep"
             class="pt-cr-marathon-late"
@@ -150,17 +150,21 @@ defineExpose({ pct, formatRemaining })
   gap: 8px;
 }
 
+.pt-cr-marathon-who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
 .pt-cr-marathon-name {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: rgb(255, 255, 255, 0.88);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .pt-cr-marathon-late {
-  flex-shrink: 0;
   font-size: 10px;
   font-weight: var(--portal-font-bold);
   padding: 1px 6px;

@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
+import { POLL_LINES } from '@/constants/notifications'
 import { TOAST_TYPE } from '@/constants/toast'
 import i18n from '@/i18n'
 
@@ -9,6 +10,8 @@ import i18n from '@/i18n'
 // refreshed manually after an action that creates a notification.
 const items = ref([])
 const unread = ref(0)
+// Trophies the « Trophy unlocked! » window has to show: the same call says both.
+const unlocks = ref(0)
 const loading = ref(false)
 const loadingMore = ref(false)
 const nextCursor = ref(null)
@@ -24,6 +27,7 @@ export function useNotifications() {
     try {
       const res = await apiGet('/api/portal/notifications/count')
       unread.value = res?.unread || 0
+      unlocks.value = res?.unlocks || 0
     } catch {
       /* silent */
     }
@@ -90,6 +94,13 @@ export function useNotifications() {
     }
   }
 
+  /** An answered poll asks nothing any more: the server took its line back, none is read again. */
+  function forgetPoll(pollId) {
+    const asks = n => POLL_LINES.includes(n.type) && n.payload?.poll_id === pollId
+    if (items.value.some(n => asks(n) && !n.read)) unread.value = Math.max(0, unread.value - 1)
+    items.value = items.value.filter(n => !asks(n))
+  }
+
   // Clear the badge on open without flagging items read, so the list keeps
   // highlighting unread across all pages until close syncs the server.
   function clearUnreadBadge() {
@@ -111,6 +122,7 @@ export function useNotifications() {
   return {
     items,
     unread,
+    unlocks,
     loading,
     loadingMore,
     hasMore,
@@ -120,6 +132,7 @@ export function useNotifications() {
     markRead,
     markAllRead,
     clearUnreadBadge,
+    forgetPoll,
     startPolling,
     stopPolling,
     hasUnread: computed(() => unread.value > 0),

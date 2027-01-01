@@ -26,6 +26,7 @@ from constants.push import (
     TIMED_OUT,
 )
 from core.http_client import get_external_client
+from core.log_text import failure
 from core.url_safety import UnsafeOutboundURL, validate_outbound_url
 from core.webhooks import parse_retry_after_header, webhook_log_id
 from services.portal.push._crypto import (
@@ -168,8 +169,10 @@ async def _deliver_once(
             timeout=None, follow_redirects=False,
         ) as res:
             status, retry_after = res.status_code, res.headers.get("Retry-After")
-    except httpx.HTTPError as exc:
-        logger.warning("[PUSH] Could not reach %s: %s", log_id, exc)
+    except (httpx.HTTPError, httpx.InvalidURL, UnsafeOutboundURL) as exc:
+        # What follows the host is all it takes to write to the device.
+        said = failure(exc, hide=endpoint.split("/", 3)[-1])
+        logger.warning("[PUSH] Could not reach %s: %s", log_id, said)
         return FAILED, 0.0
 
     if status in _OK_STATUSES:

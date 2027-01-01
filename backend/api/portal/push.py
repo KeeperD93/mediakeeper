@@ -14,6 +14,7 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from core.url_safety import safe_url
 from models.portal.profile import UserProfile
 from models.user import User
+from services.auth_sessions import hold_portal_session
 from services.portal import push
 from services.portal.push._label import device_label
 
@@ -41,9 +42,10 @@ class DeviceBox(BaseModel):
     def _address_is_https(cls, value: str) -> str:
         # The address is sent back out by the server, so it is filtered on the
         # way in as well, not only at send time.
-        if safe_url(value, schemes=["https"]) is None:
+        address = safe_url(value, schemes=["https"])
+        if address is None:
             raise ValueError("endpoint_not_https")
-        return value
+        return address
 
     @field_validator("label")
     @classmethod
@@ -62,6 +64,7 @@ class DeviceAddress(BaseModel):
 
 @router.get("/key")
 async def read_public_key(
+    make: bool = True,
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
@@ -72,9 +75,14 @@ async def read_public_key(
     operator at: the member is told rather than left waiting for a message that
     cannot leave. ``mark`` is what a browser they signed out of recognises them by
     (``push.release_device``).
+
+    ``make=false`` only asks for that mark: a pair made now matches none a browser kept, and
+    would replace the one every phone knows when it only cannot be read for a while.
     """
     user, _ = up
-    keys = await push.ensure_keys(db)
+    keys = await (push.ensure_keys(db) if make else push.read_keys(db))
+    if keys is None:
+        return {"key": None, "ready": False, "mark": None}
     return {
         "key": keys.public_raw,
         "ready": (await push.ready_keys(db)) is not None,
@@ -92,7 +100,8 @@ async def subscribe_device(
     user_agent: str | None = Header(default=None),
 ):
     """Hold this device for the signed-in account."""
-    user, _ = up
+    user, profile = up
+    await hold_portal_session(db, profile)
     await push.save_device(
         db,
         user.id,
@@ -149,11 +158,13 @@ async def release_from_the_account_before(
 ):
     """Somebody is signed in on this browser: the notifications it still gets for another
     account, whose session ran out here, stop. The mark of that account comes back, for
-    them to start again with it; ``null`` when there was nothing to stop."""
-    user, _ = up
+    them to start again with it; ``null`` when there was nothing to stop. So does the key
+    the portal signs with, for this browser to see whether it subscribed with another."""
+    user, profile = up
+    await hold_portal_session(db, profile)
     mark = await push.release_device(db, endpoint=data.endpoint, unless_held_by=user.id)
     await db.commit()
-    return {"mark": mark}
+    return {"mark": mark, "key": await push.known_key(db)}
 
 
 @router.post("/test")
@@ -164,7 +175,8 @@ async def send_test_notification(
     db: AsyncSession = Depends(get_db),
     locale: str = Depends(get_request_locale),
 ):
-    """Push one message to every device of the account, and report what happened."""
+    """Push one message to every device the account gets its notifications on, and report
+    what happened."""
     user, _ = up
     devices = await push.devices_of(db, user.id)
     if not devices:
@@ -204,7 +216,7 @@ async def list_devices(
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
-    """The account's own devices.
+    """The devices the account gets its notifications on.
 
     The push address never leaves the server: it is what lets anyone speak to
     the device, and the person does not need it to recognise their own — the

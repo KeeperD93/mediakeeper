@@ -40,8 +40,7 @@
           <div class="gc-xp-shine" />
         </div>
         <span class="gc-xp-text">
-          {{ localizedNumber(Math.min(profileData?.xp || 0, nextLevelXp)) }} /
-          {{ localizedNumber(nextLevelXp) }} XP
+          {{ levelProgressText(profileData?.level || MIN_LEVEL, profileData?.xp || 0) }}
         </span>
       </div>
 
@@ -51,10 +50,10 @@
         <div class="gc-ranking-pos">#{{ ranking.position || '—' }}</div>
         <template v-if="ranking.position">
           <div v-if="ranking.movement > 0" class="gc-ranking-move gc-ranking-move--up">
-            +{{ ranking.movement }} {{ $t('portal.profile.places') }}
+            +{{ ranking.movement }} {{ $t('portal.profile.places', Math.abs(ranking.movement)) }}
           </div>
           <div v-else-if="ranking.movement < 0" class="gc-ranking-move gc-ranking-move--down">
-            {{ ranking.movement }} {{ $t('portal.profile.places') }}
+            {{ ranking.movement }} {{ $t('portal.profile.places', Math.abs(ranking.movement)) }}
           </div>
           <div v-else class="gc-ranking-move gc-ranking-move--same">=</div>
           <div class="gc-ranking-pct-row">
@@ -100,9 +99,8 @@ import { computed } from 'vue'
 import { HelpCircle } from 'lucide-vue-next'
 import MkAvatar from '@/components/common/MkAvatar.vue'
 import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
-import { xpForLevel } from '@/composables/portal/useProfileXp'
+import { levelProgressText } from '@/composables/portal/useProfileXp'
 import { MIN_LEVEL } from '@/constants/portal'
-import { localizedNumber } from '@/utils/localizedNumber'
 
 const props = defineProps({
   profileData: { type: Object, default: null },
@@ -112,7 +110,6 @@ const props = defineProps({
   ranking: { type: Object, default: () => ({ position: 0, percentile: 0, movement: 0 }) },
   memberSince: { type: [Number, String], default: '—' },
   xpPercent: { type: Number, default: 0 },
-  nextLevelXp: { type: Number, default: xpForLevel(MIN_LEVEL + 1) },
   trophies: { type: Array, default: () => [] },
   iconMap: { type: Object, default: () => ({}) },
 })

@@ -32,7 +32,7 @@
           :disabled="busy"
           @click="turnOn"
         >
-          {{ $t('portal.settings.notifications.enable') }}
+          {{ $t(`portal.settings.notifications.${enabling ? 'enabling' : 'enable'}`) }}
         </button>
         <template v-else>
           <button type="button" class="pt-settings-btn" :disabled="busy" @click="runTest">
@@ -43,6 +43,12 @@
           </button>
         </template>
       </div>
+      <p v-if="enabling" class="pt-settings-hint" role="status">
+        {{ $t('portal.settings.notifications.enablingHint') }}
+      </p>
+      <p v-else-if="failure && !registered" class="pt-settings-hint pn-failed" role="alert">
+        {{ $t(`portal.settings.notifications.enableFailed.${failure}`) }}
+      </p>
     </template>
 
     <hr class="pn-divider" />
@@ -113,6 +119,8 @@ const {
   registered,
   devices,
   busy,
+  enabling,
+  failure,
   instanceReady,
   checkInstance,
   refresh,
@@ -121,6 +129,7 @@ const {
   loadDevices,
   forget,
   sendTest,
+  resumeUnderWay,
 } = usePushDevice()
 
 const unavailable = computed(() =>
@@ -133,19 +142,9 @@ function dateOf(device) {
 }
 
 async function turnOn() {
-  let on = false
-  try {
-    on = await enable()
-  } catch (err) {
-    console.error('[SettingsTabNotifications.turnOn]', err)
-  }
-  if (on) {
-    await loadDevices()
-    showToast(t('portal.settings.notifications.on'), TOAST_TYPE.OK)
-  } else if (state.value === NOTIFY_STATE.GRANTED) {
-    // The browser said yes and the portal did not follow: not the person's refusal.
-    showToast(t('portal.settings.notifications.enableFailed'), TOAST_TYPE.ERR)
-  }
+  if (!(await enable())) return
+  await loadDevices()
+  showToast(t('portal.settings.notifications.on'), TOAST_TYPE.OK)
 }
 
 async function turnOff() {
@@ -170,10 +169,18 @@ async function runTest() {
 }
 
 // Each on its own: one that fails must not leave the others unread.
-onMounted(() => {
-  for (const read of [checkInstance, refresh, loadDevices]) {
-    read().catch(err => console.error('[SettingsTabNotifications]', err))
-  }
+function readAll(...reads) {
+  const failed = err => console.error('[SettingsTabNotifications]', err)
+  return Promise.all(reads.map(read => read().catch(failed)))
+}
+
+onMounted(async () => {
+  const resumed = resumeUnderWay()
+  await readAll(checkInstance, refresh, loadDevices)
+  if (!resumed) return
+  // This browser was being given its notifications back: what was read may be from before.
+  await resumed.catch(() => {}) // said by the page that asked for it
+  await readAll(refresh, loadDevices)
 })
 </script>
 
@@ -185,6 +192,9 @@ onMounted(() => {
 }
 .pn-state--on {
   color: var(--portal-text-primary);
+}
+.pn-failed {
+  color: var(--portal-color-error-light);
 }
 .pn-actions {
   display: flex;

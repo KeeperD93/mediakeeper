@@ -1,23 +1,25 @@
-"""Shared mutable state of the watchlist scanner (scan cache + calendar + engine ref)."""
+"""Shared mutable state of the watchlist scanner (scan cache + calendar)."""
 import asyncio
 import json
 import logging
+from collections.abc import Coroutine
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import SCAN_RESULTS_KEY
-from services.settings import get_watchlist_data
+from core.async_utils import safe_create_task
+from models.watchlist_scans import WatchlistScan
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
-# engine reference injected from main.py
-engine_ref: list = [None]
-
 # In-memory cache (DB mirror, loaded at startup)
 _cache: dict | None = None   # {"series": [...], "total_missing": N, "total_upcoming": N}
+_written_at: datetime | None = None  # when the row it was read from was written
 _calendar_cache: dict = {}   # {"YYYY-MM": [...items...]}
 _scan_guard = asyncio.Lock()
+_launched: asyncio.Task | None = None  # the last scan a page asked for
 _scan_meta = {
     "running": False,
     "mode": "",
@@ -28,8 +30,8 @@ _scan_meta = {
 
 
 def set_cache(data: dict | None) -> None:
-    global _cache
-    _cache = data
+    global _cache, _written_at
+    _cache, _written_at = data, None
 
 
 def get_cache() -> dict | None:
@@ -37,17 +39,20 @@ def get_cache() -> dict | None:
 
 
 async def _load_from_db(db: AsyncSession) -> dict | None:
-    global _cache
-    if _cache:
+    """The copy in memory, unless another process has written the row since: the worker scans, the web
+    server shows."""
+    global _cache, _written_at
+    scan = WatchlistScan.scan_key == SCAN_RESULTS_KEY
+    if _cache and await db.scalar(select(WatchlistScan.updated_at).where(scan)) == _written_at:
         return _cache
-    raw = await get_watchlist_data(db, SCAN_RESULTS_KEY)
-    if raw:
+    row = (await db.execute(select(WatchlistScan.data, WatchlistScan.updated_at).where(scan))).first()
+    _cache, _written_at = None, row.updated_at if row else None
+    if row and row.data:
         try:
-            _cache = json.loads(raw)
-            return _cache
+            _cache = json.loads(row.data)
         except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
             pass
-    return None
+    return _cache
 
 
 async def ensure_cache_loaded(db: AsyncSession) -> None:
@@ -66,7 +71,7 @@ async def get_scan_results(db: AsyncSession) -> dict:
 def get_scan_status() -> dict:
     """Return the cache summary without hitting the DB."""
     base = {
-        "running": _scan_meta["running"],
+        "running": is_scanning(),
         "mode": _scan_meta["mode"],
         "started_at": _scan_meta["started_at"],
         "finished_at": _scan_meta["finished_at"],
@@ -86,6 +91,17 @@ def get_scan_status() -> dict:
 def invalidate_calendar_cache() -> None:
     """Empty the in-memory calendar cache (after adding/removing a tracked item)."""
     _calendar_cache.clear()
+
+
+def is_scanning() -> bool:
+    """From the moment a page asks for a scan, which only starts a moment later."""
+    return _scan_meta["running"] or (_launched is not None and not _launched.done())
+
+
+def launch(scan: Coroutine) -> None:
+    """Run it apart from the request that asks for it: it outlasts the patience of a proxy."""
+    global _launched
+    _launched = safe_create_task(scan, name="watchlist.scan")
 
 
 async def try_start_scan(mode: str) -> bool:

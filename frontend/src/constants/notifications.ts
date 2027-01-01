@@ -20,13 +20,17 @@ export const NOTIF_TYPE = Object.freeze({
   ADMIN_MESSAGE: 'admin_message',
   LIST_COPIED: 'list_copied',
   LIST_CONTRIBUTOR_ADDED: 'list_contributor_added',
+  LIST_TITLE_ADDED: 'list_title_added',
   LIST_ITEM_AVAILABLE: 'list_item_available',
   FAVORITE_GENRE_ADDED: 'favorite_genre_added',
+  FOLLOWED_SERIES: 'followed_series_episodes',
+  AWAITED_FILM: 'awaited_film',
   ACHIEVEMENT_UNLOCKED: 'achievement_unlocked',
   LEVEL_UP: 'level_up',
   XP_BOOST_STARTED: 'xp_boost_started',
   LEADERBOARD_TOP3: 'leaderboard_top3',
   LEADERBOARD_MONTH: 'leaderboard_month',
+  YEAR_IN_REVIEW: 'year_in_review',
   STREAK_AT_RISK: 'streak_at_risk',
   NEW_DEVICE: 'new_device_sign_in',
   SIGN_IN_REFUSED: 'sign_in_refused',
@@ -36,6 +40,9 @@ export const NOTIF_TYPE = Object.freeze({
   MAINTENANCE_STARTED: 'maintenance_started',
   NEWS_PUBLISHED: 'news_published',
   PORTAL_VERSION: 'portal_version_released',
+  POLL_OPENED: 'poll_opened',
+  POLL_REMINDER: 'poll_reminder',
+  POLL_RESULT: 'poll_result',
   CHAT_MENTION: 'chat_mention',
   REPORT_HANDLED: 'report_handled',
   DUPLICATE_FOUND: 'duplicate_found',
@@ -44,3 +51,9 @@ export const NOTIF_TYPE = Object.freeze({
 } as const)
 
 export type NotifType = (typeof NOTIF_TYPE)[keyof typeof NOTIF_TYPE]
+
+/** The lines that ask to answer a poll, taken back once it is. */
+export const POLL_LINES: readonly string[] = Object.freeze([
+  NOTIF_TYPE.POLL_OPENED,
+  NOTIF_TYPE.POLL_REMINDER,
+])

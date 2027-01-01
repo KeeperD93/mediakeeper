@@ -110,6 +110,7 @@ class BatchDownloadItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     emby_item_id: str = ""
     file_path: str = ""
+    file_size: int = Field(default=0, ge=0)  # as the media server says, 0 when it does not
     media_name: str = ""
     type: str = ""
     imdb_id: str = ""
@@ -135,3 +136,5 @@ class AuditRequest(BaseModel):
 class BatchRemoveStreamsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operations: list[RemoveStreamsOperation] = Field(min_length=1, max_length=1000)
+    # Told that the other tracks keep their language without its region, « fr-CA » read « fre ».
+    accept_region_loss: bool = False

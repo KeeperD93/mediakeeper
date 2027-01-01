@@ -10,6 +10,7 @@ from constants.requests import (
     REQUEST_PENDING,
     REQUEST_REJECTED,
 )
+from core.any_alphabet import holds
 from models.portal.profile import UserProfile
 from services.portal.profiles import serialize_profile
 from services.portal.requests_quota import get_or_create_quota
@@ -43,8 +44,8 @@ async def list_portal_users(
     count_q = select(func.count(UserProfile.id))
 
     if search:
-        query = query.where(UserProfile.display_name.icontains(search, autoescape=True))
-        count_q = count_q.where(UserProfile.display_name.icontains(search, autoescape=True))
+        query = query.where(holds(UserProfile.display_name, search))
+        count_q = count_q.where(holds(UserProfile.display_name, search))
 
     total = (await db.execute(count_q)).scalar() or 0
     result = await db.execute(query.offset(offset).limit(limit))

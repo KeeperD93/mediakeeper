@@ -19,7 +19,7 @@
         </div>
         <div class="gc-genre-cpct">{{ g.percentage }}%</div>
         <div v-if="g.count" class="gc-genre-ccount">
-          {{ g.count }} {{ $t('portal.profile.viewedCount') }}
+          {{ $t('portal.profile.viewedCount', { n: localizedNumber(g.count) }, g.count) }}
         </div>
       </div>
     </div>
@@ -181,10 +181,10 @@
           <div class="gc-rewatch-info">
             <div class="gc-rewatch-title">{{ stats.most_rewatched_series.title }}</div>
             <div class="gc-rewatch-count">
+              {{ $t('portal.profile.viewedPrefix') }}
               <strong>
-                {{ stats.most_rewatched_series.count }} {{ $t('portal.profile.episodesSuffix') }}
+                {{ stats.most_rewatched_series.count }} {{ $t('portal.profile.timesSuffix') }}
               </strong>
-              {{ $t('portal.profile.rewatchedSuffix') }}
             </div>
           </div>
         </div>
@@ -222,6 +222,7 @@ import {
   Clapperboard as ClapperboardFallback,
 } from 'lucide-vue-next'
 import { localizedDate } from '@/utils/datetime'
+import { localizedNumber } from '@/utils/localizedNumber'
 
 const { t } = useI18n()
 

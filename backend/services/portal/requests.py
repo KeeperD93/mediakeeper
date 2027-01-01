@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from constants.requests import REQUEST_AVAILABLE
+from core.any_alphabet import alphabetical
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
@@ -36,7 +37,7 @@ from services.portal.requests_status import (  # noqa: F401 — re-exported
 _REQUEST_SORTS = {
     "recent": (MediaRequest.id.desc(),),
     "oldest": (MediaRequest.id.asc(),),
-    "title": (func.lower(MediaRequest.title).asc(), MediaRequest.id.desc()),
+    "title": (alphabetical(MediaRequest.title).asc(), MediaRequest.id.desc()),
 }
 
 
@@ -131,7 +132,8 @@ async def _backfill_images(
     missing = [r for r in rows if not r.poster_url or not r.backdrop_url]
     if not missing:
         return
-    from services.tmdb import get_media_detail
+    from services.tmdb import get_media_detail, release_before_tmdb
+    await release_before_tmdb(db)
     filled: list[tuple[MediaRequest, dict[str, str]]] = []
     for r in missing:
         try:

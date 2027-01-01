@@ -10,37 +10,33 @@
 import { ref } from 'vue'
 import { useBrowserNotifications } from '@/composables/portal/useBrowserNotifications'
 import { useApi } from '@/composables/useApi'
-import { NOTIFY_STATE } from '@/constants/portalOnboarding'
+import { NOTIFY_STATE, PUSH_FAILURE } from '@/constants/portalOnboarding'
 import { addPausedMark, dropPausedMark, pausedMarks } from '@/utils/portal/pausedPush'
+import {
+  answeredInTime,
+  currentSubscription,
+  isOpenedWith,
+  keyToBytes,
+  pushManager,
+} from '@/utils/portal/pushBox'
 
 const registered = ref(false)
 const devices = ref([])
 const busy = ref(false)
+// Whether this browser is being turned on, and who failed the last time the person asked.
+const enabling = ref(false)
+const failure = ref(null)
 // Whether the instance itself can send: its administrator may have turned
 // notifications off, and an instance behind no configured address has nothing
 // to sign with. `null` until the portal has been asked.
 const instanceReady = ref(null)
-
-/** The application server key travels as base64url; subscribe() wants bytes. */
-function keyToBytes(raw) {
-  const padded = raw.replace(/-/g, '+').replace(/_/g, '/')
-  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))
-  return Uint8Array.from(binary, character => character.charCodeAt(0))
-}
-
-/**
- * What the portal subscribes this browser with. Null on a page served without a worker
- * (waiting for one to be `ready` would last forever), and on iPhone and iPad until the
- * portal is added to the home screen.
- */
-async function pushManager() {
-  const registration = await navigator.serviceWorker?.getRegistration()
-  return registration?.pushManager ?? null
-}
-
-async function currentSubscription() {
-  return (await (await pushManager())?.getSubscription()) ?? null
-}
+// What this browser would remember whoever is signed in by, once the portal has said it.
+let ownMark = null
+// The registration under way, if any, and who it waits for: the one that failed if it stops.
+let registering = null
+let waitsFor = PUSH_FAILURE.PORTAL
+// The `resume` under way, if any: until it is over, the portal may say that this browser is silent.
+let underWay = null
 
 export function usePushDevice() {
   const { apiFetch, apiGet, apiPost, apiDelete } = useApi()
@@ -52,6 +48,7 @@ export function usePushDevice() {
     const res = await apiFetch('/api/portal/push/key', { redirectOn401: false })
     const answer = await res.json()
     instanceReady.value = Boolean(answer.ready)
+    ownMark = answer.mark
     return answer
   }
 
@@ -73,24 +70,28 @@ export function usePushDevice() {
     return registered.value
   }
 
-  /** Hand this browser's box to the portal, the permission being already given. */
-  async function registerCurrentDevice() {
+  /**
+   * Hand this browser's box to the portal, the permission being already given. A browser may
+   * take half a minute the first time: asked again meanwhile, it is the same registration,
+   * as two at once would open two boxes for one browser.
+   */
+  function registerCurrentDevice() {
+    registering ??= registerAlone().finally(() => {
+      registering = null
+    })
+    return registering
+  }
+
+  async function registerAlone() {
     busy.value = true
+    enabling.value = true
+    waitsFor = PUSH_FAILURE.PORTAL
     try {
       const { key, mark } = await readKey()
-      const manager = await pushManager()
-      if (!key || !manager) return false
-
-      // A worker that was only just installed cannot subscribe yet.
-      await navigator.serviceWorker.ready
-      const subscription =
-        (await manager.getSubscription()) ||
-        (await manager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyToBytes(key),
-        }))
-
-      const box = subscription.toJSON()
+      if (!key) throw new Error('no_push_key')
+      waitsFor = PUSH_FAILURE.BROWSER
+      const box = (await answeredInTime(openBox(key, mark))).toJSON()
+      waitsFor = PUSH_FAILURE.PORTAL
       await apiPost('/api/portal/push/subscribe', {
         endpoint: box.endpoint,
         p256dh: box.keys.p256dh,
@@ -98,19 +99,54 @@ export function usePushDevice() {
       })
       dropPausedMark(mark)
       registered.value = true
-      return true
     } finally {
+      enabling.value = false
       busy.value = false
     }
   }
 
+  /** This browser's box, opened with this key. */
+  async function openBox(key, mark) {
+    const manager = await pushManager()
+    if (!manager) throw new Error('no_worker')
+    // A worker that was only just installed cannot subscribe yet.
+    await navigator.serviceWorker.ready
+    const subscription = await manager.getSubscription()
+    if (subscription && isOpenedWith(subscription, key)) return subscription
+    if (subscription) {
+      // Kept until the new box is held: cut short, this starts again at the next opening.
+      addPausedMark(mark)
+      await giveUp(subscription)
+    }
+    return manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(key) })
+  }
+
   /**
-   * Ask the browser, then hand its box over.
-   * Returns false when the person said no, or the browser cannot offer it.
+   * Ask the browser, then hand its box over. Returns false when the person said no, and when
+   * the browser or the portal did not follow: `failure` then says which.
    */
   async function enable() {
+    failure.value = null
     if ((await request()) !== NOTIFY_STATE.GRANTED) return false
-    return registerCurrentDevice()
+    try {
+      await registerCurrentDevice()
+      return true
+    } catch (err) {
+      console.error('[usePushDevice.enable]', err)
+      failure.value = waitsFor
+      return false
+    }
+  }
+
+  async function giveUp(subscription) {
+    try {
+      await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
+    } catch {
+      // Already gone on the portal's side: the browser still has to let go.
+    }
+    // After the answer: one to `refresh`, asked just before, would say it is still held.
+    registered.value = false
+    await subscription.unsubscribe()
   }
 
   /** Take this browser's box back, on the portal's side and its own. */
@@ -118,15 +154,10 @@ export function usePushDevice() {
     busy.value = true
     try {
       const subscription = await currentSubscription()
-      if (subscription) {
-        try {
-          await apiPost('/api/portal/push/unsubscribe', { endpoint: subscription.endpoint })
-        } catch {
-          // Already gone on the portal's side: the browser still has to let go.
-        }
-        await subscription.unsubscribe()
-      }
+      if (subscription) await giveUp(subscription)
       registered.value = false
+      // Turned off by hand: a repair cut short earlier must not turn it on again.
+      dropPausedMark(ownMark)
     } finally {
       busy.value = false
     }
@@ -149,14 +180,60 @@ export function usePushDevice() {
 
   /**
    * Somebody is signed in: what this browser still got for another account stops, and
-   * their own notifications start again where they had been stopped.
+   * their own notifications start again where they had been stopped, or where the portal
+   * changed keys since: a database put back from elsewhere brings others.
    */
-  async function resume() {
-    await sendAwayTheOneBefore()
+  function resume() {
+    // What went wrong for whoever was here before is not theirs.
+    failure.value = null
+    const run = resumeInTurn().finally(() => {
+      if (underWay === run) underWay = null
+    })
+    underWay = run
+    return run
+  }
+
+  /** The `resume` under way, or null: what is read before its end is to be read again. */
+  const resumeUnderWay = () => underWay
+
+  async function resumeInTurn() {
+    if (!navigator.locks) return resumeAlone()
+    // Tabs opened together would each give up the box another just got: one at a time. The
+    // others wait their turn: it may be closed in the middle, or somebody else sign in meanwhile.
+    const start = async lock => {
+      if (lock) await resumeAlone()
+      return Boolean(lock)
+    }
+    const isDone = await navigator.locks.request('mk-push-resume', { ifAvailable: true }, start)
+    if (isDone) return
+    await navigator.locks.request('mk-push-resume', async () => {
+      await resumeAlone()
+      // What this page read meanwhile was about the box the other tab gave up.
+      if ((await refresh()) || devices.value.length) await loadDevices()
+    })
+  }
+
+  async function resumeAlone() {
+    const key = await sendAwayTheOneBefore()
+    if (state.value !== NOTIFY_STATE.GRANTED) return
+    const subscription = await currentSubscription()
+    const isDeaf = subscription && !(key && isOpenedWith(subscription, key))
+    // Held for nobody, somebody took this browser off their list: it stays off.
+    if (!(isDeaf && (await refresh())) && !(await isPausedHere())) return
+    try {
+      await registerCurrentDevice()
+    } finally {
+      // A list on screen still shows the box given up, and could no longer take it off.
+      if (isDeaf) await loadDevices()
+    }
+  }
+
+  // Makes no pair: a new one matches none of these marks, and the good one may be back later.
+  async function isPausedHere() {
     const marks = pausedMarks()
-    if (!marks.length || state.value !== NOTIFY_STATE.GRANTED) return
-    const { mark } = await readKey()
-    if (marks.includes(mark)) await registerCurrentDevice()
+    if (!marks.length) return false
+    const res = await apiFetch('/api/portal/push/key?make=false', { redirectOn401: false })
+    return marks.includes((await res.json()).mark)
   }
 
   // Their session ran out here, nobody signed out: the portal alone knows whose box it is.
@@ -168,8 +245,9 @@ export function usePushDevice() {
       body: JSON.stringify({ endpoint }),
       redirectOn401: false,
     })
-    const { mark } = await res.json()
+    const { mark, key } = await res.json()
     if (mark) await letGo(mark)
+    return key
   }
 
   async function loadDevices() {
@@ -204,6 +282,8 @@ export function usePushDevice() {
     registered,
     devices,
     busy,
+    enabling,
+    failure,
     instanceReady,
     checkInstance,
     refresh,
@@ -212,6 +292,7 @@ export function usePushDevice() {
     address,
     letGo,
     resume,
+    resumeUnderWay,
     loadDevices,
     forget,
     sendTest,

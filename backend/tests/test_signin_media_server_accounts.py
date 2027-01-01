@@ -143,10 +143,16 @@ async def test_a_switched_off_account_is_inactive(db_session, flags):
         await authenticate_emby_user(db_session, "member-a", "any")
 
 
+async def _access_ends(db, profile, user) -> None:
+    profile.access_end_date = datetime.now(timezone.utc) - timedelta(hours=1)
+    await db.commit()
+    await _deactivate_one(db, profile, user, reason="test")
+
+
 @pytest.mark.parametrize("switch_off", [
     lambda db, profile, user: set_account_active(db, profile, user, active=False, admin_user_id=None),
     lambda db, profile, user: soft_delete_user(db, profile, user, admin_user_id=None),
-    lambda db, profile, user: _deactivate_one(db, profile, user, reason="test"),
+    _access_ends,
 ])
 @pytest.mark.asyncio
 async def test_every_way_of_switching_an_account_off_tells_it_apart(db_session, switch_off):

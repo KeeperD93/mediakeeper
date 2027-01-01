@@ -13,20 +13,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
+from constants.full_recalc import RECALCULATION_AWAITED
+from core.any_alphabet import alphabetical
 from core.database import get_db
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal import admin_debug
-from services.portal.achievement_defs import ACHIEVEMENT_DEFS
-from services.portal.achievements_required import (
-    load_required_trophies,
-    master_thresholds,
-)
+from services.portal import admin_debug, daily_digest_cache
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
     ROLE_VIEWER,
 )
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.xp import EARNING_ACCOUNT, MAX_LEVEL, MIN_LEVEL
 
 router = APIRouter(prefix="/admin/debug", tags=["portal-admin-debug"])
@@ -71,7 +69,7 @@ async def debug_list_users(
         .select_from(User)
         .join(UserProfile, UserProfile.user_id == User.id, isouter=True)
         .where(User.is_active.is_(True))
-        .order_by(UserProfile.role.asc(), User.username.asc())
+        .order_by(UserProfile.role.asc(), alphabetical(User.username))
     )).all()
     return {
         "items": [
@@ -85,37 +83,6 @@ async def debug_list_users(
                 "account_active": bool(r[6]),
             }
             for r in rows
-        ]
-    }
-
-
-@router.get("/achievements")
-async def debug_list_achievements(
-    _: tuple[User, UserProfile] = Depends(require_admin),
-    db: AsyncSession = Depends(get_db),
-):
-    """Flat catalogue of every achievement so the picker can list them
-    grouped by category. Reads the in-memory defs (not the DB) so this
-    works even before ``check_all_achievements`` has stamped progress.
-
-    Meta thresholds are computed from the current category contents (the
-    same rule ``seed_achievements`` applies to the DB row) so the picker
-    shows the real unlock count rather than the META_DEFS placeholder.
-    """
-    thresholds = master_thresholds(await load_required_trophies(db))
-    return {
-        "items": [
-            {
-                "id": d["id"],
-                "name_key": d["name_key"],
-                "description_key": d.get("description_key"),
-                "category": d.get("category", "misc"),
-                "tier": d.get("tier", 1),
-                "secret": bool(d.get("secret")),
-                "threshold": thresholds.get(d["id"], d.get("threshold", 1)),
-                "xp_reward": d.get("xp_reward", 0),
-            }
-            for d in ACHIEVEMENT_DEFS
         ]
     }
 
@@ -220,9 +187,13 @@ async def debug_recheck_all_achievements(
     only for users who played since the bug was fixed). The check is
     idempotent — already-unlocked achievements are skipped via the
     ``unlocked_ids`` guard, and grant_xp dedup blocks XP double-counting.
+
+    Refused while a full recalculation is awaited, that gives all of it its true date.
     """
     from services.portal.achievements import safe_check_all_achievements
 
+    if await is_recalculation_awaited(db):
+        raise HTTPException(status_code=409, detail=RECALCULATION_AWAITED)
     # Plain values, not ORM objects: a failed check rolls the session back,
     # which expires every instance it holds.
     admin_id = admin[0].id
@@ -246,6 +217,8 @@ async def debug_recheck_all_achievements(
                 "newly_unlocked": len(unlocks),
                 "achievement_ids": [u["achievement_id"] for u in unlocks],
             })
+    if total_unlocks:
+        daily_digest_cache.clear_cache()  # their XP and their closest trophy
     # Mass mutation (unlocks + XP across every account that earns) → no single
     # target; the counts bound the blast radius for after-the-fact review.
     await record_audit(

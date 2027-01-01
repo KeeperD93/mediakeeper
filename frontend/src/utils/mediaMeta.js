@@ -3,8 +3,6 @@
  * channels, language_code, hdr_type). Keeps MMFileMetaModal.vue declarative
  * and lets every value render in the viewer's language (i18n). */
 
-const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte']
-
 // HDR slugs → display. Brand names, identical in every locale, so a plain
 // map rather than i18n keys.
 const HDR_LABELS = {
@@ -12,22 +10,6 @@ const HDR_LABELS = {
   hdr10_plus: 'HDR10+',
   hdr10: 'HDR10',
   hlg: 'HLG',
-}
-
-export function formatBytes(bytes, locale) {
-  if (!bytes) return ''
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit: BYTE_UNITS[unit],
-    unitDisplay: 'short',
-    maximumFractionDigits: unit === 0 ? 0 : 1,
-  }).format(value)
 }
 
 export function formatDuration(seconds) {

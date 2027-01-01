@@ -23,7 +23,7 @@ class CreateEvent(BaseModel):
     description: str = Field("", max_length=2000)
     start_date: datetime
     end_date: datetime
-    genre_filter: Optional[list[int]] = None
+    genre_filter: Optional[list[int]] = Field(None, max_length=100)
     target_count: int = Field(10, ge=1, le=1000)
     badge_id: Optional[str] = None
 

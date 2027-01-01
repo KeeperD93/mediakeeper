@@ -27,6 +27,15 @@ def test_a_lock_file_that_does_not_match_stops_the_build():
     assert re.findall(r"^RUN (npm (?:ci|i|install)\b.*)$", DOCKERFILE, re.MULTILINE) == ["npm ci --no-audit --no-fund"]
 
 
+def test_a_long_update_is_not_taken_for_a_failure():
+    """The three ways to start it: the image alone, and each compose file."""
+    [options] = re.findall(r"^HEALTHCHECK (.*)$", DOCKERFILE, re.MULTILINE)
+    assert "--start-period=5m" in options.split()
+    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        services = yaml.safe_load((REPO_ROOT / name).read_text(encoding="utf-8"))["services"]
+        assert services["mediakeeper"]["healthcheck"]["start_period"] == "5m", name
+
+
 def test_a_release_only_publishes_what_was_checked():
     text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(text)["jobs"]

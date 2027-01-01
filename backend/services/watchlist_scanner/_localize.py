@@ -11,6 +11,7 @@ import asyncio
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from services.tmdb import _get_tmdb_key, _is_generic_episode_name, get_media_detail, tmdb_language
 
 from . import _tmdb
@@ -77,6 +78,7 @@ async def localize_series_list(db: AsyncSession, series: list[dict], locale: str
     # No key configured -> nothing to re-resolve, serve the cache as-is.
     if not await _get_tmdb_key(db):
         return series
+    await release_connection(db)
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
 
     async def _one(s: dict) -> dict:
@@ -96,6 +98,7 @@ async def localize_calendar_items(db: AsyncSession, items: list[dict], locale: s
         return items
     if not await _get_tmdb_key(db):  # warm the key cache; no key -> serve as-is
         return items
+    await release_connection(db)
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
 
     async def _one(it: dict) -> dict:
@@ -140,6 +143,7 @@ async def localize_tracked_items(db: AsyncSession, items: list[dict], locale: st
         return items
     if not await _get_tmdb_key(db):  # warm the key cache; no key -> serve as-is
         return items
+    await release_connection(db)
     sem = asyncio.Semaphore(_LOCALIZE_CONCURRENCY)
 
     async def _one(it: dict) -> dict:

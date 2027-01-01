@@ -24,7 +24,7 @@
       <div class="pt-search-grid">
         <MediaCard
           v-for="item in items"
-          :key="`${item.media_type || 'movie'}-${item.tmdb_id || item.id}`"
+          :key="titleKey(item)"
           :item="item"
           fill
           @select="openDetail(item)"
@@ -38,7 +38,11 @@
       </div>
 
       <div v-else-if="!loading && !items.length" class="pt-search-state">
-        {{ $t('portal.search.emptyResults', { query }) }}
+        {{
+          catalogMissing
+            ? $t('portal.setup.catalogSoon')
+            : $t('portal.search.emptyResults', { query })
+        }}
       </div>
 
       <div v-if="loading && items.length" class="pt-search-state pt-search-state--tail">
@@ -69,10 +73,12 @@ import { useApi } from '@/composables/useApi'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import MediaCard from '@/components/portal/MediaCard.vue'
 import RequestModal from '@/components/portal/RequestModal.vue'
 import { ChevronLeft } from 'lucide-vue-next'
 import { USER_ROLE } from '@/constants/auth'
+import { titleKey } from '@/utils/portal/titleKey'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
 import '@/assets/styles/portal/search-results.css'
@@ -83,6 +89,7 @@ const { apiGet } = useApi()
 const { checkAvailability } = useAvailability()
 const { checkStatus, markRequested } = useRequestStatus()
 const { profile } = usePortalAuth()
+const { catalogMissing } = usePortalSetup()
 
 const items = ref([])
 const loading = ref(false)
@@ -132,7 +139,7 @@ async function loadMore() {
 
     const batch = Array.isArray(res?.items) ? res.items : []
     const fresh = batch.filter(item => {
-      const key = `${item.media_type || 'movie'}:${item.tmdb_id || item.id}`
+      const key = titleKey(item)
       if (seen.has(key)) return false
       seen.add(key)
       return true
@@ -187,7 +194,7 @@ function openDetail(item) {
 
 function onRequestDone(payload) {
   if (requestItem.value) {
-    markRequested(requestItem.value.tmdb_id || requestItem.value.id, {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })

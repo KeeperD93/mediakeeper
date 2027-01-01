@@ -12,6 +12,7 @@ from models.portal.profile import UserProfile
 from models.playback_stats import LibraryCache, PlaybackSession
 from models.user import User
 from services.portal.achievements import check_all_achievements, seed_achievements
+from tests._trophy_inventory_helpers import a_season, as_known_for_long
 
 
 def _make_session(
@@ -67,8 +68,10 @@ async def test_check_all_achievements_unlocks_special_badges_and_stacks_xp(db_se
     db_session.add(profile)
     db_session.add_all([
         LibraryCache(lib_id="movies", name="Movies", collection_type="movies", total_items=10),
-        LibraryCache(lib_id="series", name="Series", collection_type="tvshows", total_items=3),
+        LibraryCache(lib_id="series", name="Series", collection_type="tvshows", total_items=3, listed_at=datetime.now(timezone.utc)),
+        *a_season(1, 2, 3, library_id="series", series="Binge Show"),
     ])
+    await as_known_for_long(db_session)
     await db_session.commit()
     await db_session.refresh(profile)
 
@@ -91,8 +94,8 @@ async def test_check_all_achievements_unlocks_special_badges_and_stacks_xp(db_se
     sessions.extend([
         _make_session(
             "ep-1",
-            "ep-1",
-            "Episode 1",
+            "bingeshow-1-1",
+            "Story 1 1",
             "Episode",
             saturday + timedelta(hours=5),
             library_name="Series",
@@ -102,8 +105,8 @@ async def test_check_all_achievements_unlocks_special_badges_and_stacks_xp(db_se
         ),
         _make_session(
             "ep-2",
-            "ep-2",
-            "Episode 2",
+            "bingeshow-1-2",
+            "Story 1 2",
             "Episode",
             saturday + timedelta(hours=6),
             library_name="Series",
@@ -113,8 +116,8 @@ async def test_check_all_achievements_unlocks_special_badges_and_stacks_xp(db_se
         ),
         _make_session(
             "ep-3",
-            "ep-3",
-            "Episode 3",
+            "bingeshow-1-3",
+            "Story 1 3",
             "Episode",
             saturday + timedelta(hours=7),
             library_name="Series",

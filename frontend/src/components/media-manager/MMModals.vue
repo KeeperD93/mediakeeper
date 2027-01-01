@@ -123,7 +123,9 @@
         </p>
         <div v-for="c in moveConflicts" :key="c.name" class="mm-conflict-row">
           <span class="mm-conflict-name">{{ c.name }}</span>
-          <span class="mm-conflict-size">{{ c.existing_size_label }}</span>
+          <span class="mm-conflict-size">
+            {{ c.existing_size ? formatBytes(c.existing_size) : '-' }}
+          </span>
         </div>
       </div>
       <div class="mm-modal-footer mm-footer-gap">
@@ -144,6 +146,7 @@
 import { ref, computed, useId } from 'vue'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { formatBytes } from '@/utils/bytes'
 import MMFileMetaModal from './MMFileMetaModal.vue'
 import MMFolderModal from './MMFolderModal.vue'
 import MMHistoryModals from './MMHistoryModals.vue'

@@ -17,11 +17,11 @@ export const EXPORT_LIMIT = 'export_rate_limited'
 export const EXPORT_TOO_LARGE = 'export_too_large'
 
 function parseFilename(disposition) {
-  // Match the simple ``filename="…"`` form the backend uses; falls
-  // back to a sensible default so the download always succeeds.
-  if (!disposition) return 'mediakeeper-export.zip'
-  const match = /filename\s*=\s*"?([^";]+)"?/i.exec(disposition)
-  return (match && match[1]) || 'mediakeeper-export.zip'
+  // ``filename*`` holds the whole name in any alphabet, ``filename`` only what ASCII can write.
+  const whole = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition || '')
+  if (whole) return decodeURIComponent(whole[1])
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(disposition || '')
+  return plain ? plain[1] : 'mediakeeper-export.zip'
 }
 
 function triggerBlobDownload(blob, filename) {

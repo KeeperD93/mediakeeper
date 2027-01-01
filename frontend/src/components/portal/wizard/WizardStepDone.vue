@@ -74,6 +74,7 @@ function languageValue() {
 
 function notifyValue() {
   if (wz.notify.on) return t(`${V}.notifyOn`)
+  if (wz.notify.enabling) return t('portal.wizard.notifications.enabling')
   return t(wz.notify.impossible ? `${V}.notifyUnavailable` : `${V}.notifyOff`)
 }
 

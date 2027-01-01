@@ -22,6 +22,7 @@ else:
 MEDIAKEEPER_LOG = "mediakeeper.txt"
 EMBY_LOG = "emby.txt"
 MAX_LOG_LINES = 30000
+MAX_LOG_BYTES = 50 * 1024 * 1024
 MAX_LOG_FILES = 10
 
 
@@ -30,13 +31,3 @@ def ensure_log_dir():
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _format_size(size_bytes: int) -> str:
-    """Formate une size en octets en format readable."""
-    if size_bytes < 1024:
-        return f"{size_bytes} o"
-    elif size_bytes < 1024 * 1024:
-        return f"{size_bytes / 1024:.1f} Ko"
-    elif size_bytes < 1024 * 1024 * 1024:
-        return f"{size_bytes / (1024 * 1024):.1f} Mo"
-    else:
-        return f"{size_bytes / (1024 * 1024 * 1024):.1f} Go"

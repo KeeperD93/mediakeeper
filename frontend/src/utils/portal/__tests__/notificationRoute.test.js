@@ -7,6 +7,9 @@ import { routeForNotification } from '@/utils/portal/notificationRoute'
 const ticket = { name: 'portal-ticket-detail', params: { id: 9 } }
 const chat = { name: 'portal-home', query: { open: 'chat' } }
 const account = { name: 'portal-settings', hash: '#account' }
+const digest = { name: 'portal-home', query: { open: 'digest' } }
+const poll = { name: 'portal-home', query: { open: 'digest', digest: 7 } }
+const page = (type, id) => ({ name: 'portal-media-detail', params: { type, id } })
 
 describe('routeForNotification', () => {
   it.each([
@@ -16,17 +19,20 @@ describe('routeForNotification', () => {
     [NOTIF_TYPE.TICKET_RESOLVED, { ticket_id: 9 }, ticket],
     [NOTIF_TYPE.LIST_COPIED, {}, { name: 'portal-lists' }],
     [NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED, {}, { name: 'portal-lists' }],
+    [NOTIF_TYPE.LIST_TITLE_ADDED, { list_id: 5 }, { name: 'portal-lists' }],
+    [NOTIF_TYPE.FOLLOWED_SERIES, { tmdb_id: 5, media_type: 'tv', count: 2 }, page('tv', 5)],
+    [NOTIF_TYPE.AWAITED_FILM, { tmdb_id: 6, media_type: 'movie' }, page('movie', 6)],
+    [NOTIF_TYPE.YEAR_IN_REVIEW, { year: 2026 }, { name: 'portal-wrapped', query: { year: 2026 } }],
     [NOTIF_TYPE.NEW_DEVICE, { device: 'Firefox · Linux' }, account],
     [NOTIF_TYPE.SIGN_IN_REFUSED, {}, account],
     [NOTIF_TYPE.PASSWORD_CHANGED, {}, account],
     [NOTIF_TYPE.ACCESS_ENDING, { ends_at: '2026-01-31T12:00:00Z' }, account],
     [NOTIF_TYPE.DISPLAY_NAME_RESET, {}, { name: 'portal-settings', hash: '#identity' }],
     [NOTIF_TYPE.MAINTENANCE_STARTED, {}, { name: 'portal-home' }],
-    [
-      NOTIF_TYPE.NEWS_PUBLISHED,
-      { news_id: 4, title: 'Test news' },
-      { name: 'portal-home', query: { open: 'digest' } },
-    ],
+    [NOTIF_TYPE.NEWS_PUBLISHED, { news_id: 4, title: 'Test news' }, digest],
+    [NOTIF_TYPE.POLL_OPENED, { poll_id: 7, title: 'Which movie?' }, poll],
+    [NOTIF_TYPE.POLL_REMINDER, { poll_id: 7, title: 'Which movie?' }, poll],
+    [NOTIF_TYPE.POLL_RESULT, { poll_id: 7, title: 'Which movie?' }, poll],
     [NOTIF_TYPE.PORTAL_VERSION, { version: '1.2.3' }, { name: 'portal-changelog' }],
     [NOTIF_TYPE.CHAT_MENTION, { from: 'Alice' }, chat],
     [NOTIF_TYPE.REPORT_HANDLED, {}, chat],

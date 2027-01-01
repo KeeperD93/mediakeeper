@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import WATCHABLE_COLLECTION_TYPES
 from constants.xp_actions import BOOSTABLE_XP_ACTIONS
+from core.any_alphabet import alphabetical
 from core.datetimes import assume_utc
 from models.playback_stats import LibraryCache
 from models.portal.xp_boost import XpBoostEvent
@@ -182,7 +183,7 @@ async def boost_libraries(db: AsyncSession) -> list[dict]:
                 LibraryCache.count_movies > 0,
                 LibraryCache.count_episodes > 0,
             )
-        ).order_by(LibraryCache.name)
+        ).order_by(alphabetical(LibraryCache.name))
     )).all()
     return [{"id": str(row.lib_id), "name": row.name} for row in rows if row.lib_id and row.name]
 

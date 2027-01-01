@@ -14,7 +14,7 @@ RUN npm run build
 # ============================================
 # STAGE 2: Python application + built frontend
 # ============================================
-FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 
 # ============================================
 # System dependencies: PostgreSQL 16 + curl (healthcheck)
@@ -89,7 +89,8 @@ RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
 EXPOSE 8888
 
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+# An update of the database runs before the first answer, and can be long.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=5m \
     CMD ["sh", "-c", "curl -f http://localhost:8888/api/health || exit 1"]
 
 ENTRYPOINT ["/app/entrypoint.sh"]

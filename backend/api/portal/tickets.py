@@ -8,6 +8,7 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from models.user import User
 from models.portal.profile import UserProfile
+from api.portal._member_picks import TicketSeasons
 from api.portal.deps import require_admin, require_permission
 from services.portal import tickets as ticket_svc
 from services.portal.achievements import safe_check_all_achievements_in_new_session
@@ -26,7 +27,7 @@ class CreateTicket(BaseModel):
     tmdb_id: Optional[int] = None
     media_title: str = Field(..., min_length=1, max_length=500)
     media_type: str = Field(..., pattern="^(movie|series|season|episode|other)$")
-    selected_seasons: Optional[list[dict]] = Field(default=None, max_length=100)
+    selected_seasons: Optional[TicketSeasons] = None
     issue_type: str = Field(..., min_length=1, max_length=30)
     priority: str = Field("minor", pattern="^(minor|blocking)$")
     description: str = Field(..., min_length=1, max_length=2000)

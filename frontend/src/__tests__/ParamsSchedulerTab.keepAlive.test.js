@@ -10,7 +10,7 @@ import { defineAsyncComponent, h, KeepAlive, nextTick, ref } from 'vue'
 const apiGet = vi.hoisted(() => vi.fn())
 const apiFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('@/i18n', () => ({ default: { global: { t: key => key } } }))
+vi.mock('@/i18n', () => ({ default: { global: { t: key => key } }, getLocale: () => 'en' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key, te: () => false }) }))
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiFetch }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast: vi.fn() }) }))
@@ -21,6 +21,7 @@ const TASKS_EVERY_MS = 2000
 const CACHES_EVERY_MS = 5000
 const LAUNCH_DELAY_MS = 1500
 const LONG_AWAY_MS = 30000
+const TASKS_IDLE_EVERY_MS = 15_000
 
 const Other = { render: () => h('p', 'other tab') }
 let SchedulerTab
@@ -109,8 +110,30 @@ describe('ParamsSchedulerTab — kept alive by SettingsView', () => {
     await show(shown, true)
 
     expect(dotClasses(wrapper)).toContain('dot-ok')
-    await vi.advanceTimersByTimeAsync(LONG_AWAY_MS)
-    expect(callsTo(TASKS)).toBe(2)
+    wrapper.unmount()
+  })
+
+  it('shows by itself a task that starts, then ends, while the page stays open', async () => {
+    serverSays('error')
+    const { wrapper } = await mountHost()
+    expect(dotClasses(wrapper)).toContain('dot-error')
+
+    // Minutes later it tries again, without anybody asking.
+    await vi.advanceTimersByTimeAsync(10 * LONG_AWAY_MS)
+    serverSays('running')
+    await vi.advanceTimersByTimeAsync(TASKS_IDLE_EVERY_MS)
+    expect(dotClasses(wrapper)).toContain('dot-running')
+
+    // Followed closely from there.
+    serverSays('ok')
+    await vi.advanceTimersByTimeAsync(TASKS_EVERY_MS)
+    expect(dotClasses(wrapper)).toContain('dot-ok')
+
+    // Then slowly again.
+    await vi.advanceTimersByTimeAsync(2 * TASKS_EVERY_MS)
+    const calls = callsTo(TASKS)
+    await vi.advanceTimersByTimeAsync(4 * TASKS_IDLE_EVERY_MS)
+    expect(callsTo(TASKS)).toBe(calls + 4)
     wrapper.unmount()
   })
 
@@ -132,14 +155,15 @@ describe('ParamsSchedulerTab — kept alive by SettingsView', () => {
     serverSays('running')
     const { wrapper } = await mountHost()
 
+    // Seen idle twice in a row before it is let go.
     serverSays('ok')
-    await vi.advanceTimersByTimeAsync(TASKS_EVERY_MS)
-    expect(callsTo(TASKS)).toBe(2)
+    await vi.advanceTimersByTimeAsync(2 * TASKS_EVERY_MS)
+    expect(callsTo(TASKS)).toBe(3)
 
     const cacheCalls = callsTo(CACHES)
     await vi.advanceTimersByTimeAsync(CACHES_EVERY_MS)
     expect(callsTo(CACHES)).toBe(cacheCalls + 1)
-    expect(callsTo(TASKS)).toBe(2)
+    expect(callsTo(TASKS)).toBe(3)
     wrapper.unmount()
   })
 

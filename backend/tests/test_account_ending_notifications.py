@@ -5,12 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.dialects import postgresql
 
+from constants.notification_timing import NOTICE_HOUR
 from constants.notifications import NOTIF_ACCESS_ENDING
 from services.portal import account_notifications
-from services.portal.account_notifications import (
-    ENDING_NOTICE_HOUR,
-    warn_of_ending_access,
-)
+from services.portal.account_notifications import warn_of_ending_access
 from services.scheduler import Scheduler
 from services.scheduler._handlers import _handler_portal_announcements
 from services.scheduler._tasks import TASK_DEFINITIONS
@@ -102,7 +100,7 @@ async def test_the_hour_is_read_on_the_clock_of_the_instance(db_session, clock):
     # Noon in UTC is seven in the morning there: too early to say it.
     assert await warn_of_ending_access(db_session) == 0
 
-    clock(NOON.replace(hour=ENDING_NOTICE_HOUR + 5))
+    clock(NOON.replace(hour=NOTICE_HOUR + 5))
     assert await warn_of_ending_access(db_session) == 1
 
 

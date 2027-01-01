@@ -79,7 +79,7 @@ test.describe('Portal authenticated smoke — viewer profile, empty state', () =
     await expect(page).toHaveURL(/\/portal\/tickets$/)
     await expect(page.locator('main#main-content')).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible()
-    await expect(page.getByText('No tickets yet')).toBeVisible()
+    await expect(page.getByText('No issues yet')).toBeVisible()
 
     expect(tracker.unexpected).toEqual([])
   })

@@ -6,6 +6,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.portal.profile import UserProfile
 from services.portal._rank_tiers import tier_for_level
@@ -36,12 +37,13 @@ async def get_raw_sessions(db: AsyncSession) -> list:
     if _raw_sessions_cache is not None and (now - _raw_sessions_cache_ts) < _SESSIONS_TTL:
         return _raw_sessions_cache
 
+    cfg = await _get_emby_config(db)
+    await release_connection(db)  # before the turn too: whoever waits for it holds nothing either
     async with _sessions_lock:
         now = time.monotonic()
         if _raw_sessions_cache is not None and (now - _raw_sessions_cache_ts) < _SESSIONS_TTL:
             return _raw_sessions_cache
 
-        cfg = await _get_emby_config(db)
         if not cfg:
             return []
 

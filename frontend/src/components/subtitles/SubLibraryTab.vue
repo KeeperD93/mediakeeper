@@ -36,7 +36,7 @@
     </div>
 
     <template v-else-if="displayItems.length">
-      <div :class="viewMode === 'grid' ? 'sg-grid' : 'sl-list'">
+      <div :class="viewMode === 'grid' ? 'sg-grid' : 'sl-list'" :aria-busy="libLoading">
         <SubLibraryItem
           v-for="item in displayItems"
           :key="item._groupKey || item.item_id"
@@ -72,6 +72,7 @@
         :total-pages="totalPages"
         :visible-pages="visiblePages"
         :library-total="libraryTotal"
+        :at-least="libraryTotalAtLeast"
         @go-to="goToPage"
       />
     </template>
@@ -126,6 +127,7 @@ const { embyLibraries, getOsCount } = useSubtitles()
 const {
   libraryItems,
   libraryTotal,
+  libraryTotalAtLeast,
   libLoading,
   libSearch,
   libType,
@@ -194,6 +196,11 @@ defineExpose({ resetLibrary })
   flex-direction: column;
   gap: 2px;
   padding-bottom: 8px;
+}
+/* Still the titles of the filter before, while a long answer is awaited. */
+[aria-busy='true'] {
+  opacity: 0.5;
+  transition: opacity var(--duration-base) ease 0.3s;
 }
 .sg-animated {
   animation: fade-up 0.4s ease both;

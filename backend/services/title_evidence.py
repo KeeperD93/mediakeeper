@@ -52,9 +52,14 @@ class Clues:
         return cls(*(frozenset(known for known in kind if known) for kind in (titles, runtimes, files)))
 
 
+def own_title(name: str | None) -> str | None:
+    """The title as ``plain`` reads it, ``None`` when it is anybody's: « Episode 1 »."""
+    title = plain(name)
+    return title if re.sub(r"\d+", "", title) not in _PLACEHOLDERS else None
+
+
 def _own_titles(clues: Clues) -> set[str]:
-    titles = map(plain, clues.titles)
-    return {title for title in titles if re.sub(r"\d+", "", title) not in _PLACEHOLDERS}
+    return {title for name in clues.titles if (title := own_title(name))}
 
 
 def same_title(past: Clues, now: Clues) -> bool | None:

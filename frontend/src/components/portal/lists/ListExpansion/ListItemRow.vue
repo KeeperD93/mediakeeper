@@ -28,15 +28,18 @@
           </button>
         </span>
         <span class="ale-item-meta">
-          <span class="ale-item-type">{{ item.media_type }}</span>
+          <span class="ale-item-type">{{ $t(`portal.type.${item.media_type}`) }}</span>
           <span v-if="item.year" class="ale-item-year">{{ item.year }}</span>
           <span class="ale-item-id">#{{ item.tmdb_id }}</span>
+          <span v-if="item.added_by" class="ale-item-by">
+            {{ $t('portal.lists.addedBy', { name: memberName(item.added_by) }) }}
+          </span>
         </span>
       </span>
       <span class="ale-item-date">{{ formatDate(item.added_at) }}</span>
     </router-link>
     <button
-      v-if="canEdit"
+      v-if="item.can_remove"
       class="ale-item-remove"
       type="button"
       :title="$t('common.delete')"
@@ -50,14 +53,16 @@
 
 <script setup>
 import { Check, Copy, X } from 'lucide-vue-next'
+import { useListMemberName } from '@/composables/portal/useListMemberName'
 
 defineProps({
   item: { type: Object, required: true },
   copied: { type: Boolean, default: false },
-  canEdit: { type: Boolean, default: false },
   formatDate: { type: Function, required: true },
 })
 defineEmits(['copy', 'remove'])
+
+const memberName = useListMemberName()
 </script>
 
 <style scoped>
@@ -167,6 +172,9 @@ defineEmits(['copy', 'remove'])
     opacity: 1;
     transform: none;
   }
+}
+.ale-item-by {
+  color: var(--portal-text-secondary);
 }
 .ale-item-meta {
   display: flex;

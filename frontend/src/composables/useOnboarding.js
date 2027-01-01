@@ -1,6 +1,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
+import { useCountryChoice } from '@/composables/useCountryChoice'
 import { useTimezoneChoice } from '@/composables/useTimezoneChoice'
 import { useToast } from '@/composables/useToast'
 import { ONBOARDING_STEP as STEP } from '@/constants/onboarding'
@@ -11,6 +12,7 @@ export function useOnboarding(emit) {
   const { apiGet, apiFetch } = useApi()
   const { showToast } = useToast()
   const timezone = useTimezoneChoice()
+  const { country, isSaved: countrySaved, loadCountry, saveCountry } = useCountryChoice()
 
   const visible = ref(false)
   const currentStep = ref(0)
@@ -178,7 +180,7 @@ export function useOnboarding(emit) {
     saving.value = true
     try {
       const step = currentStepId.value
-      if (step === STEP.LOCALE) return await saveTimezone()
+      if (step === STEP.LOCALE) return (await saveTimezone()) && (await saveCountry())
       if (step === STEP.EMBY && emby.value.url && (emby.value.api_key || emby.value._configured)) {
         await apiFetch('/api/settings/tools/emby', {
           method: 'POST',
@@ -248,7 +250,7 @@ export function useOnboarding(emit) {
 
       const status = await apiGet('/api/onboarding/status')
       if (status?.authenticated && !status?.onboarding_done) {
-        await timezone.loadChoice()
+        await Promise.all([timezone.loadChoice(), loadCountry()])
         visible.value = true
       }
     } catch {
@@ -269,6 +271,8 @@ export function useOnboarding(emit) {
     zoneKey: timezone.selectedKey,
     zoneRow: timezone.selectedRow,
     zoneSaved,
+    country,
+    countrySaved,
     emby,
     tmdb,
     openSubs,

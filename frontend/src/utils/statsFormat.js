@@ -1,6 +1,7 @@
 /* Pure stats formatters extracted from useStats so they stay unit-testable
    and don't bloat the composable. No reactive / i18n deps — i18n-bound
    formatters (ticksToDuration, timeAgo) remain in useStats. */
+import { formatBytes } from '@/utils/bytes'
 
 export function ticksToTime(t) {
   const s = Math.floor(t / 1e7),
@@ -17,12 +18,7 @@ export function ticksToHours(t) {
   return h > 0 ? `${h.toLocaleString(undefined)}h ${m}min` : `${m}min`
 }
 
-export function fmtSize(b) {
-  if (!b) return '—'
-  if (b >= 1099511627776) return `${(b / 1099511627776).toFixed(2)} TB`
-  if (b >= 1073741824) return `${(b / 1073741824).toFixed(2)} GB`
-  return `${(b / 1048576).toFixed(1)} MB`
-}
+export const fmtSize = bytes => (bytes ? formatBytes(bytes) : '—')
 
 export function langLabel(l) {
   const m = {

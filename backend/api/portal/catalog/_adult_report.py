@@ -5,11 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import get_current_profile
-from constants.adult_marks import (
-    ERR_TITLE_UNAVAILABLE,
-    ERR_TOO_MANY_PENDING,
-    MAX_DB_INT,
-)
+from constants.adult_marks import ERR_TITLE_UNAVAILABLE, ERR_TOO_MANY_PENDING
+from constants.db_limits import MAX_DB_INT
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from core.security import has_backoffice_access

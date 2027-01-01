@@ -178,3 +178,16 @@ async def test_a_library_taken_off_the_page_is_only_hidden_until_it_is_read_agai
     # It is no newcomer: its titles go on being read.
     assert (await library(db_session, "series")).complete_readings == 2
     assert (await authed_client.delete("/api/stats/libraries/unknown")).json()["deleted"] is False
+
+
+async def test_a_library_of_another_kind_never_stands_for_the_one_of_its_name(db_session, alice):
+    """Home videos in a library called « series » too: nothing of the series was seen."""
+    server = MediaServer(films=[film(1)], series=[episode(1)], clips=[film(5)])
+    server.types, server.names = {"clips": "homevideos"}, {"clips": "series"}
+    await read(db_session, server)
+    await _watches(db_session, "f5", "clips", "series")
+    assert not await _has_been_everywhere(db_session, alice)
+
+    # A play from before its library was kept, or of a library that is no more, only has the name.
+    await _watches(db_session, "old", None, "series")
+    assert await _has_been_everywhere(db_session, alice)

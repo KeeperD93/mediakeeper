@@ -2,6 +2,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from services.settings import get_active_media_source
 from services.emby.users import emby_avatar_url
@@ -22,6 +23,7 @@ async def get_users_stats(db: AsyncSession, page: int = 1, per_page: int = 30,
                           historical_only: bool = False):
     """List all users (Emby + historical) with their stats."""
     source = await get_active_media_source(db)
+    await release_connection(db)
     emby_users_map = {}
 
     if source and source.get("source") in ("emby", "jellyfin"):

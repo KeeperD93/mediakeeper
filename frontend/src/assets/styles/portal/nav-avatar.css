@@ -48,7 +48,11 @@
   top: calc(100% + 0.75rem);
   right: 0;
   width: 220px;
+  /* All its lines are not in sight on a short screen: they scroll, down to « Log out ». */
+  max-height: calc(100dvh - var(--portal-topbar-height, 64px) - var(--portal-space-4));
   padding: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: var(--portal-radius-xl);
   border: 1px solid rgb(255, 255, 255, 0.1);
   background: var(--portal-panel-bg);

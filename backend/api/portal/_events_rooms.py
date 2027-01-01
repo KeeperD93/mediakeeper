@@ -14,6 +14,7 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import mk_events as mk_svc
 from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.image_urls import safe_image_url
 from services.portal.mk_events_marathon import (
     MarathonError,
     advance_marathon_step,
@@ -39,8 +40,13 @@ class MKEventMedia(BaseModel):
     tmdb_id: int
     media_type: str = Field(..., pattern="^(movie|tv)$")
     title: str = Field(..., max_length=300)
-    poster_url: Optional[str] = None
+    poster_url: Optional[str] = Field(None, max_length=500)
     runtime_min: Optional[int] = None
+
+    @field_validator("poster_url")
+    @classmethod
+    def _poster_is_an_image_address(cls, value: str | None) -> str | None:
+        return safe_image_url(value)
 
 
 class CreateMKEvent(BaseModel):

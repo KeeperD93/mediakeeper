@@ -173,7 +173,7 @@ async def test_stream_emby_trailer_refuses_non_trailer_item():
         patch("services.portal.trailers.get_internal_client", return_value=client),
     ):
         # A movie/episode id must not be streamable through the trailer proxy.
-        assert await trailers_svc.stream_emby_trailer(None, "movie123") is None
+        assert await trailers_svc.stream_emby_trailer(AsyncMock(), "movie123") is None
 
 
 @pytest.mark.asyncio
@@ -184,7 +184,7 @@ async def test_stream_emby_trailer_allows_real_trailer():
               AsyncMock(return_value=_EMBY_SOURCE)),
         patch("services.portal.trailers.get_internal_client", return_value=client),
     ):
-        info = await trailers_svc.stream_emby_trailer(None, "trailer123")
+        info = await trailers_svc.stream_emby_trailer(AsyncMock(), "trailer123")
     assert info is not None
     assert "/Videos/trailer123/stream" in info["url"]
 
@@ -203,7 +203,7 @@ async def test_stream_emby_trailer_non_json_body_fails_closed():
               AsyncMock(return_value=_EMBY_SOURCE)),
         patch("services.portal.trailers.get_internal_client", return_value=internal),
     ):
-        assert await trailers_svc.stream_emby_trailer(None, "trailer123") is None
+        assert await trailers_svc.stream_emby_trailer(AsyncMock(), "trailer123") is None
 
 
 @pytest.mark.asyncio
@@ -215,7 +215,7 @@ async def test_stream_emby_trailer_non_200_returns_none():
               AsyncMock(return_value=_EMBY_SOURCE)),
         patch("services.portal.trailers.get_internal_client", return_value=internal),
     ):
-        assert await trailers_svc.stream_emby_trailer(None, "trailer123") is None
+        assert await trailers_svc.stream_emby_trailer(AsyncMock(), "trailer123") is None
 
 
 # --- proxy endpoint behaviour: connect/stream/cap/content-type ---
@@ -404,11 +404,8 @@ async def test_collect_tmdb_trailers_dedup_cap_and_cascade_order():
         json=lambda: {"videos": {"results": videos}, "original_language": "fr"},
     )
     fake_client = SimpleNamespace(get=AsyncMock(return_value=payload))
-    with (
-        patch("services.portal.trailers._get_tmdb_key", AsyncMock(return_value="k")),
-        patch("services.portal.trailers.get_external_client", return_value=fake_client),
-    ):
-        out = await trailers_svc._collect_tmdb_trailers(None, "movie", 1, "fr")
+    with patch("services.portal.trailers.get_external_client", return_value=fake_client):
+        out = await trailers_svc._collect_tmdb_trailers("k", "movie", 1, "fr")
 
     keys = [d["key"] for d in out]
     assert keys[0] == "FR1"                            # best = fr official studio dub

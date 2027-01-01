@@ -2,15 +2,6 @@
 import re
 
 
-def format_size(size_bytes: int) -> str:
-    """Format the size into readable units."""
-    if size_bytes >= 1_073_741_824:
-        return f"{size_bytes / 1_073_741_824:.1f} Go"
-    elif size_bytes >= 1_048_576:
-        return f"{size_bytes / 1_048_576:.1f} Mo"
-    return f"{size_bytes / 1_024:.0f} Ko"
-
-
 def sanitize_filename(name: str) -> str:
     """Linear-time rewrite of the previous polynomial-degree regexes
     (CodeQL py/polynomial-redos #146). ``\\s*X\\s*`` greedy on input
@@ -44,11 +35,6 @@ def build_series_folder_name(title: str, year: str = "") -> str:
     """Build a series folder name: ``Title (year)`` (year omitted when empty)."""
     name = f"{title} ({year})" if year else title
     return sanitize_filename(name)
-
-
-def build_season_folder_name(season_number: int) -> str:
-    """Build a season folder name: ``Saison NN`` (zero-padded to 2 digits)."""
-    return f"Saison {season_number:02d}"
 
 
 def build_episode_name(series: str, season: int, episode: int, title: str, ext: str = "") -> str:

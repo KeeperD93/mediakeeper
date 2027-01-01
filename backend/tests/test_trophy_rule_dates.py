@@ -109,7 +109,8 @@ def test_a_play_without_a_start_leaves_no_date_at_all():
 
 @pytest.mark.parametrize("lost", ["given to another title", "never known", "not asked yet"])
 @pytest.mark.parametrize("played", [
-    {"item_type": "Movie"}, {"item_type": "Episode", "session_key": "js_1"},  # an import names the series
+    {"item_type": "Movie"},
+    {"item_type": "Episode", "session_key": "js_1", "series_name": "Test Show"},  # an import names the series
 ])
 def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
     """It may have been the first classic of all: the trophy was given on what was known then."""
@@ -128,7 +129,7 @@ def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
             )
         return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
 
-    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False, is_series=episodes)
+    old = Title(1960, "fr", NOON - DAY * 400, None, removed=False, name="Test Show" if episodes else "Test Movie", is_series=episodes)
     new = old._replace(date_created=NOON)
     # No episode is a classic, whose text names a movie, and an imported one proves no pilot.
     for key, first in (("secret_late", old),) if episodes else (
@@ -148,7 +149,7 @@ def test_a_title_nobody_knows_any_more_leaves_no_date_after_it(lost, played):
 ])
 @pytest.mark.parametrize("unknown", ["production_year", "original_language", "date_created"])
 def test_a_rule_doubts_a_film_for_the_one_thing_it_reads_of_it(key, read, unknown):
-    full = Title(1960, "fr", NOON - DAY * (0 if key == "secret_pilot" else 400), None, removed=False)
+    full = Title(1960, "fr", NOON - DAY * (0 if key == "secret_pilot" else 400), None, removed=False, name="Test Movie")
     plays = [a_play(NOON + DAY * n, item_id=f"item-{n}", audio_language="fre") for n in range(2)]
     bob = Others([OtherPlay("item-9", NOON, NOON)])
     titles = {"item-0": full._replace(**{unknown: None}), "item-1": full}
@@ -165,8 +166,8 @@ def test_a_film_the_server_recreated_leaves_no_date(key, added):
 
     def dates(first_added: datetime) -> list:
         titles = {
-            "item-1": Title(None, None, first_added, None, removed=False),
-            "item-2": Title(None, None, added + DAY * 60, None, removed=False),
+            "item-1": Title(None, None, first_added, None, removed=False, name="Test Movie"),
+            "item-2": Title(None, None, added + DAY * 60, None, removed=False, name="Test Movie"),
         }
         return list(RULES[key].read(player_of(plays, others=bob, titles=titles)).steps)
 
@@ -179,7 +180,7 @@ def test_what_came_before_anybody_else_has_no_date(key):
     """Given the day somebody else played for the first time, on a night when nobody did."""
     night = datetime(2026, 1, 1, 0, 30, tzinfo=UTC)
     play = a_play(night, ended_at=night + timedelta(hours=1), completed_at=night + timedelta(hours=1))
-    titles = {"item-1": Title(2025, "fr", night - DAY, None, removed=False)}
+    titles = {"item-1": Title(2025, "fr", night - DAY, None, removed=False, name="Test Movie")}
 
     def dates(somebody_since: datetime) -> list:
         others = Others([OtherPlay("item-9", since, since) for since in (somebody_since, night + DAY * 90)])

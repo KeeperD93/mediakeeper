@@ -1,13 +1,21 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 
+// Followed by the number of the account: a browser can serve several people.
 const RECENT_KEY = 'mk_portal_recent_searches'
 const RECENT_MAX = 5
 const RECENT_MAX_LEN = 100
 
+// Where those of the account signed in are kept, nowhere without one.
+let key = null
+const recents = ref([])
+
 function readStorage() {
   try {
     if (typeof localStorage === 'undefined') return []
-    const raw = localStorage.getItem(RECENT_KEY)
+    // A list that names no account does not say whose it is.
+    localStorage.removeItem(RECENT_KEY)
+    const raw = key && localStorage.getItem(key)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -31,16 +39,24 @@ function readStorage() {
 
 function writeStorage(list) {
   try {
-    if (typeof localStorage === 'undefined') return
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list))
+    if (typeof localStorage === 'undefined' || !key) return
+    localStorage.setItem(key, JSON.stringify(list))
   } catch {
     /* swallow quota / privacy-mode errors */
   }
 }
 
-const recents = ref(readStorage())
-
 export function useRecentSearches() {
+  const { profile } = usePortalAuth()
+  watch(
+    () => profile.value?.user_id,
+    account => {
+      key = account ? `${RECENT_KEY}:${account}` : null
+      recents.value = readStorage()
+    },
+    { immediate: true, flush: 'sync' },
+  )
+
   function add(value) {
     if (typeof value !== 'string') return
     const trimmed = value.trim()
@@ -57,7 +73,7 @@ export function useRecentSearches() {
   function clear() {
     recents.value = []
     try {
-      if (typeof localStorage !== 'undefined') localStorage.removeItem(RECENT_KEY)
+      if (typeof localStorage !== 'undefined' && key) localStorage.removeItem(key)
     } catch {
       /* swallow */
     }

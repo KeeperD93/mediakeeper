@@ -19,7 +19,7 @@ describe('AdminNewsForm, the window', () => {
     const dialog = form.get('[role="dialog"]')
     expect(dialog.attributes('aria-modal')).toBe('true')
     expect(document.getElementById(dialog.attributes('aria-labelledby')).tagName).toBe('H2')
-    const fields = form.findAll('input, textarea, select')
+    const fields = form.findAll('input, textarea, select, [role="switch"]')
     expect(fields).toHaveLength(7)
     for (const field of fields) expect(field.element.labels, field.html()).toHaveLength(1)
     form.unmount()

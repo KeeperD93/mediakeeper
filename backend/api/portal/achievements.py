@@ -1,22 +1,26 @@
 """Portal achievement and leaderboard endpoints."""
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang
-from constants.achievements import TROPHY_STATUS_UNLOCKED
 from constants.leaderboard import LeaderboardPeriod
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import achievements as ach_svc
+from services.portal import unlock_window
+from services.portal.achievement_defs import ACHIEVEMENT_DEFS
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.profile_stats_ranking import (
     LEADERBOARD_FULL_DEFAULT,
     compute_leaderboard_only,
 )
+from services.portal.trophy_details import get_trophy_details
 
 router = APIRouter(prefix="/achievements", tags=["portal-achievements"])
 
@@ -39,6 +43,59 @@ async def my_achievements(
     """Get current user's achievement progress (profile page format)."""
     user, _ = up
     return await ach_svc.get_achievements_for_profile(db, user.id)
+
+
+@router.get("/unlocks")
+async def unlocks_to_show(
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The trophies the "Trophy unlocked!" window still has to show the caller."""
+    user, _ = up
+    return {"items": await unlock_window.list_due(db, user.id)}
+
+
+# Spelled as the catalogue does: the database refuses some characters, a null one first.
+_ID_PATTERN = r"^\w{1,50}$"
+
+
+@router.get("/{achievement_id}/details")
+@limiter.shared_limit("30/minute", scope="trophy-details", key_func=portal_user_or_ip_key)
+async def trophy_details(
+    request: Request,
+    achievement_id: Annotated[str, Path(pattern=_ID_PATTERN)],
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """The languages, genres, decades or libraries a trophy has counted for the caller, and nobody else."""
+    user, _ = up
+    details = await get_trophy_details(db, user.id, achievement_id)
+    if details is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return details
+
+
+class ShownUnlocks(BaseModel):
+    """The trophies a page is about to show. No more than there are."""
+
+    model_config = ConfigDict(extra="forbid")
+    achievement_ids: list[Annotated[str, Field(pattern=_ID_PATTERN)]] = Field(
+        ..., min_length=1, max_length=len(ACHIEVEMENT_DEFS),
+    )
+
+
+@router.post("/unlocks/shown")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def unlocks_shown(
+    request: Request,
+    body: ShownUnlocks,
+    up: tuple[User, UserProfile] = Depends(get_current_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Asked before showing: the page shows the trophies answered, and those alone. The others
+    were shown on another page, or are not the caller's."""
+    user, _ = up
+    return {"shown": await unlock_window.mark_shown(db, user.id, body.achievement_ids)}
 
 
 @router.get("/user/{user_id}")
@@ -68,9 +125,7 @@ async def user_achievements(
         # regardless of the underlying reason.
         raise HTTPException(status_code=404, detail="profile_not_found")
 
-    data = await ach_svc.get_achievements_for_profile(db, user_id)
-    data["items"] = [a for a in data["items"] if a["status"] == TROPHY_STATUS_UNLOCKED]
-    return data
+    return await ach_svc.get_achievements_of_another(db, user_id, reader_id=me.id)
 
 
 class PinRequest(BaseModel):

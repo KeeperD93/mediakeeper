@@ -2,20 +2,25 @@ import { ref, reactive } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
+import { formatBytes, GIGABYTE } from '@/utils/bytes'
 import { useI18n } from 'vue-i18n'
 
 // sessionStorage-backed module cache so duplicates count survives component
 // remounts and doesn't re-hit the API on every dashboard open.
-let __duplicatesCache = { loaded: false, count: '—' }
+let __duplicatesCache = { loaded: false, count: null }
 try {
   const cached =
-    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_duplicates_cache') : null
+    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_duplicates_count') : null
   if (cached) __duplicatesCache = JSON.parse(cached)
 } catch {
   /* silent: corrupted sessionStorage cache → use default */
 }
 
 const MAX_HISTORY = 15
+// Said of a figure the server did not give; a figure not answered yet is null.
+const UNKNOWN = '—'
+
+const inBytes = gigabytes => formatBytes(gigabytes * GIGABYTE)
 
 // Emby NowPlayingItem.Type -> i18n key for the toast subtitle. Unknown types
 // fall back to the raw value; episodes use their SxxExx code instead.
@@ -44,9 +49,9 @@ export function useDashboardData() {
   const alerts = ref([])
   const seenAlertIds = ref(new Set())
   const duplicatesCount = ref(__duplicatesCache.count)
-  const watchlistLabel = ref('—')
+  const watchlistLabel = ref(null)
   const watchlistScanAgo = ref('')
-  const mediaStats = reactive({ plays: '—', duration: '—', storage: '—', activeUsers: '0' })
+  const mediaStats = reactive({ plays: null, duration: null, storage: null, activeUsers: '0' })
   const topUsers = ref([])
   const leaderboardEntries = ref([])
   const cpuHistory = ref([])
@@ -77,11 +82,10 @@ export function useDashboardData() {
       if (!d) return
       sys.cpu = d.cpu?.label ?? '—'
       sys.cpuPct = d.cpu?.percent ?? 0
-      sys.ram = d.ram?.label ?? '—'
+      sys.ram = d.ram ? [d.ram.used_gb, d.ram.total_gb].map(inBytes).join(' / ') : '—'
       sys.ramPct = d.ram?.percent ?? 0
-      const fg = d.storage?.free_gb ?? 0
       sys.storagePct = d.storage?.percent ?? 0
-      sys.storage = fg >= 1000 ? `${(fg / 1024).toFixed(2)} To libres` : (d.storage?.label ?? '—')
+      sys.storage = d.storage ? t('dashboard.diskFree', { size: inBytes(d.storage.free_gb) }) : '—'
       cpuHistory.value = [...cpuHistory.value.slice(-(MAX_HISTORY - 1)), d.cpu?.percent ?? 0]
       ramHistory.value = [...ramHistory.value.slice(-(MAX_HISTORY - 1)), d.ram?.percent ?? 0]
     } catch {
@@ -194,23 +198,23 @@ export function useDashboardData() {
       duplicatesCount.value = __duplicatesCache.count
       return
     }
-    const persist = v => {
-      __duplicatesCache = { loaded: true, count: v }
-      try {
-        sessionStorage.setItem('mk_duplicates_cache', JSON.stringify(__duplicatesCache))
-      } catch {
-        /* silent: sessionStorage unavailable */
-      }
-    }
+    let count
     try {
-      const d = await apiGet('/api/duplicates/count')
-      const c = d?.count ?? 0
-      const v = c > 0 ? String(c) : '0'
-      duplicatesCount.value = v
-      persist(v)
+      count = (await apiGet('/api/duplicates/count'))?.count
     } catch {
-      duplicatesCount.value = '0'
-      persist('0')
+      /* silent: no answer is no number */
+    }
+    // Not kept: the next visit asks again.
+    if (typeof count !== 'number') {
+      duplicatesCount.value ??= UNKNOWN
+      return
+    }
+    duplicatesCount.value = String(count)
+    __duplicatesCache = { loaded: true, count: duplicatesCount.value }
+    try {
+      sessionStorage.setItem('mk_duplicates_count', JSON.stringify(__duplicatesCache))
+    } catch {
+      /* silent: sessionStorage unavailable */
     }
   }
 
@@ -221,14 +225,17 @@ export function useDashboardData() {
         const m = d.total_missing || 0
         watchlistLabel.value =
           m > 0 ? `${m} ${t('watchlist.missing').toLowerCase()}` : t('sidebar.watchlist')
-        if (d.last_scan) {
-          const h = Math.floor((Date.now() - new Date(d.last_scan).getTime()) / 3600000)
-          watchlistScanAgo.value = h < 1 ? "il y a moins d'1h" : `il y a ${h}h`
+        if (d.finished_at) {
+          const min = Math.floor((Date.now() - new Date(d.finished_at).getTime()) / 60000)
+          if (min < 1) watchlistScanAgo.value = t('dashboard.justNow')
+          else if (min < 60) watchlistScanAgo.value = t('dashboard.minutesAgo', { min })
+          else watchlistScanAgo.value = t('dashboard.hoursAgo', { h: Math.floor(min / 60) })
         }
       }
     } catch {
       /* silent: dashboard poll */
     }
+    watchlistLabel.value ??= UNKNOWN
   }
 
   async function loadMediaStats() {
@@ -237,21 +244,18 @@ export function useDashboardData() {
       if (totals) {
         mediaStats.plays = (totals.total_plays || 0).toLocaleString(undefined)
         const h = Math.floor((totals.total_duration_ticks || 0) / 1e7 / 3600)
-        mediaStats.duration = h > 0 ? h.toLocaleString(undefined) + 'h' : '—'
+        mediaStats.duration = h > 0 ? h.toLocaleString(undefined) + 'h' : UNKNOWN
         mediaStats.activeUsers = String(totals.active_users_24h || 0)
-        const go = (totals.total_storage_bytes || 0) / 1073741824
-        mediaStats.storage =
-          go >= 1000
-            ? (Math.ceil((go / 1024) * 10) / 10).toFixed(1) + ' To'
-            : go >= 1
-              ? (Math.ceil(go * 10) / 10).toFixed(1) + ' Go'
-              : '—'
+        mediaStats.storage = totals.total_storage_bytes
+          ? formatBytes(totals.total_storage_bytes)
+          : UNKNOWN
       }
       const pb = await apiGet('/api/stats/playback?days=99999')
       if (pb?.top_users_hours) topUsers.value = pb.top_users_hours.slice(0, 3)
     } catch {
       /* silent: dashboard poll */
     }
+    for (const figure of ['plays', 'duration', 'storage']) mediaStats[figure] ??= UNKNOWN
   }
 
   async function loadLeaderboard() {

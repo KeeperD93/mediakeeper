@@ -27,7 +27,7 @@ def serialize_profile(profile: UserProfile, *, user: User | None = None) -> dict
     """Full profile serialization (for the owner).
 
     Pass ``user`` for the per-user "me" endpoints so the payload exposes
-    ``has_backoffice_access`` — admin list views skip it (defaults False)."""
+    ``has_backoffice_access`` and the name they sign in with — admin list views skip it."""
     title_tier = None
     if profile.selected_title:
         from services.portal.achievement_defs import ACHIEVEMENT_DEFS, TITLE_REWARDS
@@ -41,6 +41,7 @@ def serialize_profile(profile: UserProfile, *, user: User | None = None) -> dict
     return {
         "id": profile.id,
         "user_id": profile.user_id,
+        "username": user.username if user else None,
         "display_name": profile.display_name,
         "display_name_must_set": bool(profile.display_name_must_set),
         "display_name_changed_at": profile.display_name_changed_at.isoformat()

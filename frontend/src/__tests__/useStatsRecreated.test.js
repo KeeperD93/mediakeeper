@@ -15,6 +15,7 @@ const MESSAGES = vi.hoisted(() => ({
   'stats.recreated.done': '{rows} rows updated',
   'stats.repair.errNoSource': 'no media source',
   'stats.recreated.errLookup': 'server did not answer',
+  'common.apiError.recalculation_running': 'a recalculation is running',
 }))
 const render = (key, named = {}) =>
   (MESSAGES[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => named[name])
@@ -68,6 +69,21 @@ describe('useStatsRecreated', () => {
     expect(tool.status.value).toEqual({ type: TOAST_TYPE.OK, text: 'nothing to relink' })
   })
 
+  it('does not call the history up to date while titles are left aside', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 4,
+      paired: 0,
+      applied: false,
+      skipped_titles: [{ item_id: 'old-9', title: 'Other', reason: 'episode_not_found' }],
+    })
+    const tool = useStatsRecreated()
+
+    await tool.look()
+
+    expect(tool.status.value).toBeNull()
+    expect(tool.skipped.value).toHaveLength(1)
+  })
+
   it('asks before relinking and does nothing when the answer is no', async () => {
     m.confirm.mockResolvedValueOnce(false)
     const tool = useStatsRecreated()
@@ -113,6 +129,20 @@ describe('useStatsRecreated', () => {
     expect(tool.status.value).toEqual({ type: TOAST_TYPE.ERR, text: 'server did not answer' })
   })
 
+  it('tells to wait while everything is recalculated', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 2,
+      paired: 2,
+      applied: false,
+      error: 'recalculation_running',
+    })
+    const tool = useStatsRecreated()
+
+    await tool.relink()
+
+    expect(tool.status.value).toEqual({ type: TOAST_TYPE.ERR, text: 'a recalculation is running' })
+  })
+
   it('stays quiet when the session ended mid-call', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     m.apiPost.mockRejectedValueOnce(new Error('session_ended'))
@@ -133,5 +163,24 @@ describe('useStatsRecreated', () => {
 
     expect(tool.status.value.type).toBe(TOAST_TYPE.ERR)
     expect(tool.running.value).toBe(false)
+  })
+})
+
+describe('useStatsRecreated, more titles left aside than the server names', () => {
+  it('counts them all', async () => {
+    m.apiPost.mockResolvedValueOnce({
+      candidates: 71,
+      paired: 0,
+      skipped: 71,
+      skipped_titles: Array.from({ length: 50 }, (_, n) => ({
+        item_id: `old-${n}`,
+        title: 'Test',
+      })),
+      applied: false,
+    })
+    const tool = useStatsRecreated()
+    expect(tool.skippedCount.value).toBe(0)
+    await tool.look()
+    expect([tool.skippedCount.value, tool.skipped.value.length]).toEqual([71, 50])
   })
 })

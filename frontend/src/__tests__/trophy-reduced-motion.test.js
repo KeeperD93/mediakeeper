@@ -6,18 +6,23 @@
  * without one.
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REDUCE_AT = '@media (prefers-reduced-motion: reduce)'
-const SHEETS = ['trophy-grid.css', 'trophy-secret-fx-base.css']
+const FOLDER = resolve(__dirname, '../assets/styles/portal')
+// The two extra sheets are at their size limit: a third one stops them both.
+const STOPPED_ELSEWHERE = 'trophy-secret-fx-reduced.css'
+const EXTRA = ['trophy-secret-fx-extra-a.css', 'trophy-secret-fx-extra-b.css']
+const SHEETS = ['trophy-grid.css', 'trophy-secret-fx-base.css', ...EXTRA]
+
+// Comments would otherwise be read as part of the selector that follows them.
+const read = name => readFileSync(resolve(FOLDER, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 function sheet(name) {
-  const path = resolve(__dirname, '../assets/styles/portal', name)
-  // Comments would otherwise be read as part of the selector that follows them.
-  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = read(name) + (EXTRA.includes(name) ? read(STOPPED_ELSEWHERE) : '')
   const cut = css.indexOf(REDUCE_AT)
   return {
     css,
@@ -67,6 +72,24 @@ describe.each(SHEETS)('%s under reduced motion', name => {
   })
 })
 
+describe('the sheets of the secret trophies', () => {
+  it('are all looked at here', () => {
+    const effects = readdirSync(FOLDER).filter(
+      name => name.startsWith('trophy-secret-fx-') && name !== STOPPED_ELSEWHERE,
+    )
+    expect(effects.filter(name => !SHEETS.includes(name))).toEqual([])
+  })
+
+  it('come before the one that stops them, or it would lose', () => {
+    const imports = [...read('profile-page.css').matchAll(/portal\/([\w-]+\.css)'/g)].map(
+      ([, name]) => name,
+    )
+    for (const name of EXTRA)
+      expect(imports.indexOf(name)).toBeLessThan(imports.indexOf(STOPPED_ELSEWHERE))
+    for (const name of EXTRA) expect(imports).toContain(name)
+  })
+})
+
 describe('what the trophies keep showing once their motion is off', () => {
   it("holds a locked secret's icon at the middle of its pulse, not at full light", () => {
     const { reduce } = sheet('trophy-grid.css')
@@ -83,5 +106,19 @@ describe('what the trophies keep showing once their motion is off', () => {
   it('leaves a night star visible where its base state would glare', () => {
     const { reduce } = sheet('trophy-secret-fx-base.css')
     expect(ownRule(reduce, '.gc-nightstar')).toMatch(/opacity:\s*0\.4/)
+  })
+
+  it.each([
+    '.gc-ultraember',
+    '.gc-ultra-ring',
+    '.gc-newyear-burst',
+    '.gc-pilot-star',
+    '.gc-first-burst',
+  ])('takes %s away, which only exists while it moves', selector => {
+    const { reduce } = sheet(EXTRA[0])
+    const hidden = rules(reduce)
+      .filter(({ body }) => /opacity:\s*0;/.test(body))
+      .flatMap(({ selector: one }) => one)
+    expect(hidden).toContain(selector)
   })
 })

@@ -44,7 +44,7 @@
           class="mm-new-row"
           :class="{
             warn: liveEpCheck[i]?.epMismatch || n.mismatch,
-            'warn-strong': liveEpCheck[i]?.seasonMismatch || n.mismatchStrong,
+            'warn-strong': liveEpCheck[i]?.seasonMismatch,
             'drag-over-r': dragOverRight === i,
             selected: selectedNew.has(i),
           }"
@@ -162,9 +162,12 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
+import { episodeOf } from '@/composables/mediaManagerEpisodes'
+import { numbersInName } from '@/composables/mediaManagerHelpers'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { ArrowLeftRight, Check, ChevronRight, Copy, Trash2, X } from 'lucide-vue-next'
@@ -185,13 +188,9 @@ const {
   computeDiff,
 } = useMediaManager()
 
+const { copy } = useCopy()
 async function copyName(name) {
-  try {
-    await navigator.clipboard.writeText(name)
-    showToast(t('mediaManager.nameCopied'), TOAST_TYPE.OK)
-  } catch {
-    showToast(t('common.copyFailed'), TOAST_TYPE.ERR)
-  }
+  if (await copy(name)) showToast(t('mediaManager.nameCopied'), TOAST_TYPE.OK)
 }
 
 const diffMode = ref(false)
@@ -252,27 +251,13 @@ function onScroll(e) {
 defineExpose({ rightListRef })
 
 // Live episode coherence check
-function _extractEpNum(name) {
-  if (!name) return null
-  const mSE = name.match(/[Ss]\d{1,2}[Ee](\d{1,2})/)
-  if (mSE) return parseInt(mSE[1])
-  const mXx = name.match(/\d{1,2}x(\d{2})/)
-  if (mXx) return parseInt(mXx[1])
-  return null
-}
-function _extractSeasonNum(name) {
-  if (!name) return null
-  const m = name.match(/[Ss](\d{1,2})[Ee]\d{1,2}/)
-  return m ? parseInt(m[1]) : null
-}
 const liveEpCheck = computed(() => {
   return newNames.value.map((n, i) => {
-    const srcFile = filtered.value[i]
-    if (!srcFile || srcFile.type !== FILE_TYPE.FILE) return null
-    const srcEp = _extractEpNum(srcFile.name)
-    const propEp = _extractEpNum(n.name)
-    const srcSeason = _extractSeasonNum(srcFile.name)
-    const propSeason = _extractSeasonNum(n.name)
+    // Its own file, which another row can show once a name was taken out.
+    const row = filtered.value[i]
+    const source = n.oldName || (row?.type === FILE_TYPE.FILE ? row.name : null)
+    const { season: srcSeason, episode: srcEp } = episodeOf(source)
+    const { season: propSeason, episode: propEp } = numbersInName(n.name)
     if (srcEp === null || propEp === null) return null
     return {
       epMismatch: srcEp !== propEp,

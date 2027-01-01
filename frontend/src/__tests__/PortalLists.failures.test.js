@@ -37,6 +37,9 @@ vi.mock('@/composables/portal/usePortalLists', () => ({
     exportUrl: () => '#',
   }),
 }))
+vi.mock('@/components/portal/follows/FollowedTitles.vue', () => ({
+  default: { name: 'FollowedTitles', template: '<div />' },
+}))
 vi.mock('@/components/portal/lists/ListRow.vue', () => ({
   default: { name: 'ListRow', props: ['lst'], template: '<div />' },
 }))

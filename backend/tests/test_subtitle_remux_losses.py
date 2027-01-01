@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from _remux_fakes import TRACKS, read_tracks, remux_bench
 
-from services.opensubtitles._matroska import lost_by_ffmpeg
+from services.opensubtitles._matroska import Loss, lost_by_ffmpeg
 
 DOLBY_VISION = {"side_data_type": "DOVI configuration record"}
 
@@ -112,19 +112,23 @@ def _matroska(path: Path, *languages: tuple[str | None, str | None], before: byt
     return path
 
 
-@pytest.mark.parametrize("languages, dropped, lost", [
-    ([("und", None), ("fre", "fr"), ("eng", "en"), (None, "en"), ("slo", "sk")], [], False),
-    ([("und", None), ("fre", "fr-CA"), ("fre", "fr")], [], True),
-    ([("und", None), ("fre", "fr-CA"), ("fre", "fr")], [1], False),  # the one that leaves
-    ([("und", "und"), ("und", "cmn")], [], True),  # said nowhere else
-    ([(None, "fr")], [], True),  # no plain language means English
+@pytest.mark.parametrize("languages, dropped, regions", [
+    ([("und", None), ("fre", "fr"), ("eng", "en"), (None, "en"), ("slo", "sk")], [], None),
+    ([("und", None), ("fre", "fr-CA"), ("fre", "fr")], [], ("fr-CA",)),
+    ([("fre", "fr-FR"), ("eng", "en-US"), ("fre", "fr-FR"), ("fre", "fr-CA")], [3], ("fr-FR", "en-US")),
+    ([("und", None), ("fre", "fr-CA"), ("fre", "fr")], [1], None),  # the one that leaves
+    # More than a region: nobody can accept it.
+    ([("und", "und"), ("und", "cmn")], [], ()),  # said nowhere else
+    ([(None, "fr")], [], ()),  # no plain language means English
+    ([("fre", "fr-CA"), (None, "fr-FR")], [], ()),
 ])
-def test_a_regional_language_is_lost_by_ffmpeg(tmp_path, languages, dropped, lost):
+def test_a_regional_language_is_lost_by_ffmpeg(tmp_path, languages, dropped, regions):
     """ffprobe does not show it: the file itself has to be read."""
     movie = _matroska(tmp_path / "movie.mkv", *languages)
     probe = {"streams": [{"index": i, "codec_type": "audio"} for i in range(len(languages))]}
 
-    assert (lost_by_ffmpeg(movie, probe, dropped) is not None) is lost
+    loss = lost_by_ffmpeg(movie, probe, dropped)
+    assert (loss and loss.regions) == regions
 
 
 def test_numbers_that_do_not_match_the_file_excuse_no_loss(tmp_path):
@@ -140,7 +144,10 @@ def test_a_cover_is_only_a_loss_in_a_matroska_file(tmp_path):
     movie, other = _matroska(tmp_path / "movie.mkv", ("fre", "fr")), tmp_path / "movie.mp4"
     other.write_bytes(b"\0\0\0\x20ftypisom")
 
-    assert lost_by_ffmpeg(movie, probe, []) == "its cover"
+    assert lost_by_ffmpeg(movie, probe, []) == Loss("its cover")
+    # A region beside it changes nothing: the cover would go too.
+    regional = _matroska(tmp_path / "regional.mkv", ("fre", "fr-FR"))
+    assert lost_by_ffmpeg(regional, probe, []) == Loss("its cover")
     assert lost_by_ffmpeg(other, probe, []) is None
 
 
@@ -154,17 +161,37 @@ def test_a_head_that_cannot_be_read_is_not_trusted(tmp_path, content):
     movie = tmp_path / "movie.mkv"
     movie.write_bytes(content)
 
-    assert "could not be read" in lost_by_ffmpeg(movie, {}, [])
+    loss = lost_by_ffmpeg(movie, {}, [])
+    assert "could not be read" in loss.what and not loss.regions
 
 
 async def test_a_loss_known_beforehand_costs_no_copy(bench):
     _matroska(bench.movie, ("und", None), ("eng", "en"), ("fre", "fr-CA"))
-    probed = {"streams": [{"index": i, "codec_type": t, "tags": {"language": "eng"}} for i, t in enumerate(("video", "audio", "audio"))]}
-    bench.state.also_probed = lambda answer, remuxed: answer.update(probed)
+    bench.read_again()
+    probed = [{"index": i, "codec_type": t, "tags": {"language": "eng"}} for i, t in enumerate(("video", "audio", "audio"))]
+    bench.state.also_probed = lambda answer, remuxed: answer.update(streams=probed[:2] if remuxed else probed)
     original = bench.movie.read_bytes()
 
     result = await bench.remove(1, size=len(original))
 
-    assert result == {"error": "remux_incomplete"}
+    assert result == {"error": "remux_region_lost", "regions": ("fr-CA",)}
     assert bench.state.binaries == ["ffprobe"]
+    assert bench.movie.read_bytes() == original
+
+    # Told so, the administrator goes on.
+    accepted = await bench.remove(1, size=len(original), accept_region_loss=True)
+    assert accepted.get("success"), accepted
+    assert "ffmpeg" in bench.state.binaries
+
+
+async def test_accepting_a_region_accepts_nothing_else(bench):
+    _matroska(bench.movie, ("und", None), ("eng", "en"), (None, "fr"))
+    bench.read_again()
+    probed = {"streams": [{"index": i, "codec_type": t, "tags": {"language": "eng"}} for i, t in enumerate(("video", "audio", "audio"))]}
+    bench.state.also_probed = lambda answer, remuxed: answer.update(probed)
+    original = bench.movie.read_bytes()
+
+    result = await bench.remove(1, size=len(original), accept_region_loss=True)
+
+    assert result == {"error": "remux_incomplete"}
     assert bench.movie.read_bytes() == original

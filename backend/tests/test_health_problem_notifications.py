@@ -108,6 +108,14 @@ async def test_a_scan_that_missed_part_of_the_library_does_not_make_old_problems
 
 
 @pytest.mark.asyncio
+async def test_a_problem_that_came_during_a_broken_scan_is_told_by_the_next(db_session, owner, scan):
+    await scan({"a": [OLD_CODEC]})
+    await scan({"a": [OLD_CODEC], "b": [NO_AUDIO]}, status=500)
+    await scan({"a": [OLD_CODEC], "b": [NO_AUDIO]})
+    assert await _lines(db_session) == [(owner, {"count": 1, "title": "Movie b"})]
+
+
+@pytest.mark.asyncio
 async def test_the_results_are_kept_even_when_the_bell_breaks(db_session, owner, scan, monkeypatch):
     await scan({"a": []})
 

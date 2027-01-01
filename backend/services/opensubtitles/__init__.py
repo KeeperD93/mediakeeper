@@ -14,7 +14,8 @@ that rely on dependency monkey-patches).
 from pathlib import Path  # re-exported (accessed via opensubtitles.Path in tests)
 
 from ._constants import logger, OS_API_BASE, OS_USER_AGENT, _SUBTITLE_FILE_EXTENSIONS
-from ._lang import _normalize_lang, _LANG_ALIASES
+from ._lang import _normalize_lang, _LANG_ALIASES, short_lang
+from ._readable import is_image_subtitle, readable_languages
 from .auth import (
     _get_os_config,
     _get_headers,
@@ -37,6 +38,7 @@ from .paths import (
     _normalize_path_validation_error,
     _resolve_local_path,
     delete_external_subtitle,
+    subtitle_beside,
     suggest_subtitle_path,
 )
 from .remove import remove_streams
@@ -67,9 +69,13 @@ __all__ = [
     "get_quota",
     "get_series_matrix",
     "is_configured",
+    "is_image_subtitle",
+    "readable_languages",
     "remove_streams",
     "scan_missing_subtitles",
     "search_streams_in_library",
     "search_subtitles",
+    "short_lang",
+    "subtitle_beside",
     "suggest_subtitle_path",
 ]

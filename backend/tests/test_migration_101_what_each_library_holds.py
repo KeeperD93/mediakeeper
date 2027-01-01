@@ -18,6 +18,8 @@ from tests._postgres_database import needs_postgres
 REVISION = "101_what_each_library_holds"
 PREVIOUS = "100_a_language_heard_for_certain"
 ADDED = {"listed_at", "complete_readings", "quiet_readings"}
+# The models already hold what a later migration adds.
+LATER = {"is_4k"}
 
 
 @pytest.fixture(params=["sqlite", pytest.param("postgresql", marks=needs_postgres)])
@@ -39,7 +41,10 @@ def _columns(conn) -> set[str]:
 
 def _table(conn) -> tuple:
     inspector = sa.inspect(conn)
-    columns = {column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("library_titles")}
+    columns = {
+        column["name"]: (str(column["type"]), column["nullable"]) for column in inspector.get_columns("library_titles")
+        if column["name"] not in LATER
+    }
     indexes = sorted((index["name"], index["column_names"], bool(index["unique"])) for index in inspector.get_indexes("library_titles"))
     unique = [(one["name"], one["column_names"]) for one in inspector.get_unique_constraints("library_titles")]
     return columns, indexes, unique

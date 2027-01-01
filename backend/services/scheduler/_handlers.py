@@ -4,6 +4,8 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.background_jobs import SCAN_FAILED
+
 from ._progress import update_progress
 
 logger = logging.getLogger("mediakeeper.scheduler")
@@ -18,7 +20,7 @@ async def _handler_duplicates(db: AsyncSession) -> dict:
     from services.emby import scan_duplicates
     from services.portal.staff_notifications import tell_new_duplicates
     found = await scan_duplicates(
-        db, progress_cb=lambda c, t, label: update_progress("duplicates_scan", c, t, label),
+        db, progress_cb=lambda c, t, _: update_progress("duplicates_scan", c, t),
     )
     return {"new": await tell_new_duplicates(db, found)}
 
@@ -57,6 +59,7 @@ async def _handler_backup(db: AsyncSession) -> None:
         COMPONENTS_ADAPTER,
         apply_configured_retention,
         create_backup,
+        replace_incomplete_attempts,
     )
     from services.settings import get_setting
 
@@ -70,8 +73,9 @@ async def _handler_backup(db: AsyncSession) -> None:
         db,
         components=components,
         label="auto",
-        progress_cb=lambda c, t, label: update_progress("backup_auto", c, t, label),
+        progress_cb=lambda c, t, _: update_progress("backup_auto", c, t),
     )
+    await replace_incomplete_attempts(db, result)
     if not result.complete:
         # The task ends in error (and alerts) and the complete backups stay:
         # retention waits for a complete one.
@@ -81,12 +85,22 @@ async def _handler_backup(db: AsyncSession) -> None:
         )
     if result.failed:  # only the optional log files are missing
         logger.warning("[backup] %s written without its log files", result.path.name)
-    await apply_configured_retention(db)
+    try:
+        await apply_configured_retention(db, result.path)
+    except Exception:
+        # The backup is made: a task in error would make it again every half hour, and each
+        # one would push a good backup out.
+        logger.exception("[backup] retention pass failed after the scheduled backup")
 
 
 async def _handler_healthcheck(db: AsyncSession) -> None:
     from services.healthcheck import run_healthcheck
-    await run_healthcheck(db, progress_cb=lambda c, t, label: update_progress("healthcheck_scan", c, t, label))
+    result = await run_healthcheck(
+        db, progress_cb=lambda c, t, label: update_progress("healthcheck_scan", c, t, label),
+    )
+    if result.get("error") == SCAN_FAILED:
+        # The task ends in error, and alerts.
+        raise RuntimeError("the health scan did not finish, the former results stay")
 
 
 async def _handler_subtitle_auto(db: AsyncSession) -> None:
@@ -98,7 +112,8 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
     """Tell the members what their own progression owes them on a timer.
 
     What has no instant of its own to hang on: a boost whose window opens, a
-    standing in the month's top three, the ranking of a month just closed.
+    standing in the month's top three, the ranking of a month just closed, the year
+    just ended.
     Hourly, so a boost that starts at noon is news at noon.
     """
     from services.portal.progress_notifications import (
@@ -107,27 +122,37 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
         announce_top3_entries,
         warn_streaks_about_to_break,
     )
+    from services.portal.year_in_review import announce_year_in_review
 
     await announce_started_boosts(db)
     await announce_month_recap(db)
+    await announce_year_in_review(db)
     await announce_top3_entries(db)
     await warn_streaks_about_to_break(db)
 
 
 async def _handler_library_notifications(db: AsyncSession) -> dict:
-    """Tell the members about the titles that have just landed in the library.
+    """Tell the members about the titles that have just landed in the library, and the
+    followers of a series about its new episodes.
 
-    Reads the Emby <-> TMDB index the recent scan keeps up to date, so it asks
-    the media server nothing of its own and runs at the pace that index moves.
+    Reads the Emby <-> TMDB index the recent scan keeps up to date, and the list of
+    episodes the hourly pass over the libraries does: it asks the media server nothing
+    of its own.
     """
+    from services.portal.follows import announce_new_episodes
     from services.portal.library_notifications import announce_library_arrivals
-    return {"told": await announce_library_arrivals(db)}
+    return {
+        "told": await announce_library_arrivals(db),
+        "episodes": await announce_new_episodes(db),
+    }
 
 
 async def _handler_portal_announcements(db: AsyncSession) -> dict:
     """Tell the members what is owed to them at a date rather than on an action."""
     from api.portal_changelog import PORTAL_VERSION
     from services.portal.account_notifications import warn_of_ending_access
+    from services.portal.follows import announce_releases
+    from services.portal.polls import announce_polls
     from services.portal.server_notifications import (
         announce_live_news,
         announce_new_version,
@@ -137,7 +162,15 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
         "news": await announce_live_news(db),
         "version": await announce_new_version(db, PORTAL_VERSION),
         "endings": await warn_of_ending_access(db),
+        "releases": await announce_releases(db),
+        "polls": await announce_polls(db),
     }
+
+
+async def _handler_poll_xp(db: AsyncSession) -> dict:
+    """Pay the XP the polls that are over still owe, and forget who answered the anonymous ones."""
+    from services.portal.polls import settle_polls
+    return {"paid": await settle_polls(db)}
 
 
 async def _handler_notification_summary(db: AsyncSession) -> dict:

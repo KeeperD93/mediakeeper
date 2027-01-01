@@ -68,10 +68,10 @@
                 </tr>
                 <tr>
                   <td class="sub-cmp-row-label">{{ $t('subtitles.fileSize') }}</td>
-                  <td>{{ formatSize(result.a.size) }}</td>
-                  <td>{{ formatSize(result.b.size) }}</td>
+                  <td>{{ formatBytes(result.a.size) }}</td>
+                  <td>{{ formatBytes(result.b.size) }}</td>
                   <td>
-                    {{ result.diff.size_diff > 0 ? '±' + formatSize(result.diff.size_diff) : '=' }}
+                    {{ result.diff.size_diff > 0 ? '±' + formatBytes(result.diff.size_diff) : '=' }}
                   </td>
                 </tr>
               </tbody>
@@ -103,6 +103,8 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
+import { DOWNLOAD_FAILED_TEXT, useSubtitles } from '@/composables/useSubtitles'
+import { formatBytes } from '@/utils/bytes'
 import { AlertCircle } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -114,6 +116,7 @@ defineEmits(['close'])
 
 const { t } = useI18n()
 const { apiPost } = useApi()
+const { translateError } = useSubtitles()
 const loading = ref(false)
 const result = ref(null)
 const error = ref('')
@@ -129,7 +132,7 @@ async function doCompare() {
       file_id_b: props.fileB.file_id,
     })
     if (d && d.error) {
-      error.value = d.error
+      error.value = translateError(d.detail || d.error, DOWNLOAD_FAILED_TEXT)
     } else {
       result.value = d
     }
@@ -137,12 +140,6 @@ async function doCompare() {
     error.value = t('subtitles.compareFailed')
   }
   loading.value = false
-}
-
-function formatSize(bytes) {
-  if (!bytes) return '0 B'
-  if (bytes < 1024) return bytes + ' B'
-  return (bytes / 1024).toFixed(1) + ' KB'
 }
 </script>
 

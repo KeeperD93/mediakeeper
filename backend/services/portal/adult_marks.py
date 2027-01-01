@@ -24,7 +24,7 @@ from constants.adult_marks import (
     REPORT_RECEIVED,
 )
 from constants.db_locks import LOCK_MEMBER_ADULT_REPORTS
-from core.database import lock_until_commit, release_connection
+from core.database import lock_until_commit
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
@@ -35,9 +35,8 @@ from services.portal.adult_marks_cache import (
     forget_confirmed_marks,
     refresh_confirmed_marks,
 )
-from services.portal.image_urls import safe_image_url
 from services.portal.report_notifications import tell_adult_report_handled
-from services.tmdb import get_media_detail
+from services.portal.title_from_tmdb import title_from_tmdb
 
 logger = logging.getLogger("mediakeeper.portal.adult_marks")
 
@@ -57,22 +56,6 @@ async def _find(
     if lock:
         query = query.with_for_update()
     return (await db.execute(query)).scalar_one_or_none()
-
-
-async def _title_from_tmdb(db: AsyncSession, tmdb_id: int, media_type: str) -> dict | None:
-    """What the admin will read in the queue. Asked of TMDB, never of the browser,
-    or a member could dress up any title as another. Nothing may be locked yet."""
-    await release_connection(db)
-    detail = await get_media_detail(media_type, tmdb_id, db)
-    title = (detail.get("title") or "").strip()
-    if not title:
-        return None
-    year = detail.get("year") or ""
-    return {
-        "title": title[:500],
-        "year": int(year) if year.isdigit() else None,
-        "poster_url": safe_image_url(detail.get("poster")),
-    }
 
 
 async def _insert_or_find(
@@ -151,7 +134,7 @@ async def report_title(
         return {"status": REPORT_ALREADY_REVIEWED}
     if await has_pending_report(db, user_id, tmdb_id, media_type):
         return {"status": REPORT_RECEIVED}
-    title = await _title_from_tmdb(db, tmdb_id, media_type)
+    title = await title_from_tmdb(db, tmdb_id, media_type)
     if title is None:
         return {"error": ERR_TITLE_UNAVAILABLE}
     # One report at a time per member, or two at once could both fit under the cap.
@@ -170,7 +153,7 @@ async def confirm_title(
     review screen: the others could not see that decision, nor undo theirs."""
     mark = await _find(db, tmdb_id, media_type, lock=True)
     if mark is None:
-        title = await _title_from_tmdb(db, tmdb_id, media_type)
+        title = await title_from_tmdb(db, tmdb_id, media_type)
         if title is None:
             return {"error": ERR_TITLE_UNAVAILABLE}
         mark = await _insert_or_find(db, tmdb_id, media_type, title)

@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
-from core.database import get_db
+from constants.subtitle_errors import LOCAL_FILE_NOT_FOUND
+from core.database import get_db, release_connection
 from core.http_client import get_internal_client
 from models.user import User
 from services.opensubtitles import (
@@ -40,11 +41,11 @@ async def search(
     moviehash = ""
     if req.file_path and req.file_path.strip():
         roots = await _get_local_path_roots(db)
-        local_path = await _resolve_local_path(db, req.file_path, roots=roots)
+        # The path the screen was given for the file found here. Any other is that of the
+        # media server, for a file not found: a search by names would take another one.
+        local_path = await _resolve_local_path(db, req.file_path, roots=roots, size=0)
         if not local_path:
-            raise HTTPException(
-                status_code=400, detail="path_outside_configured_zones"
-            )
+            raise HTTPException(status_code=400, detail=LOCAL_FILE_NOT_FOUND)
         resolved, error = validate_path_in_roots(
             local_path,
             allow_missing=False,
@@ -78,6 +79,7 @@ async def download(
         try:
             from services.emby import _get_emby_config
             cfg = await _get_emby_config(db)
+            await release_connection(db)
             if cfg:
                 url, api_key = cfg
                 client = get_internal_client()

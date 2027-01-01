@@ -65,7 +65,7 @@ def held(client, monkeypatch):
     monkeypatch.setattr(adult_marks_cache, "AsyncSessionLocal", another_connection)
     answer = MagicMock(status_code=200)
     answer.json = MagicMock(return_value={
-        **FILM, "results": [{**FILM, "media_type": "movie"}], "total_pages": 1, "genres": [{"id": 18, "name": "Drama"}],
+        **FILM, "results": [{**FILM, "media_type": "movie", "provider_id": 8}], "total_pages": 1, "genres": [{"id": 18, "name": "Drama"}],
     })
 
     async def get(*_args, **_kwargs):
@@ -78,6 +78,7 @@ def held(client, monkeypatch):
     for module in CALLERS:
         monkeypatch.setattr(f"{module}.get_external_client", lambda: MagicMock(get=get))
         monkeypatch.setattr(f"{module}._get_tmdb_key", AsyncMock(return_value="k"))
+    monkeypatch.setattr("services.portal.platforms.get_external_client", lambda: MagicMock(get=get))
     for module in ("discover_lists", "discover_categories", "discover_details._details",
                    "discover_details._search", "personal_watched"):
         monkeypatch.setattr(f"services.portal.{module}.resolve_runtimes", resolve_runtimes)
@@ -86,13 +87,13 @@ def held(client, monkeypatch):
 
 ROWS = [
     "trending", "popular", "popular-tv", "top-rated", "top-rated-year", "upcoming", "oscars", "family",
-    "provider/8", "category/movies", "browse-provider/8",
+    "provider/8", "category/movies", "browse-platform/netflix",
     "recommended-for-me", "recommendations-full", "recommended-full", "preferences-based", "because-you-watched",
     "search?q=test", "search?q=test&available_only=true", "detail/movie/1", "person/1", "collection/1",
 ]
 
 
-@pytest.mark.parametrize("path", [*ROWS, "videos/movie/1", "tv/1/seasons", "tv/1/season/1"])
+@pytest.mark.parametrize("path", [*ROWS, "platforms", "videos/movie/1", "tv/1/seasons", "tv/1/season/1"])
 async def test_tmdb_is_never_awaited_with_a_connection_in_hand(client, alice, held, path):
     answer = await client.get(f"/api/portal/catalog/{path}")
 

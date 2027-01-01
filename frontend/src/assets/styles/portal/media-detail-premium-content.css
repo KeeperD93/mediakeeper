@@ -161,13 +161,12 @@
 .vmd2-facts-list {
   display: grid;
   grid-template-columns: auto 1fr;
-  align-items: baseline;
   gap: 0;
   margin: 0;
 }
 .vmd2-facts-list dt,
 .vmd2-facts-list dd {
-  padding: 0.4rem 0;
+  padding-block: 0.4rem;
   border-bottom: 1px solid var(--portal-border-subtle);
 }
 .vmd2-facts-list > dt:nth-last-of-type(1),
@@ -305,7 +304,7 @@
   }
   .vmd2-facts-list dt,
   .vmd2-facts-list dd {
-    padding: 0.55rem 0;
+    padding-block: 0.55rem;
   }
   .vmd2-facts-list dt {
     font-size: var(--portal-text-2xs);

@@ -21,6 +21,8 @@ const push = {
   registered: ref(false),
   devices: ref([]),
   busy: ref(false),
+  enabling: ref(false),
+  failure: ref(null),
   instanceReady: ref(true),
   checkInstance: vi.fn(async () => push.instanceReady.value),
   refresh: vi.fn(async () => push.registered.value),
@@ -29,6 +31,7 @@ const push = {
   loadDevices: vi.fn(async () => push.devices.value),
   forget: vi.fn(async () => undefined),
   sendTest: vi.fn(async () => ({ reached: 1, gone: 0 })),
+  resumeUnderWay: vi.fn(() => null),
 }
 vi.mock('@/composables/portal/usePushDevice', () => ({ usePushDevice: () => push }))
 // The list and the hours have their own tests: here, that the tab shows them.
@@ -58,6 +61,8 @@ const buttons = wrapper => wrapper.findAll('.pn-actions button').map(b => b.text
 
 beforeEach(() => {
   vi.clearAllMocks()
+  push.busy.value = push.enabling.value = false
+  push.failure.value = null
 })
 
 describe('what the tab offers', () => {
@@ -66,6 +71,26 @@ describe('what the tab offers', () => {
 
     expect(push.refresh).toHaveBeenCalledTimes(1)
     expect(push.loadDevices).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['is over', resolve => resolve()],
+    ['fails', (_resolve, reject) => reject(new Error('http_502'))],
+  ])('reads them again once the resume under way %s', async (_label, end) => {
+    let finish
+    push.resumeUnderWay.mockReturnValueOnce(
+      new Promise((resolve, reject) => (finish = () => end(resolve, reject))),
+    )
+    const wrapper = await tab({ state: 'granted' })
+    expect(wrapper.text()).toContain('portal.settings.notifications.off')
+    push.refresh.mockImplementationOnce(async () => (push.registered.value = true))
+    push.loadDevices.mockImplementationOnce(async () => (push.devices.value = [{ id: 7 }]))
+
+    finish()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('portal.settings.notifications.on')
+    expect(wrapper.findAll('.pn-device')).toHaveLength(1)
   })
 
   it('says so, and offers nothing, when the instance itself cannot send', async () => {
@@ -183,24 +208,41 @@ describe('the actions', () => {
     expect(showToast).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['refuses the device', async () => false],
-    ['cannot be reached', () => Promise.reject(new Error('http_502'))],
-  ])('says so when the browser agreed and the portal %s', async (_label, outcome) => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it.each(['browser', 'portal'])('says, and keeps saying, that the %s failed', async who => {
     const wrapper = await tab()
-    push.enable.mockImplementationOnce(() => {
+    push.enable.mockImplementationOnce(async () => {
       push.state.value = 'granted'
-      return outcome()
+      push.failure.value = who
+      return false
     })
 
     await wrapper.get('.pt-settings-btn--primary').trigger('click')
     await flushPromises()
 
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(
-      'portal.settings.notifications.enableFailed',
-      'err',
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `portal.settings.notifications.enableFailed.${who}`,
     )
+    expect(push.loadDevices).toHaveBeenCalledTimes(1)
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('forgets the failure once this browser turns out to be held', async () => {
+    push.failure.value = 'portal'
+    const wrapper = await tab({ state: 'granted', registered: true })
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('shows that it is on its way, and takes no other press meanwhile', async () => {
+    const wrapper = await tab({ state: 'granted' })
+
+    push.enabling.value = push.busy.value = true
+    await flushPromises()
+
+    const button = wrapper.get('.pn-actions button')
+    expect(button.text()).toBe('portal.settings.notifications.enabling')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[role="status"]').text()).toBe('portal.settings.notifications.enablingHint')
   })
 
   it('tells how many devices the test reached', async () => {

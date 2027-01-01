@@ -2,10 +2,11 @@ import { ref, computed, onUnmounted } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { useAvailability } from './useAvailability'
 import { useRequestStatus } from './useRequestStatus'
+import { titleKey } from '@/utils/portal/titleKey'
 
 /**
  * Generic infinite scroll loader for the paginated /discover/category
- * and /discover/browse-provider endpoints.
+ * and /discover/browse-platform endpoints.
  *
  * Usage:
  *   const { items, loading, hasMore, sort, setSort, loadMore, observe } =
@@ -52,7 +53,7 @@ export function useInfiniteDiscover(endpoint, { sort: initialSort = 'popularity'
       const url = `${endpoint}${sep}page=${next}&sort=${sort.value}`
       const res = await apiGet(url)
       const fresh = (res?.items || []).filter(it => {
-        const key = `${it.media_type || 'movie'}:${it.tmdb_id || it.id}`
+        const key = titleKey(it)
         if (seen.has(key)) return false
         seen.add(key)
         return true

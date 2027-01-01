@@ -19,7 +19,6 @@
       />
       <span>{{ item.label }}</span>
       <em v-if="item.note" class="pt-action-note">{{ item.note }}</em>
-      <code v-if="item.code" class="pt-action-code">{{ item.code }}</code>
     </label>
   </div>
 </template>
@@ -29,7 +28,7 @@
 // what the first box says.
 const selected = defineModel({ type: Array, required: true })
 defineProps({
-  // [{ id, label, locked?, note?, code? }]
+  // [{ id, label, locked?, note? }]
   items: { type: Array, required: true },
   allLabel: { type: String, required: true },
 })
@@ -96,14 +95,6 @@ function toggle(id, checked) {
 .pt-action-note {
   font-size: var(--text-2xs);
   color: var(--color-warning);
-}
-.pt-action-code {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  background: var(--bg-secondary);
-  padding: 1px 5px;
-  border-radius: 3px;
 }
 @media (min-width: 768px) {
   .pt-action-row {

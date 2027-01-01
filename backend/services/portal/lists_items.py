@@ -2,161 +2,84 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 
-from sqlalchemy import select, func, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_MEDIA_TYPES
-from models.portal.social import (
-    UserList, UserListItem, PRIVACY_COLLABORATIVE, PRIVACY_PRIVATE,
-)
+from models.portal.social import PRIVACY_PRIVATE, UserList, UserListItem
 from services.portal import strip_tags_and_trim
+from services.portal.adult_in_lists import shown_to
 from services.portal.image_urls import safe_image_url
-from services.portal.lists import (
-    MAX_ITEMS_PER_LIST, MAX_NAME_LEN,
-    can_view, can_edit_items, _log, _rate_limited,
-)
+from services.portal.lists import MAX_NAME_LEN, _log, can_view, may_remove
+from services.portal.lists_entry import brought, held, paced, put_in, take_out
 
 logger = logging.getLogger("mediakeeper.portal.lists_items")
+
+
+def _entry(raw: dict) -> dict | None:
+    """A title as the browser gives it, or ``None`` when it names none."""
+    tmdb_id = int(raw.get("tmdb_id") or 0)
+    media_type = str(raw.get("media_type") or "").strip().lower()
+    if not tmdb_id or media_type not in TMDB_MEDIA_TYPES:
+        return None
+    try:
+        year = int(raw.get("year") or 0) or None
+    except (TypeError, ValueError):
+        year = None
+    return {
+        "tmdb_id": tmdb_id, "media_type": media_type, "year": year,
+        "title": strip_tags_and_trim(raw.get("title"), 500) or None,
+        "poster_url": safe_image_url(raw.get("poster_url")),
+    }
+
+
+async def _reward(db: AsyncSession, lst: UserList) -> None:
+    """Librarian rewards the *owner* of the list, not the contributor who
+    added the rows — only the owner's collection grew. ``lists_max_items``
+    tracks the peak count across the owner's lists, so re-running the
+    check is enough to catch any tier crossing."""
+    from services.portal.achievements import safe_check_all_achievements
+    await safe_check_all_achievements(db, lst.user_id, source="list_items_added")
 
 
 async def add_items(
     db: AsyncSession, list_id: int, user_id: int, items: list[dict],
 ) -> dict:
-    lst = await db.get(UserList, list_id)
-    if not lst:
-        return {"error": "not_found"}
-    allowed, reason = await can_edit_items(db, lst, user_id)
-    if not allowed:
+    entries, reason = await brought(db, list_id, user_id, [one for one in map(_entry, items) if one])
+    if reason:
         return {"error": reason}
-    if lst.privacy == PRIVACY_COLLABORATIVE and lst.user_id != user_id:
-        if _rate_limited(user_id, list_id):
-            return {"error": "rate_limited"}
-
-    count_now = (await db.execute(
-        select(func.count(UserListItem.id)).where(UserListItem.list_id == list_id)
-    )).scalar() or 0
-    room = MAX_ITEMS_PER_LIST - count_now
-    if room <= 0:
-        return {"error": "list_full"}
-    if len(items) > room:
-        items = items[:room]
-
-    added, duplicates = 0, 0
-    for raw in items:
-        tmdb_id = int(raw.get("tmdb_id") or 0)
-        media_type = str(raw.get("media_type") or "").strip().lower()
-        if not tmdb_id or media_type not in TMDB_MEDIA_TYPES:
-            continue
-        title = strip_tags_and_trim(raw.get("title"), 500) or None
-        poster_url = safe_image_url(raw.get("poster_url"))
-        year_raw = raw.get("year")
-        try:
-            year = int(year_raw) if year_raw not in (None, "") else None
-        except (TypeError, ValueError):
-            year = None
-        try:
-            async with db.begin_nested():
-                db.add(UserListItem(
-                    list_id=list_id, tmdb_id=tmdb_id, media_type=media_type,
-                    title=title, poster_url=poster_url, year=year,
-                    added_by_user_id=user_id,
-                ))
-                await db.flush()
-        except IntegrityError:
-            # Row already exists — refresh stale metadata (legacy rows
-            # added before the snapshot columns existed carry NULLs).
-            existing = (await db.execute(
-                select(UserListItem).where(
-                    UserListItem.list_id == list_id,
-                    UserListItem.tmdb_id == tmdb_id,
-                    UserListItem.media_type == media_type,
-                )
-            )).scalar_one_or_none()
-            if existing:
-                if not existing.title and title:
-                    existing.title = title
-                if not existing.poster_url and poster_url:
-                    existing.poster_url = poster_url
-                if not existing.year and year:
-                    existing.year = year
-                await db.flush()
-            duplicates += 1
-            continue
-        added += 1
-        await _log(
-            db, list_id, user_id, "added",
-            tmdb_id=tmdb_id, media_type=media_type, title=title,
-        )
-
-    lst.updated_at = datetime.now(timezone.utc)
+    lst = await held(db, list_id, user_id)
+    if isinstance(lst, str):
+        return {"error": lst}
+    done = await put_in(db, lst, user_id, entries)
+    if "error" in done:
+        return done
     await db.commit()
-
-    # Librarian rewards the *owner* of the list, not the contributor who
-    # added the rows — only the owner's collection grew. ``lists_max_items``
-    # tracks the peak count across the owner's lists, so re-running the
-    # check is enough to catch any tier crossing.
-    if added > 0:
-        from services.portal.achievements import safe_check_all_achievements
-        await safe_check_all_achievements(
-            db, lst.user_id, source="list_items_added",
-        )
-    return {"success": True, "added": added, "duplicates": duplicates}
+    if done["entered"]:
+        await _reward(db, lst)
+    return {"success": True, "added": len(done["entered"]), "duplicates": done["duplicates"]}
 
 
 async def remove_items(
     db: AsyncSession, list_id: int, user_id: int,
     items: list[dict] | None = None, item_ids: list[int] | None = None,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
-    if not lst:
-        return {"error": "not_found"}
-    allowed, reason = await can_edit_items(db, lst, user_id)
-    if not allowed:
+    lst = await held(db, list_id, user_id)
+    if isinstance(lst, str):
+        return {"error": lst}
+    if reason := paced(lst, user_id):
         return {"error": reason}
-    if lst.privacy == PRIVACY_COLLABORATIVE and lst.user_id != user_id:
-        if _rate_limited(user_id, list_id):
-            return {"error": "rate_limited"}
 
-    to_remove: list[UserListItem] = []
-    if item_ids:
-        rows = (await db.execute(
-            select(UserListItem).where(
-                UserListItem.list_id == list_id,
-                UserListItem.id.in_(item_ids),
-            )
-        )).scalars().all()
-        to_remove.extend(rows)
-    if items:
-        for raw in items:
-            tmdb_id = int(raw.get("tmdb_id") or 0)
-            media_type = str(raw.get("media_type") or "").strip().lower()
-            if not tmdb_id:
-                continue
-            row = (await db.execute(
-                select(UserListItem).where(
-                    UserListItem.list_id == list_id,
-                    UserListItem.tmdb_id == tmdb_id,
-                    UserListItem.media_type == media_type,
-                )
-            )).scalar_one_or_none()
-            if row:
-                to_remove.append(row)
-
-    removed = 0
-    for row in to_remove:
-        await _log(
-            db, list_id, user_id, "removed",
-            tmdb_id=row.tmdb_id, media_type=row.media_type,
-        )
-        await db.delete(row)
-        removed += 1
-    if removed:
-        lst.updated_at = datetime.now(timezone.utc)
+    named = {(one["tmdb_id"], one["media_type"]) for one in map(_entry, items or ()) if one}
+    rows = (await db.scalars(select(UserListItem).where(
+        UserListItem.list_id == list_id,
+        or_(UserListItem.id.in_(item_ids or ()), tuple_(UserListItem.tmdb_id, UserListItem.media_type).in_(named)),
+    ))).all()
+    if reason := await take_out(db, lst, user_id, list(rows)):
+        return {"error": reason}
     await db.commit()
-    return {"success": True, "removed": removed}
+    return {"success": True, "removed": len(rows)}
 
 
 async def move_items(
@@ -184,58 +107,46 @@ async def _copy_or_move(
     user_id: int, item_ids: list[int], *, move: bool,
 ) -> dict:
     src = await db.get(UserList, src_list_id)
-    dst = await db.get(UserList, dst_list_id)
-    if not src or not dst:
+    if not src or not await db.get(UserList, dst_list_id):
         return {"error": "not_found"}
     if not await can_view(db, src, user_id):
         return {"error": "forbidden"}
+    chosen = select(UserListItem).where(
+        UserListItem.list_id == src_list_id, UserListItem.id.in_(item_ids),
+    )
+    entries, reason = await brought(db, dst_list_id, user_id, [
+        {
+            "tmdb_id": row.tmdb_id, "media_type": row.media_type,
+            "title": row.title, "poster_url": row.poster_url, "year": row.year,
+        }
+        for row in await db.scalars(chosen)
+    ])
+    if reason:
+        return {"error": reason}
+
+    # Always in the same order: two moves that cross never wait for each other.
+    lists: dict[int, UserList] = {}
+    for list_id in sorted({dst_list_id, src_list_id} if move else {dst_list_id}):
+        lst = await held(db, list_id, user_id)
+        if isinstance(lst, str):
+            return {"error": lst}
+        lists[list_id] = lst
+    leaving = []
     if move:
-        allowed, reason = await can_edit_items(db, src, user_id)
-        if not allowed:
+        src = lists[src_list_id]
+        if reason := paced(src, user_id):
             return {"error": reason}
-    allowed_dst, reason_dst = await can_edit_items(db, dst, user_id)
-    if not allowed_dst:
-        return {"error": reason_dst}
-
-    rows = (await db.execute(
-        select(UserListItem).where(
-            UserListItem.list_id == src_list_id,
-            UserListItem.id.in_(item_ids),
-        )
-    )).scalars().all()
-
-    added = 0
-    for row in rows:
-        try:
-            async with db.begin_nested():
-                db.add(UserListItem(
-                    list_id=dst_list_id,
-                    tmdb_id=row.tmdb_id, media_type=row.media_type,
-                    title=row.title, poster_url=row.poster_url, year=row.year,
-                    added_by_user_id=user_id,
-                ))
-                await db.flush()
-            added += 1
-            await _log(
-                db, dst_list_id, user_id, "added",
-                tmdb_id=row.tmdb_id, media_type=row.media_type,
-                extra={"source_list_id": src_list_id},
-            )
-        except IntegrityError:
-            continue
-        if move:
-            await _log(
-                db, src_list_id, user_id, "removed",
-                tmdb_id=row.tmdb_id, media_type=row.media_type,
-            )
-            await db.delete(row)
-
-    now = datetime.now(timezone.utc)
-    dst.updated_at = now
+        leaving = (await db.scalars(chosen)).all()
+        if not all(may_remove(src, row, user_id) for row in leaving):
+            return {"error": "forbidden"}
+    done = await put_in(db, lists[dst_list_id], user_id, entries, source=src_list_id)
+    if "error" in done:
+        return done
     if move:
-        src.updated_at = now
+        entered = {(one["tmdb_id"], one["media_type"]) for one in done["entered"]}
+        await take_out(db, src, user_id, [row for row in leaving if (row.tmdb_id, row.media_type) in entered])
     await db.commit()
-    return {"success": True, "added": added}
+    return {"success": True, "added": len(done["entered"])}
 
 
 async def copy_list(
@@ -257,8 +168,9 @@ async def copy_list(
     db.add(new_list)
     await db.flush()
 
+    # What they do not see stays there.
     items = (await db.execute(
-        select(UserListItem).where(UserListItem.list_id == source_id)
+        select(UserListItem).where(UserListItem.list_id == source_id, await shown_to(db, user_id))
     )).scalars().all()
     for row in items:
         db.add(UserListItem(

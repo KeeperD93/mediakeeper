@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from services.portal.play_streak import longest_streak
-from services.portal.trophy_rules import RULES, Others, Play
+from services.portal.trophy_rules import RULES, Inventory, Others, Play
 from services.portal.trophy_rules._calendar import easter_sunday
 from services.portal.trophy_rules._others import OtherPlay
 from tests._trophy_rule_helpers import a_play, player_of, value_of
@@ -72,6 +72,22 @@ def test_the_new_year_comes_while_a_title_is_playing(started, minutes, in_utc, i
     # Counted as watched before midnight, during the last scene: it was still playing.
     assert _values("secret_newyear", [a_play(started, ended_at=ended)]) == (in_utc, in_paris)
     assert _values("secret_newyear", [a_play(started, ended_at=ended, completed_at=None)]) == (0, 0)
+
+
+@pytest.mark.parametrize(("completed", "ended", "earned"), [(-10, 15, 15), (0, 15, 0), (5, 15, 5)])
+def test_the_new_year_is_never_earned_on_the_day_before(completed, ended, earned):
+    """In minutes from midnight in Paris: watched to the end before it, during the last scene, or after."""
+    midnight, minute = _at(2025, 12, 31, 23, 0), timedelta(minutes=1)
+    play = a_play(midnight - 90 * minute, completed_at=midnight + completed * minute, ended_at=midnight + ended * minute)
+    assert RULES["secret_newyear"].read(player_of([play], PARIS)).steps == (midnight + earned * minute,)
+
+
+def test_the_new_year_is_dated_by_the_first_title_that_gives_it():
+    """One left on its last scene until the next day, another finished a little after midnight."""
+    midnight, minute = _at(2025, 12, 31, 23, 0), timedelta(minutes=1)
+    left = a_play(midnight - 90 * minute, completed_at=midnight - 10 * minute, ended_at=midnight + timedelta(days=1))
+    other = a_play(midnight - 60 * minute, item_id="item-2", completed_at=midnight + 5 * minute, ended_at=midnight + 9 * minute)
+    assert RULES["secret_newyear"].read(player_of([left, other], PARIS)).steps == (midnight + 5 * minute,)
 
 
 @pytest.mark.parametrize(
@@ -179,15 +195,16 @@ def test_easter_sunday_matches_the_calendar(year, expected):
 @pytest.mark.parametrize(
     ("moment", "item_name", "in_utc", "in_paris"),
     [
-        (_at(2026, 11, 30, 23, 59), "A Test Christmas", 0, 1),  # 00:59 on December 1
-        (_at(2026, 12, 31, 22, 59), "Un Noël de test", 1, 1),  # 23:59 on December 31
-        (_at(2026, 12, 31, 23, 0), "Test Xmas", 1, 0),  # 00:00 on January 1
-        (_at(2026, 12, 15, 12, 0), "Santa Test", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "Réveillon de test", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "NOEL EN MAJUSCULES", 1, 1),
-        (_at(2026, 12, 15, 12, 0), "Test Movie", 0, 0),
-        (_at(2026, 12, 15, 12, 0), "Santaverde Test", 0, 0),  # a word that merely starts alike
-        (_at(2026, 7, 15, 12, 0), "A Test Christmas", 0, 0),  # right title, wrong month
+        (_at(2026, 12, 24, 23, 0), "A Test Christmas", 0, 1),  # 00:00 on December 25
+        (_at(2026, 12, 25, 22, 59), "Un Noël de test", 1, 1),  # 23:59 on December 25
+        (_at(2026, 12, 25, 23, 0), "Test Xmas", 1, 0),  # 00:00 on December 26
+        (_at(2026, 12, 25, 12, 0), "Santa Test", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "Réveillon de test", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "NOEL EN MAJUSCULES", 1, 1),
+        (_at(2026, 12, 25, 12, 0), "Test Movie", 0, 0),
+        (_at(2026, 12, 25, 12, 0), "Santaverde Test", 0, 0),  # a word that merely starts alike
+        (_at(2026, 12, 24, 20, 0), "A Test Christmas", 0, 0),  # the evening before
+        (_at(2026, 7, 25, 12, 0), "A Test Christmas", 0, 0),  # right title and day, wrong month
     ],
 )
 def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
@@ -196,7 +213,7 @@ def test_christmas_reads_the_title(moment, item_name, in_utc, in_paris):
 
 
 def test_christmas_counts_movies_only():
-    moment = _at(2026, 12, 15, 12, 0)
+    moment = _at(2026, 12, 25, 12, 0)
     assert _values("secret_christmas", [a_play(moment, item_name="A Test Christmas")]) == (1, 1)
     for item_type in ("Episode", "Video"):
         row = a_play(moment, item_name="A Test Christmas", item_type=item_type)
@@ -268,7 +285,8 @@ def test_a_date_at_the_edge_of_the_calendar_breaks_no_rule(zone, moment):
     player = player_of([a_play(moment, ended_at=moment)], ZoneInfo(zone))
     assert player.plays[0].local_start == moment
     for key, rule in RULES.items():
-        assert rule.read(replace(player, counters=dict.fromkeys(RULES, ()))).value >= 0, key
+        progress = rule.read(replace(player, counters=dict.fromkeys(RULES, ()), inventory=Inventory(has_aged=True)))
+        assert progress is None or progress.value >= 0, key
 
 
 def test_a_night_session_no_longer_breaks_a_streak():

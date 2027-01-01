@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.portal._member_picks import FavoriteGenres
 from api.portal.deps import (
     get_current_profile,
     get_profile_even_closed,
@@ -38,7 +39,7 @@ class ProfileUpdate(BaseModel):
     # No minimum here: the name's own rules refuse an empty one, with their code.
     display_name: str | None = Field(None, max_length=50)
     bio: str | None = Field(None, max_length=500)
-    favorite_genres: list[int] | None = None
+    favorite_genres: FavoriteGenres | None = None
     selected_badges: list[str] | None = Field(None, max_length=5)
     selected_title: str | None = Field(None, max_length=100)
     avatar_effect: str | None = Field(None, max_length=50)

@@ -14,9 +14,10 @@ from core.instance_role import (
     unattended_work,
 )
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.monitoring import AlertType, alert_outage, outage_over
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
-from ._progress import clear_progress, update_progress
+from ._progress import progress_shown
 from ._tasks import TASK_DEFINITIONS, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler")
@@ -35,12 +36,16 @@ class Scheduler:
     # blocked on Emby would keep their pages open until its end.
     _LIGHTWEIGHT_TASKS = {
         "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
-        "notification_summary", "emby_accounts_check",
+        "notification_summary", "emby_accounts_check", "poll_xp",
     }
 
     # Retry delays after a failed run: one step per consecutive failure,
     # holding on the last. Catches up a short outage without hammering.
     _RETRY_DELAYS_SEC = (300, 900, 1800)
+
+    # A task that comes round more often is only told of when it fails: those of every
+    # minute were three quarters of the log, put away before its week was over.
+    _QUIET_UNDER_SEC = 300
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -52,6 +57,7 @@ class Scheduler:
         self._running_lock = asyncio.Lock()
         self._retry_step: dict[str, int] = {}  # key → consecutive failures
         self._launched: set[asyncio.Task] = set()
+        self._unwritten: dict[str, str | None] = {}  # key → error of a run whose end is not in the database
 
     def is_task_running(self, key: str) -> bool:
         return key in self._running_tasks
@@ -93,33 +99,43 @@ class Scheduler:
 
     async def _exec_task(self, key: str, defn: dict) -> None:
         """Actual execution of a task."""
-        logger.info("[scheduler] Starting task : %s", key)
-        update_progress(key, 0, 0, "starting")
-        async with AsyncSession(self._engine, expire_on_commit=False) as db:
-            await _mark_running(db, key)
+        is_quiet = self._config.get(key, {}).get("interval_sec", 86400) < self._QUIET_UNDER_SEC
+        routine = logging.DEBUG if is_quiet else logging.INFO
+        logger.log(routine, "[scheduler] Starting task : %s", key)
         error = None
         try:
             async with AsyncSession(self._engine, expire_on_commit=False) as db:
+                await _mark_running(db, key)
+            async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
                 await defn["handler"](db)
         except Exception as e:
             # The admin screen and the alert name the exception class only; its
             # message (a path, a query) stays in the log.
             error = type(e).__name__
             logger.exception("[scheduler] Task error %s: %s", key, e)
-            try:
-                from services.monitoring import AlertType, send_alert
-
-                await send_alert(
-                    AlertType.SCHEDULER_TASK_CRASHED,
-                    {"task": key, "error": error},
-                )
-            except Exception:
-                logger.exception("[scheduler] Failed to push monitoring alert")
-        clear_progress(key)
-        async with AsyncSession(self._engine, expire_on_commit=False) as db:
-            await _mark_done(db, key, error)
+            # Once per outage: the retries that fail add none.
+            await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
+        else:
+            outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
+        await self._write_end(key, error)
         self._apply_run_outcome(key, error)
-        logger.info("[scheduler] Task %s done — %s", key, "OK" if not error else "ERROR")
+        logger.log(logging.INFO if error else routine, "[scheduler] Task %s done — %s", key, "ERROR" if error else "OK")
+
+    async def _write_end(self, key: str, error: str | None) -> None:
+        """Kept while the database is away: a row left "running" would refuse every launch by hand."""
+        self._unwritten[key] = error
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as db:
+                await _mark_done(db, key, error)
+        except Exception as e:
+            logger.error("[scheduler] End of %s not written yet: %s", key, e)
+        else:
+            del self._unwritten[key]
+
+    async def _write_missing_ends(self) -> None:
+        async with self._running_lock:  # none of them starts again meanwhile
+            for key in self._unwritten.keys() - self._running_tasks:
+                await self._write_end(key, self._unwritten[key])
 
     def _apply_run_outcome(self, key: str, error: str | None) -> None:
         """Re-arm the timer of a task that just ended, from its result.
@@ -153,6 +169,9 @@ class Scheduler:
             async with AsyncSession(self._engine, expire_on_commit=False) as db:
                 tasks = await _load_tasks(db)
             self._config = {key: cfg for key, cfg in tasks.items() if not held_back(key)}
+            for key, cfg in tasks.items():
+                if not cfg["enabled"]:  # its outage ends there: switched on again, it is told again
+                    outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         except Exception as e:
             logger.error("[scheduler] Error reloading config: %s", e)
 
@@ -246,6 +265,7 @@ class Scheduler:
 
             if now - last_reload >= CONFIG_RELOAD:
                 await self._reload_config()
+                await self._write_missing_ends()
                 last_reload = now
 
             # Inter-process "Run Now" trigger — the API stamps

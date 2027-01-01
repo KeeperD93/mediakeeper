@@ -7,6 +7,7 @@ from this module so older imports keep working.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 import unicodedata
@@ -18,23 +19,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.portal.help import HelpArticle
 from services.portal._html_sanitize import sanitize_html
 
-
-__all__ = ["sanitize_html", "slugify", "resolve_unique_slug", "seeded_as_is"]
+__all__ = ["fingerprint", "resolve_unique_slug", "sanitize_html", "shape", "slugify"]
 
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
-def _shape(body: str | None) -> str:
-    """Tags, links and words of a body, its spacing and entity spelling aside."""
-    spaced = html.unescape(body or "").replace("<", " <").replace(">", "> ")
-    return " ".join(spaced.split())
+# What the editor writes by itself around the text it is given, in the lists, the tables and at the end.
+_OF_THE_EDITOR = re.compile(
+    r'</?(?:thead|tbody|colgroup|col)\b[^>]*>| (?:colspan|rowspan)="1"| style="(?:min-width:[^"]*)?"',
+)
+_PARAGRAPH_IN_A_CELL = re.compile(r"(<(?:li|td|th)\b[^>]*>)\s*<p>(.*?)</p>", re.DOTALL)
+_EMPTY_END = re.compile(r"(?:\s*<p>(?:<br\s*/?>)?</p>)+\s*$")
 
 
-def seeded_as_is(stored: str | None, seed: str) -> bool:
-    """True while a stored body is still a starter text as the seed stored it: an
-    image, a link or a word the admin added makes it the admin's own."""
-    return _shape(stored) == _shape(sanitize_html(seed))
+def shape(body: str | None) -> str:
+    """Tags, links and words of a body: neither its spacing, nor the spelling of its entities, nor
+    what the editor adds when an article is saved without a word changed."""
+    kept = _EMPTY_END.sub("", _PARAGRAPH_IN_A_CELL.sub(r"\1\2", _OF_THE_EDITOR.sub("", body or "")))
+    return " ".join(html.unescape(kept).replace("<", " <").replace(">", "> ").split())
+
+
+def fingerprint(title: str, body: str | None) -> str:
+    """The same for two texts that say the same thing in the same shape."""
+    return hashlib.sha256(f"{title}\n{shape(body)}".encode()).hexdigest()[:16]
 
 
 def slugify(title: str, fallback: str = "article") -> str:

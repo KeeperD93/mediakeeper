@@ -25,13 +25,14 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_external_client, get_internal_client
 from services.settings import get_active_media_source
-from services.tmdb import _get_tmdb_key, _tmdb_headers_sync, TMDB_BASE
+from services.tmdb import TMDB_BASE, _tmdb_headers_sync, release_before_tmdb
 
 logger = logging.getLogger("mediakeeper.portal.trailers")
 
@@ -41,12 +42,34 @@ logger = logging.getLogger("mediakeeper.portal.trailers")
 _TRAILER_ID_RE = re.compile(r"^[A-Za-z0-9]+$")
 
 
+class TrailerSources(NamedTuple):
+    """Where trailers are looked for: the address and key of Emby, the key of TMDB."""
+
+    emby: tuple[str, str] | None
+    tmdb_key: str
+
+
+async def trailer_sources(db: AsyncSession) -> TrailerSources:
+    """Read once, and the connection given back: the trailers of several titles are then looked
+    for at the same time, which one session does not allow, and none waits holding it."""
+    emby = await _media_server(db)
+    return TrailerSources(emby, await release_before_tmdb(db))
+
+
+async def _media_server(db: AsyncSession) -> tuple[str, str] | None:
+    source = await get_active_media_source(db)
+    if not source or source.get("source") not in ("emby", "jellyfin"):
+        return None
+    url, api_key = (source.get("url") or "").rstrip("/"), source.get("api_key") or ""
+    return (url, api_key) if url and api_key else None
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
 async def resolve_trailer(
-    db: AsyncSession,
+    sources: TrailerSources,
     media_type: str,
     tmdb_id: int,
     user_language: str,
@@ -57,8 +80,8 @@ async def resolve_trailer(
 
     Parameters
     ----------
-    db
-        Active SQLAlchemy session (used to read settings + TMDB key).
+    sources
+        What :func:`trailer_sources` read.
     media_type
         ``"movie"`` or ``"tv"``.
     tmdb_id
@@ -71,16 +94,16 @@ async def resolve_trailer(
     """
     # 1) Local trailer hosted on Emby
     if emby_item_id:
-        local = await _resolve_emby_local_trailer(db, emby_item_id)
+        local = await _resolve_emby_local_trailer(sources.emby, emby_item_id)
         if local:
             return local
 
     # 2-5) TMDB cascade
-    return await _resolve_tmdb_trailer(db, media_type, tmdb_id, user_language)
+    return await _resolve_tmdb_trailer(sources.tmdb_key, media_type, tmdb_id, user_language)
 
 
 async def resolve_trailers(
-    db: AsyncSession,
+    sources: TrailerSources,
     media_type: str,
     tmdb_id: int,
     user_language: str,
@@ -95,10 +118,10 @@ async def resolve_trailers(
     The first entry equals what :func:`resolve_trailer` would return.
     """
     if emby_item_id:
-        local = await _resolve_emby_local_trailer(db, emby_item_id)
+        local = await _resolve_emby_local_trailer(sources.emby, emby_item_id)
         if local:
             return [local]
-    return await _collect_tmdb_trailers(db, media_type, tmdb_id, user_language)
+    return await _collect_tmdb_trailers(sources.tmdb_key, media_type, tmdb_id, user_language)
 
 
 # ---------------------------------------------------------------------------
@@ -106,20 +129,16 @@ async def resolve_trailers(
 # ---------------------------------------------------------------------------
 
 async def _resolve_emby_local_trailer(
-    db: AsyncSession, emby_item_id: str
+    emby: tuple[str, str] | None, emby_item_id: str
 ) -> Optional[dict]:
     """
     Ask Emby whether the item has any local trailer files attached.
     Returns a proxy URL the frontend can stream through the backend
     (so the private Emby URL never leaks to the user agent).
     """
-    source = await get_active_media_source(db)
-    if not source or source.get("source") not in ("emby", "jellyfin"):
+    if not emby:
         return None
-    internal_url = (source.get("url") or "").rstrip("/")
-    api_key = source.get("api_key") or ""
-    if not internal_url or not api_key:
-        return None
+    internal_url, api_key = emby
 
     try:
         client = get_internal_client()
@@ -163,13 +182,11 @@ async def stream_emby_trailer(
     """
     if not trailer_item_id or not _TRAILER_ID_RE.match(trailer_item_id):
         return None
-    source = await get_active_media_source(db)
-    if not source or source.get("source") not in ("emby", "jellyfin"):
+    emby = await _media_server(db)
+    await release_connection(db)
+    if not emby:
         return None
-    internal_url = (source.get("url") or "").rstrip("/")
-    api_key = source.get("api_key") or ""
-    if not internal_url or not api_key:
-        return None
+    internal_url, api_key = emby
     client = get_internal_client()
     try:
         meta = await client.get(
@@ -261,9 +278,8 @@ def _name_score(name: str, language: Optional[str]) -> int:
 
 
 async def _resolve_tmdb_trailer(
-    db: AsyncSession, media_type: str, tmdb_id: int, user_language: str
+    api_key: str, media_type: str, tmdb_id: int, user_language: str
 ) -> Optional[dict]:
-    api_key = await _get_tmdb_key(db)
     if not api_key:
         return None
     try:
@@ -330,7 +346,7 @@ async def _resolve_tmdb_trailer(
 
 
 async def _collect_tmdb_trailers(
-    db: AsyncSession, media_type: str, tmdb_id: int, user_language: str
+    api_key: str, media_type: str, tmdb_id: int, user_language: str
 ) -> list[dict]:
     """Return every viable TMDB trailer, best first.
 
@@ -340,7 +356,6 @@ async def _collect_tmdb_trailers(
     candidate order, so ``[0]`` is the trailer :func:`resolve_trailer`
     returns; the rest are fallbacks for region-blocked picks.
     """
-    api_key = await _get_tmdb_key(db)
     if not api_key:
         return []
     try:

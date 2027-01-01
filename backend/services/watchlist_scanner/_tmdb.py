@@ -1,9 +1,10 @@
 """TMDB access for the watchlist (series + seasons) with TTL cache."""
+import asyncio
 import logging
 import time
 
 from core.http_client import get_external_client
-from services.tmdb import _get_tmdb_key
+from services.tmdb import _get_tmdb_key, seconds_to_wait
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -21,6 +22,14 @@ DEFAULT_TMDB_LANG = "fr-FR"
 TMDB_LANG_BY_LOCALE = {"fr": "fr-FR", "en": "en-US"}
 
 
+class TmdbSilent(Exception):
+    """TMDB did not say, which is not the same as "it knows no such series".
+
+    Only raised below when ``strict=True``: a scan that takes one for the other
+    forgets the episodes to come.
+    """
+
+
 def _h(api_key: str) -> dict:
     return {"Authorization": f"Bearer {api_key}", "accept": "application/json"}
 
@@ -36,41 +45,42 @@ def _get_cached_tmdb_entry(cache: dict, key):
     return data
 
 
-async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG):
+async def ask_tmdb(
+    db, path: str, lang: str = DEFAULT_TMDB_LANG, *, strict: bool, patient: bool = False, **params: str,
+) -> dict | None:
+    """``None`` when TMDB has nothing there, and when it did not answer unless ``strict``. ``patient``: asked too much at
+    once, TMDB is asked again after the wait it wants, which no page should have to stand. What a question asks goes in
+    ``params``: written in the path, it would be lost."""
+    ak = await _get_tmdb_key(db)
+    if ak:
+        try:
+            for again in (patient, False):
+                r = await get_external_client().get(f"{TMDB_BASE}{path}", params={"language": lang, **params}, headers=_h(ak), timeout=10.0)
+                if r.status_code != 429 or not again:
+                    break
+                await asyncio.sleep(seconds_to_wait(r))
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                return None
+        except Exception as e:
+            logger.error("[WATCHLIST] TMDB %s (%s): %s", path, lang, e)
+    if strict:
+        raise TmdbSilent
+    return None
+
+
+async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, lang)
-    cached = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
-    if cached:
-        return cached
-    ak = await _get_tmdb_key(db)
-    if not ak:
-        return None
-    try:
-        r = await get_external_client().get(f"{TMDB_BASE}/tv/{tmdb_id}", params={"language": lang}, headers=_h(ak), timeout=10.0)
-        if r.status_code == 200:
-            data = r.json()
-            _tmdb_series_cache[cache_key] = (time.time(), data)
-            return data
-        return None
-    except Exception as e:
-        logger.error("_tmdb_series(%s, %s): %s", tmdb_id, lang, e)
-        return None
+    data = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}", lang, strict=strict)):
+        _tmdb_series_cache[cache_key] = (time.time(), data)
+    return data
 
 
-async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG):
+async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, sn, lang)
-    cached = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
-    if cached:
-        return cached
-    ak = await _get_tmdb_key(db)
-    if not ak:
-        return None
-    try:
-        r = await get_external_client().get(f"{TMDB_BASE}/tv/{tmdb_id}/season/{sn}", params={"language": lang}, headers=_h(ak), timeout=10.0)
-        if r.status_code == 200:
-            data = r.json()
-            _tmdb_season_cache[cache_key] = (time.time(), data)
-            return data
-        return None
-    except Exception as e:
-        logger.error("_tmdb_season(%s, S%s, %s): %s", tmdb_id, sn, lang, e)
-        return None
+    data = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict)):
+        _tmdb_season_cache[cache_key] = (time.time(), data)
+    return data

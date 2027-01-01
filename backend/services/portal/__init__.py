@@ -15,16 +15,11 @@ template that uses ``v-html`` — call ``sanitize_html`` instead.
 """
 import re
 
-# Linear-time alternative to ``<[^>]+>``: forbidding ``<`` inside the
-# character class prevents the engine from backtracking across nested
-# unmatched ``<`` repetitions, keeping ``.sub`` in O(n) instead of O(n²).
-# Closes CodeQL py/polynomial-redos #142.
-# Sémantique préservée sur HTML bien formé (les tags ne contiennent
-# jamais ``<``). Sur input mal formé du type ``<foo<bar>``, l'ancien
-# pattern strippait toute la sous-chaîne ; le nouveau ne strippe que
-# ``<bar>`` et laisse ``<foo`` visible — comportement plus correct
-# pour du stockage plain-text.
-_HTML_TAG_RE = re.compile(r'<[^<>]*>')
+# A tag opens on a letter, ``/`` or ``!``: what follows « <3 » or « a < b » is the
+# text of whoever wrote it, and stays.
+# No ``<`` inside the character class: the engine never backtracks across
+# unmatched ones, and ``.sub`` stays in O(n) (CodeQL py/polynomial-redos #142).
+_HTML_TAG_RE = re.compile(r'</?[A-Za-z!][^<>]*>')
 
 
 def strip_tags_and_trim(text: str | None, max_len: int = 5000) -> str:

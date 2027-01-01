@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import time
 
+import pytest
+
 from services.portal import strip_tags_and_trim
 
 
@@ -44,7 +46,7 @@ def test_strips_then_clamps():
 
 
 def test_redos_guard_under_pathological_input():
-    """The rewritten regex ``<[^<>]*>`` must process pathological ``<``
+    """The rewritten regex ``</?[A-Za-z!][^<>]*>`` must process pathological ``<``
     repetitions in O(n) — the forbidden ``<`` inside the character class
     prevents the engine from backtracking across unmatched ``<`` runs.
 
@@ -60,3 +62,27 @@ def test_redos_guard_under_pathological_input():
     # No closing ``>`` anywhere → regex matches nothing → output is the
     # truncated raw text.
     assert result == "<" * 2000
+
+
+@pytest.mark.parametrize("text", [
+    "I <3 films over 2 h, but > 3 h no",
+    "a < b > c",
+    "3<4 and 5>4",
+    "-> <- <>",
+])
+def test_signs_that_open_no_tag_are_kept(text):
+    assert strip_tags_and_trim(text) == text
+
+
+@pytest.mark.parametrize("text", [
+    "x<br>y", "x<br/>y", "x</p>y", '<a href="https://example.com/?a=1">xy</a>', "x<!-- note -->y", "<!DOCTYPE html>xy", "<B>x</B>y",
+])
+def test_every_kind_of_tag_goes(text):
+    assert strip_tags_and_trim(text) == "xy"
+
+
+@pytest.mark.parametrize("many", ["<a" * 50_000, "</" * 50_000, "<!" * 50_000, "<a" + " " * 100_000])
+def test_tags_that_never_close_take_no_longer(many):
+    start = time.monotonic()
+    strip_tags_and_trim(many)
+    assert time.monotonic() - start < 1.0

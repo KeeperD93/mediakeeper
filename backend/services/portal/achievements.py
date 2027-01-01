@@ -19,6 +19,7 @@ import time
 from collections.abc import Collection, Mapping
 from dataclasses import replace
 from datetime import datetime
+from math import inf
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,10 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.profile import UserProfile
 from services.portal.achievement_defs_constants import PLACEHOLDER_IDS
 from services.portal.achievements_badges import get_leaderboard, pin_badge, unpin_badge
-from services.portal.achievements_profile import get_achievements_for_profile
+from services.portal.achievements_profile import (
+    get_achievements_for_profile,
+    get_achievements_of_another,
+)
 from services.portal.achievements_required import (
     load_required_trophies,
     master_thresholds,
@@ -40,7 +44,11 @@ from services.portal.achievements_utils import (
     _load_user_achievement_map,
     update_progress,
 )
+from services.portal.finished_series import keep_finished
+from services.portal.maintenance import is_maintenance_enabled
 from services.portal.progress_notifications import notify_unlocks
+from services.portal.recalc_awaited import is_recalculation_awaited
+from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
     RULES,
     Need,
@@ -57,6 +65,7 @@ __all__ = [
     "MAX_PINNED_BADGES",
     "check_all_achievements",
     "get_achievements_for_profile",
+    "get_achievements_of_another",
     "get_leaderboard",
     "pin_badge",
     "safe_check_all_achievements",
@@ -73,9 +82,9 @@ def _held(ua_map: Mapping[str, UserAchievement]) -> dict[str, datetime | None]:
 
 
 def _still_to_earn(
-    trophies: Collection[Achievement], held: Collection[str],
+    trophies: Collection[Achievement], held: Collection[str], only: Collection[str] | None,
 ) -> dict[str, list[Achievement]]:
-    """The trophies a rule can still give, by rule, in the order the rules are asked in.
+    """The trophies a rule can still give, or ``only`` these ones, by rule, in the order the rules are asked in.
 
     Placeholders are skipped: they stay in the database so older rows survive and the
     catalogue stays stable, but nothing is read for them.
@@ -85,7 +94,7 @@ def _still_to_earn(
         key = rule_key(trophy.id, trophy.condition_type)
         if key and trophy.id not in held and trophy.id not in PLACEHOLDER_IDS:
             by_rule.setdefault(key, []).append(trophy)
-    return {key: by_rule[key] for key in RULES if key in by_rule}
+    return {key: by_rule[key] for key in RULES if key in by_rule and (only is None or key in only)}
 
 
 def _answer(key: str, player: Player) -> Progress | None:
@@ -97,55 +106,100 @@ def _answer(key: str, player: Player) -> Progress | None:
         return None
 
 
+async def _at_its_turn(
+    db: AsyncSession, user_id: int, key: str, player: Player, ua_map: Mapping[str, UserAchievement],
+) -> Player:
+    """The player as the rule reads them: with what this check has just given, when it asks for it."""
+    if not RULES[key].at_its_turn:
+        return player
+    player = replace(player, held=_held(ua_map))
+    if Need.PROFILE not in RULES[key].needs:
+        return player
+    return replace(player, level=await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id)))
+
+
+async def _write_progress(
+    db: AsyncSession, user_id: int, on_the_way: list[tuple[str, int, int]], ua_map: dict[str, UserAchievement],
+) -> None:
+    """How far each trophy still to earn is: its id, its progress and its threshold.
+
+    An unlock commits at once. These are written together, so in the order everybody takes these rows
+    (``notify_unlocks``), the new ones last as they hold the account; and committed, for the bell to
+    take its own in that order holding none.
+    """
+    on_the_way.sort(key=lambda moved: ua_map[moved[0]].id if moved[0] in ua_map else inf)
+    for trophy_id, value, threshold in on_the_way:
+        await update_progress(db, user_id, trophy_id, new_value=value, threshold=threshold, ua_map=ua_map)
+    await db.commit()
+
+
 async def check_all_achievements(
     db: AsyncSession,
     user_id: int,
     *,
+    only: Collection[str] | None = None,
     unlocks: list[dict] | None = None,
 ) -> list[dict]:
     """
-    Ask every rule a trophy still depends on, and store what it answers.
+    Ask every rule a trophy still depends on, or ``only`` these ones, and store what it answers.
     Returns list of newly unlocked achievements (for notification).
-    Called after a watch session closes, on request creation, etc.; never on login.
+    Called after a watch session closes, on request creation, etc.; never on a visit, but for ``only``.
 
     When ``unlocks`` is given, each unlock lands in it as soon as it is granted,
     so the caller keeps them even if the check raises afterwards.
+
+    Skipped while everything is recalculated, or about to be: the next check reads it all again.
     """
     if unlocks is None:
         unlocks = []
+    async with outside_recalculation(db) as is_free:
+        if is_free and not await _is_about_to_be_recalculated(db):
+            await _check(db, user_id, only, unlocks)
+        else:
+            logger.info("achievements check skipped: everything is recalculated, or about to be", extra={"user_id": user_id})
+    return unlocks
+
+
+async def _is_about_to_be_recalculated(db: AsyncSession) -> bool:
+    """The portal is closed and its past waits: a check would give all of it at once, on the day of today, and say so."""
+    return await is_recalculation_awaited(db) and await is_maintenance_enabled(db)
+
+
+async def _check(
+    db: AsyncSession, user_id: int, only: Collection[str] | None, unlocks: list[dict],
+) -> None:
     # Whoever or whatever triggers the check, an account that may not earn gets nothing.
     if not await account_earns(db, user_id):
-        return unlocks
+        return
 
     trophies = (await db.execute(select(Achievement))).scalars().all()
     ua_map = await _load_user_achievement_map(db, user_id)
     held = _held(ua_map)
-    to_earn = _still_to_earn(trophies, held)
+    to_earn = _still_to_earn(trophies, held, only)
     player = await load_player(db, user_id, to_earn)
     if player is None:
-        return unlocks
+        return
     required = await load_required_trophies(db, user_id)
     thresholds = master_thresholds(required)
     player = replace(player, held=held, required=required)
 
+    answered = []
+    on_the_way: list[tuple[str, int, int]] = []
     for key, tiers in to_earn.items():
-        if RULES[key].at_its_turn:
-            player_now = replace(player, held=_held(ua_map))
-            if Need.PROFILE in RULES[key].needs:
-                level = await db.scalar(select(UserProfile.level).where(UserProfile.user_id == user_id))
-                player_now = replace(player_now, level=level)
-            progress = _answer(key, player_now)
-        else:
-            progress = _answer(key, player)
+        progress = _answer(key, await _at_its_turn(db, user_id, key, player, ua_map))
         if progress is None:
             continue
+        answered.append(key)
         for trophy in tiers:
             threshold = threshold_of(trophy, thresholds)
-            unlock = await update_progress(
+            if not progress.met(threshold):
+                on_the_way.append((trophy.id, progress.toward(threshold), threshold))
+            elif unlock := await update_progress(
                 db, user_id, trophy.id, new_value=progress.toward(threshold), threshold=threshold, ua_map=ua_map,
-            )
-            if unlock:
+            ):
                 unlocks.append(unlock)
+
+    await _write_progress(db, user_id, on_the_way, ua_map)
 
     # Told about once every rule has answered: a trophy given by one can be the threshold
     # of a trophy of the next, and both belong on the bell. Read from the rows, so a run
@@ -153,7 +207,8 @@ async def check_all_achievements(
     await notify_unlocks(db, user_id, ua_map, {trophy.id: trophy.name_key for trophy in trophies})
 
     await db.commit()
-    return unlocks
+    await keep_finished(db, user_id, player, answered)
+    await db.commit()
 
 
 async def safe_check_all_achievements(
@@ -161,6 +216,7 @@ async def safe_check_all_achievements(
     user_id: int,
     source: str,
     *,
+    only: Collection[str] | None = None,
     silent: bool = True,
 ) -> list[dict]:
     """Best-effort wrapper around ``check_all_achievements``.
@@ -181,13 +237,13 @@ async def safe_check_all_achievements(
     ``"playback_close"``, ``"chat_message"``,
     ``"request_created"``, ``"request_status_change"``, ``"ticket_created"``,
     ``"avatar_changed"``, ``"event_created"``, ``"list_created"``,
-    ``"list_privacy_changed"``, ``"list_items_added"``,
-    ``"manual_check"``, ``"admin_recheck"``.
+    ``"list_privacy_changed"``, ``"list_items_added"``, ``"poll_answered"``,
+    ``"first_visit"``, ``"manual_check"``, ``"admin_recheck"``.
     """
     started = time.perf_counter()
     unlocks: list[dict] = []
     try:
-        await check_all_achievements(db, user_id=user_id, unlocks=unlocks)
+        await check_all_achievements(db, user_id=user_id, only=only, unlocks=unlocks)
     except Exception:
         logger.exception(
             "achievements run failed",
@@ -219,6 +275,8 @@ async def safe_check_all_achievements(
 async def safe_check_all_achievements_in_new_session(
     user_id: int,
     source: str,
+    *,
+    only: Collection[str] | None = None,
 ) -> list[dict]:
     """Convenience wrapper for FastAPI ``BackgroundTasks``: opens a fresh
     DB session so the background work does not depend on the request-scoped
@@ -227,5 +285,5 @@ async def safe_check_all_achievements_in_new_session(
     from core.database import AsyncSessionLocal
     async with AsyncSessionLocal() as db:
         return await safe_check_all_achievements(
-            db, user_id=user_id, source=source, silent=True,
+            db, user_id=user_id, source=source, only=only, silent=True,
         )

@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.any_alphabet import holds, same_text
 from core.database import release_connection
 from core.http_client import get_external_client
 from models.user import User
@@ -156,7 +157,7 @@ async def _find_series_index_entry(
         select(EmbyTmdbIndex)
         .where(
             EmbyTmdbIndex.media_type == "tv",
-            func.lower(EmbyTmdbIndex.title) == clean.lower(),
+            same_text(EmbyTmdbIndex.title, clean),
         )
         .limit(1)
     )
@@ -171,7 +172,7 @@ async def _find_series_index_entry(
         select(EmbyTmdbIndex)
         .where(
             EmbyTmdbIndex.media_type == "tv",
-            EmbyTmdbIndex.title.icontains(clean, autoescape=True),
+            holds(EmbyTmdbIndex.title, clean),
         )
         .limit(1)
     )

@@ -19,7 +19,8 @@
  * The same prompt asked again while it waits or shows (a double click) is
  * answered "no" at once, so its action runs once. A waiting prompt shows in
  * place of the one just answered: for a moment it cannot be accepted, so the
- * second click of a double click (or a repeated Enter) lands on nothing.
+ * second click of a double click (or a repeated Enter) lands on nothing. So
+ * does one asked by the answer to the one before (see <MkConfirmDialog />).
  */
 import { nextTick, ref, readonly, type DeepReadonly, type Ref } from 'vue'
 
@@ -38,6 +39,8 @@ export interface ConfirmOptions {
    * accepted before it is there. ``text`` must not fail.
    */
   detail?: { pending: string; text: Promise<string> } | null
+  /** A box to tick under the question: ``checked`` says, once answered, how it was left. */
+  option?: { label: string; checked: boolean } | null
 }
 
 interface ConfirmState {
@@ -50,6 +53,8 @@ interface ConfirmState {
   cancelLabel: string
   detail: string
   pending: boolean
+  option: string
+  optionChecked: boolean
 }
 
 // Module-scope singleton state (shared across all useConfirm() callers)
@@ -63,6 +68,8 @@ const state = ref<ConfirmState>({
   cancelLabel: '',
   detail: '',
   pending: false,
+  option: '',
+  optionChecked: false,
 })
 
 interface PendingConfirm {
@@ -99,6 +106,8 @@ function render(opts: ConfirmOptions): void {
     cancelLabel: opts.cancelLabel || '',
     detail: opts.detail?.pending || '',
     pending: Boolean(opts.detail),
+    option: opts.option?.label || '',
+    optionChecked: Boolean(opts.option?.checked),
   }
   opts.detail?.text.then(detail => {
     if (current?.opts === opts) state.value = { ...state.value, detail, pending: false }
@@ -115,7 +124,7 @@ function open(opts: ConfirmOptions = {}): Promise<boolean> {
       waiting.push(prompt)
     } else {
       current = prompt
-      acceptableFrom = 0 // nothing was just answered in its place
+      acceptableFrom = 0 // the dialog itself guards one asked by the answer before
       render(opts)
     }
   })
@@ -127,6 +136,7 @@ function close(result: boolean): void {
   // prompt asked by the answered caller queues behind it.
   const next = waiting.shift() ?? null
   current = next
+  if (answered?.opts.option) answered.opts.option.checked = state.value.optionChecked
   state.value = { ...state.value, open: false }
   answered?.resolve(Boolean(result))
   if (next) {
@@ -146,6 +156,7 @@ export interface ConfirmInternal {
   state: DeepReadonly<Ref<ConfirmState>>
   accept: () => void
   cancel: () => void
+  tick: (checked: boolean) => void
 }
 
 // Internal accessors for <MkConfirmDialog />. Not part of the public API.
@@ -156,5 +167,8 @@ export function _useConfirmState(): ConfirmInternal {
       if (!state.value.pending && Date.now() >= acceptableFrom) close(true)
     },
     cancel: () => close(false),
+    tick: optionChecked => {
+      state.value = { ...state.value, optionChecked }
+    },
   }
 }

@@ -64,7 +64,9 @@ class PlaybackSession(Base):
     series_name   = Column(OutsideText(500), nullable=True)
     # The series by its id, beside its name: a rename moves the name, and two series
     # can share one. Empty on anything but an episode, and on the plays recorded
-    # before it was kept until the periodic library pass finds it.
+    # before it was kept until the periodic library pass finds it. A series found
+    # again by its name has one of ours, that the media server does not know: see
+    # ``services.portal.named_ids``.
     series_id     = Column(String(100), nullable=True)
     season_number = Column(Integer, nullable=True)
     episode_number= Column(Integer, nullable=True)

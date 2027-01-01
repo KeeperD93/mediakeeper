@@ -1,7 +1,9 @@
 import {
   AtSign,
   Bell,
+  CalendarCheck,
   CalendarClock,
+  CalendarDays,
   ClipboardCheck,
   Copy,
   Film,
@@ -22,8 +24,10 @@ import {
   TicketCheck,
   TrendingUp,
   Trophy,
+  Tv,
   UserPen,
   UserX,
+  Vote,
   Wrench,
   Zap,
 } from 'lucide-vue-next'
@@ -43,7 +47,10 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.XP_BOOST_STARTED) return Zap
   if (type === NOTIF_TYPE.STREAK_AT_RISK) return Flame
   if (type === NOTIF_TYPE.LEADERBOARD_TOP3 || type === NOTIF_TYPE.LEADERBOARD_MONTH) return Medal
+  if (type === NOTIF_TYPE.YEAR_IN_REVIEW) return CalendarDays
   if (type === NOTIF_TYPE.FAVORITE_GENRE_ADDED) return Sparkles
+  if (type === NOTIF_TYPE.FOLLOWED_SERIES) return Tv
+  if (type === NOTIF_TYPE.AWAITED_FILM) return CalendarCheck
   if (type === NOTIF_TYPE.NEW_DEVICE) return MonitorSmartphone
   if (type === NOTIF_TYPE.SIGN_IN_REFUSED) return ShieldAlert
   if (type === NOTIF_TYPE.PASSWORD_CHANGED) return KeyRound
@@ -52,6 +59,7 @@ export function iconComponentForNotification(type) {
   if (type === NOTIF_TYPE.MAINTENANCE_STARTED) return Wrench
   if (type === NOTIF_TYPE.NEWS_PUBLISHED) return Newspaper
   if (type === NOTIF_TYPE.PORTAL_VERSION) return Rocket
+  if (type.startsWith('poll_')) return Vote
   if (type === NOTIF_TYPE.CHAT_MENTION) return AtSign
   if (type === NOTIF_TYPE.REPORT_HANDLED) return ClipboardCheck
   if (type === NOTIF_TYPE.NEW_REQUEST) return Target
@@ -127,6 +135,17 @@ export function labelForNotification(n, t) {
         { n: localizedNumber(p.count ?? 0) },
         p.count ?? 0,
       )
+    case NOTIF_TYPE.FOLLOWED_SERIES:
+      return t(
+        'portal.notifications.tpl.followedSeries',
+        { title: p.title || '', n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
+    // The same reminder speaks twice: the day it comes out, then once it is here.
+    case NOTIF_TYPE.AWAITED_FILM:
+      return p.in_library
+        ? t('portal.notifications.tpl.awaitedFilmArrived', { title: p.title || '' })
+        : t('portal.notifications.tpl.awaitedFilmOut', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_CREATED:
       return t('portal.notifications.tpl.ticketCreated', { title: p.title || '' })
     case NOTIF_TYPE.TICKET_ANSWERED:
@@ -146,6 +165,12 @@ export function labelForNotification(n, t) {
       return t('portal.notifications.tpl.listCopied')
     case NOTIF_TYPE.LIST_CONTRIBUTOR_ADDED:
       return t('portal.notifications.tpl.listContributorAdded')
+    case NOTIF_TYPE.LIST_TITLE_ADDED:
+      return t(
+        'portal.notifications.tpl.listTitleAdded',
+        { title: p.title || '', n: localizedNumber(p.count ?? 0) },
+        p.count ?? 0,
+      )
     // The trophy's own name is an i18n key, read in the reader's language
     // rather than frozen in the payload when it was unlocked.
     case NOTIF_TYPE.ACHIEVEMENT_UNLOCKED:
@@ -169,6 +194,8 @@ export function labelForNotification(n, t) {
         rank: p.rank ?? '?',
         xp: p.xp == null ? '?' : localizedNumber(p.xp),
       })
+    case NOTIF_TYPE.YEAR_IN_REVIEW:
+      return t('portal.notifications.tpl.yearInReview', { year: p.year ?? '?' })
     // A browser the server could not name is told as such, not left blank.
     case NOTIF_TYPE.NEW_DEVICE:
       return p.device
@@ -191,6 +218,12 @@ export function labelForNotification(n, t) {
         : t('portal.notifications.tpl.newsPublished', { title: p.title || '' })
     case NOTIF_TYPE.PORTAL_VERSION:
       return t('portal.notifications.tpl.portalVersion', { version: p.version ?? '?' })
+    case NOTIF_TYPE.POLL_OPENED:
+      return t('portal.notifications.tpl.pollOpened', { title: p.title || '' })
+    case NOTIF_TYPE.POLL_REMINDER:
+      return t('portal.notifications.tpl.pollWaiting', { title: p.title || '' })
+    case NOTIF_TYPE.POLL_RESULT:
+      return t('portal.notifications.tpl.pollResult', { title: p.title || '' })
     case NOTIF_TYPE.CHAT_MENTION:
       return t('portal.notifications.tpl.chatMention', { from: p.from || '?' })
     // A bug or a suggestion has a title, a message of the chat has none.

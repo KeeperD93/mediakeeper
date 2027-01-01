@@ -18,14 +18,14 @@ const loadedLocales = new Set(['fr', 'en'])
 const initialLocale = detectLocale()
 let localeRequestId = 0
 
-// Detect initial locale: localStorage > navigator > 'fr'
+// localStorage > navigator > English, for whoever reads neither of the two
 function detectLocale() {
   const saved = localStorage.getItem('mediakeeper_locale')
   if (saved && SUPPORTED_CODES.includes(saved)) return saved
 
   const nav = navigator.language?.split('-')[0]
   if (nav && SUPPORTED_CODES.includes(nav)) return nav
-  return 'fr' // default
+  return 'en'
 }
 
 const i18n = createI18n({

@@ -1,15 +1,17 @@
 """Portal admin endpoints: user management, stats, index sync."""
 import re
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.countries import COUNTRY_CODES, COUNTRY_SETTING
 from constants.push import PUSH_ENABLED_SETTING, VAPID_SUBJECT_SETTING
 from constants.quota import QUOTA_BAND_MAX, QUOTA_BAND_MIN
 from core.database import get_db
 from models.user import User
 from models.portal.profile import UserProfile
+from api._country_trace import trace_country
 from api.auth import get_current_user
 from api.portal.deps import get_request_lang, require_admin
 from services.portal import admin as admin_svc
@@ -143,6 +145,8 @@ class PortalSettingsUpdate(BaseModel):
     )
     # Instance-wide default portal language; "" lets users inherit MK_DEFAULT_LOCALE.
     default_language: Optional[str] = Field(default=None, max_length=10)
+    # Whose age ratings, platforms and release dates are shown; "" leaves it to choose.
+    country: str | None = Field(default=None, max_length=2)
     # Instance-wide switch for notifications pushed to phones and browsers.
     # Off stops every send; each member still allows their own device.
     push_enabled: bool | None = Field(default=None, alias="push.enabled")
@@ -180,6 +184,13 @@ class PortalSettingsUpdate(BaseModel):
     quota_auto_down_step: Optional[int] = Field(
         default=None, ge=1, le=50, alias="quota.auto.down_step"
     )
+
+    @field_validator("country")
+    @classmethod
+    def _validate_country(cls, v: str | None) -> str | None:
+        if v and v not in COUNTRY_CODES:
+            raise ValueError("country must be an ISO 3166-1 code")
+        return v
 
     @field_validator("push_subject")
     @classmethod
@@ -241,6 +252,7 @@ _SETTING_OF_FIELD: dict[str, str] = {
     "events_max_participants_min": "portal.events.max_participants_min",
     "events_max_participants_max": "portal.events.max_participants_max",
     "default_language": "portal.default_language",
+    "country": COUNTRY_SETTING,
     "push_enabled": PUSH_ENABLED_SETTING,
     "push_subject": VAPID_SUBJECT_SETTING,
     "donation_enabled": "portal.donation.enabled",
@@ -260,6 +272,7 @@ _SETTING_OF_FIELD: dict[str, str] = {
 @router.patch("/settings")
 async def patch_settings(
     payload: PortalSettingsUpdate,
+    request: Request,
     admin: tuple[User, UserProfile] = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -269,5 +282,7 @@ async def patch_settings(
         value = getattr(payload, field)
         if value is not None:
             updates[key] = value
+    if payload.country is not None:
+        await trace_country(db, request, admin[0], payload.country)
     raw = await admin_svc.update_portal_settings(db, updates)
     return _without_portal_prefix(raw)

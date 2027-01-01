@@ -34,7 +34,7 @@
                 <span class="file-name">{{ f.filename }}</span>
                 <span class="file-date">{{ formatFileDate(f.modified) }}</span>
               </div>
-              <span class="file-size">{{ f.size_label }}</span>
+              <span class="file-size">{{ formatBytes(f.size) }}</span>
               <button class="file-dl-btn" @click.stop="downloadFile(f.filename)">
                 <Download class="w-4 h-4" />
               </button>
@@ -149,6 +149,7 @@ import { ref, onMounted } from 'vue'
 import { useLogs } from '@/composables/useLogs'
 import { useTabSync } from '@/composables/useTabSync'
 import { SIDEBAR_SUB_TABS } from '@/constants/sidebarSubTabs'
+import { formatBytes } from '@/utils/bytes'
 import { ChevronLeft, Download, FileText, Film, RefreshCw } from 'lucide-vue-next'
 import { formatFileDate } from '@/utils/logsTime'
 import '@/assets/styles/logs-view.css'

@@ -112,8 +112,19 @@ export function usePortalLists() {
     return await apiPost(`/api/portal/lists/${listId}/contributors`, { user_id: userId })
   }
 
-  async function removeContributor(listId, userId) {
-    return await apiDelete(`/api/portal/lists/${listId}/contributors/${userId}`)
+  // By their row on the list: a private profile comes without a number.
+  async function removeContributor(listId, contributorId, { withTitles = false } = {}) {
+    const query = withTitles ? '?with_titles=true' : ''
+    return await apiDelete(`/api/portal/lists/${listId}/contributors/${contributorId}${query}`)
+  }
+
+  // One's own titles go too.
+  async function leaveList(listId) {
+    return await apiDelete(`/api/portal/lists/${listId}/contributors/me`)
+  }
+
+  async function restoreContributor(listId, contributorId) {
+    return await apiPost(`/api/portal/lists/${listId}/contributors/${contributorId}/restore`)
   }
 
   function exportUrl(id, fmt = 'json') {
@@ -164,6 +175,8 @@ export function usePortalLists() {
     fetchHistory,
     addContributor,
     removeContributor,
+    leaveList,
+    restoreContributor,
     exportUrl,
     adminUndelete,
     adminHardDelete,

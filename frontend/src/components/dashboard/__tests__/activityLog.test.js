@@ -36,6 +36,39 @@ describe('parseActivityLog', () => {
     expect(r.device).toBe('')
   })
 
+  it('takes what the server found by the ids, whatever the language of the sentence', () => {
+    const found = {
+      user: 'Alice',
+      media: 'Test Show S02E03',
+      title: 'Test Show',
+      device: 'Test TV',
+    }
+    const name = 'Alice hat die Wiedergabe von Test Show auf Test TV gestartet'
+
+    expect(parseActivityLog({ type: 'playback.start', name, ...found }, t)).toEqual({
+      user: 'Alice',
+      action: 'dashboard.watching',
+      media: 'Test Show S02E03',
+      rawMediaName: 'Test Show',
+      device: 'Test TV',
+    })
+    expect(parseActivityLog({ type: 'playback.stop', name, ...found }, t).device).toBe('')
+  })
+
+  it('keeps the device of the sentence when the server only found the title', () => {
+    const r = parseActivityLog(
+      {
+        type: 'playback.start',
+        name: 'Alice is playing Test Movie on Test TV',
+        media: 'Test Movie',
+        title: 'Test Movie',
+        device: '',
+      },
+      t,
+    )
+    expect(r.device).toBe('Test TV')
+  })
+
   it('maps user.authenticated to the signedIn action with no media', () => {
     expect(
       parseActivityLog(

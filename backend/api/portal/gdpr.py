@@ -21,6 +21,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
+from core.content_disposition import content_disposition
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
@@ -36,7 +37,6 @@ from services.portal.gdpr import (
     submit_deletion_request,
 )
 from services.settings import get_settings_map
-
 
 router = APIRouter(prefix="/me", tags=["portal-gdpr"])
 logger = logging.getLogger("mediakeeper.portal.gdpr")
@@ -87,7 +87,7 @@ async def export_my_data(
         content=data,
         media_type="application/zip",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": content_disposition(filename),
             "Content-Length": str(len(data)),
         },
     )

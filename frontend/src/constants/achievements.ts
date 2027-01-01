@@ -15,6 +15,14 @@ export const TROPHY_STATUS = Object.freeze({
 
 export type TrophyStatus = (typeof TROPHY_STATUS)[keyof typeof TROPHY_STATUS]
 
+// What the details of a trophy are made of (`backend/services/portal/trophy_details.py`).
+export const TROPHY_DETAILS = Object.freeze({
+  LANGUAGES: 'languages',
+  GENRES: 'genres',
+  DECADES: 'decades',
+  LIBRARIES: 'libraries',
+} as const)
+
 export const TROPHY_CATEGORY = Object.freeze({
   MASTERY: 'mastery',
   SKILLS: 'skills',

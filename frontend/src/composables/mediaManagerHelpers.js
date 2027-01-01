@@ -5,6 +5,7 @@ import {
   releaseTags,
 } from './mediaManagerState'
 import { DIFF_TYPE } from '@/constants/mediaManager'
+import { SEASON_WORDS } from '@/constants/tmdbLangs'
 
 export const baseName = path => path.slice(path.lastIndexOf('/') + 1)
 
@@ -94,12 +95,26 @@ export function getQualityColor(score) {
   return 'var(--color-error)'
 }
 
+// Long series go past a hundred episodes.
+const SEASON_EPISODE = /[Ss](\d{1,2})[Ee](\d{1,4})/
+// "1x100", never the "1920x1080" of a picture.
+const SEASON_X_EPISODE = /(?:^|\D)(\d{1,2})x(\d{2,3})(?!\d)/
+
+/** The season and the episode a file name carries, both null when it does not say both. */
+export function numbersInName(name) {
+  const [, season, episode] = name?.match(SEASON_EPISODE) ?? name?.match(SEASON_X_EPISODE) ?? []
+  return season ? { season: +season, episode: +episode } : { season: null, episode: null }
+}
+
+const WHOLE_SEASON = new RegExp(`^(?:${SEASON_WORDS})\\s*(\\d{1,2})$`, 'i')
+const SEASON_IN_NAME = new RegExp(`(?:${SEASON_WORDS})\\s*(\\d{1,2})`, 'i')
+
 export function detectSeasonNum(name) {
-  for (const re of [/^(?:saison|season)\s*(\d{1,2})$/i, /^[Ss]\s*(\d{1,2})$/, /^(\d{1,2})$/]) {
+  for (const re of [WHOLE_SEASON, /^[Ss]\s*(\d{1,2})$/, /^(\d{1,2})$/]) {
     const m = name.match(re)
     if (m) return parseInt(m[1])
   }
-  for (const re of [/(?:saison|season)\s*(\d{1,2})/i, /\bs(\d{1,2})\b/i]) {
+  for (const re of [SEASON_IN_NAME, /\bs(\d{1,2})\b/i]) {
     const m = name.match(re)
     if (m) return parseInt(m[1])
   }
@@ -207,7 +222,7 @@ export function _parseFileName(name) {
   const yearM = n.match(/\b((?:19|20)\d{2})\b/)
   if (yearM) result.annee = yearM[1]
 
-  const seM = n.match(/[Ss](\d{1,2})[Ee](\d{1,2})/)
+  const seM = n.match(SEASON_EPISODE)
   if (seM) result.episode = `Season ${seM[1]} · Episode ${seM[2]}`
 
   const edM = n.match(

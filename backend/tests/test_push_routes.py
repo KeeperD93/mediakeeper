@@ -78,6 +78,17 @@ async def test_a_device_is_held_for_the_signed_in_account(client, admin_user, db
 
 
 @pytest.mark.asyncio
+async def test_the_address_is_kept_as_it_was_checked(client, admin_user, db_session, portal_login):
+    """A browser writes it without what a script may slip in: kept with it, no message could leave."""
+    await portal_login(client)
+
+    r = await client.post("/api/portal/push/subscribe", json=_box(ENDPOINT.replace("/push/", "\t/push/")))
+
+    assert r.status_code == 200
+    assert [row.endpoint for row in await _rows(db_session)] == [ENDPOINT]
+
+
+@pytest.mark.asyncio
 async def test_subscribing_twice_updates_the_same_row(client, admin_user, db_session, portal_login):
     await portal_login(client)
     await client.post("/api/portal/push/subscribe", json=_box(label="first"))

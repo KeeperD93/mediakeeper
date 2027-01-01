@@ -14,7 +14,7 @@ from __future__ import annotations
 import unicodedata
 from typing import Any, Iterable
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -33,7 +33,9 @@ from services.account_lookup import names_taken
 from services.emby.users import email_from_emby_user, emby_avatar_url, list_emby_users
 from services.portal._pseudo_words import generate_pseudo
 from services.portal.account_state import opens_by_link
+from services.portal.erased_plays import note_plays_left
 from services.portal.gdpr_erased import is_erased, load_erased_identities
+from services.portal.playback_owner import load_bearers
 from services.portal.profiles import resolve_unique_display_name
 
 from .admin_users_audit import record_audit
@@ -195,6 +197,7 @@ async def import_selected_emby_users(
     accounts = await load_accounts(db)
     linked = _emby_ids_with_an_account(accounts)
     trace = {"admin_user_id": admin_user_id, "ip": ip, "user_agent": user_agent}
+    borne = await load_bearers(db)
     for eu in selected:
         emby_id = eu.get("Id") or ""
         emby_name = (eu.get("Name") or "").strip()
@@ -262,6 +265,7 @@ async def import_selected_emby_users(
         created += 1
         held.add(fold_account_name(emby_name))
 
+    await note_plays_left(db, borne, admin_user_id=admin_user_id)
     await db.commit()
     return {
         "ok": True,
@@ -298,13 +302,8 @@ async def create_local_user(
     if not password or len(password) < 8:
         return {"error": "invalid_password"}
     lowered = cleaned_username.lower()
-    # A name pasted in decomposed form never equals the same name typed, and plays
-    # are matched with names through the database lower(), which may leave a capital
-    # outside A-Z as it is.
+    # A name pasted in decomposed form never equals the same name typed.
     if unicodedata.normalize("NFC", cleaned_username) != cleaned_username:
-        return {"error": "username_unmatchable"}
-    db_lower = (await db.execute(select(func.lower(literal(cleaned_username))))).scalar_one()
-    if db_lower != lowered:
         return {"error": "username_unmatchable"}
     if not is_backoffice_admin(cleaned_username):
         return {"error": "not_admin_name"}
@@ -315,11 +314,11 @@ async def create_local_user(
     # An Emby password never opens this account: an Emby user of the same name
     # could then neither sign in nor be imported. Also compared through capitals
     # then small letters, where look-alikes meet ("ſ" and "s", the Kelvin sign and
-    # "k"), even mixed in one name. Not checked when Emby cannot be reached (the
-    # listing is then empty).
+    # "k"), even mixed in one name, and with each accent on its letter. Not checked
+    # when Emby cannot be reached (the listing is then empty).
     folded = cleaned_username.upper().lower()
     for emby_user in await list_emby_users(db):
-        emby_name = (emby_user.get("Name") or "").strip()
+        emby_name = unicodedata.normalize("NFC", emby_user.get("Name") or "").strip()
         if emby_name.lower() == lowered or emby_name.upper().lower() == folded:
             return {"error": "username_on_emby"}
 

@@ -123,10 +123,7 @@
             </div>
           </div>
 
-          <label class="pt-check-row">
-            <input v-model="form.enabled" type="checkbox" />
-            {{ $t('portal.admin.xpEvents.enabled') }}
-          </label>
+          <PopupSwitch v-model="form.enabled" :label="$t('portal.admin.xpEvents.enabled')" />
         </div>
         <div class="pt-popup-footer">
           <button type="button" class="pt-btn mk-touch-mobile" :disabled="busy" @click="close">
@@ -152,6 +149,7 @@
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
+import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
 import XpEventChecklist from './XpEventChecklist.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { WATCH_XP_ACTIONS, XP_ACTIONS } from '@/constants/xpActions'
@@ -180,9 +178,7 @@ const actionItems = computed(() =>
   [...XP_ACTIONS, ...unpaidActions].map(action => ({
     id: action,
     label: t(`portal.admin.xpEvents.actions.${action}`, action),
-    ...(unpaidActions.includes(action)
-      ? { note: t('portal.admin.xpEvents.paysNothing') }
-      : { code: action }),
+    note: unpaidActions.includes(action) ? t('portal.admin.xpEvents.paysNothing') : '',
     locked: selectedLibraries.value.length > 0 && !WATCH_XP_ACTIONS.includes(action),
   })),
 )

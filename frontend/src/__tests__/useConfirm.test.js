@@ -9,7 +9,7 @@ import { nextTick } from 'vue'
 import { QUEUED_PROMPT_GUARD_MS, useConfirm, _useConfirmState } from '@/composables/useConfirm'
 
 const confirm = useConfirm()
-const { state, accept, cancel } = _useConfirmState()
+const { state, accept, cancel, tick } = _useConfirmState()
 
 // Shows the waiting prompt and lets its guard run out.
 async function showNext() {
@@ -108,6 +108,24 @@ describe('useConfirm', () => {
     accept()
     await nextTick()
     expect(secondAnswer).toBe(true)
+  })
+
+  it.each([
+    [accept, true],
+    [cancel, false],
+  ])('says how the box under the question was left', async (answer, answered) => {
+    const option = { label: 'Their titles too', checked: false }
+    const asked = confirm({ title: 'Take Bob off?', option })
+    expect(state.value).toMatchObject({ option: 'Their titles too', optionChecked: false })
+
+    tick(true)
+    answer()
+
+    expect(await asked).toBe(answered)
+    expect(option.checked).toBe(true)
+    await nextTick()
+    confirm({ title: 'Another one?' })
+    expect(state.value).toMatchObject({ option: '', optionChecked: false })
   })
 
   it('queues a prompt asked by the caller that was just answered', async () => {

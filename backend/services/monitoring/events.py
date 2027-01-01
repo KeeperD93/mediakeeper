@@ -5,7 +5,7 @@ from enum import Enum
 class AlertType(str, Enum):
     """Categories of runtime incidents the monitoring webhook reports.
 
-    Each value is used as the deduplication key for the in-memory debounce.
+    Each value, with what the alert is about, is the key of the in-memory debounce.
     """
 
     DB_UNAVAILABLE = "db_unavailable"

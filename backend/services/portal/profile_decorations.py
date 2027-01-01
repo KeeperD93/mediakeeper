@@ -1,7 +1,7 @@
 """Cosmetics a player equips from their trophies: a title, an avatar effect, pinned badges."""
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import UserAchievement
@@ -29,7 +29,7 @@ def avatar_effects_from(achievement_ids: Iterable[str]) -> set[str]:
     return {META_TARGET_CATEGORY[a] for a in achievement_ids if a in META_TARGET_CATEGORY}
 
 
-def stale_decoration_updates(profile: UserProfile, unlocked: set[str]) -> dict:
+def stale_decoration_updates(profile: UserProfile | Row, unlocked: set[str]) -> dict:
     """Equipped cosmetics on ``profile`` that no longer reference one of the ``unlocked``
     trophies, as a ``{column: cleaned_value}`` map (empty when nothing is stale). Pure: the
     caller decides whether to persist them or only hide them for display."""

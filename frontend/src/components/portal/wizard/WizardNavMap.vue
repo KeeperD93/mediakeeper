@@ -16,7 +16,7 @@
       </ul>
     </div>
 
-    <!-- On a phone: the top bar and the tabs at the bottom; the « + » button is told in
+    <!-- On a phone: the top bar and the tabs at the bottom; the logo button is told in
          words, as on a computer. -->
     <div class="wz-map-phone">
       <div class="wz-mphone" aria-hidden="true">

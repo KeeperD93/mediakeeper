@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
+import i18n from '@/i18n'
 import PortalUserProfile from '@/views/portal/PortalUserProfile.vue'
 
 const apiGet = vi.fn()
@@ -26,9 +27,11 @@ const profile = {
 }
 
 async function mountWith(payload) {
-  apiGet.mockResolvedValue(payload)
+  if (payload instanceof Error) apiGet.mockRejectedValueOnce(payload)
+  else apiGet.mockResolvedValue(payload)
   const wrapper = mount(PortalUserProfile, {
     global: {
+      plugins: [i18n],
       stubs: { RankSidebarCard: true, MkSpinner: true },
       mocks: { $t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key) },
     },
@@ -62,7 +65,6 @@ describe('PortalUserProfile.vue, level bar', () => {
     const wrapper = await mountWith({ ...profile, level: 1, xp: 50 })
     const card = wrapper.findComponent(RankSidebarCard)
 
-    expect(card.props('nextLevelXp')).toBe(300)
     expect(card.props('xpPercent')).toBe(17)
     // The title a level carries comes from the shared curve, as the wizard reads it.
     expect(card.props('titleKey')).toBe('spectator')
@@ -92,5 +94,28 @@ describe('PortalUserProfile.vue, private profile', () => {
     expect(wrapper.find('h1').text()).toBe('portal.profile.privateProfile.title')
     expect(wrapper.find('.pt-up-private p').text()).toBe('portal.profile.privateProfile.desc')
     expect(wrapper.find('.pt-up-hero').exists()).toBe(false)
+  })
+})
+
+describe('PortalUserProfile.vue, a page that did not load', () => {
+  beforeEach(() => {
+    apiGet.mockReset()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('says that the member does not exist only when the server said so', async () => {
+    const wrapper = await mountWith(new Error('profile_not_found'))
+    expect(wrapper.get('.pt-up-empty').text()).toBe('common.notFound')
+  })
+
+  it('tells a failure as one, and tries again', async () => {
+    const wrapper = await mountWith(new Error('http_502'))
+    expect(wrapper.get('[role="alert"]').text()).toBe('common.apiError.loadFailed')
+    expect(wrapper.text()).not.toContain('common.notFound')
+
+    apiGet.mockResolvedValueOnce({ ...profile, ranking: { position: 3, percentile: 12 } })
+    await wrapper.get('.pt-up-empty button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.pt-up-name').text()).toContain('Alice')
   })
 })

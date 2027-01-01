@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from constants.notifications import (
     LIBRARY_SEEN_INDEX_SETTING,
+    NOTIF_AWAITED_FILM,
     NOTIF_FAVORITE_GENRE_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
 )
@@ -18,12 +19,13 @@ from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.event import MKNotification
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
-from models.portal.social import UserList, UserListItem
+from models.portal.social import UserList, UserListContributor, UserListItem
 from models.user import User
 from services.portal import library_notifications as lib
 from services.scheduler._handlers import _handler_library_notifications
 from services.scheduler._tasks import TASK_DEFINITIONS
 from services.settings import get_setting, set_setting
+from tests._follows_helpers import waits_for
 
 ACTION = 28
 COMEDY = 35
@@ -45,9 +47,9 @@ async def _indexed(db, tmdb_id: int, *, title: str = "", media_type: str = "movi
 
 async def _list_with(
     db, owner_id: int, tmdb_id: int, *, added_by: int | None = None,
-    media_type: str = "movie", deleted: bool = False,
+    media_type: str = "movie", deleted: bool = False, privacy: str = "private",
 ) -> UserList:
-    lst = UserList(user_id=owner_id, name="Test list", is_deleted=deleted)
+    lst = UserList(user_id=owner_id, name="Test list", is_deleted=deleted, privacy=privacy)
     db.add(lst)
     await db.commit()
     await db.refresh(lst)
@@ -135,7 +137,7 @@ async def test_the_member_who_put_the_title_there_is_told_too(db_session, make_u
     waiting for it, and the owner keeps the list."""
     owner = await make_user("owner_fan", role="viewer")
     contributor = await make_user("contributor_fan", role="viewer")
-    await _list_with(db_session, owner.id, 300, added_by=contributor.id)
+    await _list_with(db_session, owner.id, 300, added_by=contributor.id, privacy="collaborative")
     await _indexed(db_session, 299)
     await _caught_up(db_session)
     await _indexed(db_session, 300)
@@ -144,6 +146,23 @@ async def test_the_member_who_put_the_title_there_is_told_too(db_session, make_u
 
     assert len(await _bell(db_session, owner.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
     assert len(await _bell(db_session, contributor.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("privacy", "shut_out"), [("private", False), ("collaborative", True)])
+async def test_whoever_no_longer_reads_the_list_is_told_nothing_of_it(db_session, make_user, privacy, shut_out):
+    owner = await make_user("owner_fan", role="viewer")
+    former = await make_user("former_fan", role="viewer")
+    shelf = await _list_with(db_session, owner.id, 300, added_by=former.id, privacy=privacy)
+    db_session.add(UserListContributor(list_id=shelf.id, user_id=former.id, muted=shut_out))
+    await _indexed(db_session, 299)
+    await _caught_up(db_session)
+    await _indexed(db_session, 300)
+
+    assert await lib.announce_library_arrivals(db_session) == 1
+
+    assert len(await _bell(db_session, owner.id, NOTIF_LIST_ITEM_AVAILABLE)) == 1
+    assert await _bell(db_session, former.id, NOTIF_LIST_ITEM_AVAILABLE) == []
 
 
 @pytest.mark.asyncio
@@ -372,4 +391,39 @@ async def test_the_scheduled_task_reports_what_it_told(monkeypatch):
         return 4
 
     monkeypatch.setattr(lib, "announce_library_arrivals", fake_sweep)
-    assert await _handler_library_notifications(None) == {"told": 4}
+    monkeypatch.setattr("services.portal.follows.announce_new_episodes", fake_sweep)
+    assert await _handler_library_notifications(None) == {"told": 4, "episodes": 4}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("landed, told", [(3, 1), (4, 0)])
+async def test_a_library_read_whole_at_last_is_no_arrival(db_session, make_user, monkeypatch, landed, told):
+    """Told batch after batch, it would ring every five minutes for days."""
+    monkeypatch.setattr(lib, "MAX_TITLES_WAITING", 3)
+    user = await make_user("large_library_fan", role="viewer")
+    await _list_with(db_session, user.id, 900)
+    await _indexed(db_session, 899)
+    await _caught_up(db_session)
+    newest = [await _indexed(db_session, 900 + rank) for rank in range(landed)][-1]
+
+    assert await lib.announce_library_arrivals(db_session) == told
+
+    assert len(await _bell(db_session, user.id, NOTIF_LIST_ITEM_AVAILABLE)) == told
+    assert await get_setting(db_session, LIBRARY_SEEN_INDEX_SETTING) == str(newest)
+
+
+@pytest.mark.asyncio
+async def test_a_library_read_whole_at_last_still_brings_the_film_somebody_waits_for(db_session, make_user, monkeypatch):
+    monkeypatch.setattr(lib, "MAX_TITLES_WAITING", 3)
+    user = await make_user("large_library_fan", role="viewer")
+    await _list_with(db_session, user.id, 900)
+    await _indexed(db_session, 899)
+    await _caught_up(db_session)
+    await waits_for(db_session, user.id, 902)
+    for rank in range(4):
+        await _indexed(db_session, 900 + rank)
+
+    assert await lib.announce_library_arrivals(db_session) == 1
+
+    assert len(await _bell(db_session, user.id, NOTIF_AWAITED_FILM)) == 1
+    assert await _bell(db_session, user.id, NOTIF_LIST_ITEM_AVAILABLE) == []

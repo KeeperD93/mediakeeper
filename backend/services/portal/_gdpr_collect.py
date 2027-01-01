@@ -18,6 +18,8 @@ from models.portal.achievement import Achievement, UserAchievement
 from models.portal.adult_mark import AdultMark, AdultMarkReport
 from models.portal.chat import ChatMessage
 from models.portal.event import WatchPartyParticipant
+from models.portal.finished_series import FinishedSeries
+from models.portal.follow import SeriesFollow
 from models.portal.login_history import UserLoginHistory
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
@@ -32,6 +34,7 @@ from models.security import SecurityAttempt
 from models.user import User
 from models.user_preferences import UserPreference
 from services.account_lookup import spellings_of
+from services.portal.polls import export_answers
 
 from ._gdpr_profile import iso, profile_to_dict
 
@@ -123,7 +126,8 @@ async def collect_full_user_data(
             "media_type": item.media_type,
             "title": item.title,
             "year": item.year,
-            "added_by_user_id": item.added_by_user_id,
+            # Their own titles bear their number; the ones others put in, that of nobody.
+            "added_by_user_id": uid if item.added_by_user_id == uid else None,
             "added_at": iso(item.added_at),
         }
         for item in items
@@ -161,6 +165,18 @@ async def collect_full_user_data(
         for ua, ach in rows
     ]
 
+    out["finished_series"] = [
+        {
+            "series": one.series_name,
+            "season": one.season_number or None,
+            "episodes_watched": len(one.plays),
+            "kept_at": iso(one.kept_at),
+        }
+        for one in await db.scalars(
+            select(FinishedSeries).where(FinishedSeries.user_id == uid).order_by(FinishedSeries.id)
+        )
+    ]
+
     reminders = (await db.execute(
         select(ReleaseReminder).where(ReleaseReminder.user_id == uid)
     )).scalars().all()
@@ -169,10 +185,23 @@ async def collect_full_user_data(
             "id": r.id,
             "tmdb_id": r.tmdb_id,
             "media_type": r.media_type,
+            "title": r.title,
             "release_date": iso(r.release_date),
             "notified": bool(r.notified),
         }
         for r in reminders
+    ]
+
+    out["series_follows"] = [
+        {
+            "id": follow.id,
+            "tmdb_id": follow.tmdb_id,
+            "title": follow.title,
+            "created_at": iso(follow.created_at),
+        }
+        for follow in await db.scalars(
+            select(SeriesFollow).where(SeriesFollow.user_id == uid).order_by(SeriesFollow.id)
+        )
     ]
 
     msgs = (await db.execute(
@@ -208,6 +237,8 @@ async def collect_full_user_data(
         }
         for r in requests
     ]
+
+    out["poll_answers"] = await export_answers(db, uid)
 
     # What the admin decided about these titles is theirs, not the reporter's.
     reports = await db.execute(

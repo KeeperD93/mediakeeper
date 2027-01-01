@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from constants.push import FAILED, GONE, MAX_PAYLOAD_BYTES, RETRY, SENT, TIMED_OUT
+from core.url_safety import UnsafeOutboundURL
 from services.portal.push import (
     VapidKeys,
     b64url_encode,
@@ -186,12 +187,23 @@ async def test_a_refusal_of_the_message_itself_is_not_retried(device_key, keys):
 
 
 @pytest.mark.asyncio
-async def test_an_unreachable_service_fails_without_raising(device_key, keys):
-    outcome, _ = await _send(
-        [httpx.ConnectError("no route")], device_key=device_key, keys=keys
-    )
+@pytest.mark.parametrize(("failure", "said"), [
+    (httpx.ConnectError("certificate verify failed"), "ConnectError certificate verify failed"),
+    (httpx.InvalidURL("not an address"), "InvalidURL not an address"),
+    # Good a moment before, the name leads inside as the message leaves.
+    (UnsafeOutboundURL("dns_resolves_private"), "UnsafeOutboundURL dns_resolves_private"),
+    (httpx.ConnectError(f"nothing listens at {ENDPOINT}\n" + "x" * 5_000), "ConnectError nothing listens at https://push.example.net/"),
+], ids=["a certificate", "an address", "a private name", "one that repeats it"])
+async def test_an_unreachable_service_fails_without_raising(device_key, keys, caplog, failure, said):
+    """The log says why, in one line. The address stays out of it: it is all it takes to write to the device."""
+    outcome, captured = await _send([failure], device_key=device_key, keys=keys)
 
     assert outcome == FAILED
+    assert len(captured) == 1
+    [line] = [record.getMessage() for record in caplog.records if "Could not reach" in record.getMessage()]
+    assert said in line
+    assert ENDPOINT.rsplit("/", 1)[1] not in line
+    assert (len(line) < 400, "\n" in line) == (True, False)
 
 
 @pytest.fixture

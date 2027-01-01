@@ -18,17 +18,18 @@ export function useTopbarAlerts() {
 
   async function loadAlertCount() {
     try {
-      const [alerts, seen, chatData, feedbackData, adultMarks] = await Promise.all([
+      const [alerts, seen, chatData, feedbackData, adultMarks, setup] = await Promise.all([
         apiGet('/api/emby/alerts').catch(() => null),
         apiGet('/api/alerts/seen').catch(() => null),
         apiGet('/api/portal/admin/requests/chat/reports?only_open=true').catch(() => null),
         apiGet(`/api/feedback/reports?status=${FEEDBACK_STATUS.PENDING}`).catch(() => null),
         apiGet('/api/portal/admin/adult-marks/pending').catch(() => null),
+        apiGet('/api/system/missing-setup').catch(() => null),
       ])
       // Sources are independent: render whatever succeeded this tick instead of
       // blanking the panel when one fetch fails. Only bail when every data
       // source failed (transient blip) so the last panel stays put.
-      if (!alerts && !chatData && !feedbackData && !adultMarks) return
+      if (!alerts && !chatData && !feedbackData && !adultMarks && !setup) return
       if (seen) seenIds.value = new Set((seen.seen || []).map(String))
 
       const embyItems = (Array.isArray(alerts) ? alerts : []).slice(0, 10).map(a => ({
@@ -73,11 +74,18 @@ export function useTopbarAlerts() {
           ]
         : []
 
+      // On top as long as it lasts: the portal waits for it.
+      const setupItems = (setup?.missing || []).map(name => ({
+        kind: TOPBAR_ALERT.SETUP_MISSING,
+        id: `setup_${name}`,
+        step: name,
+      }))
+
       // Its place is kept: it speaks for every title, however old the newest is.
       const others = [...chatItems, ...feedbackItems, ...embyItems]
         .sort(newestFirst)
-        .slice(0, MAX_LINES - adultMarkItems.length)
-      recentAlerts.value = [...others, ...adultMarkItems].sort(newestFirst)
+        .slice(0, MAX_LINES - adultMarkItems.length - setupItems.length)
+      recentAlerts.value = [...setupItems, ...[...others, ...adultMarkItems].sort(newestFirst)]
       alertCount.value = recentAlerts.value.filter(a => !isAlertSeen(a)).length
     } catch {
       /* silent: topbar alerts poll, retries on next tick */

@@ -31,7 +31,7 @@
 .tsp-clear {
   background: transparent;
   border: none;
-  color: var(--accent);
+  color: var(--portal-accent-400);
   cursor: pointer;
   font-size: var(--portal-text-xs);
   padding: 8px 4px;

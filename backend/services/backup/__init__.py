@@ -21,6 +21,7 @@ from ._state import (
     get_retention_days,
     resolve_backup_dir,
 )
+from .attempts import replace_incomplete_attempts
 from .create import BackupResult, create_backup
 from .directory import list_available_backup_dirs, set_backup_directory
 from .listing import (
@@ -51,6 +52,7 @@ __all__ = [
     "get_retention_days",
     "list_available_backup_dirs",
     "list_backups",
+    "replace_incomplete_attempts",
     "resolve_backup_dir",
     "restore_backup",
     "restore_json_backup",

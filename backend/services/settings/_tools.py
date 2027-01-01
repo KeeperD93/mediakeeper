@@ -2,6 +2,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tools import TOOL_EMBY
+from core.database import release_connection
 from ._emby_urls import get_emby_server_id
 from ._kv import get_all_settings
 from ._tools_def import TOOLS_DEFINITION
@@ -65,6 +66,7 @@ async def get_tools_config(
         # the /System/Info call still works when ``mask_secrets`` is
         # True for the caller.
         if with_server_id and tool_key == TOOL_EMBY and tool_config["enabled"]:
+            await release_connection(db)
             tool_config["server_id"] = await get_emby_server_id({
                 "url":     all_settings.get(f"{tool_key}.url", ""),
                 "api_key": all_settings.get(f"{tool_key}.api_key", ""),

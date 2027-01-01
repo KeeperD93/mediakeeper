@@ -25,6 +25,15 @@
           {{ state.detail }}
         </div>
 
+        <label v-if="state.option" class="mk-confirm-option">
+          <input
+            type="checkbox"
+            :checked="state.optionChecked"
+            @change="tick($event.target.checked)"
+          />
+          {{ state.option }}
+        </label>
+
         <div class="mk-confirm-actions">
           <button
             ref="cancelBtn"
@@ -50,14 +59,34 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { _useConfirmState } from '@/composables/useConfirm'
+import { QUEUED_PROMPT_GUARD_MS, _useConfirmState } from '@/composables/useConfirm'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import MkSpinner from './MkSpinner.vue'
 
 const { t } = useI18n()
-const { state, accept, cancel } = _useConfirmState()
+const { state, accept: say, cancel, tick } = _useConfirmState()
+
+// A question asked by the answer to the one before takes its place under the mouse: the
+// second click of a double click was not meant for it. One asked by another click or key was.
+let closedAt = -Infinity
+let acceptableFrom = 0
+const forgetAnswer = () => (closedAt = -Infinity)
+const GESTURES = ['click', 'keydown']
+onMounted(() => GESTURES.forEach(one => window.addEventListener(one, forgetAnswer, true)))
+onUnmounted(() => GESTURES.forEach(one => window.removeEventListener(one, forgetAnswer, true)))
+watch(
+  () => state.value.open,
+  open => {
+    if (open) acceptableFrom = closedAt + QUEUED_PROMPT_GUARD_MS
+    else closedAt = Date.now()
+  },
+  { flush: 'sync' },
+)
+function accept() {
+  if (Date.now() >= acceptableFrom) say()
+}
 
 const panelRef = ref(null)
 const cancelBtn = ref(null)
@@ -121,6 +150,22 @@ useFocusTrap({
   color: var(--text-muted);
   margin: 0;
   line-height: 1.5;
+}
+
+.mk-confirm-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.mk-confirm-option input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent-500);
 }
 
 .mk-confirm-items {

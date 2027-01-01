@@ -5,6 +5,7 @@ PostgreSQL server ``tests/_postgres_database.py`` is told about.
 """
 
 import asyncio
+import logging
 import os
 import shutil
 import sys
@@ -25,6 +26,10 @@ from tests._postgres_database import POSTGRES  # noqa: E402
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-pytest-only-012345"
 os.environ["JWT_EXPIRE_MINUTES"] = "60"
 os.environ["DATABASE_URL"] = POSTGRES.url if POSTGRES else "sqlite+aiosqlite:///:memory:"
+# The code takes a ``/data`` folder for the volume of its container, and the machine may have one.
+_WRITTEN = BACKEND_ROOT / ".pytest-temp"
+for _name, _folder in (("LOG_DIR", "logs"), ("MK_IMAGE_CACHE_DIR", "images"), ("BACKUP_PATH", "backups")):
+    os.environ[_name] = str(_WRITTEN / _folder)
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import event as _sa_event  # noqa: E402
@@ -45,7 +50,12 @@ from models.user import User  # noqa: E402
 
 # Collected from here: the cheap-hash fixtures of the suite.
 from tests._bcrypt_fixtures import _cheap_bcrypt, real_gensalt  # noqa: E402,F401
+from tests._closing import close_in_time  # noqa: E402
 from tests._empty_schema import ConnectionWithTables  # noqa: E402
+from tests._tmdb_titles import titles_known_to_tmdb  # noqa: E402,F401
+
+if sys.platform == "win32":
+    from tests._windows_loop import pytest_asyncio_loop_factories  # noqa: F401
 
 
 def _without_lone_surrogates(value):
@@ -124,9 +134,9 @@ async def setup_db():
     if POSTGRES:
         await POSTGRES.make_fresh(Base.metadata)
     yield
-    await _test_engine.dispose()
+    await close_in_time(_test_engine.dispose())
     if POSTGRES:
-        await _app_engine.dispose()
+        await close_in_time(_app_engine.dispose())
 
 
 @pytest.fixture(autouse=True)
@@ -138,6 +148,15 @@ def _reset_rate_limiter():
     limiter.reset()
     yield
     limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def _reset_log_level():
+    """That of the application, whoever ran before. ``basicConfig`` leaves the one there is to a run
+    that names no folder: pytest has put its handlers by then. A migration brings that of
+    ``alembic.ini``, and restoring a backup sets the one of the settings."""
+    logging.getLogger().setLevel(logging.INFO)
+    logging.getLogger("mediakeeper").setLevel(logging.NOTSET)
 
 
 @pytest.fixture(autouse=True)
@@ -188,7 +207,7 @@ def _reset_title_waits(monkeypatch):
     from services.portal.emby_index import _enrich
     from services.stats_aggregator import _waits
     monkeypatch.setattr(_waits, "_until", {})
-    monkeypatch.setattr(_enrich, "_unanswered", set())
+    monkeypatch.setattr(_enrich, "_unanswered", type(_enrich._unanswered)())
 
 
 @pytest.fixture(autouse=True)
@@ -198,6 +217,12 @@ def _reset_duplicates(monkeypatch):
     from services import duplicates
     monkeypatch.setattr(duplicates, "_cache", {"items": None, "at": 0.0})
     monkeypatch.setattr(duplicates, "_deletion_lock", asyncio.Lock())
+
+
+@pytest.fixture(autouse=True)
+def _reset_subtitle_listings(monkeypatch):
+    """The titles found for a question to the media server, read on the event loop of one test."""
+    monkeypatch.setattr("services.opensubtitles._listing._listings", {})
 
 
 @pytest.fixture(autouse=True)
@@ -220,11 +245,12 @@ def _isolate_confirmed_marks(monkeypatch):
     from core.ttl_cache import TTLCache
     from services.portal import adult_marks_cache as _marks
     from services.portal import discover_lists as _lists
+    from services.portal import platforms as _platforms
     monkeypatch.setattr(_marks, "AsyncSessionLocal", _TestSession)
     monkeypatch.setattr(_marks, "_first_read", asyncio.Lock())
     monkeypatch.setattr(_lists, "AsyncSessionLocal", _TestSession)
     kept_lists = [
-        fn._cache for fn in vars(_lists).values()
+        fn._cache for fn in [*vars(_lists).values(), *vars(_platforms).values()]
         if isinstance(getattr(fn, "_cache", None), TTLCache)
     ]
 
@@ -324,8 +350,9 @@ def _reset_watch_measurement_memory():
 @pytest_asyncio.fixture
 async def db_session():
     """Test database session."""
-    async with _TestSession() as session:
-        yield session
+    session = _TestSession()
+    yield session
+    await close_in_time(session.close())
 
 
 @pytest_asyncio.fixture

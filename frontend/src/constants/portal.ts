@@ -20,6 +20,7 @@ export const PORTAL_TAB = Object.freeze({
   CATEGORY: 'portal-category',
   SETTINGS: 'portal-settings',
   CHANGELOG: 'portal-changelog',
+  WRAPPED: 'portal-wrapped',
 } as const)
 
 /** Browse page a category route reads, as its `:type` parameter. */
@@ -36,6 +37,7 @@ export const PORTAL_OVERLAY = Object.freeze({
   CHAT: 'chat',
   BELL: 'notifications',
   EVENT: 'event',
+  TROPHY: 'trophy',
 } as const)
 
 export type PortalTab = (typeof PORTAL_TAB)[keyof typeof PORTAL_TAB]
@@ -58,6 +60,8 @@ export const PORTAL_XP_RATES = Object.freeze({
   REQUEST_DAILY_CAP: 25,
   /** Per day with a visit, at the first one (`XP_TABLE["daily_login"]`). */
   DAILY_VISIT: 10,
+  /** Per poll answered, when it asks everyone (`XP_TABLE["poll_answered"]`). */
+  POLL_ANSWER: 100,
 } as const)
 
 /** Rank tier of a player by level, lowest first (server `tier_for_level`). */

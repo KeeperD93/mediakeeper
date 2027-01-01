@@ -28,12 +28,17 @@
       @navigate="onNavigate"
     />
 
-    <!-- Floating action cluster (chat / surprise / promotion). The chat
+    <!-- Quick menu (chat / surprise / movie night). The chat
          panel is mounted from inside the FAB so we only instantiate it
          once per layout and keep the singleton websocket happy.
          Hidden while the first-login wizard is due so nobody drops into
          chat before choosing a name. -->
-    <HomeFab v-if="!wizardMode && !isMaintenancePage" @open-surprise="surpriseOpen = true" />
+    <HomeFab
+      v-if="!wizardMode && !isMaintenancePage"
+      :hint="fabHint"
+      @hint-seen="fabHint = false"
+      @open-surprise="surpriseOpen = true"
+    />
 
     <SurpriseOverlay v-if="surpriseOpen" @close="surpriseOpen = false" />
 
@@ -56,7 +61,12 @@
       :auto="!wizardShownThisVisit"
       :chained="digestChained"
       @close="onDigestClose"
+      @settled="digestSettled = true"
     />
+
+    <!-- « Trophy unlocked! »: the only window of its kind, after all those that open by
+         themselves, and never over another one. -->
+    <TrophyUnlockWindow v-if="!isMaintenancePage" :ready="digestSettled" />
 
     <!-- Help center overlay — opened from the avatar menu. Lazy-rendered:
          the heavy article body / sanitised HTML is only fetched when the
@@ -79,6 +89,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { usePolls } from '@/composables/portal/usePolls'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { usePortalLocale } from '@/composables/portal/usePortalLocale'
 import { usePortalChat } from '@/composables/portal/usePortalChat'
@@ -94,6 +105,7 @@ import DeletionPendingBanner from './DeletionPendingBanner.vue'
 import PortalDailyDigestOverlay from './PortalDailyDigestOverlay.vue'
 import PortalHelpOverlay from './PortalHelpOverlay.vue'
 import PortalOnboardingWizard from './wizard/PortalOnboardingWizard.vue'
+import TrophyUnlockWindow from './TrophyUnlockWindow.vue'
 import { USER_ROLE } from '@/constants/auth'
 import { PORTAL_OVERLAY, PORTAL_TAB } from '@/constants/portal'
 import { WIZARD_MODE } from '@/constants/portalOnboarding'
@@ -140,13 +152,17 @@ watch(
   { immediate: true },
 )
 
+const { pointAt } = usePolls()
 const surpriseOpen = ref(false)
 const dailyDigestOpen = ref(false)
 // The digest opens in the wizard's frame: no fade of the backdrop, the window rises.
 const digestChained = ref(false)
+const digestSettled = ref(false)
 const helpOpen = ref(false)
 
-function onOpenDailyDigest() {
+/** From the menu, or from a notification, which may be about one poll. */
+function onOpenDailyDigest(pollId) {
+  pointAt(pollId)
   dailyDigestOpen.value = true
 }
 useOpenFromUrl(PORTAL_OVERLAY.DIGEST, onOpenDailyDigest)
@@ -154,6 +170,8 @@ useOpenFromUrl(PORTAL_OVERLAY.DIGEST, onOpenDailyDigest)
 function onDigestClose() {
   dailyDigestOpen.value = false
   digestChained.value = false
+  fabHint.value = tourTaken.value
+  tourTaken.value = false
 }
 
 function onWizardDone() {
@@ -181,10 +199,18 @@ const wizardMode = computed(() => {
 })
 // The wizard opens the digest itself when it ends: the digest does not look for
 // content on its own during that visit.
-const wizardShownThisVisit = ref(!!wizardMode.value)
-watch(wizardMode, mode => {
-  if (mode) wizardShownThisVisit.value = true
-})
+const wizardShownThisVisit = ref(false)
+// The tour hides the FAB: it is pointed at once, when the digest that follows closes.
+const tourTaken = ref(false)
+const fabHint = ref(false)
+watch(
+  wizardMode,
+  mode => {
+    if (mode) wizardShownThisVisit.value = true
+    if (mode === WIZARD_MODE.FULL) tourTaken.value = true
+  },
+  { immediate: true },
+)
 const wizardShown = computed(
   () => wizardMode.value === WIZARD_MODE.RESET || (!!wizardMode.value && !isMaintenancePage.value),
 )

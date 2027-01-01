@@ -1,29 +1,44 @@
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from constants.full_recalc import RECALCULATION_RUNNING
 from core.instance_role import unattended_work
 from models.portal.chat import ChatMessage
 from services.heartbeat import BEAT_INTERVAL_SECONDS, Heartbeat
+from services.library_access import read_library_access
 from services.logs import fetch_and_store_emby_logs
+from services.monitoring import (
+    AlertType,
+    alert_outage,
+    alert_outages,
+    outage_over,
+    send_alert,
+)
+from services.portal.adult_in_lists import ask_about_listed_titles
+from services.portal.emby_index import ask_about_all_watched
+from services.portal.trophies_lacking import note_what_is_lacking
 from services.scheduler import forget_interrupted_runs, init_scheduler
-from services.stats import collect_active_sessions, refresh_library_cache
+from services.stats import collect_active_sessions
 from services.stats_aggregator import (
+    give_lengths_of_gone_films,
     repair_episode_genres,
+    repair_film_genres,
     repair_play_titles,
     settle_certain_languages,
 )
+from services.stats_aggregator.libraries import read_libraries
 from services.stats_aggregator.recreated import repair_recreated_items
 from services.stats_collector import (
     POLL_INTERVAL_SECONDS,
     WATCH_XP_CATCH_UP_SECONDS,
     catch_up_watch_xp,
 )
-from services.watchlist import engine_ref as wl_engine_ref
 
 logger = logging.getLogger("mediakeeper")
 
@@ -34,6 +49,12 @@ HEALTH_MONITOR_DB_TIMEOUT_SEC = 3.0
 HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
 # Past it, a beat the database never answers would silence the next ones for good.
 HEARTBEAT_TIMEOUT_SEC = 60
+# A loop that ran this long was working: crashing now is another outage.
+LOOP_WORKED_SEC = 1800
+# What a step of the library pass answers when there is no media server to ask: not a failure.
+NOTHING_TO_ASK = frozenset({"no_active_media_source", "missing_url_or_api_key"})
+# The steps that write, for good, what TMDB says of the films that left the libraries.
+OF_GONE_FILMS = frozenset({"give_lengths_of_gone_films", "repair_film_genres"})
 
 
 async def purge_chat_messages(db: AsyncSession) -> int | None:
@@ -64,6 +85,7 @@ class BackgroundTaskManager:
 
     async def _supervised(self, name: str, coro_fn, restart_delay: float = 5.0):
         while True:
+            started = time.monotonic()
             try:
                 await coro_fn()
             except asyncio.CancelledError:
@@ -74,15 +96,12 @@ class BackgroundTaskManager:
                     "Task %s crashed: %s — restarting in %ss",
                     name, e, restart_delay,
                 )
-                try:
-                    from services.monitoring import AlertType, send_alert
-
-                    await send_alert(
-                        AlertType.BACKGROUND_LOOP_CRASHED,
-                        {"loop": name, "error": str(e)[:200]},
-                    )
-                except Exception:
-                    logger.exception("Failed to push monitoring alert for loop %s", name)
+                if time.monotonic() - started >= LOOP_WORKED_SEC:
+                    outage_over(AlertType.BACKGROUND_LOOP_CRASHED, name)
+                # The class only: a message can hold a path or a query, and stays in the log.
+                await alert_outage(
+                    AlertType.BACKGROUND_LOOP_CRASHED, name, {"loop": name, "error": type(e).__name__},
+                )
                 await asyncio.sleep(restart_delay)
 
     async def _run_scheduler(self):
@@ -120,33 +139,90 @@ class BackgroundTaskManager:
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
     async def _library_cache_pass(self):
-        """Refresh the library cache, then heal the history it lets us read:
+        """Read who can open each library, before any new one is told of, and refresh the library cache.
+        Then heal the history it lets us read:
         titles the server recreated, library names, the series and the length of
-        titles, the genres of episodes stored without any, and the plays whose
-        language is certain.
+        titles, the genres of the episodes and the imported films stored without
+        any, and the plays whose language is certain. What the libraries hold
+        nothing of is noted for the trophies. Last, for it needs no library: which
+        titles of the lists are adult.
 
         The relink runs first: once the rows point at ids the server still
-        knows, the next ones can read those titles from it."""
-        async with AsyncSession(self._engine, expire_on_commit=False) as session:
-            await refresh_library_cache(session)
-            await repair_recreated_items(session, apply=True)
-            await repair_play_titles(session)
-            await repair_episode_genres(session)
-            await settle_certain_languages(session)
+        knows, the next ones can read those titles from it. When it fails, or for a
+        title the server did not answer about, those of the films that left wait for
+        the next pass: a recreated film would pass for one of them, and what they
+        write stays. It waits itself for the end of a recalculation of the trophies:
+        that is no failure, and ends none."""
+        failed: dict[str, str] = {}
+        relinked, unsure = False, ()
+
+        async def relink(session: AsyncSession) -> dict:
+            nonlocal relinked, unsure
+            said = await repair_recreated_items(session, apply=True)
+            if isinstance(said, dict):
+                unsure = said.get("unanswered", ())
+            relinked = not (isinstance(said, dict) and said.get("error"))
+            return said
+
+        for name, step in (
+            ("read_library_access", read_library_access),
+            ("read_libraries", read_libraries),
+            ("note_what_is_lacking", note_what_is_lacking),
+            ("repair_recreated_items", relink),
+            ("repair_play_titles", repair_play_titles),
+            ("give_lengths_of_gone_films", lambda session: give_lengths_of_gone_films(session, unsure=unsure)),
+            ("repair_episode_genres", repair_episode_genres),
+            ("repair_film_genres", lambda session: repair_film_genres(session, unsure=unsure)),
+            ("settle_certain_languages", settle_certain_languages),
+            ("ask_about_listed_titles", ask_about_listed_titles),
+        ):
+            if name in OF_GONE_FILMS and not relinked:
+                continue
+            error = await self._library_step(name, step)
+            if error is None:
+                outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
+            elif error != RECALCULATION_RUNNING:
+                failed[name] = error
+        # A database or a media server that is away takes most steps with it: one alert.
+        await alert_outages(
+            AlertType.BACKGROUND_LOOP_CRASHED, [f"library_cache/{name}" for name in failed],
+            {"loop": "library_cache", "step": ", ".join(failed), "error": ", ".join(dict.fromkeys(failed.values()))},
+        )
+
+    async def _library_step(self, name: str, step: Callable[[AsyncSession], Awaitable]) -> str | None:
+        """One step in a session of its own: failing, it holds none of the next ones back
+        and leaves them nothing half done. Returns what an alert can say of its failure, the
+        type of the error or the code it gave up with, and ``RECALCULATION_RUNNING`` for one
+        put off."""
+        try:
+            async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                said = await step(session)
+        except Exception as e:
+            logger.exception("Library pass: %s failed, the next steps go on", name)
+            return type(e).__name__
+        code = said.get("error") if isinstance(said, dict) else None
+        if not code or code in NOTHING_TO_ASK:
+            return None
+        if code != RECALCULATION_RUNNING:
+            logger.error("Library pass: %s gave up, the next steps go on: %s", name, code)
+        return code
 
     async def _periodic_library_cache(self):
         await asyncio.sleep(20)
-        try:
-            await self._library_cache_pass()
-        except Exception as e:
-            logger.error("Error on the initial library-cache pass: %s", e)
-
         while True:
+            await self._library_cache_pass()
             await asyncio.sleep(3600)
+
+    async def _periodic_watched_titles(self):
+        """Apart from the scheduler, whose heavy tasks would wait for it to end."""
+        await asyncio.sleep(40)
+        while True:
             try:
-                await self._library_cache_pass()
+                async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                    await ask_about_all_watched(session)
             except Exception as e:
-                logger.error("Error on the library-cache pass: %s", e)
+                logger.error("Error asking TMDB about the watched titles: %s", e)
+            await asyncio.sleep(3600)
 
     async def _periodic_ticket_auto_close(self):
         await asyncio.sleep(180)
@@ -169,8 +245,6 @@ class BackgroundTaskManager:
         startup hiccups, and never relies on the DB to remember its
         debounce state (which lives in :mod:`services.monitoring`).
         """
-        from services.monitoring import AlertType, send_alert
-
         await asyncio.sleep(60)
         consecutive_failures = 0
         last_state_was_down = False
@@ -220,12 +294,12 @@ class BackgroundTaskManager:
                         pool_saturation_streak += 1
                     else:
                         pool_saturation_streak = 0
+                        outage_over(AlertType.POOL_SATURATED, "pool")
                     if pool_saturation_streak >= HEALTH_MONITOR_FAILURES_BEFORE_ALERT:
-                        await send_alert(
-                            AlertType.POOL_SATURATED,
+                        await alert_outage(
+                            AlertType.POOL_SATURATED, "pool",
                             {"checked_out": checked_out, "capacity": capacity},
                         )
-                        pool_saturation_streak = 0
                 except Exception as exc:
                     logger.debug("[health_monitor] pool inspection failed: %s", exc)
 
@@ -259,6 +333,16 @@ class BackgroundTaskManager:
                         )
             except Exception as e:
                 logger.error("[NOTIF_PURGE] error: %s", e)
+            try:
+                from services.portal.full_recalc import drop_old_copies
+
+                async with AsyncSession(self._engine, expire_on_commit=False) as session:
+                    removed = await drop_old_copies(session)
+                    await session.commit()
+                    if removed:
+                        logger.info("[FULL_RECALC] the last recalculation is too old to be undone: %d copies removed", removed)
+            except Exception as e:
+                logger.error("[FULL_RECALC] error removing the old copies: %s", e)
             await asyncio.sleep(86400)
 
     async def start(self):
@@ -269,7 +353,6 @@ class BackgroundTaskManager:
         self._started = True
 
     async def _start_loops(self):
-        wl_engine_ref[0] = self._engine
         # Before Emby is asked anything: the days just spent down are paused without waiting for it.
         self._tasks = [asyncio.create_task(self._supervised("heartbeat", self._periodic_heartbeat))]
 
@@ -289,6 +372,7 @@ class BackgroundTaskManager:
             asyncio.create_task(self._supervised("scheduler", self._run_scheduler)),
             asyncio.create_task(self._supervised("stats_collection", self._periodic_stats_collection)),
             asyncio.create_task(self._supervised("library_cache", self._periodic_library_cache)),
+            asyncio.create_task(self._supervised("watched_titles", self._periodic_watched_titles)),
             asyncio.create_task(self._supervised("ticket_auto_close", self._periodic_ticket_auto_close)),
             asyncio.create_task(self._supervised("chat_purge", self._periodic_chat_purge)),
             asyncio.create_task(self._supervised("notification_purge", self._periodic_notification_purge)),

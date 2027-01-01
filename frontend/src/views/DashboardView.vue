@@ -157,13 +157,7 @@
               route="/duplicates"
               :icon="Copy"
               :accent="STAT_CARD_ACCENT.duplicates"
-              :color="
-                duplicatesCount === '—'
-                  ? ''
-                  : duplicatesCount === '0'
-                    ? STAT_STATE_COLOR.ok
-                    : STAT_STATE_COLOR.alert
-              "
+              :color="stateColor(duplicatesCount)"
               :editing="editing"
             />
             <StatCard
@@ -187,13 +181,7 @@
               route="/watchlist"
               :icon="ClipboardCheck"
               :accent="STAT_CARD_ACCENT.watchlist"
-              :color="
-                watchlistMissingCount === '—'
-                  ? ''
-                  : watchlistMissingCount === 0
-                    ? STAT_STATE_COLOR.ok
-                    : STAT_STATE_COLOR.alert
-              "
+              :color="stateColor(watchlistMissingCount)"
               :editing="editing"
             />
             <RequestsActionCard v-if="item.i === 'portalAction'" :editing="editing" />
@@ -315,12 +303,18 @@ const {
 /* watchlistLabel ships either "{N} {missing}" (when there are missing
  * episodes) or "Suivi" (zero state). The StatCard widget only wants
  * the leading number — extract it here so the card always shows a
- * clean count. Preserves the "—" loading placeholder. */
+ * clean count. Not answered yet (null) and unknown ("—") stay as they are. */
 const watchlistMissingCount = computed(() => {
-  if (watchlistLabel.value === '—') return '—'
+  if (watchlistLabel.value === null || watchlistLabel.value === '—') return watchlistLabel.value
   const n = parseInt(watchlistLabel.value, 10)
   return Number.isNaN(n) ? 0 : n
 })
+
+/** Green at zero, red above, nothing while the figure is unknown. */
+function stateColor(count) {
+  if (count === null || Number.isNaN(Number(count))) return ''
+  return Number(count) === 0 ? STAT_STATE_COLOR.ok : STAT_STATE_COLOR.alert
+}
 
 // ---- Drag snapshot: prevent other tiles from being displaced ----
 let dragSnapshot = null

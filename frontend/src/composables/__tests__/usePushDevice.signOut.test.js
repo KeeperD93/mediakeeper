@@ -102,6 +102,22 @@ describe('signing in', () => {
     expect(pushManager.subscribe).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['settled', { ok: true }],
+    ['given up', new Error('http_502')],
+  ])('is under way until this browser is %s', async (_label, answer) => {
+    browser({ subscription: box() })
+    const push = await load()
+    expect(push.resumeUnderWay()).toBeNull()
+    if (answer instanceof Error) apiFetch.mockRejectedValue(answer)
+
+    const run = push.resume()
+
+    expect(push.resumeUnderWay()).toBe(run)
+    await run.catch(() => {})
+    expect(push.resumeUnderWay()).toBeNull()
+  })
+
   it('touches nothing when the box is their own', async () => {
     const subscription = box()
     browser({ subscription })
@@ -120,6 +136,8 @@ describe('signing in', () => {
 
     await push.resume()
 
+    // A mark is asked for without making a pair.
+    expect(apiFetch.mock.calls.map(([url]) => url)).toEqual(['/api/portal/push/key?make=false'])
     expect(pushManager.subscribe).not.toHaveBeenCalled()
     expect(subscribed()).toBe(false)
     expect(stored()).toEqual(['mark-of-bob'])

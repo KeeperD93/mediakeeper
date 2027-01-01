@@ -7,7 +7,7 @@ from core.i18n import get_request_locale
 from models.user import User
 from models.portal.profile import UserProfile
 from api.portal.deps import get_current_profile
-from services.portal import notifications as notifs
+from services.portal import notifications as notifs, unlock_window
 
 router = APIRouter(prefix="/notifications", tags=["portal-notifications"])
 
@@ -30,8 +30,13 @@ async def count_notifs(
     up: tuple[User, UserProfile] = Depends(get_current_profile),
     db: AsyncSession = Depends(get_db),
 ):
+    """What an open page asks every 30 seconds: the bell's badge, and the trophies the
+    "Trophy unlocked!" window has to show."""
     user, _ = up
-    return {"unread": await notifs.count_unread(db, user.id)}
+    return {
+        "unread": await notifs.count_unread(db, user.id),
+        "unlocks": await unlock_window.count_due(db, user.id),
+    }
 
 
 @router.post("/{notif_id}/read")

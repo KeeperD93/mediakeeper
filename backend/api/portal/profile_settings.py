@@ -30,6 +30,7 @@ from api.portal.deps import (
     get_request_lang,
 )
 from constants import display_name as dn
+from constants.uploads import FORM_MARGIN_BYTES
 from core.database import get_db, release_connection
 from core.datetimes import assume_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
@@ -42,6 +43,7 @@ from services.portal.achievements import safe_check_all_achievements_in_new_sess
 from services.portal.achievements_required import load_required_trophies
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import (
+    MAX_AVATAR_BYTES,
     avatar_path_for,
     avatar_public_url,
     delete_avatar,
@@ -128,7 +130,7 @@ async def username_state(
 # Custom avatar upload / delete / serve
 
 
-@router.post("/me/avatar")
+@router.post("/me/avatar", max_body_size=MAX_AVATAR_BYTES + FORM_MARGIN_BYTES)
 async def upload_avatar(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),

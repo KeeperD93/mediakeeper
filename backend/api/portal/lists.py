@@ -1,18 +1,21 @@
 """Portal user-lists API."""
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.portal.deps import get_request_lang, require_permission
+from constants.db_limits import MAX_DB_INT
 from constants.notifications import NOTIF_LIST_CONTRIBUTOR_ADDED, NOTIF_LIST_COPIED
+from core.content_disposition import content_disposition
 from core.database import get_db
 from core.i18n import get_request_locale
-from models.user import User
 from models.portal.profile import UserProfile
-from api.portal.deps import get_request_lang, require_permission
+from models.user import User
 from services.portal import lists as svc
-from services.portal import lists_items as svc_items
 from services.portal import lists_admin as svc_admin
+from services.portal import lists_items as svc_items
 from services.portal import lists_query as svc_query
 from services.portal import notifications as notif_svc
 
@@ -25,7 +28,7 @@ class ListCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=1000)
     privacy: str = Field("private", pattern="^(private|public_readonly|collaborative)$")
     content_type: str = Field("mixed", pattern="^(movies|series|documentaries|mixed)$")
-    genres: Optional[list[str]] = None
+    genres: Optional[list[str]] = Field(None, max_length=100)
 
 
 class ListUpdate(BaseModel):
@@ -34,12 +37,12 @@ class ListUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=1000)
     privacy: Optional[str] = Field(None, pattern="^(private|public_readonly|collaborative)$")
     content_type: Optional[str] = Field(None, pattern="^(movies|series|documentaries|mixed)$")
-    genres: Optional[list[str]] = None
+    genres: Optional[list[str]] = Field(None, max_length=100)
 
 
 class ItemPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tmdb_id: int
+    tmdb_id: int = Field(..., ge=1, le=MAX_DB_INT)
     media_type: str = Field(..., pattern="^(movie|tv)$")
     title: Optional[str] = Field(None, max_length=500)
     poster_url: Optional[str] = Field(None, max_length=500)
@@ -74,11 +77,12 @@ class ContributorPayload(BaseModel):
 
 
 _ERROR_STATUS = {
-    "not_found": 404, "user_not_found": 404,
+    "not_found": 404, "user_not_found": 404, "contributor_gone": 404,
     "forbidden": 403, "owner_muted": 403,
-    "contributor_muted": 403, "not_contributor": 403,
+    "contributor_muted": 403,
     "not_collaborative": 400, "owner_implicit": 400,
-    "same_list": 400, "list_full": 400, "name_required": 400,
+    "same_list": 400, "list_full": 400, "contributor_full": 400, "name_required": 400,
+    "too_many_titles": 400, "title_unavailable": 502,
     "list_deleted": 404, "rate_limited": 429,
 }
 
@@ -267,7 +271,7 @@ async def export_list(
     return Response(
         content=result["content"],
         media_type=result["mime"],
-        headers={"Content-Disposition": svc_admin.content_disposition(
+        headers={"Content-Disposition": content_disposition(
             result["filename"], fallback_stem=f"list-{list_id}",
         )},
     )
@@ -307,14 +311,43 @@ async def add_contributor(
     return result
 
 
-@router.delete("/{list_id}/contributors/{user_id}")
-async def remove_contributor(
+@router.delete("/{list_id}/contributors/me")
+async def leave(
     list_id: int,
-    user_id: int,
     up: tuple[User, UserProfile] = Depends(require_permission("can_lists")),
     db: AsyncSession = Depends(get_db),
 ):
     user, _ = up
-    result = await svc_admin.remove_contributor(db, list_id, user.id, user_id)
+    result = await svc_admin.leave_list(db, list_id, user.id)
+    _http_error(result)
+    return result
+
+
+@router.delete("/{list_id}/contributors/{contributor_id}")
+async def remove_contributor(
+    list_id: int,
+    contributor_id: int,
+    with_titles: bool = Query(False),
+    up: tuple[User, UserProfile] = Depends(require_permission("can_lists")),
+    db: AsyncSession = Depends(get_db),
+):
+    """``contributor_id`` is their row on the list: the owner may not know who they are."""
+    user, _ = up
+    result = await svc_admin.shut_contributor_out(
+        db, list_id, user.id, contributor_id, out=True, with_titles=with_titles,
+    )
+    _http_error(result)
+    return result
+
+
+@router.post("/{list_id}/contributors/{contributor_id}/restore")
+async def restore_contributor(
+    list_id: int,
+    contributor_id: int,
+    up: tuple[User, UserProfile] = Depends(require_permission("can_lists")),
+    db: AsyncSession = Depends(get_db),
+):
+    user, _ = up
+    result = await svc_admin.shut_contributor_out(db, list_id, user.id, contributor_id, out=False)
     _http_error(result)
     return result

@@ -9,15 +9,24 @@
   </div>
   <template v-else>
     <p v-if="denied" class="wz-where">{{ $t('portal.wizard.notifications.denied') }}</p>
-    <button v-else type="button" class="wz-ghost wz-ask" @click="ask">
+    <button
+      v-else
+      type="button"
+      class="wz-ghost wz-ask"
+      :disabled="wz.notify.enabling"
+      @click="ask"
+    >
       <Bell :size="16" aria-hidden="true" />
-      {{ $t('portal.wizard.notifications.enable') }}
+      {{ $t(`portal.wizard.notifications.${wz.notify.enabling ? 'enabling' : 'enable'}`) }}
     </button>
-    <p v-if="wz.notify.failed" class="wz-msg wz-msg--err" role="alert">
-      {{ $t('portal.wizard.notifications.failed') }}
+    <p v-if="wz.notify.enabling" class="wz-msg wz-msg--info" role="status">
+      {{ $t('portal.wizard.notifications.enablingHint') }}
+    </p>
+    <p v-else-if="wz.notify.failure" class="wz-msg wz-msg--err" role="alert">
+      {{ $t(`portal.wizard.notifications.failed.${wz.notify.failure}`) }}
     </p>
 
-    <div v-if="wz.notify.confirm" class="wz-note wz-note--warn wz-confirm">
+    <div v-if="wz.notify.confirm && !wz.notify.enabling" class="wz-note wz-note--warn wz-confirm">
       <BellOff :size="18" aria-hidden="true" />
       <div>
         <p

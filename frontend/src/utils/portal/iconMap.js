@@ -72,9 +72,14 @@ import {
   Archive,
   UtensilsCrossed,
   Gem,
+  Bookmark,
+  Library,
+  Vote,
 } from 'lucide-vue-next'
 
 export const ICON_MAP = {
+  Bookmark,
+  Library,
   Film,
   Tv,
   Flame,
@@ -142,6 +147,7 @@ export const ICON_MAP = {
   Archive,
   UtensilsCrossed,
   Gem,
+  Vote,
 }
 
 export { HelpCircle, Trophy }

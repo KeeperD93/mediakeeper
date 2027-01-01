@@ -5,11 +5,9 @@ import csv
 import io
 import json
 import logging
-import os
 import re
-from urllib.parse import quote
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, case, delete, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.csv_safe import safe_csv_row
@@ -23,15 +21,21 @@ from models.portal.social import (
 )
 from models.user import User
 from services.portal._display_name import public_display_name, staff_badge
+from services.portal._leaderboard_helpers import IS_CLOSED, UNNAMED
 from services.portal._rank_tiers import tier_for_level
+from services.portal.adult_in_lists import shown_to
 from services.portal.avatars import resolve_avatar_url
 from services.portal.lists import (
+    MAX_CONTRIBUTORS_SHOWN,
     _contributor_row,
     _log,
     can_manage,
     can_view,
+    lock_list,
 )
+from services.portal.lists_entry import take_out
 from services.portal.media_title_localize import localize_titles
+from services.portal.mk_events_utils import is_invitable
 
 logger = logging.getLogger("mediakeeper.portal.lists_admin")
 
@@ -41,7 +45,7 @@ logger = logging.getLogger("mediakeeper.portal.lists_admin")
 async def add_contributor(
     db: AsyncSession, list_id: int, owner_id: int, target_user_id: int,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
+    lst = await lock_list(db, list_id)
     if not lst or not await can_manage(lst, owner_id):
         return {"error": "forbidden"}
     if lst.privacy != PRIVACY_COLLABORATIVE:
@@ -49,12 +53,11 @@ async def add_contributor(
     if target_user_id == owner_id:
         return {"error": "owner_implicit"}
 
-    target = await db.get(User, target_user_id)
-    if not target or not target.is_active:
+    # The panel shows who they are: nobody the member may not ask to an event either. Asked
+    # first: "already there" would tell which private profile stands behind a nameless row.
+    if not await is_invitable(db, target_user_id):
         return {"error": "user_not_found"}
-
-    existing = await _contributor_row(db, list_id, target_user_id)
-    if existing:
+    if await _contributor_row(db, list_id, target_user_id):
         return {"success": True, "already": True}
 
     db.add(UserListContributor(list_id=list_id, user_id=target_user_id))
@@ -64,26 +67,71 @@ async def add_contributor(
     return {"success": True}
 
 
-async def remove_contributor(
-    db: AsyncSession, list_id: int, owner_id: int, target_user_id: int,
+async def shut_contributor_out(
+    db: AsyncSession, list_id: int, owner_id: int, contributor_id: int, *, out: bool,
+    with_titles: bool = False,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
+    """The owner takes a contributor off the list, with what they put there or not, or lets
+    them back in. Their row stays: without it, adding a title would be enough to come back."""
+    lst = await lock_list(db, list_id)
     if not lst or not await can_manage(lst, owner_id):
         return {"error": "forbidden"}
-    await db.execute(
-        delete(UserListContributor).where(
-            UserListContributor.list_id == list_id,
-            UserListContributor.user_id == target_user_id,
-        )
-    )
-    await _log(db, list_id, owner_id, "contributor_removed",
-               extra={"target_user_id": target_user_id})
+    row = await db.get(UserListContributor, contributor_id)
+    if not row or row.list_id != list_id:
+        return {"error": "contributor_gone"}
+    if row.muted != out:
+        row.muted = out
+        await _log(db, list_id, owner_id, "contributor_removed" if out else "contributor_added",
+                   extra={"target_user_id": row.user_id})
+    titles = await _titles_of(db, list_id, row.user_id) if out and with_titles else []
+    await take_out(db, lst, owner_id, titles)
     await db.commit()
-    return {"success": True}
+    return {"success": True, "removed": len(titles)}
+
+
+async def leave_list(db: AsyncSession, list_id: int, user_id: int) -> dict:
+    """A contributor goes, and their titles with them, even from a list that takes no more.
+    Whoever was taken off it is out already, and leaving would let them come back."""
+    lst = await lock_list(db, list_id)
+    row = await _contributor_row(db, list_id, user_id)
+    if not lst or not row or row.muted:
+        return {"error": "not_found"}
+    titles = await _titles_of(db, list_id, user_id)
+    await take_out(db, lst, user_id, titles)
+    await db.execute(delete(UserListContributor).where(UserListContributor.id == row.id))
+    await db.commit()
+    return {"success": True, "removed": len(titles)}
+
+
+async def _titles_of(db: AsyncSession, list_id: int, user_id: int) -> list[UserListItem]:
+    return list((await db.scalars(select(UserListItem).where(
+        UserListItem.list_id == list_id, UserListItem.added_by_user_id == user_id,
+    ))).all())
+
+
+# Neither deactivated nor deleted.
+_OPEN_ACCOUNT = and_(User.is_active.is_(True), UserProfile.account_active.is_(True), UserProfile.deleted_at.is_(None))
+
+
+def _shown(list_id: int, for_owner: bool) -> list[ColumnElement[bool]]:
+    """Of the contributors of a list, joined to their account and profile, those this viewer sees.
+    The owner sees them all: their titles are still there, to look after."""
+    on_it = [UserListContributor.list_id == list_id]
+    return on_it if for_owner else [*on_it, UserListContributor.muted.is_(False), _OPEN_ACCOUNT]
+
+
+async def count_contributors(db: AsyncSession, list_id: int, *, for_owner: bool = False) -> int:
+    return await db.scalar(
+        select(func.count(UserListContributor.id))
+        .join(User, User.id == UserListContributor.user_id)
+        .join(UserProfile, UserProfile.user_id == UserListContributor.user_id)
+        .where(*_shown(list_id, for_owner))
+    ) or 0
 
 
 async def get_contributors(
-    db: AsyncSession, list_id: int, *, lang: str = "fr",
+    db: AsyncSession, list_id: int, *, viewer_id: int | None = None, for_owner: bool = False,
+    lang: str = "fr",
 ) -> list[dict]:
     # Inner-join UserProfile and gate on account_active / deleted_at so a
     # soft-deleted contributor disappears from the panel. The contributor
@@ -96,6 +144,10 @@ async def get_contributors(
     # ``is_active``. No admin caller reuses this function
     # today (audited 2026-05-12); admin moderation paths must keep
     # raw fields by querying directly.
+    #
+    # A private profile stays without a name, but for themselves: a pseudo
+    # drawn from their number would give them away. Those shut out only show
+    # to the owner, who may let them back in. The last to come first.
     rows = (await db.execute(
         select(
             UserListContributor,
@@ -105,30 +157,33 @@ async def get_contributors(
             UserProfile.avatar_custom_path,
             UserProfile.level,
             UserProfile.role,
+            or_(UNNAMED, not_(_OPEN_ACCOUNT)),
         )
         .join(User, User.id == UserListContributor.user_id)
         .join(UserProfile, UserProfile.user_id == UserListContributor.user_id)
-        .where(
-            UserListContributor.list_id == list_id,
-            User.is_active.is_(True),
-            UserProfile.account_active.is_(True),
-            UserProfile.deleted_at.is_(None),
-        )
-        .order_by(UserListContributor.added_at)
+        .where(*_shown(list_id, for_owner))
+        .order_by(UserListContributor.added_at.desc(), UserListContributor.id.desc())
+        .limit(MAX_CONTRIBUTORS_SHOWN)
     )).all()
-    return [
-        {
-            "user_id": c.user_id,
-            "username": public_display_name(display_name, must_set, c.user_id, lang),
-            "badge": staff_badge(role),
-            "avatar_url": resolve_avatar_url(avatar_url, avatar_custom_path),
-            "level": level or 1,
-            "tier": tier_for_level(level or 1),
-            "muted": c.muted,
+    out = []
+    for c, display_name, must_set, avatar_url, avatar_custom_path, level, role, unnamed in rows:
+        row = {
+            "id": c.id, "muted": c.muted,
             "added_at": c.added_at.isoformat() if c.added_at else None,
         }
-        for c, display_name, must_set, avatar_url, avatar_custom_path, level, role in rows
-    ]
+        if unnamed and c.user_id != viewer_id:
+            row |= dict.fromkeys(("user_id", "username", "badge", "avatar_url", "level", "tier"))
+        else:
+            row |= {
+                "user_id": c.user_id,
+                "username": public_display_name(display_name, must_set, c.user_id, lang),
+                "badge": staff_badge(role),
+                "avatar_url": resolve_avatar_url(avatar_url, avatar_custom_path),
+                "level": level or 1,
+                "tier": tier_for_level(level or 1),
+            }
+        out.append(row)
+    return out
 
 
 # ── History ──
@@ -143,43 +198,53 @@ async def get_history(
     *who* added or removed *which* item, which is contributor metadata
     rather than published content.
 
+    A contributor reads what went in and out since they take part: what the
+    list was called, or held, while it was private is its owner's business.
+
     Privacy boundary (mirrors ``get_contributors``): surface each actor's
     chosen portal pseudo or the localized anonymous alias — never the raw
-    Emby ``User.username``."""
+    Emby ``User.username`` — and no name at all for a closed one, or a private one but its owner."""
     lst = await db.get(UserList, list_id)
-    if not lst:
+    if not lst or not await can_view(db, lst, user_id):
         return []
     is_owner = lst.user_id == user_id
-    is_contributor = (await _contributor_row(db, list_id, user_id)) is not None
-    if not (is_owner or is_contributor):
-        return []
+    readable = [UserListHistory.list_id == list_id, await shown_to(db, user_id, UserListHistory)]
+    if not is_owner:
+        contributor = await _contributor_row(db, list_id, user_id)
+        if contributor is None or contributor.muted:
+            return []
+        readable += [
+            UserListHistory.action.in_(("added", "removed")),
+            UserListHistory.created_at >= contributor.added_at,
+        ]
     rows = (await db.execute(
         select(
             UserListHistory,
             UserProfile.display_name,
             UserProfile.display_name_must_set,
             UserProfile.role,
+            # A list bears the name of its owner, private or not.
+            case((UserListHistory.user_id == lst.user_id, IS_CLOSED), else_=UNNAMED),
         )
         .outerjoin(UserProfile, UserProfile.user_id == UserListHistory.user_id)
-        .where(UserListHistory.list_id == list_id)
+        .where(*readable)
         .order_by(UserListHistory.created_at.desc())
         .limit(min(limit, 500))
     )).all()
-    items = [
-        {
+    items = []
+    for h, display_name, must_set, role, private in rows:
+        unnamed = bool(private) and h.user_id != user_id
+        named = h.user_id is not None and not unnamed
+        items.append({
             "id": h.id, "action": h.action,
             "tmdb_id": h.tmdb_id, "media_type": h.media_type,
-            "title": h.title, "extra": h.extra or {},
-            "user_id": h.user_id,
-            "username": (
-                public_display_name(display_name, must_set, h.user_id, lang)
-                if h.user_id is not None else None
-            ),
-            "badge": staff_badge(role),
+            "title": h.title,
+            "user_id": h.user_id if named else None,
+            "username": public_display_name(display_name, must_set, h.user_id, lang) if named else None,
+            "badge": staff_badge(role) if named else None,
+            "unnamed": unnamed,
             "created_at": h.created_at.isoformat() if h.created_at else None,
-        }
-        for h, display_name, must_set, role in rows
-    ]
+        })
     return await localize_titles(db, items, locale)
 
 
@@ -197,17 +262,6 @@ def _safe_filename(name: str | None, max_len: int = 80) -> str:
     return cleaned[:max_len].strip(" .")
 
 
-def content_disposition(filename: str, *, fallback_stem: str = "download") -> str:
-    """Build an RFC 5987-compliant `Content-Disposition` header so non-ASCII
-    filenames (accents) survive legacy browsers and are decoded by modern ones."""
-    stem, ext = os.path.splitext(filename)
-    ascii_stem = stem.encode("ascii", "ignore").decode("ascii").strip() or fallback_stem
-    return (
-        f'attachment; filename="{ascii_stem}{ext}"; '
-        f"filename*=UTF-8''{quote(filename)}"
-    )
-
-
 async def export_list(
     db: AsyncSession, list_id: int, user_id: int, fmt: str = "json",
     locale: str = "fr",
@@ -217,7 +271,7 @@ async def export_list(
         return None
     items = (await db.execute(
         select(UserListItem)
-        .where(UserListItem.list_id == list_id)
+        .where(UserListItem.list_id == list_id, await shown_to(db, user_id))
         .order_by(UserListItem.added_at)
     )).scalars().all()
 
@@ -302,7 +356,7 @@ async def admin_hard_delete(
 async def admin_mute_owner(
     db: AsyncSession, list_id: int, admin_id: int, muted: bool,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
+    lst = await lock_list(db, list_id)
     if not lst:
         return {"error": "not_found"}
     lst.owner_muted = muted
@@ -315,6 +369,7 @@ async def admin_mute_contributor(
     db: AsyncSession, list_id: int, target_user_id: int,
     admin_id: int, muted: bool,
 ) -> dict:
+    await lock_list(db, list_id)
     row = await _contributor_row(db, list_id, target_user_id)
     if not row:
         return {"error": "not_found"}

@@ -79,11 +79,10 @@ def _analyze_item(item: dict, config: dict) -> list[dict]:
         max_gb = config.get("max_file_size_gb", 50)
         max_bytes = max_gb * 1024 * 1024 * 1024
         if file_size > max_bytes:
-            size_gb = round(file_size / (1024 ** 3), 1)
             issues.append({
                 "type": "large_file",
                 "severity": "info",
-                "detail": f"{size_gb} Go",
+                "detail": str(file_size),
             })
 
     # 8. HDR without fallback (info)

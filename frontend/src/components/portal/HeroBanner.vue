@@ -145,10 +145,7 @@ const playUrl = computed(() => safeHref(viewItem.value?.emby_url))
 // an active request (pending/approved) swaps the "Request" CTA for a
 // muted "Pending" one; a refused one offers "Request again", as its card
 // and its page do. Follows the rotation since it derives from ``viewItem``.
-const reqStatus = computed(() => {
-  const id = viewItem.value?.tmdb_id || viewItem.value?.id
-  return id ? getStatus(id) : null
-})
+const reqStatus = computed(() => getStatus(viewItem.value))
 const isRequestPending = computed(() => {
   const s = reqStatus.value?.status
   return s === REQUEST_STATUS.PENDING || s === REQUEST_STATUS.APPROVED

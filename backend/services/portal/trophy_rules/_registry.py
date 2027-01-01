@@ -26,11 +26,11 @@ _ORDER = (
     "achievements_unlocked", "profile_level",
     "avatar_changed", "member_years", "title_equipped", "tickets_created", "total_watch_hours",
     "requests_approved", "genre_master", "events_created", "surprise_used", "series_completed",
-    "decades_watched", "lists_public_created", "lists_max_items",
+    "decades_watched", "lists_public_created", "lists_max_items", "polls_answered",
     "secret_first_play", "secret_classic", "secret_nostalgia", "secret_double", "secret_4k",
     "secret_bilingual", "secret_bgNoise", "secret_ultramarathon", "secret_zapper",
     "secret_ultimate_collector", "secret_purist", "secret_sync", "secret_allnight",
-    "secret_no_life", "secret_king", "secret_pilot", "secret_pipi", "secret_late",
+    "secret_no_life", "secret_king", "secret_pilot", "secret_pipi", "secret_late", "secret_total",
 )
 
 RULES: dict[str, Rule] = {

@@ -35,7 +35,7 @@
 
 <script setup>
 import { Check } from 'lucide-vue-next'
-import { TMDB_LANGS } from './tmdbLangs'
+import { TMDB_LANGS } from '@/constants/tmdbLangs'
 
 defineProps({
   tmdbLangDraft: { type: String, required: true },

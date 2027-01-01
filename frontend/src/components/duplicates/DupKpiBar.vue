@@ -20,11 +20,11 @@
 </template>
 
 <script setup>
-import { formatBytes } from '@/utils/duplicates'
+import { formatBytes } from '@/utils/bytes'
 
 defineProps({
   activeCount: { type: Number, default: 0 },
-  reclaimable: { type: String, default: '0 Mo' },
+  reclaimable: { type: String, required: true },
   deletedCount: { type: Number, default: 0 },
   freedBytes: { type: Number, default: 0 },
 })

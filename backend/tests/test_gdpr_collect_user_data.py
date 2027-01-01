@@ -21,6 +21,7 @@ from datetime import datetime
 import pytest
 
 from models.portal.chat import ChatMessage, ChatRoom
+from models.portal.follow import SeriesFollow
 from models.portal.profile import UserProfile
 from models.portal.social import (
     UserList,
@@ -55,6 +56,7 @@ async def test_collect_returns_every_table_promised_in_kickoff(db_session):
         "user_ratings",
         "user_achievements",
         "release_reminders",
+        "series_follows",
         "chat_messages",
         "media_requests",
         "adult_mark_reports",
@@ -115,6 +117,16 @@ async def test_chat_messages_are_strictly_own_only(db_session):
     out = await _collect_full_user_data(db_session, me, me_profile)
     contents = [m["content"] for m in out["chat_messages"]]
     assert contents == ["mine"]
+
+
+async def test_followed_series_are_strictly_own_only(db_session, make_user):
+    alice, bob = [await make_user(name, role="viewer") for name in ("alice", "bob")]
+    db_session.add_all(SeriesFollow(user_id=user.id, tmdb_id=user.id, title=user.username) for user in (alice, bob))
+    await db_session.commit()
+
+    out = await _collect_full_user_data(db_session, alice, await db_session.get(UserProfile, alice.id))
+
+    assert [follow["title"] for follow in out["series_follows"]] == ["alice"]
 
 
 @pytest.mark.asyncio

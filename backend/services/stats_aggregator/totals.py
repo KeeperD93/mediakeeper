@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, func, distinct
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.http_client import get_internal_client
 from services.settings import get_active_media_source
 from constants.playback import TICKS_PER_SECOND
@@ -54,6 +55,7 @@ async def get_global_totals(db: AsyncSession):
     disabled_users = 0
     try:
         source = await get_active_media_source(db)
+        await release_connection(db)
         if source and source.get("source") in ("emby", "jellyfin"):
             url = source.get("url", "").rstrip("/")
             api_key = source.get("api_key", "")

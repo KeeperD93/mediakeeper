@@ -24,14 +24,19 @@ default backend so they can still reach the NAS at ``192.168.x.x``.
 """
 from __future__ import annotations
 
+import asyncio
 import socket
-from typing import Iterable
+from typing import Any, Iterable
 
 import httpcore
 import httpx
 from httpcore._backends.auto import AutoBackend
 
+from core.async_utils import safe_create_task
 from core.url_safety import UnsafeOutboundURL, is_private_address, resolve_host
+
+# How long an address keeps the next one of its name waiting.
+_NEXT_AFTER_SECONDS = 0.5
 
 
 class _SNIPreservingStream(httpcore.AsyncNetworkStream):
@@ -90,8 +95,9 @@ class SafeOutboundBackend(httpcore.AsyncNetworkBackend):
        private. The check is performed *here*, immediately before the
        connect, so DNS rebinding between an earlier check and now is
        caught.
-    3. Connect to the first validated IP. The hostname is preserved
-       for SNI through the returned :class:`_SNIPreservingStream`.
+    3. Connect to the first validated IP that answers, all of them within
+       the ``timeout`` of the caller, if any. The hostname is preserved for
+       SNI through the returned :class:`_SNIPreservingStream`.
     """
 
     def __init__(self, base: httpcore.AsyncNetworkBackend | None = None) -> None:
@@ -120,29 +126,52 @@ class SafeOutboundBackend(httpcore.AsyncNetworkBackend):
             return _SNIPreservingStream(stream, original_host=normalized_host)
 
         # Hostname path — resolve + validate every answer + connect to
-        # the first safe IP. Any private answer poisons the whole set
-        # (single record is enough to detect a rebinding attempt).
+        # the first that answers. Any private answer poisons the whole
+        # set (single record is enough to detect a rebinding attempt).
         addrs = await resolve_host(normalized_host)
         if not addrs:
             raise UnsafeOutboundURL("dns_resolution_failed")
         for addr in addrs:
             if is_private_address(addr):
                 raise UnsafeOutboundURL("dns_resolves_private")
-        last_err: OSError | None = None
-        for ip in addrs:
-            try:
-                stream = await self._base.connect_tcp(
-                    ip,
-                    port,
-                    timeout=timeout,
-                    local_address=local_address,
-                    socket_options=socket_options,
-                )
-            except OSError as e:
-                last_err = e
-                continue
-            return _SNIPreservingStream(stream, original_host=normalized_host)
-        raise last_err if last_err is not None else OSError("connect_failed")
+        stream = await self._first_to_answer(
+            addrs, port, timeout, local_address=local_address, socket_options=socket_options,
+        )
+        return _SNIPreservingStream(stream, original_host=normalized_host)
+
+    async def _first_to_answer(
+        self, addrs: list[str], port: int, timeout: float | None, **options: Any,
+    ) -> httpcore.AsyncNetworkStream:
+        """Each address is tried shortly after the one before, which goes on meanwhile: one that
+        never answers holds nobody up, and a slow one keeps all of its time."""
+        waiting = list(addrs)
+        tries: set[asyncio.Task] = set()
+        failed: BaseException = OSError("connect_failed")
+        try:
+            async with asyncio.timeout(timeout):
+                while waiting or tries:
+                    if waiting:
+                        tries.add(asyncio.create_task(
+                            self._base.connect_tcp(waiting.pop(0), port, timeout=timeout, **options)
+                        ))
+                    done, _ = await asyncio.wait(
+                        tries,
+                        timeout=_NEXT_AFTER_SECONDS if waiting else None,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for one in done:
+                        tries.remove(one)
+                        refusal = one.exception()
+                        if refusal is None:
+                            return one.result()
+                        failed = refusal
+        except TimeoutError as e:
+            raise httpcore.ConnectTimeout("no_address_answered") from e
+        finally:
+            for other in tries:
+                other.add_done_callback(_close_late)
+                other.cancel()
+        raise failed
 
     async def connect_unix_socket(self, *args, **kwargs):
         # No outbound caller hits a Unix socket. Refuse explicitly so a
@@ -151,6 +180,12 @@ class SafeOutboundBackend(httpcore.AsyncNetworkBackend):
 
     async def sleep(self, seconds: float) -> None:
         await self._base.sleep(seconds)
+
+
+def _close_late(one: asyncio.Task) -> None:
+    """Another address answered first, or nobody waits any more."""
+    if not one.cancelled() and one.exception() is None:
+        safe_create_task(one.result().aclose())
 
 
 def _looks_like_ip_literal(host: str) -> bool:

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
 import RankSidebarCard from '@/components/portal/profile/RankSidebarCard.vue'
 import SettingsHero from '@/components/portal/settings/SettingsHero.vue'
 
@@ -10,7 +11,6 @@ const baseProps = {
   ranking: { position: 12, percentile: 30, movement: 0 },
   memberSince: 4,
   xpPercent: 50,
-  nextLevelXp: 2000,
   trophies: [],
   iconMap: {},
 }
@@ -30,6 +30,25 @@ function makeWrapper(profileData, overrides = {}) {
     },
   })
 }
+
+describe('RankSidebarCard movement', () => {
+  it.each([
+    [1, '+1 place'],
+    [3, '+3 places'],
+    [-1, '-1 place'],
+    [-2, '-2 places'],
+  ])('writes a move of %i as « %s »', (movement, written) => {
+    const wrapper = mount(RankSidebarCard, {
+      props: {
+        ...baseProps,
+        profileData: { display_name: 'Alice', xp: 1000, level: 4 },
+        ranking: { position: 2, percentile: 30, movement },
+      },
+      global: { stubs: { MkAvatar: true }, mocks: { $t: i18n.global.t } },
+    })
+    expect(wrapper.find('.gc-ranking-move').text()).toBe(written)
+  })
+})
 
 describe('RankSidebarCard avatar delegation', () => {
   it('renders the MkAvatar silhouette when no avatar_url is supplied', () => {
@@ -80,15 +99,20 @@ describe('RankSidebarCard ranking block', () => {
   })
 })
 
-describe('RankSidebarCard level bar without a threshold', () => {
+describe('RankSidebarCard level bar', () => {
   const newcomer = { display_name: 'Alice', avatar_url: null, xp: 50, level: 1 }
 
   it('reads up to the level 2 threshold of a player starting at 0 XP', () => {
-    const w = makeWrapper(newcomer, { nextLevelXp: undefined })
+    const w = makeWrapper(newcomer)
     expect(w.find('.gc-xp-text').text()).toBe('50 / 300 XP')
   })
 
-  it('keeps that threshold inside the settings hero', () => {
+  it('counts from the start of the level, like its bar and the daily digest', () => {
+    const w = makeWrapper({ ...newcomer, level: 3, xp: 790 })
+    expect(w.find('.gc-xp-text').text()).toBe('190 / 400 XP')
+  })
+
+  it('writes it so in the settings too', () => {
     const w = mount(SettingsHero, {
       props: { profileData: newcomer },
       global: { stubs: { MkAvatar: true } },

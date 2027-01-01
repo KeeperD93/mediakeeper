@@ -56,6 +56,9 @@ describe('XpEventForm, the actions', () => {
     const { wrapper } = openForm()
     expect(offered(wrapper)).toEqual(PAYING)
     expect(wrapper.find('.pt-action-note').exists()).toBe(false)
+    // By its name alone: « Film regardé », without the « watch_movie » of the code.
+    const film = wrapper.get('input[value="watch_movie"]').element.closest('label')
+    expect(film.textContent.trim()).toBe('portal.admin.xpEvents.actions.watch_movie')
     wrapper.unmount()
   })
 
@@ -85,6 +88,14 @@ describe('XpEventForm, the actions', () => {
 })
 
 describe('XpEventForm, the window', () => {
+  it('switches the bonus off from the words of its switch', async () => {
+    const { wrapper } = openForm()
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
+    await wrapper.get('.pt-switch-row').trigger('click')
+    expect(wrapper.props('form').enabled).toBe(false)
+    wrapper.unmount()
+  })
+
   it('names itself and every one of its fields', () => {
     const { wrapper } = openForm({ libraries: [{ id: 'lib-films', name: 'Films' }] })
     const dialog = wrapper.get('[role="dialog"]')

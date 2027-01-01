@@ -6,6 +6,10 @@ WATCHABLE_COLLECTION_TYPES = ("movies", "tvshows")
 MIXED_COLLECTION_TYPES = ("mixed", "unknown", "", None)
 # Neither the music nor the collections, which show the titles of the others.
 LISTED_COLLECTION_TYPES = frozenset({*WATCHABLE_COLLECTION_TYPES, *MIXED_COLLECTION_TYPES})
+# Those an episode can be in.
+SERIES_COLLECTION_TYPES = LISTED_COLLECTION_TYPES - {"movies"}
+# More in one file than any holds: a year in its name, read as its last episode.
+MOST_EPISODES_IN_A_FILE = 30
 
 # Seven days of hourly readings, counted and not dated: neither a clock that starts wrong nor a
 # week switched off makes them pass. A title stays asked for that long once it is gone, and a new

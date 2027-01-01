@@ -16,7 +16,7 @@ from tests._watch_measurement_helpers import STEP, emby_session, poll
 REVISION = "073_completion_exclusive_seconds"
 RUNTIME = 600
 PAID = RUNTIME * 0.75  # watch XP: 75 % of the runtime watched alone
-_ADMIN = SimpleNamespace(username="Alice")
+_ADMIN = SimpleNamespace(id=1, username="Alice")
 
 
 def load_migration():

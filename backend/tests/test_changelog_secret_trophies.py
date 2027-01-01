@@ -16,10 +16,10 @@ NEUTRAL = {
     "fr": ("un problème qui touchait leur obtention a été résolu", "un problème qui touchait son obtention a été résolu"),
     "en": ("a problem that affected earning them has been fixed", "a problem that affected earning it has been fixed"),
 }
-# Neither line tells how the trophy is earned: one says it is hidden, the other that 100 % leaves it out.
+# This line does not tell how the trophy is earned, only that 100 % leaves it out.
 SAID_ALREADY = {
-    "fr": ("- Trophée « La Totale » — caché", "- Trophées — le 100 % redevient atteignable"),
-    "en": ('- "The Whole Thing" trophy — hidden', "- Trophies — 100 % is reachable again"),
+    "fr": "- Trophées — le 100 % redevient atteignable",
+    "en": "- Trophies — 100 % is reachable again",
 }
 
 

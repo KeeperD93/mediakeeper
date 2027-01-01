@@ -1,4 +1,12 @@
-from sqlalchemy import BigInteger, Column, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from models.base import Base
 
@@ -28,6 +36,9 @@ class LibraryTitle(Base):
     last_episode_number = Column(Integer, nullable=True)
 
     runtime_ticks       = Column(BigInteger, nullable=True)
+    # Whether one of its files is in 4K, as the plays tell it. Empty until the title is read once more, or
+    # when the media server does not tell the tracks of its files.
+    is_4k               = Column(Boolean, nullable=True)
     # Of the film, or of the series. Kept from the title index, which forgets a title within hours.
     # A series keeps it under a new name as well: renamed, or taken for another until then, only
     # the index can tell, hours later.
@@ -36,8 +47,8 @@ class LibraryTitle(Base):
     # When it came out, for an episode only.
     released_at         = Column(DateTime(timezone=True), nullable=True)
     # When it was first seen here: nothing tells since when a library holds what its first reading
-    # finds. A file replaced keeps the day of an episode, not of a film: nothing asks how long a
-    # film has been there.
+    # finds. A file replaced keeps the day of an episode, not of a film: a better copy is another
+    # file to find subtitles for. A film renamed or under another id keeps its own.
     arrived_at          = Column(DateTime(timezone=True), nullable=False)
     # Complete readings of the library in a row that did not show it: 0 while it is there.
     missed_readings     = Column(Integer, nullable=False, default=0)

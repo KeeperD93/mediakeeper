@@ -16,23 +16,31 @@
             v-for="item in detail.items"
             :key="item.id"
             :item="item"
-            :copied="copiedId === item.id"
-            :can-edit="canEdit"
+            :copied="copied === item.id"
             :format-date="formatDate"
-            @copy="copyTitle"
+            @copy="copy($event.title || `#${$event.tmdb_id}`, $event.id)"
             @remove="$emit('remove-item', $event)"
           />
         </ul>
         <PortalLoadMore :show="hasMoreItems" :loading="loadingMore" @load="loadMoreItems" />
+        <p v-if="detail?.items_hidden && !loadingItems" class="ale-hidden">
+          {{ $t('portal.lists.itemsHidden', { n: detail.items_hidden }, detail.items_hidden) }}
+        </p>
       </div>
 
       <!-- Contributors + history column -->
       <aside v-if="lst.privacy !== 'private'" class="ale-col ale-col--side">
         <ListContributors
           :contributors="allContributors"
+          :more="moreContributors"
           :is-owner="lst.is_owner"
           @remove="$emit('remove-contributor', $event)"
+          @restore="$emit('restore-contributor', $event)"
         />
+        <button v-if="detail?.takes_part" type="button" class="ale-leave" @click="$emit('leave')">
+          <LogOut :size="16" />
+          {{ $t('portal.lists.contributor.leave') }}
+        </button>
         <ListHistory
           v-model:history-open="historyOpen"
           :history="history"
@@ -48,55 +56,45 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { LogOut } from 'lucide-vue-next'
 import { usePortalLists } from '@/composables/portal/usePortalLists'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import ListItemRow from './ListExpansion/ListItemRow.vue'
 import ListContributors from './ListExpansion/ListContributors.vue'
 import ListHistory from './ListExpansion/ListHistory.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
+import { useCopy } from '@/composables/useCopy'
 import { localizedDate } from '@/utils/datetime'
 
 const props = defineProps({
   lst: { type: Object, required: true },
 })
-defineEmits(['remove-item', 'remove-contributor'])
+defineEmits(['remove-item', 'remove-contributor', 'restore-contributor', 'leave'])
 
 const { t } = useI18n()
 const svc = usePortalLists()
 
 const ITEMS_PER_PAGE = 50
+const MAX_PAGES_AT_ONCE = 10 // the server gives 500 titles at most
 const detail = ref(null)
 const contributors = ref([])
+const moreContributors = ref(0)
 const history = ref([])
 const loadingItems = ref(false)
 const loadingMore = ref(false)
 const loadingHistory = ref(false)
 const historyOpen = ref(false)
-const copiedId = ref(null)
+const { copied, copy } = useCopy()
 const page = ref(1)
 
 const hasMoreItems = computed(
   () => (detail.value?.items?.length || 0) < (detail.value?.items_total || 0),
 )
 
-async function copyTitle(item) {
-  const text = item.title || `#${item.tmdb_id}`
-  try {
-    await navigator.clipboard?.writeText(text)
-    copiedId.value = item.id
-    setTimeout(() => {
-      if (copiedId.value === item.id) copiedId.value = null
-    }, 1600)
-  } catch {
-    /* silent */
-  }
-}
-
-const canEdit = computed(() => props.lst.is_owner)
-
 // Owner is implicit in the DB — prepend as synthetic row.
 const allContributors = computed(() => {
   const owner = {
+    id: 'owner',
     user_id: props.lst.owner_id,
     username: props.lst.owner_username || detail.value?.owner_username,
     badge: props.lst.owner_badge || detail.value?.owner_badge,
@@ -106,27 +104,32 @@ const allContributors = computed(() => {
   return [owner, ...contributors.value.filter(c => c.user_id !== owner.user_id)]
 })
 
+async function read(pages) {
+  const d = await svc.fetchList(props.lst.id, { page: 1, pageSize: pages * ITEMS_PER_PAGE })
+  if (!d || d.error) return
+  page.value = pages
+  detail.value = d
+  contributors.value = d.contributors || []
+  moreContributors.value = (d.contributors_total || 0) - contributors.value.length
+}
+
+async function readHistory() {
+  if (props.lst.privacy === 'private') return
+  history.value = (await svc.fetchHistory(props.lst.id, 20)) || []
+}
+
 async function load() {
-  page.value = 1
   loadingItems.value = true
   try {
-    const d = await svc.fetchList(props.lst.id, { page: 1, pageSize: ITEMS_PER_PAGE })
-    if (d && !d.error) {
-      detail.value = d
-      contributors.value = d.contributors || []
-    }
+    await read(1)
   } finally {
     loadingItems.value = false
   }
-
-  if (props.lst.privacy !== 'private') {
-    loadingHistory.value = true
-    try {
-      const hist = await svc.fetchHistory(props.lst.id, 20)
-      history.value = hist || []
-    } finally {
-      loadingHistory.value = false
-    }
+  loadingHistory.value = true
+  try {
+    await readHistory()
+  } finally {
+    loadingHistory.value = false
   }
 }
 
@@ -151,7 +154,12 @@ async function loadMoreItems() {
 
 watch(() => props.lst.id, load, { immediate: true })
 
-defineExpose({ reload: load })
+// After a change: as many titles as were shown, without the wait nor going back to the top.
+async function refresh() {
+  await Promise.all([read(Math.min(page.value, MAX_PAGES_AT_ONCE)), readHistory()])
+}
+
+defineExpose({ refresh })
 
 function formatDate(iso) {
   if (!iso) return ''
@@ -169,12 +177,41 @@ function actionLabel(h) {
     deleted: t('portal.lists.history.deleted'),
     contributor_added: t('portal.lists.history.contributorAdded'),
     contributor_removed: t('portal.lists.history.contributorRemoved'),
+    contributor_muted: t('portal.lists.history.contributorMuted'),
+    contributor_unmuted: t('portal.lists.history.contributorUnmuted'),
+    owner_muted: t('portal.lists.history.ownerMuted'),
+    owner_unmuted: t('portal.lists.history.ownerUnmuted'),
+    admin_undeleted: t('portal.lists.history.adminUndeleted'),
   }
   return map[h.action] || h.action
 }
 </script>
 
 <style scoped>
+.ale-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  background: transparent;
+  border: 1px solid var(--portal-border-default);
+  border-radius: var(--portal-radius-md);
+  color: var(--portal-text-body-muted);
+  font: inherit;
+  font-size: var(--portal-text-xs);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ale-leave:hover {
+    border-color: var(--portal-border-strong);
+    color: var(--portal-text-primary);
+  }
+}
+.ale-leave:focus-visible {
+  outline: var(--portal-focus-ring);
+}
 .ale {
   position: relative;
   z-index: 1;
@@ -229,6 +266,11 @@ function actionLabel(h) {
   font-size: var(--portal-text-xs);
   padding: 12px 0;
   text-align: center;
+}
+.ale-hidden {
+  margin: 10px 0 0;
+  color: var(--portal-text-body-muted);
+  font-size: var(--portal-text-xs);
 }
 .ale-loading {
   display: flex;

@@ -1,5 +1,8 @@
 const CACHE_NAME = 'mk-portal-v4'
 const PRECACHE = ['/portal', '/manifest.json']
+// A browser opens the app where it was left from the copy it kept of that page, however old,
+// without asking the server. After an update that copy names files that are gone: a white screen.
+const ASK_THE_SERVER = { cache: 'no-cache' }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,7 +12,7 @@ self.addEventListener('install', (event) => {
       // during a broken dev build) doesn't break the SW install.
       Promise.all(
         PRECACHE.map((url) =>
-          fetch(url).then((res) => (res.ok ? cache.put(url, res) : null)).catch(() => null)
+          fetch(url, ASK_THE_SERVER).then((res) => (res.ok ? cache.put(url, res) : null)).catch(() => null)
         )
       )
     )
@@ -55,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   // (which is what turned the page blank: respondWith(undefined) → net error).
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, ASK_THE_SERVER)
         .then((response) => {
           if (isAppPage(response)) {
             const copy = response.clone()

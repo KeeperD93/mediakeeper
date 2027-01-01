@@ -1,6 +1,6 @@
 """What everybody else on the instance was watching, for the rules that look at them."""
 from bisect import bisect_left
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
@@ -23,6 +23,8 @@ class OtherPlay(NamedTuple, Generic[Start]):
     completed_at: datetime | None = None
     watched_seconds: int = 0
     measured: bool = True
+    # Whether ``completed_at`` is only that: nobody knows how long the title lasts.
+    may_have_ended: bool = False
 
 
 type DatedOtherPlay = OtherPlay[datetime]
@@ -68,3 +70,14 @@ class Others:
     @cached_property
     def timeline(self) -> Timeline:
         return Timeline(self.dated)
+
+
+class Everybody(NamedTuple):
+    """Every play on the instance, the oldest first, and the ``(media server id, name)`` each bears."""
+
+    plays: Sequence[OtherPlay]
+    bearers: Sequence[tuple[str, str]]
+
+    def but(self, theirs: Collection[tuple[str, str]]) -> Others:
+        """The others, for the player who bears ``theirs``."""
+        return Others([play for play, bearer in zip(self.plays, self.bearers, strict=True) if bearer not in theirs])

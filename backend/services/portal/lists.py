@@ -7,8 +7,11 @@ primitives the other two layers build on.
 Privacy model:
 - ``private``          — only the owner sees and edits.
 - ``public_readonly``  — anyone can view and copy, only the owner edits.
-- ``collaborative``    — opt-in contributors can add/remove in addition to
-                         the owner. Item history is per contributor.
+- ``collaborative``    — anyone can view, copy and add. Adding a first title
+                         makes them a contributor, who takes out their own
+                         titles only; the owner takes out any, and shuts a
+                         contributor out or lets them back in.
+Once the account of the owner is closed, only the contributors still see it.
 """
 from __future__ import annotations
 
@@ -16,22 +19,29 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.social import (
-    UserList, UserListContributor, UserListHistory,
+    UserList, UserListContributor, UserListHistory, UserListItem,
     VALID_PRIVACY, VALID_CONTENT_TYPES,
     PRIVACY_PRIVATE, PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE,
 )
 from services.portal import strip_tags_and_trim
+from services.portal.account_state import is_open
 
 logger = logging.getLogger("mediakeeper.portal.lists")
 
 MAX_NAME_LEN = 200
 MAX_DESCRIPTION_LEN = 1000
 MAX_ITEMS_PER_LIST = 5000
+# Of one person in the list of somebody else, and as much always left to its owner.
+MAX_ITEMS_PER_CONTRIBUTOR = 500
+# At once in the list of somebody else: TMDB is asked for each.
+MAX_ITEMS_PER_GESTURE = 20
+MAX_CONTRIBUTORS_SHOWN = 100
 MAX_GENRES = 20
+MAX_GENRE_CHARS = 60
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 500
 COLLAB_EDIT_WINDOW_SECONDS = 60
@@ -55,8 +65,8 @@ def _normalize_content_type(raw: str | None) -> str:
 def _normalize_genres(raw: Any) -> list[str] | None:
     if not raw or not isinstance(raw, list):
         return None
-    cleaned = [str(g).strip().lower() for g in raw if str(g).strip()]
-    return cleaned[:MAX_GENRES] if cleaned else None
+    cleaned = [str(g).strip().lower()[:MAX_GENRE_CHARS] for g in raw[:MAX_GENRES] if str(g).strip()]
+    return cleaned or None
 
 
 # ── Access control ──
@@ -73,31 +83,49 @@ async def _contributor_row(
     return result.scalar_one_or_none()
 
 
+async def lock_list(db: AsyncSession, list_id: int) -> UserList | None:
+    """The list, held until the commit: what several people write to it goes one after the other."""
+    return await db.get(UserList, list_id, with_for_update=True, populate_existing=True)
+
+
 async def can_view(db: AsyncSession, lst: UserList, user_id: int) -> bool:
     if lst.is_deleted:
         return False
     if lst.user_id == user_id:
         return True
-    if lst.privacy in (PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE):
+    if lst.privacy not in (PRIVACY_PUBLIC_READONLY, PRIVACY_COLLABORATIVE):
+        return False
+    if await db.scalar(select(is_open(lst.user_id))):
         return True
-    return False
+    contributor = await _contributor_row(db, lst.id, user_id)
+    return contributor is not None and not contributor.muted
+
+
+def refusal(lst: UserList, user_id: int, *, shut_out: bool) -> str | None:
+    """Why this person may not add to a list they can open; ``None`` when they may."""
+    if lst.is_deleted:
+        return "list_deleted"
+    if lst.user_id != user_id and lst.privacy != PRIVACY_COLLABORATIVE:
+        return "forbidden"
+    # Its owner can no longer look after it: nobody adds to it meanwhile.
+    if lst.owner_muted:
+        return "owner_muted"
+    return "contributor_muted" if shut_out else None
 
 
 async def can_edit_items(
     db: AsyncSession, lst: UserList, user_id: int,
 ) -> tuple[bool, str | None]:
-    if lst.is_deleted:
-        return False, "list_deleted"
-    if lst.user_id == user_id:
-        return (False, "owner_muted") if lst.owner_muted else (True, None)
-    if lst.privacy != PRIVACY_COLLABORATIVE:
-        return False, "forbidden"
-    contrib = await _contributor_row(db, lst.id, user_id)
-    if not contrib:
-        return False, "not_contributor"
-    if contrib.muted:
-        return False, "contributor_muted"
-    return True, None
+    contributor = await _contributor_row(db, lst.id, user_id)
+    reason = refusal(lst, user_id, shut_out=contributor is not None and contributor.muted)
+    if reason is None and not await can_view(db, lst, user_id):
+        reason = "not_found"
+    return reason is None, reason
+
+
+def may_remove(lst: UserList, item: UserListItem, user_id: int) -> bool:
+    """Of those who may edit the list: its owner takes out any title, the others their own."""
+    return user_id in (lst.user_id, item.added_by_user_id)
 
 
 async def can_manage(lst: UserList, user_id: int) -> bool:
@@ -107,12 +135,13 @@ async def can_manage(lst: UserList, user_id: int) -> bool:
 
 # ── Rate limiting (in-memory, per-process) ──
 
-_rl_bucket: dict[tuple[int, int], list[datetime]] = {}
+_rl_bucket: dict[int, list[datetime]] = {}
 
 
-def _rate_limited(user_id: int, list_id: int) -> bool:
+def _rate_limited(user_id: int) -> bool:
+    """Counted for all the lists of the others together: one by one, there would be no end to it."""
     now = datetime.now(timezone.utc)
-    key = (user_id, list_id)
+    key = user_id
     cutoff = now - timedelta(seconds=COLLAB_EDIT_WINDOW_SECONDS)
     bucket = [t for t in _rl_bucket.get(key, []) if t > cutoff]
     if len(bucket) >= COLLAB_EDIT_MAX_PER_WINDOW:
@@ -167,7 +196,7 @@ async def create_list(db: AsyncSession, user_id: int, data: dict) -> dict:
 async def update_list(
     db: AsyncSession, list_id: int, user_id: int, data: dict,
 ) -> dict:
-    lst = await db.get(UserList, list_id)
+    lst = await lock_list(db, list_id)
     if not lst:
         return {"error": "not_found"}
     if not await can_manage(lst, user_id):
@@ -188,6 +217,12 @@ async def update_list(
         new_privacy = _normalize_privacy(data["privacy"])
         if new_privacy != lst.privacy:
             changes["privacy"] = {"from": lst.privacy, "to": new_privacy}
+            if lst.privacy == PRIVACY_PRIVATE:
+                # What was done while nobody else saw it is not read by those who come back.
+                await db.execute(
+                    update(UserListContributor).where(UserListContributor.list_id == lst.id)
+                    .values(added_at=datetime.now(timezone.utc))
+                )
             lst.privacy = new_privacy
     if "content_type" in data:
         new_ct = _normalize_content_type(data["content_type"])

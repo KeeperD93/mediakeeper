@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.account_names import fold_account_name
+from core.any_alphabet import alphabetical
 from models.portal.account_sign_in import AccountSignIn
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
@@ -84,7 +85,7 @@ async def lock_links_of(db: AsyncSession, *which: ColumnElement[bool]) -> None:
 
 async def load_accounts(db: AsyncSession) -> list[Account]:
     rows = await db.execute(
-        select(UserProfile, User).join(User, User.id == UserProfile.user_id).order_by(User.username)
+        select(UserProfile, User).join(User, User.id == UserProfile.user_id).order_by(alphabetical(User.username))
     )
     return [Account(profile, user) for profile, user in rows]
 

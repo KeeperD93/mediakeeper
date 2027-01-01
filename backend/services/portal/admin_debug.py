@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.xp_ledger import XpLedger
+from services.portal import daily_digest_cache
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
     ACTION_DEBUG_ACHIEVEMENT_LOCKED,
@@ -25,6 +26,7 @@ from services.portal.admin_users_constants import (
     ACTION_DEBUG_LEVEL_SET,
     ACTION_DEBUG_XP_GRANTED,
 )
+from services.portal.finished_series import forget_finished
 from services.portal.xp import (
     ACHIEVEMENT_XP_ACTION,
     MAX_LEVEL,
@@ -86,6 +88,7 @@ async def admin_grant_xp(
         ip=ip, user_agent=user_agent, commit=False,
     )
     await db.commit()
+    daily_digest_cache.invalidate_cache(user_id)
     await db.refresh(profile)
 
     logger.info(
@@ -133,6 +136,7 @@ async def admin_set_level(
         ip=ip, user_agent=user_agent, commit=False,
     )
     await db.commit()
+    daily_digest_cache.invalidate_cache(user_id)
     await db.refresh(profile)
 
     logger.info(
@@ -185,6 +189,7 @@ async def admin_unlock_achievement(
         ip=ip, user_agent=user_agent, commit=False,
     )
     await db.commit()
+    daily_digest_cache.invalidate_cache(user_id)  # it tells the closest trophy
     logger.info(
         "[ADMIN_DEBUG] unlock_achievement user_id=%s ach=%s",
         user_id, achievement_id,
@@ -210,6 +215,7 @@ async def admin_lock_achievement(
             UserAchievement.achievement_id == achievement_id,
         )
     )
+    await forget_finished(db, achievement.condition_type, user_id)
     await record_audit(
         db, admin_user_id=admin_user_id, target_user_id=user_id,
         action=ACTION_DEBUG_ACHIEVEMENT_LOCKED,
@@ -217,6 +223,7 @@ async def admin_lock_achievement(
         ip=ip, user_agent=user_agent, commit=False,
     )
     await db.commit()
+    daily_digest_cache.invalidate_cache(user_id)
     logger.info(
         "[ADMIN_DEBUG] lock_achievement user_id=%s ach=%s removed=%s",
         user_id, achievement_id, deleted.rowcount,
@@ -267,6 +274,7 @@ async def admin_reset_achievement_for_all(
         UserAchievement.user_id.in_(sorted({uid for uid, _ in rows} | owners)),
     ))
     deleted_ledger = await db.execute(delete(XpLedger).where(*rewarded, XpLedger.user_id.in_(affected)))
+    await forget_finished(db, achievement.condition_type)
 
     rebuilt = 0
     for profile in filter(None, profiles):
@@ -292,6 +300,7 @@ async def admin_reset_achievement_for_all(
         ip=ip, user_agent=user_agent, commit=False,
     )
     await db.commit()
+    daily_digest_cache.clear_cache()  # many players lost XP
     logger.info(
         "[ADMIN_DEBUG] reset_for_all ach=%s ua_removed=%s ledger_removed=%s "
         "profiles_rebuilt=%s",

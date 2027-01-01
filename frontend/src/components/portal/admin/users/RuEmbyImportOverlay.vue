@@ -102,6 +102,7 @@
 import { ref, computed, toRef, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
+import { resolveApiError } from '@/composables/useApi'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -166,6 +167,9 @@ async function submit() {
       return
     }
     emit('imported', res)
+  } catch (e) {
+    console.error('[RuEmbyImportOverlay.submit]', e)
+    showToast(resolveApiError(e.message, 'requestsAdmin.users.toasts.importError'), TOAST_TYPE.ERR)
   } finally {
     busy.value = false
   }

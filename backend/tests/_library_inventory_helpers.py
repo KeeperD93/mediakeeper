@@ -46,15 +46,25 @@ class MediaServer:
         self.titles = titles
         self.types = {library: "movies" if library.startswith("films") else "tvshows" for library in titles}
         self.names: dict[str, str] = {}
+        # The language each names its titles in; none, that of the server.
+        self.languages = dict.fromkeys(titles, "fr")
+        self.own_language = "en"
         self.refuses = lambda params: False
         self.between_pages = lambda: None
 
     async def get(self, url: str, params: dict | None = None, headers: dict | None = None, timeout: float | None = None):
         if url.endswith("/Library/VirtualFolders"):
             return _answer([
-                {"ItemId": library, "Name": self.names.get(library, library), "CollectionType": self.types.get(library)}
+                {
+                    "ItemId": library, "Name": self.names.get(library, library), "CollectionType": self.types.get(library),
+                    "LibraryOptions": {"PreferredMetadataLanguage": self.languages.get(library, "fr")},
+                }
                 for library in self.titles
             ])
+        if url.endswith("/System/Configuration"):
+            if self.own_language is None:
+                return _answer({}, 503)
+            return _answer({"PreferredMetadataLanguage": self.own_language})
         if refusal := self.refuses(params):
             return _answer({}, 503) if refusal is True else refusal
         kinds = params["IncludeItemTypes"].split(",")

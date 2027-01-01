@@ -27,13 +27,16 @@ __all__ = [
     "FAMILY_SERVER",
     "FAMILY_STAFF",
     "FAMILY_TICKETS",
+    "FOLLOWED_SERIES_READING_SETTING",
     "HEALTH_BASELINE_SETTING",
     "LEADERBOARD_RECAP_MONTH_SETTING",
+    "LEADERBOARD_TOP3_UNTOLD_SETTING",
     "LIBRARY_SEEN_INDEX_SETTING",
     "NOTIF_ACCESS_ENDING",
     "NOTIF_ACCOUNT_EXPIRED",
     "NOTIF_ACHIEVEMENT_UNLOCKED",
     "NOTIF_ADMIN_MESSAGE",
+    "NOTIF_AWAITED_FILM",
     "NOTIF_CHAT_MENTION",
     "NOTIF_CHAT_MESSAGE_REPORTED",
     "NOTIF_DISPLAY_NAME_RESET",
@@ -46,6 +49,7 @@ __all__ = [
     "NOTIF_EVENT_REMOVED",
     "NOTIF_EVENT_ROOM_OPEN",
     "NOTIF_FAVORITE_GENRE_ADDED",
+    "NOTIF_FOLLOWED_SERIES",
     "NOTIF_HEALTH_PROBLEM",
     "NOTIF_LEADERBOARD_MONTH",
     "NOTIF_LEADERBOARD_TOP3",
@@ -53,11 +57,15 @@ __all__ = [
     "NOTIF_LIST_CONTRIBUTOR_ADDED",
     "NOTIF_LIST_COPIED",
     "NOTIF_LIST_ITEM_AVAILABLE",
+    "NOTIF_LIST_TITLE_ADDED",
     "NOTIF_MAINTENANCE_STARTED",
     "NOTIF_NEWS_PUBLISHED",
     "NOTIF_NEW_DEVICE",
     "NOTIF_NEW_REQUEST",
     "NOTIF_PASSWORD_CHANGED",
+    "NOTIF_POLL_OPENED",
+    "NOTIF_POLL_REMINDER",
+    "NOTIF_POLL_RESULT",
     "NOTIF_PORTAL_VERSION",
     "NOTIF_REPORT_HANDLED",
     "NOTIF_REQUEST_APPROVED",
@@ -71,8 +79,11 @@ __all__ = [
     "NOTIF_TICKET_REPLIED",
     "NOTIF_TICKET_RESOLVED",
     "NOTIF_XP_BOOST_STARTED",
+    "NOTIF_YEAR_IN_REVIEW",
+    "POLL_LINES",
     "SITUATIONS",
     "TICKET_NEWS_WINDOW_SECONDS",
+    "YEAR_IN_REVIEW_TOLD_SETTING",
     "Situation",
 ]
 
@@ -94,15 +105,20 @@ NOTIF_CHAT_MESSAGE_REPORTED: Final[str] = "chat_message_reported"
 NOTIF_ADMIN_MESSAGE: Final[str] = "admin_message"
 NOTIF_LIST_COPIED: Final[str] = "list_copied"
 NOTIF_LIST_CONTRIBUTOR_ADDED: Final[str] = "list_contributor_added"
+NOTIF_LIST_TITLE_ADDED: Final[str] = "list_title_added"
 NOTIF_ACHIEVEMENT_UNLOCKED: Final[str] = "achievement_unlocked"
 NOTIF_LEVEL_UP: Final[str] = "level_up"
 NOTIF_XP_BOOST_STARTED: Final[str] = "xp_boost_started"
 NOTIF_LEADERBOARD_TOP3: Final[str] = "leaderboard_top3"
 NOTIF_LEADERBOARD_MONTH: Final[str] = "leaderboard_month"
 NOTIF_STREAK_AT_RISK: Final[str] = "streak_at_risk"
+NOTIF_YEAR_IN_REVIEW: Final[str] = "year_in_review"
 NOTIF_REQUEST_SEASON_AVAILABLE: Final[str] = "request_season_available"
 NOTIF_LIST_ITEM_AVAILABLE: Final[str] = "list_item_available"
 NOTIF_FAVORITE_GENRE_ADDED: Final[str] = "favorite_genre_added"
+NOTIF_FOLLOWED_SERIES: Final[str] = "followed_series_episodes"
+# It came out, then it is in the library: one choice for both.
+NOTIF_AWAITED_FILM: Final[str] = "awaited_film"
 NOTIF_NEW_DEVICE: Final[str] = "new_device_sign_in"
 NOTIF_SIGN_IN_REFUSED: Final[str] = "sign_in_refused"
 NOTIF_PASSWORD_CHANGED: Final[str] = "password_changed"  # noqa: S105 -- notification slug, not a credential value
@@ -111,6 +127,11 @@ NOTIF_ACCESS_ENDING: Final[str] = "access_ending"
 NOTIF_MAINTENANCE_STARTED: Final[str] = "maintenance_started"
 NOTIF_NEWS_PUBLISHED: Final[str] = "news_published"
 NOTIF_PORTAL_VERSION: Final[str] = "portal_version_released"
+# It opens, then the reminders to answer it: one line of the bell for both, the last told.
+NOTIF_POLL_OPENED: Final[str] = "poll_opened"
+NOTIF_POLL_REMINDER: Final[str] = "poll_reminder"
+NOTIF_POLL_RESULT: Final[str] = "poll_result"
+POLL_LINES: Final[tuple[str, ...]] = (NOTIF_POLL_OPENED, NOTIF_POLL_REMINDER)
 NOTIF_CHAT_MENTION: Final[str] = "chat_mention"
 NOTIF_REPORT_HANDLED: Final[str] = "report_handled"
 NOTIF_NEW_REQUEST: Final[str] = "new_request"
@@ -128,11 +149,19 @@ TICKET_NEWS_WINDOW_SECONDS: Final[int] = 60
 # nobody is handed a recap of a month they were never ranked in.
 LEADERBOARD_RECAP_MONTH_SETTING: Final[str] = "portal.leaderboard.recap_month"
 
+# The last year the members were told they can look back on. Empty on an instance that never
+# told one: the first pass takes the year that has ended as told.
+YEAR_IN_REVIEW_TOLD_SETTING: Final[str] = "portal.year_in_review.told"
+
 # How far the library sweep has already told the members about, as the index
 # row of the last title it looked at. Empty on an instance that never swept:
 # the first pass sets the mark and says nothing, so a fresh install does not
 # pour its whole library into every bell.
 LIBRARY_SEEN_INDEX_SETTING: Final[str] = "portal.library.seen_index_id"
+
+# When each library was last read, as of the last time new episodes were told: a JSON object,
+# by library. Empty until a first reading was looked at.
+FOLLOWED_SERIES_READING_SETTING: Final[str] = "portal.library.followed_readings"
 
 # The last portal version the members were told about. A migration sets it on an
 # instance that already had accounts; empty, the instance is new, and the version
@@ -147,11 +176,18 @@ DUPLICATES_KNOWN_SETTING: Final[str] = "duplicates.known_groups"
 # "true" or not: only those can tell a new problem from one it had missed.
 HEALTH_BASELINE_SETTING: Final[str] = "healthcheck.last_scan_complete"
 
+# Whom a recalculation of everybody's XP brought into the top three of the month: nobody is told of it.
+# JSON, « {"month": "2026-06", "members": [12]} ».
+LEADERBOARD_TOP3_UNTOLD_SETTING: Final[str] = "portal.leaderboard.top3_untold"
+
 # Every setting above: how far the members were told, not how the instance is set
 # up. Restoring a backup leaves them alone, or it would all be told again.
 ANNOUNCEMENT_MARKS: Final[frozenset[str]] = frozenset({
     LEADERBOARD_RECAP_MONTH_SETTING,
+    LEADERBOARD_TOP3_UNTOLD_SETTING,
+    YEAR_IN_REVIEW_TOLD_SETTING,
     LIBRARY_SEEN_INDEX_SETTING,
+    FOLLOWED_SERIES_READING_SETTING,
     ANNOUNCED_VERSION_SETTING,
     DUPLICATES_KNOWN_SETTING,
     HEALTH_BASELINE_SETTING,
@@ -207,7 +243,8 @@ class Situation:
 
 
 # Every situation a member can be told about today, in the order they read.
-# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event.
+# NOTIF_EVENT_MODIFIED has no line until a screen lets somebody edit an event, nor has
+# NOTIF_LIST_CONTRIBUTOR_ADDED until one lets them add a person to a list.
 SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_REQUEST_APPROVED: Situation(FAMILY_REQUESTS),
     NOTIF_REQUEST_AVAILABLE: Situation(FAMILY_REQUESTS),
@@ -224,15 +261,18 @@ SITUATIONS: Final[dict[str, Situation]] = {
     # The start is a quarter of an hour away, and they said yes to it.
     NOTIF_EVENT_ROOM_OPEN: Situation(FAMILY_PARTIES, crosses=True),
     NOTIF_LIST_COPIED: Situation(FAMILY_LISTS),
-    NOTIF_LIST_CONTRIBUTOR_ADDED: Situation(FAMILY_LISTS),
+    NOTIF_LIST_TITLE_ADDED: Situation(FAMILY_LISTS),
     NOTIF_CHAT_MENTION: Situation(FAMILY_CHAT),
     NOTIF_ACHIEVEMENT_UNLOCKED: Situation(FAMILY_PROGRESS),
     NOTIF_LEVEL_UP: Situation(FAMILY_PROGRESS),
     NOTIF_XP_BOOST_STARTED: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_TOP3: Situation(FAMILY_PROGRESS),
     NOTIF_LEADERBOARD_MONTH: Situation(FAMILY_PROGRESS),
+    NOTIF_YEAR_IN_REVIEW: Situation(FAMILY_PROGRESS),
     # Off by default: a run of days is a game, not everybody's.
     NOTIF_STREAK_AT_RISK: Situation(FAMILY_PROGRESS, default_on=False),
+    NOTIF_FOLLOWED_SERIES: Situation(FAMILY_LIBRARY),
+    NOTIF_AWAITED_FILM: Situation(FAMILY_LIBRARY),
     NOTIF_LIST_ITEM_AVAILABLE: Situation(FAMILY_LIBRARY),
     # Off by default: a genre matches far more titles than a list does, so the
     # member opts in to hearing about the library filling up.
@@ -246,6 +286,9 @@ SITUATIONS: Final[dict[str, Situation]] = {
     NOTIF_ACCESS_ENDING: Situation(FAMILY_ACCOUNT, mandatory=True),
     NOTIF_MAINTENANCE_STARTED: Situation(FAMILY_SERVER, mandatory=True, crosses=True),
     NOTIF_NEWS_PUBLISHED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_POLL_OPENED: Situation(FAMILY_SERVER, mandatory=True),
+    NOTIF_POLL_REMINDER: Situation(FAMILY_SERVER),
+    NOTIF_POLL_RESULT: Situation(FAMILY_SERVER),
     NOTIF_PORTAL_VERSION: Situation(FAMILY_SERVER),
     NOTIF_ADMIN_MESSAGE: Situation(FAMILY_SERVER, mandatory=True),
     NOTIF_NEW_REQUEST: Situation(FAMILY_STAFF, admin_only=True),

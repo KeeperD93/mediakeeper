@@ -9,6 +9,7 @@ from constants.notifications import NOTIF_CHAT_MENTION, NOTIF_CHAT_MESSAGE_REPOR
 from models.portal.chat import ChatMessage
 from models.portal.profile import UserProfile
 from services.portal import chat as chat_svc
+from services.portal import chat_reports
 from services.portal._pseudo_words import generate_pseudo
 from tests._detached_notices_helpers import told
 from tests._portal_profile_helpers import make_portal_user
@@ -63,7 +64,7 @@ async def test_a_moderator_never_reads_the_sign_in_name_of_a_reporter(db_session
     db_session.add(message)
     await db_session.commit()
 
-    await chat_svc.report_message(db_session, message.id, carol)
+    await chat_reports.report_message(db_session, message.id, carol)
 
     names = {
         n.user_id: n.payload["reporter_name"]
@@ -82,7 +83,7 @@ async def test_a_chosen_name_is_told_as_it_was_chosen(db_session):
     await db_session.commit()
 
     erin = await _reader(db_session, "erin", "Erin")
-    await chat_svc.report_message(db_session, message.id, erin)
+    await chat_reports.report_message(db_session, message.id, erin)
 
     [line] = await told(db_session, NOTIF_CHAT_MESSAGE_REPORTED)
     assert line.payload["reporter_name"] == "Erin"

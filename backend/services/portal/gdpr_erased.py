@@ -14,6 +14,7 @@ import hashlib
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import LAST_TRACES
 from constants.gdpr import GDPR_ERASED_KEY_PREFIX
 from models.portal.achievement import UserAchievement
 from models.portal.audit import AdminAuditLog
@@ -24,6 +25,7 @@ from models.settings import Setting
 from models.user import User
 from services.portal.account_state import ACTIVE_ACCOUNT, opens_by_link
 from services.portal.admin_users_constants import (
+    ACTION_DEBUG_FULL_RECALC_PLAYER,
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER,
     ACTION_DEBUG_XP_GRANTED,
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER,
@@ -31,6 +33,7 @@ from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
+    ACTION_USER_PLAYS_ERASED,
     ACTION_USER_TAGS_UPDATED,
     SOURCE_LOCAL,
 )
@@ -39,6 +42,7 @@ from services.settings import set_settings_map
 
 # What a row about the person copied from them or from their account; the row itself stays.
 _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
+    ACTION_DEBUG_FULL_RECALC_PLAYER: frozenset({LAST_TRACES}),
     ACTION_DEBUG_WATCH_XP_RECALC_PLAYER: frozenset({"undo"}),
     ACTION_DEBUG_XP_GRANTED: frozenset({"note"}),
     ACTION_DEBUG_ZONE_CORRECTION_PLAYER: frozenset({"undo"}),
@@ -46,7 +50,13 @@ _PERSONAL_AUDIT_KEYS: dict[str, frozenset[str]] = {
     ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
     ACTION_USER_IMPORTED: frozenset({"emby_user_id", "username"}),
     ACTION_USER_NOTIFICATION_SENT: frozenset({"title"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"plays", "measured_since", "left_with"}),
     ACTION_USER_TAGS_UPDATED: frozenset({"tags"}),
+}
+# What the trail of somebody else may hold of them: the Emby users that account was linked to, then left.
+_SAID_OF_ANOTHER: dict[str, frozenset[str]] = {
+    ACTION_USER_EMBY_LINK_CHANGED: frozenset({"emby_user_id", "emby_username"}),
+    ACTION_USER_PLAYS_ERASED: frozenset({"left_with"}),
 }
 
 
@@ -67,6 +77,14 @@ def _identity_keys(emby_user_id: str | None, username: str | None) -> set[str]:
 async def load_erased_identities(db: AsyncSession) -> frozenset[str]:
     rows = await db.execute(select(Setting.key).where(Setting.key.startswith(GDPR_ERASED_KEY_PREFIX)))
     return frozenset(rows.scalars())
+
+
+async def has_erased_somebody(db: AsyncSession) -> bool:
+    """Whether an account ever left for good. A local one has no identity to remember: the trail alone still names it."""
+    without_account = select(AdminAuditLog.id).where(
+        AdminAuditLog.target_user_id.is_not(None), AdminAuditLog.target_user_id.not_in(select(User.id)),
+    )
+    return bool(await load_erased_identities(db)) or await db.scalar(without_account.limit(1)) is not None
 
 
 def is_erased(erased: frozenset[str], emby_user_id: str | None, username: str | None) -> bool:
@@ -129,11 +147,13 @@ async def _lock_trophies(db: AsyncSession, user_id: int) -> None:
     ``admin_reset_achievement_for_all`` locks trophy rows first and the profiles it
     found through them second. A purge locking the profile first and reaching the
     trophies through the account deletion would close the cycle: on PostgreSQL one
-    of the two is then killed as a deadlock victim. Trophies first on both sides.
+    of the two is then killed as a deadlock victim. Trophies first on both sides, and in
+    the order a check announces them one by one (``notify_unlocks``).
     """
     await db.execute(
         select(UserAchievement.user_id)
         .where(UserAchievement.user_id == user_id)
+        .order_by(UserAchievement.id)
         .with_for_update()
     )
 
@@ -151,16 +171,17 @@ async def _remove_person_from_audit(db: AsyncSession, user: User) -> None:
             AdminAuditLog.action.in_(_PERSONAL_AUDIT_KEYS),
             or_(
                 AdminAuditLog.target_user_id == user.id,
-                AdminAuditLog.action == ACTION_USER_EMBY_LINK_CHANGED,
+                AdminAuditLog.action.in_(_SAID_OF_ANOTHER),
             ),
         )
     )
     for row in rows.scalars():
-        if row.target_user_id != user.id:
-            named = row.payload or {}
-            if them.isdisjoint(_identity_keys(named.get("emby_user_id"), named.get("emby_username"))):
-                continue
         personal = _PERSONAL_AUDIT_KEYS[row.action]
+        if row.target_user_id != user.id:
+            named, personal = row.payload or {}, _SAID_OF_ANOTHER[row.action]
+            emby_ids = named.get("emby_user_id"), *named.get("left_with", ())
+            if all(them.isdisjoint(_identity_keys(one, named.get("emby_username"))) for one in emby_ids):
+                continue
         if personal & (row.payload or {}).keys():
             # A new dict: a JSON value changed in place would not be written.
             row.payload = {key: value for key, value in row.payload.items() if key not in personal}
@@ -178,4 +199,6 @@ async def prepare_erasure(db: AsyncSession, user: User) -> None:
     await _remember_identity(db, user)
     await _remove_name_from_kept_rows(db, user.id)
     await _remove_person_from_audit(db, user)
+    # Those won since the first time too: a check gives a new one with the profile held, which is now ours.
+    await _lock_trophies(db, user.id)
     await asyncio.to_thread(delete_all_avatars, user.id)

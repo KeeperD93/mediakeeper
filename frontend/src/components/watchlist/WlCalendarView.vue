@@ -40,6 +40,7 @@
 import { ref, computed, onMounted, onUnmounted, onActivated, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWatchlist } from '@/composables/useWatchlist'
+import { localizedDate } from '@/utils/datetime'
 import { rootZoom } from '@/utils/zoom'
 import { ChevronLeft, ChevronRight, ServerOff } from 'lucide-vue-next'
 import { resolveScopedError } from '@/composables/useApi'
@@ -116,7 +117,7 @@ function isToday(day) {
   return dateStr(day) === todayStr.value
 }
 function formatDayTitle(day) {
-  return new Date(dateStr(day)).toLocaleDateString(locale.value, {
+  return localizedDate(dateStr(day), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

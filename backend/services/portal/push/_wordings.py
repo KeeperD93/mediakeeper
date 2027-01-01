@@ -11,6 +11,7 @@ from constants.notifications import (
     NOTIF_ACCESS_ENDING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
     NOTIF_ADMIN_MESSAGE,
+    NOTIF_AWAITED_FILM,
     NOTIF_CHAT_MENTION,
     NOTIF_CHAT_MESSAGE_REPORTED,
     NOTIF_DISPLAY_NAME_RESET,
@@ -22,17 +23,22 @@ from constants.notifications import (
     NOTIF_EVENT_REMOVED,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_FAVORITE_GENRE_ADDED,
+    NOTIF_FOLLOWED_SERIES,
     NOTIF_HEALTH_PROBLEM,
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
     NOTIF_LIST_CONTRIBUTOR_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
+    NOTIF_LIST_TITLE_ADDED,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEW_DEVICE,
     NOTIF_NEW_REQUEST,
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
+    NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
     NOTIF_REQUEST_APPROVED,
@@ -46,6 +52,7 @@ from constants.notifications import (
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
     NOTIF_XP_BOOST_STARTED,
+    NOTIF_YEAR_IN_REVIEW,
 )
 
 TEST: Final[str] = "test"
@@ -60,8 +67,12 @@ def _several(payload: dict) -> bool:
 
 # The types worded two ways, and what the bell payload holds when the second applies.
 SECOND_WAY: Final[dict[str, Callable[[dict], bool]]] = {
+    NOTIF_LIST_TITLE_ADDED: _several,
     NOTIF_LIST_ITEM_AVAILABLE: _several,
     NOTIF_FAVORITE_GENRE_ADDED: _several,
+    NOTIF_FOLLOWED_SERIES: _several,
+    # It came out, then it is in the library.
+    NOTIF_AWAITED_FILM: lambda payload: bool(payload.get("in_library")),
     NOTIF_HEALTH_PROBLEM: _several,
     NOTIF_NEWS_PUBLISHED: _several,
     # "Less than two days" stays true however late the phone takes it.
@@ -140,6 +151,15 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
         "fr": ("Une liste à plusieurs", "On vous a ajouté à une liste."),
         "en": ("A shared list", "You were added to a list."),
     },
+    # Under the name its owner gave the list, never that of a title or of a member.
+    NOTIF_LIST_TITLE_ADDED: {
+        "fr": ("Un titre dans votre liste", "{title} : un membre y a ajouté un titre."),
+        "en": ("A title in your list", "{title}: a member added a title to it."),
+    },
+    NOTIF_LIST_TITLE_ADDED + OTHERWISE: {
+        "fr": ("Des titres dans votre liste", "{title} : {count} titres ajoutés par d'autres membres."),
+        "en": ("Titles in your list", "{title}: {count} titles added by other members."),
+    },
     NOTIF_LIST_ITEM_AVAILABLE: {
         "fr": ("Un titre de vos listes est arrivé", "{title} est dans la bibliothèque."),
         "en": ("A title from your lists has landed", "{title} is in the library."),
@@ -155,6 +175,23 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_FAVORITE_GENRE_ADDED + OTHERWISE: {
         "fr": ("Vos genres préférés", "{count} nouveaux titres sont arrivés dans la bibliothèque."),
         "en": ("Your favorite genres", "{count} new titles have landed in the library."),
+    },
+    NOTIF_FOLLOWED_SERIES: {
+        "fr": ("Une série que vous suivez", "{title} : un nouvel épisode est dans la bibliothèque."),
+        "en": ("A series you follow", "{title}: a new episode is in the library."),
+    },
+    NOTIF_FOLLOWED_SERIES + OTHERWISE: {
+        "fr": ("Une série que vous suivez", "{title} : {count} nouveaux épisodes sont dans la bibliothèque."),
+        "en": ("A series you follow", "{title}: {count} new episodes are in the library."),
+    },
+    # Not "today": still true for a phone that takes it the day after.
+    NOTIF_AWAITED_FILM: {
+        "fr": ("Un film que vous attendez", "{title} est sorti."),
+        "en": ("A movie you are waiting for", "{title} is out."),
+    },
+    NOTIF_AWAITED_FILM + OTHERWISE: {
+        "fr": ("Un film que vous attendez", "{title} est dans la bibliothèque."),
+        "en": ("A movie you are waiting for", "{title} is in the library."),
     },
     # No name: the trophies are named in the portal's own translations.
     NOTIF_ACHIEVEMENT_UNLOCKED: {
@@ -176,6 +213,10 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_LEADERBOARD_MONTH: {
         "fr": ("Classement du mois terminé", "Vous finissez à la place {rank}."),
         "en": ("The month's ranking is in", "You finished at rank {rank}."),
+    },
+    NOTIF_YEAR_IN_REVIEW: {
+        "fr": ("Votre rétrospective est prête", "Retrouvez votre année {year} en chiffres."),
+        "en": ("Your year in review is ready", "Look back on your {year} in figures."),
     },
     NOTIF_STREAK_AT_RISK: {
         "fr": ("Votre série s'arrête ce soir", "{days} jours d'affilée : regardez quelque chose pour la garder."),
@@ -216,6 +257,18 @@ TEXTS: Final[dict[str, dict[str, tuple[str, str]]]] = {
     NOTIF_NEWS_PUBLISHED + OTHERWISE: {
         "fr": ("Nouvelles actualités", "{count} actualités à lire dans le portail."),
         "en": ("Latest news", "{count} news items to read on the portal."),
+    },
+    NOTIF_POLL_OPENED: {
+        "fr": ("Un nouveau sondage", "Votre avis compte : {title}"),
+        "en": ("A new poll", "Have your say: {title}"),
+    },
+    NOTIF_POLL_REMINDER: {
+        "fr": ("Un sondage vous attend", "Vous n'avez pas encore répondu : {title}"),
+        "en": ("A poll is waiting", "You have not answered yet: {title}"),
+    },
+    NOTIF_POLL_RESULT: {
+        "fr": ("Résultat d'un sondage", "À lire dans le portail : {title}"),
+        "en": ("Poll result", "To read on the portal: {title}"),
     },
     NOTIF_PORTAL_VERSION: {
         "fr": ("Nouvelle version du portail", "Découvrez les nouveautés de la version {version}."),
@@ -266,7 +319,31 @@ WITHOUT_TITLE: Final[dict[str, dict[str, str]]] = {
         "fr": "La saison {season} est maintenant disponible.",
         "en": "Season {season} is now available.",
     },
+    NOTIF_LIST_TITLE_ADDED: {
+        "fr": "Un membre y a ajouté un titre.",
+        "en": "A member added a title to it.",
+    },
+    NOTIF_LIST_TITLE_ADDED + OTHERWISE: {
+        "fr": "{count} titres ajoutés par d'autres membres.",
+        "en": "{count} titles added by other members.",
+    },
     NOTIF_LIST_ITEM_AVAILABLE: {
+        "fr": "Il est dans la bibliothèque.",
+        "en": "It is in the library.",
+    },
+    NOTIF_FOLLOWED_SERIES: {
+        "fr": "Un nouvel épisode est dans la bibliothèque.",
+        "en": "A new episode is in the library.",
+    },
+    NOTIF_FOLLOWED_SERIES + OTHERWISE: {
+        "fr": "{count} nouveaux épisodes sont dans la bibliothèque.",
+        "en": "{count} new episodes are in the library.",
+    },
+    NOTIF_AWAITED_FILM: {
+        "fr": "Il est sorti.",
+        "en": "It is out.",
+    },
+    NOTIF_AWAITED_FILM + OTHERWISE: {
         "fr": "Il est dans la bibliothèque.",
         "en": "It is in the library.",
     },

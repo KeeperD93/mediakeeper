@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from models.portal.achievement import Achievement, UserAchievement
-from services.portal.xp import ACHIEVEMENT_XP_ACTION, achievement_xp_reference, grant_xp
+from services.portal.xp import (
+    ACHIEVEMENT_XP_ACTION,
+    achievement_xp_reference,
+    grant_xp,
+    locked_profile,
+)
 
 logger = logging.getLogger("mediakeeper.portal.achievements")
 
@@ -35,12 +40,11 @@ async def update_progress(
     if not achievement:
         return None
 
-    ua = ua_map.get(achievement_id) if ua_map is not None else None
-    if ua is None and ua_map is None:
-        ua = await _get_user_achievement_row(db, user_id, achievement_id)
-
-    if not ua:
-        ua = await _insert_user_achievement(db, user_id, achievement_id)
+    ua = ua_map.get(achievement_id) if ua_map is not None else await _get_user_achievement_row(db, user_id, achievement_id)
+    goal = achievement.threshold if threshold is None else threshold
+    if ua is None:
+        wins = (increment if new_value is None else new_value) >= goal
+        ua = await _insert_user_achievement(db, user_id, achievement_id, wins=wins)
         if ua_map is not None:
             ua_map[achievement_id] = ua
 
@@ -51,7 +55,7 @@ async def update_progress(
     values: dict = {}
     if progress != ua.progress:
         values["progress"] = progress
-    if progress >= (achievement.threshold if threshold is None else threshold):
+    if progress >= goal:
         values |= {"unlocked": True, "unlocked_at": datetime.now(timezone.utc)}
 
     if values and await _write_if_still_locked(db, ua, values) and ua.unlocked:
@@ -87,10 +91,10 @@ async def _write_if_still_locked(db: AsyncSession, ua: UserAchievement, values: 
 
 
 async def _insert_user_achievement(
-    db: AsyncSession, user_id: int, achievement_id: str
+    db: AsyncSession, user_id: int, achievement_id: str, *, wins: bool
 ) -> UserAchievement:
     """Insert the user's row for this trophy, or hand back the one a concurrent
-    check committed after the caller read its map."""
+    check committed after the caller read its map. ``wins``: its XP comes next."""
     # Explicit ``unlocked=False`` here, even though the column has a
     # ``server_default="false"``: under SQLite the default is stored
     # as the TEXT 'false' which SQLAlchemy's Boolean type can read
@@ -106,6 +110,11 @@ async def _insert_user_achievement(
     try:
         # ``begin_nested`` flushes pending changes first: only this insert can roll back.
         async with db.begin_nested():
+            if wins:
+                # A deletion takes the trophies there are, then the profile, then the account. A new row holds
+                # the account: the profile comes before it. A row already there comes before the profile, that
+                # the failed insert lets go of.
+                await locked_profile(db, user_id)
             db.add(ua)
             await db.flush()
     except IntegrityError:

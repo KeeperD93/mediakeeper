@@ -5,6 +5,7 @@ name a title — the XP already paid above all, since a grant left on a dead id 
 paid a second time the same day — and the guard that sends the whole relink back
 when a store comes out of shape.
 """
+import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -19,6 +20,7 @@ from models.subtitle_history import SubtitleDownload
 from models.watchlist_scans import WatchlistScan
 from services.portal.xp._watch import WatchedTitle, _paid_lately
 from services.stats_aggregator.recreated._stores import _recount, _row_census
+from services.watchlist_scanner import _state as watchlist_state
 from tests._stats_recreated_helpers import _client, _episode, _run
 from tests._watch_xp_helpers import account
 
@@ -134,16 +136,26 @@ async def test_the_subtitle_history_stays_attached(db_session):
     )).scalar_one() == "new-1"
 
 
-async def test_the_watchlist_caches_go_and_the_user_choices_stay(db_session):
-    """The two caches hold stale series ids; the next read rebuilds them."""
-    for key in ("calendar.2026-01", "scan_results", "tracked", "ignored"):
+async def test_the_calendar_goes_and_what_nothing_rebuilds_at_once_stays(db_session):
+    """Both hold stale series ids: the next read rebuilds a month, only the next daily scan the other."""
+    scan = {"series": [{"tmdb_id": 1, "series_id": "series-old"}], "total_missing": 5}
+    for key in ("calendar.2026-01", "tracked", "ignored"):
         db_session.add(WatchlistScan(scan_key=key, data="[]"))
+    db_session.add(WatchlistScan(scan_key="scan_results", data=json.dumps(scan)))
     await db_session.commit()
+    watchlist_state.set_cache(None)
+    watchlist_state._calendar_cache["2026-01"] = [{"name": "Test Series"}]
 
-    await _relink(db_session)
+    try:
+        await _relink(db_session)
 
-    kept = (await db_session.execute(select(WatchlistScan.scan_key))).scalars().all()
-    assert sorted(kept) == ["ignored", "tracked"]
+        kept = (await db_session.execute(select(WatchlistScan.scan_key))).scalars().all()
+        assert sorted(kept) == ["ignored", "scan_results", "tracked"]
+        assert not watchlist_state._calendar_cache
+        assert await watchlist_state.get_scan_results(db_session) == scan
+    finally:
+        watchlist_state.set_cache(None)
+        watchlist_state.invalidate_calendar_cache()
 
 
 async def _one_row_short(db, census):

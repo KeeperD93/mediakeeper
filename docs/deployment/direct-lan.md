@@ -13,8 +13,9 @@ labs, or teams that already terminate TLS at the firewall.
 > [`../operations/tls-deployment.md`](../operations/tls-deployment.md)
 > when you are ready to put TLS in front of it.
 
-This guide assumes you have already pulled the container image and
-mounted persistent volumes per the README.
+This guide starts the container with `docker run`. With the compose file
+of the [README](../../README.md), sections 2 to 4 hold too: the variables
+go in its `environment:` section.
 
 ## 1. Container
 
@@ -29,6 +30,9 @@ docker run -d \
   --env-file /etc/mediakeeper.env \
   ghcr.io/keeperd93/mediakeeper:beta
 ```
+
+Replace `/media` with the path Emby reads the same folder at, and list
+it in `MEDIAKEEPER_PATH_ROOTS` ([media folders](README.md#media-folders)).
 
 `/etc/mediakeeper.env` carries your settings. It must exist but can stay
 empty: the container generates its secrets on first start and keeps
@@ -100,6 +104,8 @@ Move to a reverse proxy when any of these become true:
 
 - The service is reachable from the public Internet.
 - You want browser-trusted TLS without ad-hoc certificate management.
+- Your members want the [web app](../operations/web-app.md) on their
+  phones, with its notifications: browsers only allow them over HTTPS.
 - You expose a friendly hostname (`mediakeeper.lan`) instead of an IP.
 - The Security tab of the settings shows the same address for every
   visitor. On Synology, Docker relays every connection from its

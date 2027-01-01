@@ -9,9 +9,6 @@ STATUS_PATTERN: Final[str] = f"^({MARK_PENDING}|{MARK_CONFIRMED}|{MARK_REJECTED}
 # A title never goes back to waiting: undoing a confirmation rejects it.
 DECISION_PATTERN: Final[str] = f"^({MARK_CONFIRMED}|{MARK_REJECTED})$"
 
-# Upper bound of an INTEGER column: past it, PostgreSQL refuses the query.
-MAX_DB_INT: Final[int] = 2_147_483_647
-
 # Titles one member may have waiting for the admin at the same time.
 MAX_PENDING_PER_MEMBER: Final[int] = 10
 

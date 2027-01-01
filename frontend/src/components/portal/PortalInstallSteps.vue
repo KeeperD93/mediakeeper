@@ -57,7 +57,6 @@ useFocusTrap({
   z-index: var(--portal-z-overlay);
   border-radius: 0 !important;
   background: var(--portal-overlay-modal);
-  -webkit-backdrop-filter: var(--portal-blur-md);
   backdrop-filter: var(--portal-blur-md);
 }
 .pis-panel.mk-modal-sheet-panel {

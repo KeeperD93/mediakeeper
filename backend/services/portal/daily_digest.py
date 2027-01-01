@@ -8,7 +8,8 @@ aggregators live in :mod:`daily_digest_sources`, :mod:`daily_digest_account`
 and :mod:`daily_digest_for_you`, the 1h payload cache in
 :mod:`daily_digest_cache`, so this file stays focused on the viewer's
 preferences (dismissal, compact view) and composition. The XP boosts are read
-on every call, outside the cache: one starts or ends within its hour.
+on every call, outside the cache: one starts or ends within its hour. So are the
+polls, whose votes move all the time.
 
 Dismissal is stored in ``user_preferences.portal_daily_digest_dismissed_date``
 as a ``YYYY-MM-DD`` string so the frontend can skip rendering until tomorrow.
@@ -27,7 +28,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.changelog import PORTAL_SEEN_VERSION_KEY
-from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT, RELEASE_SHOWN_DAYS
+from constants.daily_digest import FOR_YOU_LIMIT, NEWS_LIMIT
 from core.datetimes import assume_utc
 from models.portal.profile import UserProfile
 from models.user import User
@@ -43,7 +44,7 @@ from services.portal.daily_digest_cache import (
     invalidate_cache,
 )
 from services.portal.profiles import get_or_create_profile
-from services.settings import get_user_preferences, upsert_user_preferences
+from services.settings import load_preferences, upsert_user_preferences
 
 _PREF_KEY_DISMISSED_DATE = "portal_daily_digest_dismissed_date"
 _PREF_KEY_DISMISSED_AT = "portal_daily_digest_dismissed_at"
@@ -60,30 +61,20 @@ async def _today_iso(db: AsyncSession) -> str:
     return to_local(datetime.now(timezone.utc), zone).date().isoformat()
 
 
-async def _load_prefs(db: AsyncSession, user_id: int, *, lock_row: bool = False) -> dict:
-    row = await get_user_preferences(db, user_id, lock_row=lock_row)
-    if not row or not row.preferences:
-        return {}
-    try:
-        return json.loads(row.preferences) or {}
-    except (ValueError, TypeError):
-        return {}
-
-
 async def is_dismissed_today(db: AsyncSession, user_id: int) -> bool:
-    prefs = await _load_prefs(db, user_id)
+    prefs = await load_preferences(db, user_id)
     return prefs.get(_PREF_KEY_DISMISSED_DATE) == await _today_iso(db)
 
 
 async def is_compact(db: AsyncSession, user_id: int) -> bool:
     """The view the viewer picked for the overlay; the full one until they choose."""
-    return (await _load_prefs(db, user_id)).get(_PREF_KEY_COMPACT) is True
+    return (await load_preferences(db, user_id)).get(_PREF_KEY_COMPACT) is True
 
 
 async def set_compact(db: AsyncSession, user_id: int, compact: bool) -> bool:
     """Save the picked view, under a row lock so a concurrent locked write to the
     same preferences JSON (a dismissal) is not lost."""
-    prefs = await _load_prefs(db, user_id, lock_row=True)
+    prefs = await load_preferences(db, user_id, lock_row=True)
     prefs[_PREF_KEY_COMPACT] = compact
     await upsert_user_preferences(db, user_id, preferences=json.dumps(prefs))
     return compact
@@ -121,20 +112,13 @@ def _recent_cutoff(prefs: dict, now: datetime) -> datetime:
     return max(seen_at, floor) if seen_at else floor
 
 
-def _release_since(prefs: dict, version: str) -> datetime | None:
-    """When the viewer first closed a digest under ``version``: its week starts there."""
-    record = prefs.get(_PREF_KEY_RELEASE)
-    if isinstance(record, dict) and record.get("version") == version:
-        return _parse_dt(record.get("since"))
-    return None
-
-
-def _release_block(release: dict | None, prefs: dict, now: datetime) -> dict | None:
-    """The new Portal version during its week, marked new until the viewer opens it."""
+def _release_block(release: dict | None, prefs: dict) -> dict | None:
+    """The new Portal version until the viewer closes a digest that shows it: the changelog
+    keeps it from then on. Marked new until they open it."""
     if not release:
         return None
-    since = _release_since(prefs, release["version"])
-    if since and now - since >= timedelta(days=RELEASE_SHOWN_DAYS):
+    shown = prefs.get(_PREF_KEY_RELEASE)
+    if isinstance(shown, dict) and shown.get("version") == release["version"]:
         return None
     return {**release, "is_new": prefs.get(PORTAL_SEEN_VERSION_KEY) != release["version"]}
 
@@ -152,10 +136,10 @@ async def headlines(
     }
 
 
-def _with_boosts(payload: dict[str, Any], boosts: list[dict]) -> dict[str, Any]:
-    """A built or cached payload, left as it is, plus the XP boosts running now,
-    which are worth opening the overlay for."""
-    return {**payload, "xp_boosts": boosts, "empty": payload["empty"] and not boosts}
+def _with_live(payload: dict[str, Any], boosts: list[dict], polls: list[dict]) -> dict[str, Any]:
+    """A built or cached payload, left as it is, plus the XP boosts running now and the
+    polls on show, which are worth opening the overlay for."""
+    return {**payload, "xp_boosts": boosts, "polls": polls, "empty": payload["empty"] and not (boosts or polls)}
 
 
 async def mark_dismissed(
@@ -169,17 +153,17 @@ async def mark_dismissed(
     watermark so the catch-up window doesn't reset back to the 30-day
     floor. This is the only place the watermark is persisted, keeping the
     GET read path side-effect free. Read under a row lock, like the compact
-    view write, so neither loses the other. The first close under
-    ``release_version`` starts the week the new version stays in the digest.
+    view write, so neither loses the other. ``release_version`` is the version
+    this digest showed, if any: it is not shown again.
     """
-    prefs = await _load_prefs(db, user_id, lock_row=True)
+    prefs = await load_preferences(db, user_id, lock_row=True)
     now = datetime.now(timezone.utc)
     prev = _parse_dt(prefs.get(_PREF_KEY_DISMISSED_AT))
     if prev and now - prev >= timedelta(hours=_GRACE_HOURS):
         seen = _parse_dt(prefs.get(_PREF_KEY_SEEN_AT))
         prefs[_PREF_KEY_SEEN_AT] = (max(seen, prev) if seen else prev).isoformat()
-    if release_version and _release_since(prefs, release_version) is None:
-        prefs[_PREF_KEY_RELEASE] = {"version": release_version, "since": now.isoformat()}
+    if release_version:
+        prefs[_PREF_KEY_RELEASE] = {"version": release_version}
     today = await _today_iso(db)
     prefs[_PREF_KEY_DISMISSED_DATE] = today
     prefs[_PREF_KEY_DISMISSED_AT] = now.isoformat()
@@ -196,6 +180,7 @@ async def build_digest(
     lang: str = "fr",
     name_lang: str = "fr",
     release: dict | None = None,
+    polls: list[dict] | None = None,
 ) -> dict[str, Any]:
     """Aggregate every digest block into a single payload.
 
@@ -203,7 +188,8 @@ async def build_digest(
     it reduced to the two languages the server writes names in. ``use_cache``
     lets the manual-open flow (avatar menu) bypass the 1h cache when the user
     explicitly asks for a fresh view. ``release`` is the current Portal version
-    as its changelog describes it, read by the caller.
+    as its changelog describes it, ``polls`` those the viewer can see now, both read
+    by the caller.
     """
     generation = digest_cache.generation()
     now = datetime.now(timezone.utc)
@@ -213,11 +199,11 @@ async def build_digest(
     if use_cache:
         cached = digest_cache.get(user.id, date_iso, lang)
         if cached is not None:
-            return _with_boosts(cached, boosts)
+            return _with_live(cached, boosts, polls or [])
 
     profile = await get_or_create_profile(db, user)
 
-    prefs = await _load_prefs(db, user.id)
+    prefs = await load_preferences(db, user.id)
     cutoff = _recent_cutoff(prefs, now)
     recent_adds = await sources.recent_adds(db, since=cutoff, lang=lang)
     events = await sources.upcoming_events(db, user.id)
@@ -231,7 +217,7 @@ async def build_digest(
         **sources.level_info(profile),
         "xp_yesterday": await account.xp_yesterday(db, user.id, now=now, zone=zone),
     }
-    release_block = _release_block(release, prefs, now)
+    release_block = _release_block(release, prefs)
 
     # Already read news or an already opened version alone are not worth opening the overlay for.
     has_content = bool(
@@ -258,7 +244,7 @@ async def build_digest(
     }
     if generation == digest_cache.generation():
         digest_cache.put(user.id, date_iso, lang, payload)
-    return _with_boosts(payload, boosts)
+    return _with_live(payload, boosts, polls or [])
 
 
 __all__ = [

@@ -106,7 +106,7 @@ import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import RuTrophyIcon from '../RuTrophyIcon.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
-import { localizedDateTime } from '@/utils/datetime'
+import { localizedDate, localizedDateTime } from '@/utils/datetime'
 import { localizedNumber, signedNumber } from '@/utils/localizedNumber'
 import '@/assets/styles/portal/admin-users-feed.css'
 
@@ -203,10 +203,13 @@ function formatXpAction(entry) {
   return t(`requestsAdmin.users.drawer.xpAction.${entry.action}`, entry.action)
 }
 
+const DAY_ALONE = /^\d{4}-\d{2}-\d{2}$/
+
 function fmt(value) {
   if (!value) return '—'
   try {
-    return localizedDateTime(new Date(value))
+    // A day alone for what keeps no hour: an answer to a poll.
+    return DAY_ALONE.test(value) ? localizedDate(value) : localizedDateTime(new Date(value))
   } catch {
     return value
   }

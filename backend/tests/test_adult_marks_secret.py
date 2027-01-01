@@ -28,7 +28,7 @@ DETAIL = {"id": 1, "title": "Test Movie", "year": "2024", "poster": ""}
 
 @pytest.fixture(autouse=True)
 def tmdb():
-    with patch.object(adult_marks, "get_media_detail", AsyncMock(return_value=DETAIL)) as lookup:
+    with patch("services.portal.title_from_tmdb.get_media_detail", AsyncMock(return_value=DETAIL)) as lookup:
         yield lookup
 
 

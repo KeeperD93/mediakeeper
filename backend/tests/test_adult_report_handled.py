@@ -61,7 +61,7 @@ async def test_an_admin_s_own_report_answers_the_ones_waiting(db_session, admin_
     await add_mark(db_session, 1, status=MARK_PENDING, reporters=(alice,))
     detail = {"id": 2, "title": "Test Movie 2", "year": "2024", "poster": ""}
 
-    with patch.object(adult_marks, "get_media_detail", AsyncMock(return_value=detail)):
+    with patch("services.portal.title_from_tmdb.get_media_detail", AsyncMock(return_value=detail)):
         for tmdb_id in (1, 2):  # the second one, nobody had reported
             await confirm_title(
                 db_session, admin_user_id=admin_user.id, tmdb_id=tmdb_id, media_type="movie",

@@ -1,11 +1,15 @@
 /**
  * Favourite day tile: one bar per day of the week, whatever the language writes
  * for its initials (two « M » in French, two « T » and two « S » in English).
+ * And the count of a genre, singular when there is one title.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
 
 import StatsGenreCard from '../StatsGenreCard.vue'
+import en from '@/locales/en.json'
+import fr from '@/locales/fr.json'
 
 vi.mock('vue-i18n', async importOriginal => ({
   ...(await importOriginal()),
@@ -45,5 +49,25 @@ describe('StatsGenreCard.vue — favourite day', () => {
     expect(wrapper.findAll('.gc-daybar-wrap')).toHaveLength(7)
     expect(dayLabels(wrapper)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
     expect(warn.mock.calls.flat().join(' ')).not.toContain('Duplicate keys')
+  })
+})
+
+describe('StatsGenreCard.vue — how many titles of a genre', () => {
+  it.each([
+    ['fr', ['1 vu', '2 vus']],
+    ['en', ['1 view', '2 views']],
+  ])('counts them in %s, one alone included', (locale, told) => {
+    const i18n = createI18n({ legacy: false, locale, messages: { fr, en } })
+    const wrapper = mount(StatsGenreCard, {
+      props: {
+        stats: { top_genres: [1, 2].map(count => ({ id: count, count, percentage: 50 })) },
+        weekData: FRENCH,
+        genreName: id => String(id),
+        genreColor: {},
+        genreEmoji: {},
+      },
+      global: { mocks: { $t: i18n.global.t } },
+    })
+    expect(wrapper.findAll('.gc-genre-ccount').map(one => one.text())).toEqual(told)
   })
 })

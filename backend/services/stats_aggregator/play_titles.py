@@ -13,22 +13,39 @@ about again. An import says nothing of a film but its name: the title index has 
 and no other under the same name. A title the server recreated is not for here either:
 ``recreated`` runs just before, and moves the plays it proves to be of a series onto its id.
 
-One question answers both for a whole batch of titles, with the periodic library-cache pass.
+One question answers both for a whole batch of titles, with the periodic library-cache pass. A film
+gone from the library is known to TMDB alone: the title index keeps the length it gives, to the minute,
+for the plays there are and those an import brings later.
 No XP and no trophy comes out of it: the length stays apart from ``duration_ticks``, and no play
 is declared watched to the end.
 """
 import logging
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
-from sqlalchemy import ColumnElement, Row, and_, bindparam, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    and_,
+    bindparam,
+    case,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import IMPORTED_SESSION_KEY_PREFIXES, WATCH_ITEM_TYPES
+from constants.playback import (
+    IMPORTED_SESSION_KEY_PREFIXES,
+    TICKS_PER_SECOND,
+    WATCH_ITEM_TYPES,
+)
 from core.database import release_connection
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from services.portal.named_ids import is_named
 from services.settings import get_active_media_source
 from services.title_evidence import Clues, plain, same_runtime, same_title
 
@@ -39,17 +56,23 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 _TASK = "PLAY_TITLES"
 _EPISODE = "Episode"
+_MOVIE = "Movie"
 _SERIES = "Series"
 # The place and the length of an episode prove it when its title does not.
 _PROOF = "LocationType,ParentIndexNumber,IndexNumber,RunTimeTicks"
 _MAX_EPISODES = 5000
+_TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
 # Titles written between two commits, so nobody waits long for a row.
 _WRITTEN_AT_ONCE = 200
 
-_WITHOUT_SERIES = and_(PlaybackSession.item_type == _EPISODE, PlaybackSession.series_id.is_(None))
-# A play of no time at all says nothing about its title: its length would only mislead.
+# Nor one its name alone gave: what the media server says of an episode is worth more, once it is back.
+_WITHOUT_SERIES = and_(
+    PlaybackSession.item_type == _EPISODE, or_(PlaybackSession.series_id.is_(None), is_named(PlaybackSession.series_id)),
+)
+# A play of no time at all says nothing about its title: its length would only mislead. That of a series found by its
+# name comes from TMDB, and is worth no more than its id.
 _WITHOUT_LENGTH = and_(
-    PlaybackSession.runtime_ticks.is_(None),
+    or_(PlaybackSession.runtime_ticks.is_(None), is_named(PlaybackSession.series_id)),
     # Not an IN: the updates sent together cannot carry its list.
     or_(*(PlaybackSession.item_type == kind for kind in sorted(WATCH_ITEM_TYPES))),
     PlaybackSession.watched_seconds > 0,
@@ -83,7 +106,7 @@ class _Server(MediaServer):
         return self._episodes[series_id].get(plain(title), [])
 
 
-def _same_name(said: str | None, held: str | None) -> bool:
+def same_name(said: str | None, held: str | None) -> bool:
     """Two empty names are no match."""
     return plain(said) != "" and plain(said) == plain(held)
 
@@ -114,17 +137,20 @@ def _length(title: Mapping) -> int:
     return 0 if title.get("LocationType") == "Virtual" else title.get("RunTimeTicks") or 0
 
 
-async def _films_by_name_alone(db: AsyncSession) -> dict[str, str]:
-    """The films of the library whose name is enough to tell them, by id: no other bears it, one
-    gone from the library included."""
+async def films_by_name_alone(db: AsyncSession, *, gone: bool = False) -> dict[str, str]:
+    """The films of the library, or those ``gone`` from it, whose name is enough to tell them, by id: no
+    other bears it, there or gone.
+
+    Of a gone one, only TMDB can speak. Without a year, the media server had not recognised it: it was found by its
+    name alone (``_resolve_by_search``), and TMDB may be speaking of another film."""
     names: dict[str, str] = {}
     films: dict[str, set[int]] = defaultdict(set)
     for model in (RemovedTitle, EmbyTmdbIndex):
-        for item_id, name, tmdb_id in await db.execute(
-            select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "movie"),
+        for item_id, name, tmdb_id, year in await db.execute(
+            select(model.emby_item_id, model.title, model.tmdb_id, model.production_year).where(model.media_type == "movie"),
         ):
             films[plain(name)].add(tmdb_id)
-            if model is EmbyTmdbIndex:
+            if (model is RemovedTitle) is gone and (year or not gone):
                 names[item_id] = plain(name)
     return {item_id: name for item_id, name in names.items() if len(films[name]) == 1}
 
@@ -134,30 +160,30 @@ async def _described(play: Row, title: Mapping, server: _Server, films: Mapping[
     the server holds under that id today."""
     if play.item_type != _EPISODE:
         known = (
-            title.get("Type") == play.item_type and _same_name(play.item_name, title.get("Name"))
+            title.get("Type") == play.item_type and same_name(play.item_name, title.get("Name"))
             and films.get(play.item_id) == plain(play.item_name)
         )
         return "", _length(title) if known else 0
     if title.get("Type") == _SERIES:
         # An import can name the series in place of its episode, which the series then has to hold.
         # A collected play, which has a length, never did: the ids have moved, and all has to agree.
-        same_name = _same_name(play.series_name, title.get("Name"))
+        named = same_name(play.series_name, title.get("Name"))
         numbers = _numbers(play)
         episodes = [
-            episode for episode in (await server.episodes(play.item_id, play.item_name) if same_name else [])
+            episode for episode in (await server.episodes(play.item_id, play.item_name) if named else [])
             if (numbers is None or _has_numbers(numbers, episode))
             and _is_the_episode(play, episode, same_series=not play.duration_ticks)
         ]
         # Two episodes that cannot be told apart are of the same series, and may not last the same.
         return play.item_id if episodes else "", _length(episodes[0]) if len(episodes) == 1 else 0
     known = title.get("Type") == _EPISODE and _is_the_episode(
-        play, title, same_series=_same_name(play.series_name, title.get("SeriesName")),
+        play, title, same_series=same_name(play.series_name, title.get("SeriesName")),
     )
     return (str(title.get("SeriesId") or ""), _length(title)) if known else ("", 0)
 
 
-async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]]) -> None:
-    """Write ``column`` on the plays that say the same of their title and still miss it."""
+async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | int]], **also: ColumnElement) -> None:
+    """Write ``column`` on the plays that say the same of their title and still miss it, and ``also`` with it."""
     def is_said(said) -> ColumnElement[bool]:
         value = bindparam(f"said_{said.key}", type_=said.type)
         # Only a plain equality can use an index, and it would miss the columns left empty.
@@ -166,7 +192,7 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
     stmt = (
         update(PlaybackSession.__table__)
         .where(missing, *map(is_said, _SAID))
-        .values({column.key: bindparam("found", type_=column.type)})
+        .values({column.key: bindparam("found", type_=column.type), **also})
     )
     for start in range(0, len(found), _WRITTEN_AT_ONCE):
         await db.execute(stmt, [
@@ -174,6 +200,26 @@ async def _fill(db: AsyncSession, column, missing, found: list[tuple[Row, str | 
             for play, value in found[start:start + _WRITTEN_AT_ONCE]
         ])
         await db.commit()
+
+
+async def give_lengths_of_gone_films(db: AsyncSession, unsure: Collection[str] = ()) -> int:
+    """To the imported plays of the films that left the library, as TMDB says it. To the minute is enough to tell
+    one watched to the end from one left half way. ``unsure``: those the relink could not ask about, which may be
+    back under another id. Returns how many films."""
+    plays = (await db.execute(
+        select(*_SAID, RemovedTitle.runtime_minutes)
+        .join(RemovedTitle, RemovedTitle.emby_item_id == PlaybackSession.item_id)
+        .where(PlaybackSession.item_type == _MOVIE, _WITHOUT_LENGTH, RemovedTitle.runtime_minutes > 0).distinct()
+    )).all()
+    films = await films_by_name_alone(db, gone=True) if plays else {}
+    found = [
+        (play, play.runtime_minutes * _TICKS_PER_MINUTE) for play in plays
+        if play.item_id not in unsure and same_name(play.item_name, films.get(play.item_id))
+    ]
+    await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, found)
+    if given := len({play.item_id for play, _ in found}):
+        logger.info("[PLAY_TITLES] %s imported films that left the library got their length", given)
+    return given
 
 
 async def _align_completions(db: AsyncSession) -> None:
@@ -184,7 +230,11 @@ async def _align_completions(db: AsyncSession) -> None:
     await db.execute(
         update(PlaybackCompletion)
         .where(
-            PlaybackCompletion.item_type == _EPISODE, PlaybackCompletion.series_id.is_(None), series_id.is_not(None),
+            PlaybackCompletion.item_type == _EPISODE, series_id.is_not(None),
+            or_(
+                PlaybackCompletion.series_id.is_(None),
+                and_(is_named(PlaybackCompletion.series_id), series_id != PlaybackCompletion.series_id),
+            ),
         )
         .values(series_id=series_id)
         .execution_options(synchronize_session=False)
@@ -209,7 +259,7 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             *_SAID, _WITHOUT_SERIES.label("no_series"), _WITHOUT_LENGTH.label("no_length"),
         ).where(or_(_WITHOUT_SERIES, _WITHOUT_LENGTH)).distinct()
     )).all()
-    films = await _films_by_name_alone(db) if any(play.no_length for play in plays) else {}
+    films = await films_by_name_alone(db) if any(play.no_length for play in plays) else {}
     # The answers can take minutes: they are awaited without a connection of the pool.
     await release_connection(db)
     server = _Server(url, api_key)
@@ -226,7 +276,11 @@ async def repair_play_titles(db: AsyncSession) -> dict:
             lengths.append((play, length)) if length else still_missing.add(play.item_id)
     for item_id in titles:
         space_out(_TASK, item_id, settled=item_id not in still_missing)
-    await _fill(db, PlaybackSession.series_id, _WITHOUT_SERIES, series)
+    # The length that came with an id of ours goes with it, even when the media server does not know that of the file yet.
+    await _fill(
+        db, PlaybackSession.series_id, _WITHOUT_SERIES, series,
+        runtime_ticks=case((is_named(PlaybackSession.series_id), null()), else_=PlaybackSession.runtime_ticks),
+    )
     await _fill(db, PlaybackSession.runtime_ticks, _WITHOUT_LENGTH, lengths)
     await _align_completions(db)
     result = {

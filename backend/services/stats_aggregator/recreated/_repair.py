@@ -23,18 +23,23 @@ from collections import defaultdict
 from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import RECALCULATION_RUNNING
+from constants.playback import AUDIO_ITEM_TYPES
+from constants.stats_repair import LOOKUP_FAILED
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
     PlaybackPauseEvent,
     PlaybackSession,
 )
+from services.portal.named_ids import is_named
+from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
 from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
 from services.stats_aggregator.recreated._lookup import _known_ids
 from services.stats_aggregator.recreated._pairing import Pairing, pair_orphans
 from services.stats_aggregator.recreated._stores import (
-    forget_watchlist_caches,
+    forget_calendar,
     rewrite_stores,
 )
 from services.title_evidence import plain
@@ -44,7 +49,8 @@ logger = logging.getLogger("mediakeeper.stats.aggregator")
 
 async def _history_rows(db: AsyncSession) -> list:
     """Everything the playback history knows of each item id: several rows for an id whose
-    file was replaced, whose title was corrected, or that some plays name better."""
+    file was replaced, whose title was corrected, or that some plays name better. Neither music nor
+    audiobooks: no chart shows them, and nothing tells one theme song from another."""
     return (await db.execute(
         select(
             PlaybackSession.item_id,
@@ -56,7 +62,9 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.episode_number,
             PlaybackSession.file_name,
             PlaybackSession.duration_ticks.label("runtime_ticks"),
-        ).distinct()
+        )
+        .where(PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES))
+        .distinct()
     )).all()
 
 
@@ -98,12 +106,15 @@ async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
 
 async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
     for move in moves:
+        # The length that came with an id of ours goes with it: the server is asked how long the file lasts.
+        also = {"runtime_ticks": None} if is_named(move["from"] or "") else {}
         for start in range(0, len(move["plays"]), CHUNK):
             plays = move["plays"][start:start + CHUNK]
-            for model, play_id in (
-                (PlaybackSession, PlaybackSession.id), (PlaybackCompletion, PlaybackCompletion.session_id),
+            for model, play_id, given in (
+                (PlaybackSession, PlaybackSession.id, {"series_id": move["to"], **also}),
+                (PlaybackCompletion, PlaybackCompletion.session_id, {"series_id": move["to"]}),
             ):
-                await db.execute(update(model).where(play_id.in_(plays)).values(series_id=move["to"]))
+                await db.execute(update(model).where(play_id.in_(plays)).values(given))
 
 
 async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
@@ -203,6 +214,7 @@ async def repair_recreated_items(
         "paired": len(pairs),
         "skipped": len(skipped),
         "skipped_titles": skipped[:50],
+        "unanswered": [title["item_id"] for title in skipped if title["reason"] == LOOKUP_FAILED],
         "renamed_series": names,
         "applied": False,
     }
@@ -210,24 +222,28 @@ async def repair_recreated_items(
         result["details"] = pairing.details
 
     if apply and pairs:
-        moves = await _series_moves(db, pairing)
-        await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
-        await _move_series(db, moves)
-        rewritten = await _rewrite(db, pairs, names)
-        stores, problem = await rewrite_stores(db, pairs, pairing.series)
-        if problem:
-            # The history and the stores move in one transaction: a store that
-            # came out of shape takes the whole relink down with it.
-            await db.rollback()
-            logger.error("[RECREATED] relink rolled back, nothing written: %s", problem)
-            return {**result, "error": problem}
-        rewritten.update(stores)
-        result["rewritten"] = rewritten
-        await db.commit()
-        forget_watchlist_caches()
-        result["applied"] = True
-        logger.info(
-            "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
-            len(pairs), sum(rewritten.values()), len(skipped),
-        )
+        async with outside_recalculation(db) as is_free:
+            if not is_free:
+                logger.info("[RECREATED] left for the next pass: a recalculation is running")
+                return {**result, "error": RECALCULATION_RUNNING}
+            moves = await _series_moves(db, pairing)
+            await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
+            await _move_series(db, moves)
+            rewritten = await _rewrite(db, pairs, names)
+            stores, problem = await rewrite_stores(db, pairs, pairing.series)
+            if problem:
+                # The history and the stores move in one transaction: a store that
+                # came out of shape takes the whole relink down with it.
+                await db.rollback()
+                logger.error("[RECREATED] relink rolled back, nothing written: %s", problem)
+                return {**result, "error": problem}
+            rewritten.update(stores)
+            result["rewritten"] = rewritten
+            await db.commit()
+            forget_calendar()
+            result["applied"] = True
+            logger.info(
+                "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
+                len(pairs), sum(rewritten.values()), len(skipped),
+            )
     return result

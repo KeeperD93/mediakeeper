@@ -6,6 +6,7 @@ from constants.notifications import (
     NOTIF_ACCESS_ENDING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
     NOTIF_ADMIN_MESSAGE,
+    NOTIF_AWAITED_FILM,
     NOTIF_CHAT_MENTION,
     NOTIF_CHAT_MESSAGE_REPORTED,
     NOTIF_DISPLAY_NAME_RESET,
@@ -17,17 +18,22 @@ from constants.notifications import (
     NOTIF_EVENT_REMOVED,
     NOTIF_EVENT_ROOM_OPEN,
     NOTIF_FAVORITE_GENRE_ADDED,
+    NOTIF_FOLLOWED_SERIES,
     NOTIF_HEALTH_PROBLEM,
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
     NOTIF_LEVEL_UP,
     NOTIF_LIST_CONTRIBUTOR_ADDED,
     NOTIF_LIST_ITEM_AVAILABLE,
+    NOTIF_LIST_TITLE_ADDED,
     NOTIF_MAINTENANCE_STARTED,
     NOTIF_NEW_DEVICE,
     NOTIF_NEW_REQUEST,
     NOTIF_NEWS_PUBLISHED,
     NOTIF_PASSWORD_CHANGED,
+    NOTIF_POLL_OPENED,
+    NOTIF_POLL_REMINDER,
+    NOTIF_POLL_RESULT,
     NOTIF_PORTAL_VERSION,
     NOTIF_REPORT_HANDLED,
     NOTIF_REQUEST_APPROVED,
@@ -41,6 +47,7 @@ from constants.notifications import (
     NOTIF_TICKET_REPLIED,
     NOTIF_TICKET_RESOLVED,
     NOTIF_XP_BOOST_STARTED,
+    NOTIF_YEAR_IN_REVIEW,
 )
 from services.portal.push._wordings import OTHERWISE
 
@@ -48,6 +55,8 @@ _MEDIA_PAGE: Final[str] = "/portal/media/{media_type}/{tmdb_id}"
 _TICKET_PAGE: Final[str] = "/portal/tickets/{ticket_id}"
 _EVENT_WINDOW: Final[str] = "/portal?open=event&event={event_id}"
 _ACCOUNT_TAB: Final[str] = "/portal/settings#account"
+_DIGEST: Final[str] = "/portal?open=digest"
+_POLL: Final[str] = "/portal?open=digest&digest={poll_id}"
 # Read in full in the bell, and nowhere else.
 BELL_PAGE: Final[str] = "/portal?open=notifications"
 
@@ -71,14 +80,18 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_EVENT_REMOVED: "/portal",
     NOTIF_EVENT_ROOM_OPEN: "/portal/rooms/{event_id}",
     NOTIF_LIST_CONTRIBUTOR_ADDED: "/portal/lists",
+    NOTIF_LIST_TITLE_ADDED: "/portal/lists",
     NOTIF_LIST_ITEM_AVAILABLE: _MEDIA_PAGE,
     NOTIF_LIST_ITEM_AVAILABLE + OTHERWISE: "/portal/lists",
     NOTIF_FAVORITE_GENRE_ADDED: "/portal/category/recently-added",
+    NOTIF_FOLLOWED_SERIES: _MEDIA_PAGE,
+    NOTIF_AWAITED_FILM: _MEDIA_PAGE,
     NOTIF_ACHIEVEMENT_UNLOCKED: "/portal/me",
     NOTIF_LEVEL_UP: "/portal/me",
     NOTIF_XP_BOOST_STARTED: "/portal",
     NOTIF_LEADERBOARD_TOP3: "/portal/leaderboard",
     NOTIF_LEADERBOARD_MONTH: "/portal/leaderboard",
+    NOTIF_YEAR_IN_REVIEW: "/portal/wrapped?year={year}",
     NOTIF_STREAK_AT_RISK: "/portal/me",
     NOTIF_NEW_DEVICE: _ACCOUNT_TAB,
     NOTIF_SIGN_IN_REFUSED: _ACCOUNT_TAB,
@@ -86,7 +99,10 @@ DESTINATIONS: Final[dict[str, str]] = {
     NOTIF_DISPLAY_NAME_RESET: "/portal/settings#identity",
     NOTIF_ACCESS_ENDING: _ACCOUNT_TAB,
     NOTIF_MAINTENANCE_STARTED: "/portal",
-    NOTIF_NEWS_PUBLISHED: "/portal?open=digest",
+    NOTIF_NEWS_PUBLISHED: _DIGEST,
+    NOTIF_POLL_OPENED: _POLL,
+    NOTIF_POLL_REMINDER: _POLL,
+    NOTIF_POLL_RESULT: _POLL,
     NOTIF_PORTAL_VERSION: "/portal/changelog",
     NOTIF_ADMIN_MESSAGE: BELL_PAGE,
     NOTIF_CHAT_MENTION: "/portal?open=chat",
@@ -109,6 +125,8 @@ EXPIRES_AT: Final[dict[str, str]] = {
     NOTIF_XP_BOOST_STARTED: "ends_at",
     NOTIF_STREAK_AT_RISK: "until",
     NOTIF_ACCESS_ENDING: "ends_at",
+    NOTIF_POLL_OPENED: "ends_at",
+    NOTIF_POLL_REMINDER: "ends_at",
 }
 
 # The types taken back, or replaced by another, within moments, hence sent once that

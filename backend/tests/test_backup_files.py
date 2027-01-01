@@ -4,14 +4,13 @@ Listing, deletion and retention take turns on the files, and skip a backup the
 other process removed meanwhile."""
 from __future__ import annotations
 
-import os
 import threading
-import time
 from pathlib import Path
 
 import pytest
 
 from services.backup import listing
+from tests._backup_archives import write_archive
 
 BACKUP = "mediakeeper_backup_20260101_120000.zip"
 
@@ -24,11 +23,8 @@ FILE_OPERATIONS = {
 
 
 def _backup(dir_: Path, stamp: str, age_days: float) -> Path:
-    f = dir_ / f"mediakeeper_backup_{stamp}.zip"
-    f.write_bytes(b"x")
-    past = time.time() - age_days * 86400
-    os.utime(f, (past, past))
-    return f
+    """Without the database: the last one that holds it would never be removed."""
+    return write_archive(dir_, stamp, age_days=age_days, database=False)
 
 
 def _vanish(monkeypatch, gone: Path) -> None:

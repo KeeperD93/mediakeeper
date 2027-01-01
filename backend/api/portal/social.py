@@ -1,9 +1,9 @@
-"""Portal social endpoints: ratings, reminders.
+"""Portal social endpoints: rating a media, liking a rating.
 
-User-list endpoints have been moved to ``api.portal.lists`` — kept here
-only: rating a media, liking a rating, release reminders.
+User-list endpoints have been moved to ``api.portal.lists``, the release reminders to
+``api.portal.follows``.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,12 +22,6 @@ class RateMedia(BaseModel):
     media_type: str = Field(..., pattern="^(movie|tv)$")
     rating: int = Field(..., ge=1, le=5)
     review: Optional[str] = Field(None, max_length=5000)
-
-
-class AddReminder(BaseModel):
-    tmdb_id: int
-    media_type: str = Field(..., pattern="^(movie|tv)$")
-    release_date: Optional[str] = None
 
 
 @router.post("/ratings")
@@ -58,37 +52,3 @@ async def toggle_like(
 ):
     user, _ = up
     return await social_svc.toggle_rating_like(db, rating_id, user.id)
-
-
-# ── Reminders ──
-
-@router.get("/reminders")
-async def get_reminders(
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
-    db: AsyncSession = Depends(get_db),
-):
-    user, _ = up
-    return {"items": await social_svc.get_user_reminders(db, user.id)}
-
-
-@router.post("/reminders")
-async def add_reminder(
-    data: AddReminder,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
-    db: AsyncSession = Depends(get_db),
-):
-    user, _ = up
-    result = await social_svc.add_reminder(db, user.id, data.tmdb_id, data.media_type)
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-    return result
-
-
-@router.delete("/reminders/{tmdb_id}")
-async def remove_reminder(
-    tmdb_id: int,
-    up: tuple[User, UserProfile] = Depends(get_current_profile),
-    db: AsyncSession = Depends(get_db),
-):
-    user, _ = up
-    return await social_svc.remove_reminder(db, user.id, tmdb_id)

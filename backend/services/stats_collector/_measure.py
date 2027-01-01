@@ -23,11 +23,6 @@ MAX_CARRY_SECONDS = 10
 # resume: those seconds were watched before the collector saw the session
 # (players often report the start late, after buffering).
 FRESH_START_MAX_SECONDS = 30
-# Some players make Emby drop a paused session after about a minute: when the
-# same Emby session plays again within this delay, it is the same viewing.
-RESUME_WINDOW = timedelta(minutes=30)
-# With nothing really played for this long, the row ends at its last real second.
-SILENCE_LIMIT = timedelta(minutes=30)
 # A row reopened after Emby dropped the session may start from a position Emby
 # made up: what comes back at once stays within what a player can have buffered.
 MAX_REOPEN_CREDIT_SECONDS = 300

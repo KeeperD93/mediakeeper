@@ -102,9 +102,17 @@
 
             <!-- Search results across categories ──────── -->
             <div v-else-if="search.trim()" class="pt-help-results">
-              <h3 class="pt-help-results-title">
-                {{ $t('portal.help.searchResults', { count: filteredArticles.length }) }}
-              </h3>
+              <header class="pt-help-results-head">
+                <h3 class="pt-help-results-title">
+                  {{
+                    $t(
+                      'portal.help.searchResults',
+                      { count: filteredArticles.length },
+                      filteredArticles.length,
+                    )
+                  }}
+                </h3>
+              </header>
               <div v-if="!filteredArticles.length" class="pt-help-state pt-help-state--empty">
                 {{ $t('portal.help.searchEmpty') }}
               </div>

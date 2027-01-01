@@ -19,8 +19,8 @@
       <div v-if="loadingHistory" class="ale-loading"><MkSpinner size="md" /></div>
       <ul v-else-if="history.length" class="ale-history">
         <li v-for="h in history" :key="h.id" class="ale-event">
-          <span v-if="h.username" class="ale-event-who">
-            {{ h.username }}
+          <span v-if="h.username || h.unnamed" class="ale-event-who">
+            {{ h.username ?? $t('portal.lists.someMember') }}
             <StaffBadge :badge="h.badge" />
           </span>
           <span class="ale-event-action" :class="`ale-event--${h.action}`">

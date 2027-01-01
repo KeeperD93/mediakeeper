@@ -130,7 +130,7 @@ def test_a_film_known_in_full_leaves_no_doubt():
     bob = Others([OtherPlay("item-9", NOON, NOON + HOUR)])
 
     def read(key: str, added: datetime) -> list:
-        titles = dict.fromkeys(("item-0", "item-1"), Title(1960, "fr", added, None, removed=False))
+        titles = dict.fromkeys(("item-0", "item-1"), Title(1960, "fr", added, None, removed=False, name="Test Movie"))
         player = player_of(films, others=bob, titles=titles)
         return list(RULES[key].read(player).steps)
 
@@ -146,7 +146,7 @@ def test_a_play_of_somebody_else_without_a_start_leaves_no_date(key):
     """He may have been there first, or at the same time."""
     eve = datetime(2026, 1, 1, tzinfo=UTC)
     alice = [a_play(eve, ended_at=eve + HOUR, watched_seconds=3600)]
-    fresh = {"item-1": Title(None, None, eve - DAY, None, removed=False)}
+    fresh = {"item-1": Title(None, None, eve - DAY, None, removed=False, name="Test Movie")}
     bob = OtherPlay("item-1", eve + HOUR / 2, eve + HOUR, watched_seconds=1800)
     # Another title, the week before: from then on, she is not the only player.
     earlier = bob._replace(item_id="item-9", started_at=eve - DAY * 7, until=eve - DAY * 7 + HOUR)

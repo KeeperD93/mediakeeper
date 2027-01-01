@@ -56,11 +56,6 @@ async def _migrate_library_names(
     migrated = 0
     for row in null_lib_rows.scalars().all():
         lib = item_to_library.get(row.item_id)
-        if not lib:
-            if row.item_type == "Episode" or row.series_name:
-                lib = "Séries"
-            elif row.item_type == "Movie":
-                lib = "Films"
         if lib:
             row.library_name = lib
             migrated += 1

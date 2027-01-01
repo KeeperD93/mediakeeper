@@ -4,15 +4,20 @@ One home for the family, so the systems that know the event — the trophy
 runner, the XP ledger — hand it over in a line and hold no knowledge of what a
 notification looks like.
 """
+import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from constants.leaderboard import LeaderboardPeriod
 from constants.notifications import (
     LEADERBOARD_RECAP_MONTH_SETTING,
+    LEADERBOARD_TOP3_UNTOLD_SETTING,
     NOTIF_ACHIEVEMENT_UNLOCKED,
     NOTIF_LEADERBOARD_MONTH,
     NOTIF_LEADERBOARD_TOP3,
@@ -56,7 +61,8 @@ async def notify_unlocks(
     Read from the rows, not from what the run just granted: a run that breaks
     after an unlock would otherwise leave that trophy announced to nobody, the
     next run no longer seeing it as new. ``notified`` is what the bell has
-    already said, so the catch-up happens on its own and nothing is said twice.
+    already said, so the catch-up happens on its own and nothing is said twice:
+    the mark is taken before speaking, so of two checks that cross only one speaks.
 
     ``names`` holds the i18n key of every trophy in the catalogue: a row cannot
     point at one that left it, the database deleting those rows along with it.
@@ -65,19 +71,41 @@ async def notify_unlocks(
     instance keeps it on the bell.
     """
     told = 0
-    for achievement_id, row in ua_map.items():
-        if not row.unlocked or row.notified:
+    # In one order for everybody, ``unlock_window`` included: whoever wants the same rows queues
+    # up, never deadlocks. By number: names sort differently from one database to another.
+    for row in sorted(ua_map.values(), key=lambda ua: ua.id):
+        if not row.unlocked or row.notified or not await _take_mark(db, row):
             continue
         with unattended_work():
-            await notifs.create(
+            on_the_bell = await notifs.create(
                 db,
                 user_id,
                 NOTIF_ACHIEVEMENT_UNLOCKED,
-                {"name_key": names[achievement_id]},
+                {"name_key": names[row.achievement_id]},
             )
-        row.notified = True
+        # One choice for both: whoever wants no news of trophies gets no window either.
+        row.window_due = on_the_bell is not None
         told += 1
     return told
+
+
+async def _take_mark(db: AsyncSession, row: UserAchievement) -> bool:
+    """``False`` when, since the row was read, another check told of this trophy or an admin
+    took it back."""
+    taken = await db.execute(
+        update(UserAchievement)
+        .where(
+            UserAchievement.id == row.id,
+            UserAchievement.unlocked.is_(True),
+            UserAchievement.notified.is_(False),
+        )
+        .values(notified=True)
+        .execution_options(synchronize_session=False)
+    )
+    if not taken.rowcount:
+        return False
+    set_committed_value(row, "notified", True)
+    return True
 
 
 async def notify_level_up(db: AsyncSession, user_id: int, level: int) -> None:
@@ -155,17 +183,42 @@ async def _month_bounds(db: AsyncSession):
     return period_bounds(LeaderboardPeriod.MONTH, datetime.now(await get_instance_zone(db)))
 
 
+async def _top3(db: AsyncSession) -> list[int]:
+    """Who stands there this month, the first one first."""
+    bounds = await _month_bounds(db)
+    ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
+    return [user_id for user_id, _xp in ranking[:TOP_RANKS]]
+
+
+async def _untold(db: AsyncSession) -> tuple[str, list[int]]:
+    """This month, and whom ``nobody_told_of_the_top3`` left out of its news."""
+    month = datetime.now(await get_instance_zone(db)).strftime("%Y-%m")
+    kept = json.loads(await get_setting(db, LEADERBOARD_TOP3_UNTOLD_SETTING) or "{}")
+    return month, kept["members"] if kept.get("month") == month else []
+
+
+@asynccontextmanager
+async def nobody_told_of_the_top3(db: AsyncSession) -> AsyncIterator[None]:
+    """Around what makes the XP of everybody again: whoever it brings into the top three did nothing for it, and
+    hears nothing of it this month. In the transaction of the caller."""
+    before = await _top3(db)
+    yield
+    if entered := [user_id for user_id in await _top3(db) if user_id not in before]:
+        month, members = await _untold(db)
+        kept = {"month": month, "members": sorted({*members, *entered})}
+        await set_setting(db, LEADERBOARD_TOP3_UNTOLD_SETTING, json.dumps(kept), commit=False)
+
+
 async def announce_top3_entries(db: AsyncSession) -> int:
     """Tell whoever stands in the month's top three and has not heard it yet.
 
     Once a month and no more: a member who climbs in, drops out and climbs
     back is not told again, the news being that they made it at all.
     """
-    bounds = await _month_bounds(db)
-    ranking = await activity_xp_by_user(db, await excluded_from_leaderboard(db), bounds.start)
+    bounds, (_, untold) = await _month_bounds(db), await _untold(db)
     told = 0
-    for rank, (user_id, _xp) in enumerate(ranking[:TOP_RANKS], start=1):
-        if await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
+    for rank, user_id in enumerate(await _top3(db), start=1):
+        if user_id in untold or await notifs.told_since(db, user_id, NOTIF_LEADERBOARD_TOP3, bounds.start):
             continue
         if await notifs.create(db, user_id, NOTIF_LEADERBOARD_TOP3, {"rank": rank}):
             told += 1

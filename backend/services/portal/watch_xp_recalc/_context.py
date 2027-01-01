@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from sqlalchemy import and_, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.full_recalc import XP_HISTORY_START_KEY
+from constants.xp_actions import ACHIEVEMENT_XP_ACTION
 from core.datetimes import to_utc
 from models.portal.profile import UserProfile
 from models.portal.xp_boost import XpBoostEvent
@@ -16,6 +18,7 @@ from services.portal.exclusions import load_exclusion_entries
 from services.portal.gdpr_erased import load_erased_identities
 from services.portal.xp import COMPLETION_MARK, LINKED_ACCOUNT, WATCH_XP_ACTIONS
 from services.portal.xp_boost import load_library_ids
+from services.settings import get_setting
 
 # The former rule paid a title when its playback closed, after the title counted as watched.
 LEDGER_START_MARGIN = timedelta(hours=1)
@@ -57,11 +60,17 @@ def this_rule_rows():
 
 
 async def _ledger_start(db: AsyncSession) -> datetime | None:
-    """The first instant the ledger kept. A row of the current rule counts as dated, without
-    the margin: dated by its title, it never moves the start earlier, so a run after an
-    applied one finds the same titles too old."""
-    former = to_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(not_(this_rule_rows()))))
-    current = to_utc(await db.scalar(select(func.min(XpLedger.created_at)).where(this_rule_rows())))
+    """The first instant the ledger kept: the one noted once by the migration, or, on an installation
+    that had none by then, its first row.
+
+    A trophy bears the day it was earned, that can be older than the ledger: it says nothing. A row of
+    the current rule counts as dated, without the margin: dated by its title, it never moves the start
+    earlier, so a run after an applied one finds the same titles too old."""
+    if noted := await get_setting(db, XP_HISTORY_START_KEY):
+        return datetime.fromisoformat(noted)
+    first = select(func.min(XpLedger.created_at)).where(XpLedger.action != ACHIEVEMENT_XP_ACTION)
+    former = to_utc(await db.scalar(first.where(not_(this_rule_rows()))))
+    current = to_utc(await db.scalar(first.where(this_rule_rows())))
     starts = [moment for moment in (former and former - LEDGER_START_MARGIN, current) if moment]
     return min(starts, default=None)
 

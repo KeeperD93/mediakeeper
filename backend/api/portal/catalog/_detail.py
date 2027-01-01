@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
-from core.database import get_db, release_connection
+from core.database import get_db
 from core.i18n import get_request_locale
 from models.portal.profile import UserProfile
 from models.user import User
@@ -13,8 +13,9 @@ from services.portal.adult_filter import drop_adult
 from services.portal.adult_marks import has_pending_report
 from services.portal.adult_marks_cache import confirmed_marks
 from services.portal.discover_details import get_person_filmography, get_collection
+from services.portal.follows import is_followed
 from services.portal.tmdb_search import search_with_cache
-from services.tmdb import get_season_episodes, get_tv_seasons
+from services.tmdb import get_season_episodes, get_tv_seasons, release_before_tmdb
 
 router = APIRouter()
 
@@ -45,7 +46,8 @@ async def media_detail(
     """Full details: cast, crew, budget, videos, recommendations.
 
     Metadata language follows the viewer's active locale (X-MK-Locale).
-    ``adult_reported`` says the viewer's own report on the title still waits.
+    ``adult_reported`` says the viewer's own report on the title still waits,
+    ``followed`` that they follow the series, or wait for the film.
     """
     user, profile = up
     hide_genreless = await get_portal_flag(db, HIDE_GENRELESS_SETTING)
@@ -59,6 +61,7 @@ async def media_detail(
         marked=await confirmed_marks(db), hide_genreless=hide_genreless,
     )
     result["adult_reported"] = await has_pending_report(db, user.id, tmdb_id, media_type)
+    result["followed"] = await is_followed(db, user.id, media_type, tmdb_id)
     return result
 
 
@@ -132,7 +135,7 @@ async def tv_seasons(
     db: AsyncSession = Depends(get_db),
     locale: str = Depends(get_request_locale),
 ):
-    await release_connection(db)
+    await release_before_tmdb(db)
     return await get_tv_seasons(tmdb_id, db, language=locale)
 
 
@@ -144,5 +147,5 @@ async def tv_season_episodes(
     db: AsyncSession = Depends(get_db),
     locale: str = Depends(get_request_locale),
 ):
-    await release_connection(db)
+    await release_before_tmdb(db)
     return await get_season_episodes(tmdb_id, season, db, language=locale)

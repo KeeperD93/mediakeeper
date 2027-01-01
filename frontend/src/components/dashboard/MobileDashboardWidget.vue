@@ -20,7 +20,7 @@
   <Heatmap v-else-if="id === WIDGET_ID.HEATMAP" />
   <QuickLink
     v-else-if="id === WIDGET_ID.LINK_WATCHLIST"
-    :title="watchlistLabel"
+    :title="watchlistLabel ?? '—'"
     :subtitle="
       watchlistScanAgo ? $t('dashboard.lastScan') + ' ' + watchlistScanAgo : $t('sidebar.watchlist')
     "

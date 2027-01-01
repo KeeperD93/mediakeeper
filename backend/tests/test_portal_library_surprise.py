@@ -34,7 +34,7 @@ async def test_surprise_two_rapid_clicks_both_succeed(client, db_session):
     username = await _seed_user(db_session)
     _auth(client, username)
 
-    with patch("services.portal.available.get_surprise_pool", return_value=[]):
+    with patch("api.portal.library.get_surprise_pool", return_value=[]):
         r1 = await client.get("/api/portal/library/surprise?kind=movie")
         assert r1.status_code == 200, r1.text
 
@@ -57,7 +57,7 @@ async def test_surprise_schedules_background_task_with_scalar_args(client, db_se
     def _capture(uid, action):
         called_args.append((uid, action))
 
-    with patch("services.portal.available.get_surprise_pool", return_value=[]), \
+    with patch("api.portal.library.get_surprise_pool", return_value=[]), \
          patch(
             "api.portal.library.safe_check_all_achievements_in_new_session",
             side_effect=_capture,

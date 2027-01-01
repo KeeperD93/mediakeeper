@@ -6,9 +6,9 @@ const MEMBERSHIP_REFRESH_MS = 15_000
 /**
  * Cinema room — seat presence & per-user step sync. Keeps
  * ``event.value.invitations`` in step with peers without a full reload:
- *   - a 15 s membership re-pull that adopts newcomers (the 3 s presence
- *     poll only toggles rows we already know — it cannot introduce a peer
- *     who joined after our initial load),
+ *   - a membership re-pull every 15 s, and as soon as the 3 s presence poll
+ *     tells of somebody without a seat here, a stranger or a guest who had
+ *     only accepted: it has their id only, neither their name nor their seat,
  *   - a watch merging the marathon-progress poll's presence + per-user
  *     step back into the seat rows.
  *
@@ -17,6 +17,8 @@ const MEMBERSHIP_REFRESH_MS = 15_000
  */
 export function useCinemaRoomMembership({ event, eventId, getOne, marathonProgress }) {
   let membershipTimer = null
+  // Asked about already, and still there: one the event does not seat is not asked for every 3 s.
+  let standing = new Set()
 
   async function refreshMembership() {
     const fresh = await getOne(eventId).catch(() => null)
@@ -56,6 +58,14 @@ export function useCinemaRoomMembership({ event, eventId, getOne, marathonProgre
         if (presence != null) next.is_currently_in_room = presence
         return next
       })
+      const seated = new Set(
+        event.value.invitations.filter(inv => inv.seat_index != null).map(inv => inv.user_id),
+      )
+      const present = [...presenceByUser.keys()].filter(id => presenceByUser.get(id))
+      const unseated = present.filter(id => !seated.has(id))
+      const isNew = unseated.some(id => !standing.has(id))
+      standing = new Set(unseated)
+      if (isNew) refreshMembership()
     },
     { deep: true },
   )

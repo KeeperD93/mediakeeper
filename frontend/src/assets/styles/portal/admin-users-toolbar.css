@@ -122,7 +122,7 @@
 .ru-pill--active {
   background: rgb(var(--accent-rgb), 0.15);
   border-color: rgb(var(--accent-rgb), 0.55);
-  color: var(--accent);
+  color: var(--accent-300);
   box-shadow: var(--mk-pill-shadow-sm, 0 1px 0 rgb(var(--accent-rgb), 0.2));
 }
 

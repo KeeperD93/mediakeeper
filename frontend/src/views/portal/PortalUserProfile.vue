@@ -19,6 +19,13 @@
       <h2>{{ $t('common.notFound') || '—' }}</h2>
     </div>
 
+    <div v-else-if="error" class="pt-up-empty">
+      <p role="alert">{{ $t('common.apiError.loadFailed') }}</p>
+      <button type="button" class="pt-settings-btn" @click="load">
+        {{ $t('common.retry') }}
+      </button>
+    </div>
+
     <template v-else-if="data">
       <p v-if="data.admin_preview" class="pt-up-admin-banner">
         <Lock :size="14" />
@@ -37,7 +44,6 @@
             :ranking="rankingShape"
             :member-since="data.member_since_months"
             :xp-percent="xpPercent"
-            :next-level-xp="nextLevelXp"
             :trophies="achievementsList"
             :icon-map="ICON_MAP"
             @edit-profile="goEdit"
@@ -138,9 +144,10 @@ import { GENRE_LOOKUP } from '@/utils/portal/genreLookup'
 import { ICON_MAP } from '@/utils/portal/iconMap'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { useApi } from '@/composables/useApi'
+import { useCopy } from '@/composables/useCopy'
 import { usePortalAchievements } from '@/composables/portal/usePortalAchievements'
-import { levelBarPercent, titleForLevel, xpForLevel } from '@/composables/portal/useProfileXp'
-import { MAX_LEVEL, MIN_LEVEL } from '@/constants/portal'
+import { levelBarPercent, titleForLevel } from '@/composables/portal/useProfileXp'
+import { MIN_LEVEL } from '@/constants/portal'
 
 import '@/assets/styles/portal/settings-premium.css'
 import '@/assets/styles/portal/user-profile.css'
@@ -154,7 +161,7 @@ const loading = ref(true)
 const error = ref(null)
 const data = ref(null)
 const achievementsList = ref([])
-const copied = ref(false)
+const { copied, copy } = useCopy()
 
 const userId = computed(() => Number(route.params.id))
 
@@ -191,12 +198,6 @@ const rankingShape = computed(() => ({
   movement: 0,
 }))
 
-const nextLevelXp = computed(() => {
-  if (!data.value) return xpForLevel(MIN_LEVEL + 1)
-  const level = Math.max(MIN_LEVEL, data.value.level || MIN_LEVEL)
-  if (level >= MAX_LEVEL) return xpForLevel(MAX_LEVEL)
-  return xpForLevel(level + 1)
-})
 const xpPercent = computed(() =>
   data.value
     ? levelBarPercent(Math.max(MIN_LEVEL, data.value.level || MIN_LEVEL), data.value.xp || 0)
@@ -221,7 +222,8 @@ async function load() {
       achievementsList.value = await fetchUserAchievements(userId.value)
     }
   } catch (err) {
-    error.value = err?.data?.detail || 'profile_not_found'
+    console.error('[PortalUserProfile.load]', err)
+    error.value = err?.message || 'load_failed'
   } finally {
     loading.value = false
   }
@@ -231,18 +233,7 @@ function goEdit() {
   router.push({ name: 'portal-settings' })
 }
 
-async function copyLink() {
-  try {
-    const url = `${window.location.origin}/portal/u/${userId.value}`
-    await navigator.clipboard.writeText(url)
-    copied.value = true
-    setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  } catch {
-    // Clipboard refused; fail silently — the user can copy from URL bar.
-  }
-}
+const copyLink = () => copy(`${window.location.origin}/portal/u/${userId.value}`)
 
 watch(userId, load, { immediate: false })
 onMounted(load)

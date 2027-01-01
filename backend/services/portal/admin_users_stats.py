@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user import User
@@ -65,14 +65,14 @@ async def get_users_stats(db: AsyncSession) -> dict[str, Any]:
     }
 
 
-async def list_distinct_tags(db: AsyncSession) -> dict[str, Any]:
+async def list_distinct_tags(db: AsyncSession, *, include_deleted: bool = False) -> dict[str, Any]:
     """Flatten ``user_profiles.tags`` (JSON array) into a unique sorted
     list. We do the flattening in Python because a JSONB GIN-friendly
     query would lock us into PostgreSQL — the test suite runs SQLite."""
     rows = (await db.execute(
         select(UserProfile.tags)
         .where(UserProfile.tags.isnot(None))
-        .where(UserProfile.deleted_at.is_(None))
+        .where(true() if include_deleted else UserProfile.deleted_at.is_(None))
     )).scalars().all()
     seen: set[str] = set()
     for tags in rows:

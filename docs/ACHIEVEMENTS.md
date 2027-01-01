@@ -104,7 +104,7 @@ on the domain:
 | Module           | Domain                                                          |
 |------------------|-----------------------------------------------------------------|
 | `_viewing.py`    | Films, series and episodes watched, by title, by day or in a row. |
-| `_series.py`     | Whole seasons and whole series.                                 |
+| `_series.py`     | Whole seasons, series and libraries, as the media server lists them. |
 | `_titles.py`     | Year, language, genres, library and picture of a title.         |
 | `_calendar.py`   | Anything that reads an hour, a day or a weekday.                |
 | `_endurance.py`  | Time watched.                                                   |
@@ -119,8 +119,8 @@ are cut the same way, so changing the zone can reorder a past month.
 A run of days in a row (the day streak, the gourmet) also skips the pause days, when the server
 was down: `Player.paused_days`.
 
-Saving a zone does not take back what the UTC clock gave. On an instance that ran without one,
-the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
+Saving a zone does not take back what the UTC clock gave. The full recalculation does. On an instance
+that ran without one after it, the debug tools of the portal offer a fix: run the recheck of every trophy until nothing new comes,
 simulate, then apply. Only the trophies of the hour unlocked before the zone was first saved are
 judged, and a backup is made just before. The UTC clock is judged without pause days: there, they
 could only take a trophy back. What the rule of the time gave on the saved clock stays: before you
@@ -145,10 +145,43 @@ def classic(player: Player) -> Progress:
 - To count different titles, tell them apart with `player.apart(play)`: an
   episode watched here and imported as well is one. To find the same title
   again, compare `play.title_key`.
+- To count different genres, ask `genres_of(play)`, which goes by the TMDB
+  numbers: a media server can change its language, and take the genres of a
+  series from another service. Never compare the words of a play.
 - What nobody knows gives nothing. An imported play whose title has no known
   length may have reached the end, or not (`length_unknown`).
 - A step whose date is not known for certain is `None`, never a close date:
   a recalculation would write it for good.
+- A rule on what the libraries hold (`Need.INVENTORY`) answers `None` while
+  nothing says it for certain: a library being filled, a media server that is
+  off. The trophy is then neither given nor taken, and the progress shown
+  stays. Two titles are one work when `_works.py` says so, and a play proves
+  one when `_proofs.py` does: nowhere else.
+- A series finished, or a season within a day, counts for good: the check that
+  counts one keeps it (`finished_series.py`), by the plays that prove it. It
+  still counts once the library lets go of it or gets one more season, under
+  another name, TMDB id or season number, but no longer once one of these plays
+  is erased or left out. Locking or resetting its trophy forgets it.
+- A series that ended and left the library before any check counted it is
+  told from the episodes TMDB lists (`emby_index/_outlines.py`), when its TMDB
+  id is known, and not guessed from its name alone: all of them watched, and none beyond them played by anybody or
+  last held by a library, which would then number them otherwise. Of one that
+  goes on, only its seasons that ended two weeks ago are told so, never the
+  whole of it. The full scan of the media server asks TMDB, with the questions
+  the titles leave it. While a recalculation is awaited, a loop of its own asks
+  about all of them, after every title somebody watched.
+- A series that left before anything kept its TMDB id is looked for by its name
+  in that loop (`named_series/`), once a recalculation is awaited and then to
+  the end. The name is only where to look: the titles of the episodes played
+  have to be those TMDB lists at the same places, three of them at least over
+  the whole history and two thirds of those that compare, there and for each
+  member, who needs one title of their own. Its plays then
+  take an id of ours (`named_ids.py`), and the rules read them like any other.
+  An episode played beyond the list is then one more of a series that is
+  proved: only who saw it as well has finished it. Its imported episodes get
+  a length: the one TMDB says, or a longer one when the media server said so of
+  the file or, when it said nothing, when half of those who saw it to its end
+  played that long. It goes with the id of ours once the series is back.
 - For something counted outside of watching (`lists_public_created`,
   `requests_created`, …), add its query to `_counters.py`: the rule comes
   with it.
@@ -176,16 +209,63 @@ A rule that reads the clock of the instance (`play.local_start`,
 `by_the_clock=True`: once a time zone is chosen, `zone_correction` judges it
 again on both clocks.
 
+A rule that counts different things, like languages or genres, reads them from
+`_THINGS` (`_titles.py`) and has a line in `KINDS` (`trophy_details.py`): its
+player then sees which ones count, by unfolding the trophy. Never for a secret.
+
 Then give it its place in `_ORDER` (`_registry.py`): trophies given by one
 check are announced in that order. Without a rule, the meta-test
 `test_every_condition_type_has_a_check_implementation` turns red.
+
+Say also what a full recalculation may do of its trophies, in one line of
+`full_recalc/_policy.py`: `TAKEN_BECAUSE` when the history can prove that one
+was won by mistake, with the reason the screen gives, or `NEVER_TAKEN` when
+the proof fades, like messages that get old, or when the rule used to count
+something else. Without that line,
+`test_every_rule_has_one_line_and_every_trophy_a_rule` turns red. A rule that
+asks for more than it did takes trophies back there, and nowhere else.
+The rules on measured time go in `ENDURANCE` as well: won before the time was
+measured, their trophies go; won since, they stay for good. A Master, or the
+Ultimate Collector, only goes when it misses a trophy its member had the day it
+was won: adding one to a category takes none back.
+
+Applying a recalculation (`full_recalc/_apply.py`) asks for the portal in
+maintenance, a time zone, and a backup it makes itself. Everybody is written in
+one transaction, by the very connection that holds the lock of
+`recalc_lock.py`; nobody is told of anything, and what each member had is kept
+in `full_recalc_undo`. It is done once: the next one only takes back the
+trophies nothing could judge the first time, that the journal lists. For thirty
+days, `_undo.py` gives everybody back what they had, but for what somebody
+changed since. While a recalculation is awaited and the portal is closed, no
+check gives anything: it would all come at once, on the day of today. For the
+same reason, the recheck of everybody is refused as long as one is awaited.
+
+One is awaited since the update (migration 107), or since the history of
+another tool was imported (`recalc_awaited.py`). Those are two settings: what an
+import proves is given, or dated anew when a check gave it since, and nothing is
+taken back for it (`Past.imported_at`).
+
+The administrator launches it from the debug page of the portal, tab
+Maintenance. `_readiness.py` lists what one launched now would miss, `_job.py`
+runs it behind the page. Each reason to take a trophy back or to leave it has
+its sentence there, in both languages: `test_full_recalc_screen.py` turns red
+without it. `scripts/rehearse_full_recalc.py` rehearses the whole of it on a
+made-up installation: simulated, applied, undone.
 
 A trophy that takes another player, to rank against, to watch with or to be
 without, also goes in `NEEDS_SOMEBODY_ELSE` (`achievement_defs_constants.py`).
 `achievements_required.py` leaves it out for a player the ranking shows nobody
 else beside: the Masters, the Ultimate Collector and the percentage read that
 one list, and would otherwise ask for what cannot be earned there. Out of reach
-anywhere, or nearly, a trophy goes in `NEVER_REQUIRED`.
+anywhere, or nearly, or earned only as often as the administrators allow, like
+the answers to their polls, a trophy goes in `NEVER_REQUIRED`.
+
+A trophy that takes something an installation can have nothing of, like a
+series or TMDB, goes in `NEEDS_SOME_OF`. `trophies_lacking.py` notes once an
+hour what there is none of, and in doubt leaves its last word: a title counts
+as there after two weeks, and as gone once the readings of a week missed it.
+Until it ever says so, everything is asked for. Whoever holds such a trophy
+keeps it in their list. Then come the tiers of Collector above what is left.
 
 ### 2.4 Wire the trigger
 
@@ -226,14 +306,25 @@ under `portal.achievements`:
 `test_every_definition_has_fr_and_en_translations` verifies that every
 `name_key` / `description_key` resolves in both languages.
 
+The catalogue of the administrator also says how each trophy is earned: one text
+per rule, under `portal.admin.debug.howTo.<rule>`, in both languages. It tells
+what the rule does today, limits included, in a sentence or two. Its numbers are
+placeholders: `{threshold}` is the tier, any other one is read from the rule in
+`trophy_how_to.py`. When a tier takes a single one, the text has two forms
+(`one | several`). `test_trophy_how_to.py` turns red on a rule without a text, a
+text without a rule and a number written by hand; a rule that changes its mind
+without changing a number, only you can see.
+
 ### 2.6 pytest test
 
 Ask the rule itself first, without a database: `_trophy_rule_helpers.py`
-makes the plays and the player.
+makes the plays and the player. A title only answers for the plays that bear
+its name, or that last as long: an id alone proves nothing once the media
+server was installed again.
 
 ```python
 def test_an_old_film_is_a_classic():
-    titles = {"item-1": Title(1950, "en", None, None, removed=False)}
+    titles = {"item-1": Title(1950, "en", None, None, removed=False, name="Test Movie")}
     assert value_of("secret_classic", [a_play(NOON)], titles=titles) == 1
 ```
 
@@ -340,6 +431,7 @@ Delete the corresponding entry from `*_DEFS`. At the next boot:
 | `_validate_definitions()` in `achievements_seed.py`             | Dev / test boot       | Refuses to seed.        |
 | `_validate_definitions()` in prod (`ENV=production`)            | Prod boot             | Log + continue.         |
 | `backend/tests/test_trophy_reference.py`                        | CI / `pytest`         | Fails when a trophy changes on the pinned histories. |
+| `backend/tests/test_trophy_how_to.py`                           | CI / `pytest`         | One "How to earn it" text per rule, FR + EN, with the numbers of the rule. |
 | `_answer` in `achievements.py`                                  | Runtime               | A rule that raises is logged and does not stop the others. |
 | `safe_check_all_achievements` (silent by default)               | Business triggers     | A runner regression does not break the origin endpoint. |
 
@@ -352,8 +444,8 @@ The meta-test covers:
 - every secret has its `SECRET_THEMES` entry;
 - every meta targets a non-empty category;
 - every `name_key` / `description_key` has FR + EN translations;
-- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE` and `PLACEHOLDER_IDS` only
-  reference existing `id`s.
+- `NEVER_REQUIRED`, `NEEDS_SOMEBODY_ELSE`, `NEEDS_SOME_OF` and
+  `PLACEHOLDER_IDS` only reference existing `id`s.
 
 If the suite passes and boot does not complain, the catalogue is
 consistent.
@@ -362,8 +454,8 @@ consistent.
 
 ## 8. Placeholders
 
-Some trophies have no rule because the required data is not yet available.
-They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
+A trophy can be declared before the data its rule needs is available. None is
+today. They are listed in `PLACEHOLDER_IDS` (`achievement_defs_constants.py`).
 
 Consequences:
 
@@ -386,10 +478,10 @@ When a placeholder is implemented for real:
 
 ## 9. Antipatterns to avoid
 
-- **Frontend-side trigger**: the frontend detects unlocks via
-  `unlocked_at < 5 minutes` at profile load time. No WebSocket, no
-  polling. If a real-time use case becomes necessary, it is a dedicated
-  effort to be decided as a future architecture change.
+- **Frontend-side trigger**: the frontend never decides that a trophy is
+  won. The server keeps the ones still to announce and gives each to one
+  page alone (`/api/portal/achievements/unlocks`); the regular check of
+  the bell says how many wait, and `useTrophyWindow.js` shows them.
 - **Internal EventBus**: considered then deferred. For ~10 trigger
   callsites, the indirection costs more than the benefits. Reassess
   post-v1.0 if the number of subscribers (Discord notifications per

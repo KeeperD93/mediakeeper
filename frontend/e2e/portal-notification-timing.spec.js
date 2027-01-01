@@ -72,7 +72,11 @@ for (const screen of SCREENS) {
     for (const box of await page.locator('.pt-settings-toggle input').all()) {
       expect((await box.boundingBox()).width).toBe(18)
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screen.width)
+    const { scrollWidth, clientWidth } = await page.evaluate(() => {
+      const root = document.documentElement
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth }
+    })
+    expect(scrollWidth, 'nothing spills sideways').toBeLessThanOrEqual(clientWidth)
 
     const { violations } = await new AxeBuilder({ page }).include('.nti').analyze()
     expect(violations).toEqual([])

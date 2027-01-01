@@ -11,7 +11,6 @@ from ._paths import (
     _validate_name,
 )
 from ._transfer import _fast_move
-from .naming import format_size
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
@@ -197,7 +196,6 @@ async def check_move_conflicts(file_names: list[str], dest_folder: str) -> dict:
                     "name": name,
                     "existing_path": str(target),
                     "existing_size": size,
-                    "existing_size_label": format_size(size) if size else "-",
                 })
         return {"conflicts": conflicts}
     except Exception:

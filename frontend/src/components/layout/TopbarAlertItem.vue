@@ -11,11 +11,11 @@
         </template>
         <template v-else-if="queue">
           <span class="tb-notif-pill">{{ t(queue.pillKey) }}</span>
-          {{ queue.textKey ? t(queue.textKey, { n: alert.count }, alert.count) : alert.name }}
+          {{ queueText }}
         </template>
         <template v-else>{{ alert.name }}</template>
       </p>
-      <p class="tb-notif-date">
+      <p v-if="alert.author_name || dateLabel" class="tb-notif-date">
         <template v-if="alert.author_name">— {{ alert.author_name }} · {{ dateLabel }}</template>
         <template v-else>{{ dateLabel }}</template>
       </p>
@@ -46,6 +46,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ADULT_MARKS_REVIEW_EVENT, ADULT_MARKS_TAB } from '@/constants/adultMarks'
+import { PORTAL_SETUP_STEPS } from '@/constants/portalSetup'
 import { TOPBAR_ALERT } from '@/constants/topbarAlerts'
 
 const props = defineProps({
@@ -72,5 +73,15 @@ const QUEUES = {
     refreshEvent: ADULT_MARKS_REVIEW_EVENT,
   },
 }
-const queue = computed(() => QUEUES[props.alert.kind])
+const queue = computed(() =>
+  props.alert.kind === TOPBAR_ALERT.SETUP_MISSING
+    ? { pillKey: 'topbar.setupPill', ...PORTAL_SETUP_STEPS[props.alert.step] }
+    : QUEUES[props.alert.kind],
+)
+const queueText = computed(() => {
+  const { alert } = props
+  const { textKey } = queue.value
+  if (!textKey) return alert.name
+  return alert.count ? t(textKey, { n: alert.count }, alert.count) : t(textKey)
+})
 </script>

@@ -2,15 +2,17 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-// They replace ``window.location``, which a vm context does not allow.
-const REPLACES_LOCATION = [
+// They replace ``window.location`` or change the time zone: a vm context allows neither.
+const OWN_PROCESS = [
   'src/__tests__/apiClient.portalClosed.test.js',
   'src/__tests__/apiClient.sessionRenewal.test.js',
   'src/__tests__/LoginView.navigation.test.js',
+  'src/__tests__/MaintenanceStreakPauses.test.js',
   'src/__tests__/restoredPage.test.js',
   'src/__tests__/signInPage.test.js',
   'src/__tests__/useAdultReport.refused.test.js',
   'src/__tests__/useFeedbackForm.sessionEnded.test.js',
+  'src/utils/__tests__/calendarDay.test.js',
 ]
 
 export default defineConfig({
@@ -37,12 +39,12 @@ export default defineConfig({
           name: 'unit',
           pool: 'vmThreads',
           include: ['src/**/*.{test,spec}.{js,mjs,ts}'],
-          exclude: REPLACES_LOCATION,
+          exclude: OWN_PROCESS,
         },
       },
       {
         extends: true,
-        test: { name: 'location', include: REPLACES_LOCATION },
+        test: { name: 'own process', include: OWN_PROCESS },
       },
     ],
     coverage: {

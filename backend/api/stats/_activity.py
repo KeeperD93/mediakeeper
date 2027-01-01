@@ -6,9 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
+from services.portal.erased_plays import note_erased_plays
 from services.stats import (
     get_activity_grouped,
     get_activity_history,
@@ -53,7 +55,7 @@ async def activity(
                                       sort_order=sort_order)
 
 
-@router.delete("/activity/{activity_id}")
+@router.delete("/activity/{activity_id}", dependencies=OUTSIDE_RECALCULATION)
 async def delete_activity(
     activity_id: int,
     db: AsyncSession = Depends(get_db),
@@ -67,13 +69,14 @@ async def delete_activity(
     row = result.scalar_one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="activity_not_found")
+    await note_erased_plays(db, PlaybackSession.id == activity_id, admin_user_id=_.id)
     await db.delete(row)
     await db.commit()
     logger.info("Activity %s deleted by %s", activity_id, _.username)
     return {"ok": True}
 
 
-@router.post("/activity/bulk-delete")
+@router.post("/activity/bulk-delete", dependencies=OUTSIDE_RECALCULATION)
 async def delete_activities_bulk(
     req: BulkDeleteRequest,
     db: AsyncSession = Depends(get_db),
@@ -81,9 +84,11 @@ async def delete_activities_bulk(
 ):
     """Delete several activity history rows in a single statement."""
     from models.playback_stats import PlaybackSession
+    erased = PlaybackSession.id.in_(req.ids)
+    await note_erased_plays(db, erased, admin_user_id=_.id)
     result = await db.execute(
         delete(PlaybackSession)
-        .where(PlaybackSession.id.in_(req.ids))
+        .where(erased)
         .execution_options(synchronize_session=False)
     )
     await db.commit()

@@ -90,7 +90,7 @@ async def test_subtitle_search_rejects_file_path_outside_roots_before_hash(
         })
 
     assert resp.status_code == 400
-    assert resp.json()["detail"] == "path_outside_configured_zones"
+    assert resp.json()["detail"] == "local_file_not_found"
 
 
 @pytest.mark.asyncio

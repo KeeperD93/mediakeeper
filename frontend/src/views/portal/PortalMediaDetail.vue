@@ -8,7 +8,7 @@
         :req-status-tooltip="reqStatusTooltip"
         :show-request-btn="showRequestBtn"
         :request-blocked-reason="requestBlockedReason"
-        :trailer-key="trailerKey"
+        :has-trailer="trailers.length > 0"
         @request="onRequestClick"
         @open-trailer="openTrailer"
         @add-to-list="addToList"
@@ -53,7 +53,8 @@
     </template>
 
     <div v-else class="vmd2-loading">
-      <MkSpinner size="lg" />
+      <p v-if="catalogMissing">{{ $t('portal.setup.catalogSoon') }}</p>
+      <MkSpinner v-else size="lg" />
     </div>
 
     <RequestModal
@@ -64,11 +65,7 @@
       @done="onRequestDone"
     />
 
-    <TrailerLightbox
-      v-if="trailerOpen && activeTrailer"
-      :trailer="activeTrailer"
-      @close="trailerOpen = false"
-    />
+    <TrailerLightbox v-if="trailerOpen" :trailers="trailers" @close="trailerOpen = false" />
 
     <AddToListOverlay :open="addToListOpen" :media="media" @close="addToListOpen = false" />
   </div>
@@ -82,6 +79,7 @@ import { useTrailer } from '@/composables/portal/useTrailer'
 import { useAvailability } from '@/composables/portal/useAvailability'
 import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
+import { usePortalSetup } from '@/composables/portal/usePortalSetup'
 import { useDetailExtras } from '@/composables/portal/useDetailExtras'
 import { usePortalRequestFeedback } from '@/composables/portal/usePortalRequestFeedback'
 
@@ -101,10 +99,11 @@ import { useI18n } from 'vue-i18n'
 import { MEDIA_TYPE, isTv } from '@/constants/media'
 import { AVAILABILITY, POSTER_STATUS } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
-import { TRAILER_SOURCE } from '@/constants/trailers'
+import { TRAILER_SOURCE, YOUTUBE_EMBED_ORIGIN } from '@/constants/trailers'
 import { USER_ROLE } from '@/constants/auth'
 import { formatDate } from '@/utils/format'
 import { adultRefusal, canRequest } from '@/utils/portal/requestEligibility'
+import { requestedTooltip } from '@/utils/portal/requestedTooltip'
 
 import '@/assets/styles/portal/media-detail-premium.css'
 
@@ -113,11 +112,12 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { apiGet, apiPost } = useApi()
-const { trailer, resolve: resolveTrailer } = useTrailer()
+const { candidates, resolve: resolveTrailer } = useTrailer()
 const { checkAvailability, getAvailability } = useAvailability()
 const { checkStatus: checkRequestStatus, getStatus, markRequested } = useRequestStatus()
 const { presentRequestResult } = usePortalRequestFeedback()
 const { profile, ui } = usePortalAuth()
+const { catalogMissing } = usePortalSetup()
 const { directorFilmo, actorFilmo, collection, load: loadExtras } = useDetailExtras()
 
 const media = ref(null)
@@ -134,41 +134,31 @@ const tabStripItems = computed(() => [
 ])
 
 const leadActor = computed(() => media.value?.cast?.[0] || null)
-const trailerKey = computed(() => trailer.value?.key || media.value?.videos?.[0]?.key || null)
 
-// Descriptor consumed by TrailerLightbox. Prefer the Emby-cascade
-// resolver's descriptor (includes source=emby when a LocalTrailer was
-// found) and fall back to a YouTube URL built from the first media
-// video so the lightbox can still play something in Emby-less libs.
-const activeTrailer = computed(() => {
-  if (trailer.value?.url) return trailer.value
-  const key = media.value?.videos?.[0]?.key
-  if (!key) return null
-  return { source: TRAILER_SOURCE.YOUTUBE, url: `https://www.youtube.com/embed/${key}`, key }
+// Those found for this title, a local one of Emby first; without any, the videos of its page.
+const trailers = computed(() => {
+  if (candidates.value.length) return candidates.value
+  return (media.value?.videos ?? []).map(({ key }) => ({
+    source: TRAILER_SOURCE.YOUTUBE,
+    url: `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(key)}`,
+    key,
+  }))
 })
 
 function openTrailer() {
-  if (activeTrailer.value) trailerOpen.value = true
+  trailerOpen.value = true
 }
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
 
-const availInfo = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  return id ? getAvailability(id) : null
-})
-const reqStatus = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  const status = id ? getStatus(id) : null
-  return status?.status || null
-})
+const availInfo = computed(() => (media.value ? getAvailability(media.value) : null))
+const reqStatus = computed(() => getStatus(media.value)?.status || null)
 
 // Tooltip for the hero status ribbon — mirrors the formatting used by
 // `useMediaCardState` so the detail page and the grids surface the same
 // date hint on hover. Falls back to '' when the request payload is
 // missing the relevant date (the ribbon just shows no tooltip then).
 const reqStatusTooltip = computed(() => {
-  const id = media.value?.tmdb_id || media.value?.id
-  const r = id ? getStatus(id) : null
+  const r = getStatus(media.value)
   if (!r?.status) return ''
   const when = r.updated_at || r.requested_at
   if (!when) return ''
@@ -176,11 +166,7 @@ const reqStatusTooltip = computed(() => {
   if (!date) return ''
   if (r.status === REQUEST_STATUS.APPROVED) return t('portal.card.tooltipApprovedOn', { date })
   if (r.status === REQUEST_STATUS.REJECTED) return t('portal.card.tooltipRejectedOn', { date })
-  if (r.status === REQUEST_STATUS.PENDING) {
-    if (r.requested_by_self) return t('portal.card.tooltipRequestedByYou', { date })
-    const user = r.requester_username || r.requester || r.requested_by || ''
-    return t('portal.card.tooltipRequestedBy', { user, date })
-  }
+  if (r.status === REQUEST_STATUS.PENDING) return requestedTooltip(t, r, date)
   if (r.status === POSTER_STATUS.BLACKLISTED) return t('portal.card.tooltipBlacklistedOn', { date })
   return ''
 })
@@ -224,12 +210,11 @@ async function handleCarouselRequest(item) {
     }
     return
   }
-  const id = item.tmdb_id || item.id
   let res = null
   let errorCode = null
   try {
     res = await apiPost('/api/portal/requests', {
-      tmdb_id: id,
+      tmdb_id: item.tmdb_id || item.id,
       media_type: MEDIA_TYPE.MOVIE,
       title: item.title,
       year: item.year ? parseInt(item.year) : null,
@@ -238,16 +223,15 @@ async function handleCarouselRequest(item) {
   } catch (e) {
     errorCode = e?.message || null
   }
-  if (res?.success && id) {
-    markRequested(id, { request_id: res.id || null })
+  if (res?.success) {
+    markRequested(item, { request_id: res.id || null })
   }
   presentRequestResult(res, errorCode)
 }
 
 function onRequestDone(payload) {
-  const id = requestItem.value?.tmdb_id || requestItem.value?.id
-  if (id) {
-    markRequested(id, {
+  if (requestItem.value) {
+    markRequested(requestItem.value, {
       retry_count: payload?.retry_count || 0,
       request_id: payload?.id || null,
     })

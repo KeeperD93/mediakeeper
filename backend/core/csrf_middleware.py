@@ -27,6 +27,7 @@ from starlette.responses import JSONResponse
 
 from constants.auth import COOKIE_NAME, CSRF_COOKIE_NAME, PORTAL_COOKIE_NAME
 from core.csrf_helpers import request_origin, same_origin
+from core.log_text import one_line
 
 logger = logging.getLogger("mediakeeper.csrf")
 
@@ -45,6 +46,7 @@ def _log_origin_mismatch_once_per_hour(path: str, origin: str, expected: str) ->
     if now - _last_origin_mismatch_log < _ORIGIN_MISMATCH_LOG_COOLDOWN_SECONDS:
         return
     _last_origin_mismatch_log = now
+    origin = one_line(origin)
     logger.warning(
         "[CSRF] origin mismatch on %s: got %r expected %r. "
         "Check FRONTEND_ORIGIN and TRUSTED_PROXIES — see "

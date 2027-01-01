@@ -9,6 +9,8 @@ import { STORAGE_KEYS } from '@/constants/storage'
 const user = ref(null)
 const isAuthenticated = ref(false)
 const mustChangePassword = ref(false)
+// Moves when a password changed here closes the session of this page and opens another.
+const sessionRenewals = ref(0)
 
 /**
  * Authentication composable.
@@ -154,6 +156,7 @@ export function useAuth() {
     if (!data) throw new Error('unexpected')
 
     mustChangePassword.value = false
+    sessionRenewals.value++
     return data
   }
 
@@ -161,6 +164,7 @@ export function useAuth() {
     user: readonly(user),
     isAuthenticated: readonly(isAuthenticated),
     mustChangePassword: readonly(mustChangePassword),
+    sessionRenewals: readonly(sessionRenewals),
     checkAuth,
     login,
     logout,

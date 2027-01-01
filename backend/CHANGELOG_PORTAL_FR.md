@@ -16,373 +16,255 @@ utilisateurs.
 
 ## [Unreleased]
 
-### Added
-- Notifications — trophées, niveaux, bonus d'XP, classement du mois et série de jours en danger annoncés dans la cloche.
-- Notifications — arrivées en bibliothèque : saison demandée, tes listes, tes genres.
-- Notifications — soirée ciné : rappel 15 minutes avant, aussi sur ton téléphone.
-- Notifications — ton compte : nouvel appareil, connexions refusées, mot de passe, pseudo, fin d'accès.
-- Notifications — le serveur : maintenance, nouvelle actualité, nouvelle version du portail.
-- Notifications — quelqu'un écrit ton pseudo dans le chat ; un de tes signalements est traité.
-- Aide — articles de départ aussi en anglais.
-- Première connexion — assistant pas à pas (pseudo, profil, progression, notifications, aides animées).
-- Quoi de neuf aujourd'hui ? — bonus d'XP en cours : multiplicateur, fin, actions et bibliothèques concernées.
-- Installer l'application — proposé par l'assistant et le menu de l'avatar.
-- Paramètres — onglet Notifications : activation par appareil, essai, liste des appareils.
-- Notifications — choisis ce qui te prévient, dans Paramètres ou à la première connexion.
-- Notifications — se déconnecter les arrête sur l'appareil ; elles y reprennent quand tu te reconnectes.
-- Notifications — un autre compte se connecte sur l'appareil : celles du précédent s'y arrêtent.
-- Notifications — toutes sur ton téléphone aussi, portail fermé, sauf la copie d'une de tes listes.
-- Notifications — écran verrouillé : jamais le titre d'une soirée publique ni un titre adulte.
-- Notifications — arrivées coup sur coup, elles sont réunies en une seule sur ton téléphone.
-- Notifications — « Ne pas déranger » et « Un seul résumé par jour », à régler dans Paramètres.
-- Données personnelles — l'export inclut tes choix de notifications.
-- Mon profil — « Reprendre la lecture » : progression et épisode repris sur chaque carte.
-- Paramètres — Identité : la page dit que la photo est enregistrée dès qu'elle est choisie.
-- Fiche d'un titre — « Signaler comme adulte » : l'administrateur vérifie avant de le cacher, puis tu es prévenu.
-- Connexion — « Se souvenir de moi », cochée d'avance, te garde connecté 90 jours après ta dernière visite.
-
 ### Changed
-- Identité visuelle — nouveau logo et nouvelle bannière, icônes de l'application refaites.
-- Identité visuelle — le nom « MediaKeeper » reprend les deux couleurs de la bannière.
-- Aide — articles Notifications (choix, horaires, appareils, iPhone) et Événements (rappel) remis à jour.
-- Aide et classement — ils parlent de tes visites, plus de tes connexions.
-- XP de visionnage — 20 XP par heure de titre vu en entier.
-- XP du jour — 10 XP au lieu de 2, à ta première visite de la journée, sans avoir à te reconnecter.
-- Jours d'affilée et Régulier — dès 5 min regardées ; musique et livres audio exclus.
-- Télévision en direct — ne compte pas dans le temps regardé, l'XP ni les jours d'affilée.
-- Jours d'affilée — les jours où le serveur était arrêté ne cassent plus la série.
-- Trophées secrets — nom et icône visibles, description et progression cachées jusqu'au déblocage.
-- Quoi de neuf aujourd'hui ? — refondu : actualités en tête, rangées par type, vue compacte, alerte d'expiration, « Pour vous », nouvelle version.
-- Pseudos — mots réservés, imitations, alphabets mêlés et formes de pseudo provisoire refusés, 3 caractères (2 en chinois ou coréen).
-- Pseudos — prévenu si le pseudo tapé est ton nom de connexion : tous les membres le verront.
-- Trophée Organisateur — ne compte plus que les soirées tenues où quelqu'un est venu.
-- Trophées — regarder veut dire voir en entier : lancer un titre ne suffit plus.
-- Trophées — les épisodes comptent aussi pour les décennies.
-- Trophées — un titre retiré de la bibliothèque compte toujours.
-- Trophée « Voyageur temporel » — de vraies décennies, plus des années voisines.
-- Trophée « Palette Mondiale » — compte les langues d'origine des œuvres.
-- Trophée « Polyglotte » — seulement les sous-titres affichés depuis cette mise à jour ; tes paliers restent.
-- Trophée « Globe-Trotter » — une lecture d'avant compte si le titre, toujours là, est un seul fichier en une seule langue.
-- Trophée « Explorateur » — seulement les bibliothèques de films et de séries, même renommées.
-- Trophée « Marathonien » — une soirée au-delà de minuit compte sur les deux jours.
-- Trophée « Collectionneur » — dernier palier à 150 trophées, au lieu de 200 : il n'y en a pas autant.
-- Trophées « Demandeur » et « Ambassadeur » — paliers relevés, jusqu'à 500 demandes ; la mise à jour n'en reprend aucun.
-- Trophée « Weekend Warrior » — 10, 20 puis 30 titres vus en entier le même week-end.
-- Trophée « Maître du Genre » — cent titres différents d'un même genre : revoir le même ne compte plus.
-- Trophée « La Totale » — caché : personne ne pouvait le gagner ; il reviendra avec sa vraie règle.
-- Demander un titre — contenu adulte, s'il est autorisé : seulement si tu ne le masques pas.
-- Déconnexion — ferme la connexion de cet appareil ; tes autres appareils restent connectés.
-- Paramètres — Compte : la page dit qu'un mot de passe changé dans Emby ne déconnecte aucun appareil.
-- Maintenance — la page d'attente s'ouvre d'elle-même, puis le portail revient tout seul.
+- Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
 
 ### Fixed
-- Trophées de langues — ils comptent la langue que tu écoutes et les sous-titres que tu affiches.
-- Accueil — le bandeau reste sur son titre pendant toute la bande-annonce.
-- Mes listes — l'onglet « Publiques » affiche les listes rendues publiques.
-- Masquer les contenus adultes — cache aussi les films que TMDB n'étiquette pas.
-- Demander un titre — un film pornographique non étiqueté est refusé lui aussi.
-- Demander un titre — un quota automatique compte tes jours de visite, même sans te reconnecter.
-- XP du jour, quota du mois et Top 20 — jours et mois commencent à minuit, à l'heure de l'instance.
-- Aide — sept guides réécrits : demandes, quotas, pseudo, XP, paliers, classement, événements.
-- Aide — un article que l'administrateur modifie ne réapparaît plus en double.
-- Barre d'XP — même pourcentage dans le résumé du jour et le profil.
-- Notifications — barre à la bonne durée, message entier sur petits téléphones.
-- Paramètres — cases à cocher à leur vraie taille sur téléphone.
-- Cloche — un message de l'administration s'affiche en entier, plus seulement son titre.
-- Notifications — un problème répondu et traité dans la même minute ne prévient qu'une fois.
-- Événements — un événement supprimé ou fermé ne reste plus bloqué sur « Chargement ».
-- Événements — « En cours » s'affiche sur un événement commencé ; plus de bouton « Accepter » si l'organisateur t'a retiré.
-- Problèmes — un problème supprimé ne reste plus bloqué sur « Chargement ».
-- Cloche — depuis un problème ouvert, elle mène bien à un autre.
-- Problèmes — dates du ticket : deux-points à la bonne place en français et en anglais.
-- Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le classement (étiquette « VOUS »).
-- Quoi de neuf aujourd'hui ? — Série et Tickets ouverts affichés même à 0, sans trou.
-- Quoi de neuf aujourd'hui ? — se ferme aussitôt, accueil flouté derrière, plus de croix.
-- Reconnexion — « Reconnexion au serveur… » ne s'affiche plus à tort quand beaucoup de pages sont ouvertes.
-- Carrousels, défilements et compteurs — instantanés avec « Réduire les animations ».
-- Trophées — pulsation des secrets et effets des gagnés coupés avec « Réduire les animations ».
-- Badges épinglés — deux épinglages rapprochés ne s'écrasent plus.
-- Paramètres — changer de photo n'efface plus la pastille des actualités, l'onglet Confidentialité ni une saisie en cours.
-- Trophées — en épingler un ne cache plus l'onglet Confidentialité des Paramètres.
-- Mon profil — jours de la semaine et durées dans la langue de l'application.
-- Mon profil — « Jour favori » : toujours 7 barres après un changement de langue.
-- Genres — les séries comptent pour les genres du profil et les trophées de genre.
-- Nombres — écrits dans la langue de l'application, plus dans celle du navigateur.
-- Niveaux — niveau 1 partout dès 0 XP, barre qui avance aussitôt.
-- Bouton « + » — annoncé par les lecteurs d'écran (messages non lus), menu parcourable au clavier.
-- Barre d'onglets sur téléphone — libellés entiers sur les petits écrans.
-- Paramètres — « Enregistrer » n'est plus caché par les onglets du téléphone ni par le bouton « + ».
-- Bouton « + » et son chat — passent sous les fenêtres ouvertes.
-- Connexion — le navigateur remplit le nom et le mot de passe enregistrés.
-- Connexion — animations coupées avec « Réduire les animations ».
-- Connexion — un double appui n'ouvre plus deux sessions, Entrée relance après un refus.
-- Connexion — se connecter quand Emby est lent ne fait plus attendre les membres déjà connectés.
-- Jours d'affilée — un appareil éteint au début d'un titre non vu ne compte plus.
-- Jours d'affilée — un film fini après minuit compte aussi pour le nouveau jour.
-- Signalement — compteur de la description sur sa vraie limite (1 500), envoi bloqué avant toute coupure.
-- Crédits — le point suit directement le lien.
-- Événements bonus — XP arrondie au plus proche, les moitiés vers le haut.
-- Demandes — « Demandé par » affiche le pseudo, plus le nom de connexion (« vous » pour vos demandes).
-- Événements — le pseudo remplace le nom de connexion (invités, créateur, notifications).
-- Événements — plus d'erreur en répondant à l'invitation d'un organisateur supprimé.
-- Pseudos — un pseudo devenu refusé se change aussitôt, sans attendre six mois.
-- Quoi de neuf aujourd'hui ? — nouveau pseudo, avatar, titre ou profil privé pris en compte aussitôt.
-- Pseudos — « déjà pris » repère accents, majuscules, sosies et lettres rares ; un doublon ou un pseudo refusé existant est à rechoisir.
-- Pseudos — tester un pseudo ne révèle plus le nom de connexion d'un administrateur.
-- Paramètres — Identité : une photo refusée dit pourquoi (trop grande, format, fichier vide).
-- Paramètres — Identité : le message à côté du pseudo suit toujours le dernier texte tapé.
-- Pseudos — un pseudo vidé est refusé avec un message, au lieu d'être ignoré.
-- Pseudos — un pseudo réservé dit pourquoi il est refusé.
-- Pseudos — « MediaKeeper », « Modérateur », « Modératrice », « Moderator », « Support » et « Staff » ne peuvent plus être choisis.
-- Administrateurs — pseudo gardé partout, suivi d'une icône « Administrateur » ; s'il n'a jamais été confirmé, le portail le demande.
-- Mon profil — « Reprendre la lecture » : rangée alignée sur les autres, flèche gauche seulement si besoin.
-- Mon profil — « Reprendre la lecture » : vignette d'Emby au lieu de la jaquette étirée.
-- Mon profil — « Reprendre la lecture » : les titres présents dans Emby ne manquent plus.
-- Accueil du portail — la page ne descend plus d'un coup quand le grand bandeau apparaît.
-- Accueil du portail — les rangées gardent leur place pendant le chargement : plus rien ne saute si tu fais défiler.
-- Accueil du portail — moins de travail au chargement : les rangées se préparent quand tu les atteins.
-- Accueil du portail — au retour, les rangées déjà vues s'affichent aussitôt et se mettent à jour ensuite.
-- Accueil du portail — ses animations s'arrêtent tant qu'une fenêtre est ouverte par-dessus.
-- Bandes-annonces — plusieurs lectures en même temps ne bloquent plus le portail.
-- Trophée « Photogénique » — ne s'obtient qu'en envoyant sa propre photo de profil.
-- Trophées secrets — un problème qui touchait leur obtention a été résolu : « Trick or Treat », « Esprit de Noël », « Valentine », « Pâques », « Vendredi 13 », « Bonne Année », « Summer Vibes », « Lève-tôt », « Oiseau de Nuit », « Insomniaque », « Le Gourmand », « Le Dimanche », « Fidèle », « Le Nostalgique », « Le Retardataire », « Le Classique », « Le Puriste », « Le Bilingue », « 4K Addict », « Pilote », « Le Papillon », « Le Zappeur », « L'Indécis », « Doublé », « Triplé », « Le Fantôme », « Le Solitaire », « Le Synchronisé », « Le Roi », « No Life », « Background Noise », « Nuit Blanche Ultime », « Marathonien Ultime » et « Le Collectionneur Ultime ».
-- Trophées « Maître des Spéciaux » et « Maître du Profil » — impossibles jusqu'ici, ils se gagnent enfin.
-- Trophées — le 100 % redevient atteignable : ni « La Totale », ni les 10 ans d'« Ancien » ne sont demandés.
-- Trophées — seul au classement, ceux qui demandent un autre joueur ne comptent plus dans le 100 %.
-- Trophées — un film réidentifié dans Emby compte avec sa vraie année et sa vraie langue.
-- Trophées et XP — un ancien profil désactivé ne prend plus tes lectures.
-- Trophées — quand deux membres partagent un compte Emby, chacun gagne sur ses seules lectures.
-- Points de visionnage — sur un compte Emby partagé, versés au membre nommé sur la lecture, et à personne sinon.
-- Confidentialité — un compte effacé sur demande n'est plus réenregistré.
-- Centre d'aide — réécrire un article livré avec l'application retire bien son texte anglais d'origine.
-- Soirées ciné — une soirée complète refuse la place en trop au lieu de la promettre.
-- Soirées ciné — les fenêtres (création, détail) s'utilisent entièrement au clavier.
-- Soirées ciné — un invité retiré, une soirée finie ou complète : le message s'affiche, plus de page blanche.
-- Soirées ciné — annulée pendant que tu y es assis : la salle le dit et se ferme.
-- Soirées ciné — salle pleine : tu es prévenu, puis assis dès qu'une place se libère.
-- Soirées ciné — chat de la salle : ton message porte aussitôt ton pseudo, plus « moi ».
-- Soirées ciné — chat de la salle : les messages continuent de s'afficher après le 200e.
-- Soirées ciné — le bandeau annonce chaque soirée à son tour, et s'arrête derrière une fenêtre.
-- Soirées ciné — retiré d'une soirée privée, tu ne la vois plus au calendrier ; la cloche te le dit.
-- Soirées ciné — ouvrir la salle sans avoir accepté affiche la soirée, avec son bouton « Accepter ».
-- Soirées ciné — arrivé en avance, tu es assis à l'ouverture de la salle, si la page est devant toi.
-- Soirées ciné — un marathon reste ouvert six heures par film, au calendrier comme dans la salle.
-- Soirées ciné — « Film suivant » n'avance que d'un film à la fois, et dit quand il échoue.
+- Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
+
+## [1.0.0-rc.12] - 2026-12-31
+
+### Added
+- Trophées — le compteur de certains trophées, comme « Globe-Trotter », ne disait pas ce qui comptait déjà. Un clic dessus montre maintenant les langues, genres, décennies ou bibliothèques comptés, et combien il en manque.
+
+### Changed
+- Journal des nouveautés — toutes les lignes ont été réécrites pour plus de compréhension.
+
+### Fixed
+- Application — sur téléphone, elle pouvait s'ouvrir sur un écran blanc après une mise à jour. Elle affiche maintenant toujours la dernière version.
+- Disponibilité — une série absente pouvait s'afficher « Partiellement disponible », avec un bouton qui ouvrait un film sans rapport. Un film et une série de même numéro au catalogue ne sont plus confondus.
+- Demandes — quand un film était demandé, la série de même numéro au catalogue semblait l'être aussi, et ne pouvait plus être demandée. Chacun a maintenant son propre état.
+- Rétrospective — elle montrait la langue d'origine des films, et non la langue écoutée. Les langues écoutées s'afficheront à partir de la rétrospective 2027.
+- Notifications — l'activation pouvait échouer sans rien dire. L'écran montre ce qui se passe et explique d'où vient un échec.
+- Notifications — deux appuis rapides sur « Activer » inscrivaient deux fois le même appareil. Il n'est inscrit qu'une fois.
+- Demandes — une demande de plus de 14 saisons n'en montrait que 14. Elles sont maintenant toutes affichées, dans l'ordre.
+- Fiche d'un titre — sans affiche, le texte de la bannière tenait dans une colonne étroite. Il prend maintenant toute la largeur.
+- Profils et classement — quand le serveur ne répondait pas, un profil semblait introuvable et le classement vide. Une panne s'annonce maintenant comme telle, avec un bouton pour réessayer.
+
+## [1.0.0-rc.11] - 2026-12-28
+
+### Added
+- Notifications — MediaKeeper prévient maintenant même quand le portail est fermé, sur téléphone ou ordinateur, si les notifications sont activées dans Paramètres › Notifications.
+- Notifications — chaque membre choisit ce qui le prévient : demandes, listes, séries suivies, trophées, soirées ciné, sondages, sécurité du compte.
+- Notifications — « Ne pas déranger » les coupe à certaines heures. Il est aussi possible de n'en recevoir qu'un résumé par jour.
+- Notifications — sur un écran verrouillé, le titre d'une soirée publique ou d'un contenu adulte n'apparaît jamais.
+- Notifications — elles s'arrêtent sur un appareil après une déconnexion, et reprennent à la reconnexion.
+- Fiche d'une série — le bouton « Suivre » prévient quand de nouveaux épisodes arrivent dans la bibliothèque.
+- Fiche d'un film à venir — « Me prévenir à la sortie » envoie une notification le jour de la sortie, puis une autre quand le film arrive dans la bibliothèque.
+- Listes et calendrier — les séries suivies et les rappels de sortie s'y retrouvent.
+- Rétrospective — l'année racontée en scènes animées : jours, mois, favoris, records et rival. Chacun est seul à voir la sienne, depuis le menu de son avatar.
+- Sondages — les réponses se donnent dans « Quoi de neuf aujourd'hui ? », avec les votes en direct. Un sondage ouvert à tous rapporte 100 XP.
+- Sondages — ce que les autres verront est annoncé avant de répondre. Dans un sondage anonyme, personne ne voit les noms.
+- Première connexion — un assistant aide à choisir le pseudo, le profil et les notifications, et fait visiter le portail.
+- Installer l'application — le menu de l'avatar propose d'installer MediaKeeper comme une application.
+- Trophées — une fenêtre « Trophée débloqué ! » annonce chaque trophée gagné, sur n'importe quelle page.
+- Trophées — « Citoyen modèle » récompense les réponses aux sondages ouverts à tous.
+- Mon profil — « Reprendre la lecture » montre où chaque titre s'est arrêté, et à quel épisode.
+- Mes listes — une liste collaborative dit qui a ajouté chaque titre. Son propriétaire peut retirer un participant, et chacun peut la quitter.
+- Connexion — la case « Se souvenir de moi » garde la session ouverte 90 jours après la dernière visite. Avant, elle se fermait au bout d'une heure.
+- Contenus adultes — un titre adulte peut être signalé depuis sa fiche. L'administrateur vérifie, puis la personne est prévenue de sa décision.
+- Quoi de neuf aujourd'hui ? — un bonus d'XP en cours s'y affiche, avec sa date de fin et ce qu'il concerne.
+- Aide — trois nouveaux articles expliquent les listes, les séries suivies et les sondages. Les articles existent aussi en anglais.
+
+### Changed
+- Connexion — chacun doit se reconnecter une fois après cette mise à jour.
+- XP de visionnage — un titre vu en entier rapporte 20 XP par heure. Avant, un film donnait 10 XP et un épisode 3, quelle que soit leur durée.
+- XP du jour — la première visite de la journée rapporte 10 XP au lieu de 2, même sans se reconnecter.
+- Jours d'affilée — une journée compte dès 5 minutes regardées. La musique, les livres audio et la télévision en direct ne comptent pas.
+- Jours d'affilée — un jour où le serveur était arrêté ne remet plus le compteur à zéro.
+- Trophées — un titre doit être vu en entier pour compter. Avant, le lancer suffisait.
+- Trophées — un titre retiré de la bibliothèque compte toujours pour ceux qui l'ont vu.
+- Trophées — l'administrateur peut lancer un recalcul qui relit tout l'historique. Les trophées, leurs dates et les niveaux peuvent alors changer.
+- Trophées secrets — ils s'affichaient tous « ??? ». Leur nom et leur icône sont maintenant visibles, mais pas la façon de les gagner.
+- Trophée « Voyageur temporel » — il comptait les années, et quelques films d'années voisines suffisaient. Il faut maintenant de vraies décennies différentes.
+- Trophées de langues — « Globe-Trotter » compte la langue écoutée, « Palette Mondiale » la langue d'origine des titres, et « Polyglotte » les sous-titres affichés.
+- Trophée « Complétiste » — il faut voir toutes les saisons d'une série en entier. Il se gagne deux semaines après la sortie ou l'ajout du dernier épisode, et reste acquis si la série est supprimée.
+- Trophée « Une Saison d'un Trait » — il faut voir toute une saison en 24 heures, 3 épisodes au moins, avec le même délai de deux semaines.
+- Trophées — des paliers changent : 100 jours au lieu de 50 pour « Marathonien », 150 trophées au lieu de 200 pour « Collectionneur ». La mise à jour ne reprend aucun palier gagné.
+- Trophée « Organisateur » — seules comptent les soirées qui ont vraiment eu lieu et où quelqu'un est venu.
+- Trophée « Maître du Genre » — il faut cent titres différents d'un même genre. Revoir le même titre ne compte plus.
+- Trophée « Bavard » — un message supprimé ne compte plus.
+- Pseudos — un pseudo qui imite « Administrateur » ou celui d'un autre membre est refusé. Un ancien pseudo devenu interdit est à rechoisir à la prochaine visite.
+- Pseudos — l'écran prévient quand le pseudo choisi est aussi le nom de connexion, car tout le monde le verra.
+- Quoi de neuf aujourd'hui ? — la fenêtre est refaite : les actualités d'abord, puis les chiffres du membre et les nouveautés. Une version compacte existe aussi.
+- Bouton en bas à droite — le « + » devient le logo de MediaKeeper, et son menu nomme chaque choix : chat, surprise, soirée ciné.
+- Demandes — un nombre de demandes calculé automatiquement dépend maintenant des visites, et plus des connexions.
+- Déconnexion — elle ferme seulement l'appareil utilisé. Les autres appareils restent connectés.
+- Maintenance — la page d'attente s'ouvre toute seule, puis le portail revient tout seul.
 - Soirées ciné — une soirée se prévoit au plus deux ans à l'avance.
-- Soirées ciné — une soirée publique commencée reste au calendrier : tu peux encore la rejoindre.
-- Soirées ciné — les invités se cherchent par pseudo ; le nom de connexion ne trouve plus personne.
-- Chat — un modérateur ne voit plus le nom de connexion de qui signale un message.
-- Chat — un pseudo provisoire garde le même nom, dans ta langue, en direct comme au rechargement.
-- Fenêtres superposées — Échap ne ferme que celle du dessus (création de liste, bande-annonce).
-- Confirmations — la touche Tab y reste, puis le clavier reprend sa place.
-- Session expirée — un envoi qui n'est pas parti n'annonce plus une réussite.
-- Déconnexion — la page se recharge : la cloche et les compteurs y sont ceux du compte suivant.
-- Redémarrage du serveur — une page ouverte se recharge, et tu restes connecté.
-- Connexion — réussie juste après une mise à jour, elle n'affiche plus « Connexion impossible ».
-- Mises à jour — à partir de la suivante, la nouvelle version s'affiche au premier chargement de la page.
-- Retour du navigateur — la page d'un compte ne revient plus après sa déconnexion.
-- Déconnexion — annoncée seulement une fois confirmée par le serveur, sinon un message invite à réessayer.
-- Demander — la fenêtre s'ouvre aussi pour un administrateur du portail sans accès au tableau de bord.
-- Application installée — hors connexion, elle garde la dernière version ouverte.
-- Connexion — réussit aussi quand la mémoire du navigateur est pleine.
-- Connexion — le refus d'un compte Emby non relié à MediaKeeper dit pourquoi et qui contacter.
-- Connexion — deux comptes au même nom, à une majuscule près, peuvent de nouveau se connecter.
-- Session — un serveur occupé un instant n'oblige plus à se reconnecter.
-- Accueil — pendant une coupure de TMDB, la plupart des rangées gardent leur dernière liste.
-- Fiche d'un titre — durée bien écrite : « 2h08 » au lieu de « 2h8 ».
-- Fiche d'un titre — toujours le bon titre, même en revenant en arrière pendant un chargement.
+- Journal des nouveautés — la page est refaite, avec des sujets, une recherche et une version à la fois.
+- Identité visuelle — MediaKeeper a un nouveau logo, une nouvelle bannière et de nouvelles icônes.
+
+### Fixed
+- Accueil — la page sautait pendant qu'elle se chargeait. Chaque rangée garde maintenant sa place.
+- Accueil — à chaque retour, tout se rechargeait. Les rangées déjà vues s'affichent tout de suite, puis se mettent à jour.
+- Accueil — pendant une bande-annonce, le grand bandeau pouvait repartir au premier titre. Il reste sur le titre choisi.
+- Accueil — « Oscars & primés » montrait des films de Noël. La rangée montre maintenant les films les mieux notés.
+- Accueil — les plateformes de streaming étaient toujours celles de la France. Ce sont celles du pays du serveur.
+- Surprise — les documentaires se mélangeaient aux films et aux séries. Ils ont leur propre choix, comme les films d'animation.
+- Bandes-annonces — une vidéo refusée par YouTube bloquait le lecteur. La suivante se lance toute seule, et un message prévient si aucune ne marche.
+- Titres et résumés — un membre français pouvait les lire en anglais, selon la langue d'Emby. Chacun les lit dans sa langue.
+- Fiche d'un titre — l'âge conseillé et « Où le voir en streaming » étaient toujours ceux de la France. Ils suivent le pays du serveur.
+- Fiche d'un titre — les dates de sortie s'affichaient un jour trop tôt en Amérique. Elles sont justes partout.
+- Fiche d'un titre — des détails s'affichaient mal, comme « 2h8 » pour 2 h 08. Ils sont corrigés.
+- Contenus adultes — « Masquer les contenus adultes » laissait passer des titres que le catalogue ne signale pas. Ils sont cachés partout, dans les listes aussi, et ne peuvent plus être demandés.
+- Demandes — sur une très grande bibliothèque, un titre déjà là pouvait être dit absent. Toute la bibliothèque est maintenant lue.
+- Demandes — « Demandé par » montrait le nom de connexion. C'est le pseudo, et rien du tout si le profil est privé.
+- Mes listes — une liste rendue publique n'apparaissait pas dans l'onglet « Publiques ». Elle y est.
+- Mes listes — une liste « Collaborative » refusait les titres des autres membres. Chacun peut en ajouter, et retirer les siens.
+- Mes listes — une liste repassée en « Privée » restait chez ceux qui y participaient. Elle disparaît de chez eux.
+- Trophées de genres — les séries ne comptaient pas. Elles comptent, dans les genres du profil aussi.
+- Trophées — sur un compte Emby partagé, chacun pouvait gagner grâce aux lectures de l'autre. Chacun ne gagne plus que sur les siennes.
+- Trophées — atteindre 100 % était impossible. Les trophées infaisables, par exemple ceux des séries quand la bibliothèque n'en a aucune, ne sont plus demandés.
+- Trophées — « Maître des Spéciaux » et « Maître du Profil » étaient impossibles à gagner. Ils se gagnent.
+- Trophées secrets — « Trick or Treat », « Esprit de Noël », « Valentine » et « Pâques » étaient impossibles à gagner : un problème qui touchait leur obtention a été résolu.
+- Trophées secrets — une trentaine d'autres pouvaient se gagner ou se manquer à tort : un problème qui touchait leur obtention a été résolu.
+- Trophée « Photogénique » — il pouvait se débloquer sans rien faire si le compte Emby avait déjà une photo. Il faut envoyer la sienne.
+- Tous les trophées — les catégories restaient en anglais. Elles sont traduites, et la liste s'utilise au clavier.
+- Jours d'affilée — un film fini après minuit ne comptait pas pour le nouveau jour. Il compte.
+- Jours d'affilée — lancer un très long film puis éteindre l'appareil aussitôt pouvait valider la journée. Ce n'est plus le cas.
+- Niveaux — sous 100 XP, certains écrans affichaient le niveau 0. C'est le niveau 1 partout.
+- Barre d'XP — le profil et « Quoi de neuf aujourd'hui ? » n'affichaient pas les mêmes chiffres. Les deux comptent depuis le début du niveau.
+- Mon profil — une série pouvait montrer l'affiche d'une autre, et « Le plus revu » oubliait les séries. Les deux sont corrigés.
+- Mon profil — dans les dernières lectures, deux titres du même nom n'en faisaient qu'un. Chacun a sa carte.
+- Mon profil — les jours de la semaine restaient en français. Ils suivent la langue choisie, comme les nombres.
+- Paramètres — sur téléphone, le bouton « Enregistrer » était en partie caché. Il est visible, et n'apparaît que s'il y a quelque chose à enregistrer.
+- Paramètres — une photo refusée affichait un message général. L'écran dit si elle est trop grande ou au mauvais format.
+- Pseudos — deux membres pouvaient porter le même pseudo si l'un avait une majuscule accentuée. Un pseudo déjà pris est toujours refusé.
+- Pseudos — un pseudo refusé ne disait pas pourquoi. La raison s'affiche.
+- Soirées ciné — un invité retiré tombait sur une page blanche. Un message lui explique ce qui se passe.
+- Soirées ciné — après six heures, le bouton « Film suivant » d'un marathon ne faisait plus rien. La salle reste ouverte six heures par film.
+- Soirées ciné — quelqu'un qui entrait dans la salle pouvait mettre quinze secondes à apparaître sur son siège. Il en faut trois.
+- Soirées ciné — une soirée publique commencée disparaissait du calendrier. Elle y reste, et il est encore possible de la rejoindre.
+- Soirées ciné — une soirée complète pouvait accepter une personne de trop. Elle la refuse, et la prévient quand une place se libère.
+- Chat — écrire « <3 » faisait disparaître la suite du message. Le texte est gardé en entier.
+- Chat — signaler un modérateur le prévenait lui-même. L'alerte va aux autres membres de l'équipe.
+- Problèmes et événements — quand l'un d'eux avait été supprimé, sa page restait bloquée sur « Chargement ». Un message le dit.
+- Connexion — avec un compte désactivé dans Emby, l'écran disait « Identifiants incorrects ». Il dit que le compte est peut-être désactivé, et qui contacter.
+- Connexion — le navigateur ne remplissait pas le nom et le mot de passe enregistrés. Il les remplit.
+- Déconnexion — sur un appareil partagé, la personne suivante pouvait voir les recherches récentes ou les compteurs de la précédente. Chacun ne voit que les siens.
+- Aide — des articles décrivaient des règles ou des boutons qui n'existent pas. Quatorze articles sont réécrits.
+- Aide — des titres et des icônes en violet foncé ne se lisaient presque pas. Ils sont plus clairs.
+- Données personnelles — le téléchargement échouait quand le nom de connexion était écrit en russe ou en japonais. Il fonctionne.
+- Fenêtres — appuyer sur Échap pour annuler une confirmation fermait aussi la fenêtre ouverte derrière. Seule la confirmation se ferme.
+- Fenêtres — la page se lisait à travers la cloche, le calendrier ou le chat. Le fond est de nouveau flou.
+- Réduire les animations — des carrousels et des trophées bougeaient malgré ce réglage de l'appareil. Ils ne bougent plus.
+- Boutons « Copier » — sur une adresse sans https, ils ne copiaient rien et ne le disaient pas. Ils copient, ou annoncent l'échec.
+- Emby ou TMDB lents — une page qui attendait leur réponse faisait attendre tout le monde. Les autres pages répondent normalement.
 
 ### Removed
-- Fenêtre « Nouveautés » après une mise à jour — remplacée par « Quoi de neuf aujourd'hui ? ».
+- Nouveautés après une mise à jour — cette fenêtre disparaît. Les nouveautés s'annoncent dans « Quoi de neuf aujourd'hui ? ».
 
 ## [1.0.0-rc.10] - 2026-11-11
 
 ### Added
-- Classement — onglets Aujourd'hui, Semaine, Mois et Tout temps, aussi sur Mon profil.
-- Classement du mois — compteur des trophées distribués dans le mois.
-- Classement du mois — niveau de chaque joueur affiché sur toutes les lignes.
-- Classement du mois — trophées gagnés dans le mois affichés sur chaque ligne.
+- Classement — il s'affiche pour aujourd'hui, la semaine, le mois ou depuis toujours, aussi sur Mon profil.
+- Classement du mois — chaque ligne montre le niveau du joueur et les trophées gagnés dans le mois.
 
 ### Changed
-- Classement du mois — seule l'activité compte (visionnages, connexions, demandes), plus les trophées.
-- Trophée Compétiteur — calculé sur le classement, une fois le mois terminé (2 joueurs minimum).
-- Classement du mois — votre ligne remplace la barre du haut (lien « Voir ma place »).
-- Classement du mois — page épurée (sans halos, couronne en coin).
-- Classement — page à largeur fixe sur ordinateur, plus de décalage entre onglets.
-- Classement — positions du Top 10 sans bulle, étiquette « VOUS » plus petite.
-- Classement — podium : cadre de métal avec un éclat qui tourne.
-- Mon profil — classement aligné sur la page Classement.
-- Trophées, classement, Mon profil, Quoi de neuf aujourd'hui — au fuseau de l'instance.
-- Trophée Régulier — débloqué sur la plus longue série, pas seulement l'actuelle.
+- Classement du mois — seule l'activité compte : visionnages, connexions et demandes. L'XP des trophées n'y entre plus.
+- Classement — la page est plus simple, et un lien « Voir ma place » mène à sa propre ligne.
+- Trophée « Compétiteur » — il se gagne une fois le mois terminé, s'il y a au moins deux joueurs.
+- Trophée « Régulier » — la plus longue série de jours compte, et plus seulement celle en cours.
 - Trophée « Fidèle » — un problème qui touchait son obtention a été résolu.
-- XP et trophées — gagnés dès la première lecture Emby, même avant toute connexion.
-- Profil privé — page dédiée « Ce profil est privé », sans pseudo ni avatar.
+- XP et trophées — ils se gagnent dès la première lecture sur Emby, même avant de venir sur le portail.
+- Heure — le classement, les trophées et le profil suivent le fuseau horaire du serveur.
+- Profil privé — les autres voient une page « Ce profil est privé », sans pseudo ni photo.
 
 ### Fixed
-- Mes listes — ordre stable, même après la modification d'une liste.
-- Soirées ciné — places restantes et capacité affichées en chiffres.
-- Temps de visionnage — seul le temps vraiment regardé compte.
-- Suppression du compte — la fenêtre dit ce qui reste conservé.
-- Connexion — trois vrais essais, compteur remis à zéro après une connexion réussie.
-- Connexion — messages clairs : attente affichée, serveur média injoignable, compte inactif.
-- Connexion — double appui ou Entrée maintenue : un seul essai compté.
-- Données personnelles — l'export inclut les connexions réussies et les informations du compte.
-- Classement du mois — singulier respecté (« 1 joueur classé », « 1 jour restant »).
-- Barre du haut — une seule ligne sur tablette, onglets défilants si besoin.
-- XP — un gain simultané n'écrase plus celui qui vient d'être attribué.
-- XP — l'échec des trophées d'un joueur ne prive plus les autres d'XP.
-- XP — versée au compte utilisé quand deux comptes partagent le même compte Emby.
-- Listes — créer une liste ou changer sa visibilité ne signale plus d'erreur à tort.
-- Trophées — débloqués même quand deux vérifications du même joueur se croisent.
-- Classement du mois — titre choisi affiché aussi de la 2e à la 13e place.
-- Classement du mois — page compacte sur téléphone, plus rien de coupé à droite.
-- Classement du mois — XP du Top 10 lisibles.
-- Classement du mois — étiquette « VOUS » traduite et entière.
-- Classement du mois — carte du 1er lue en entier par les lecteurs d'écran.
-- Mon profil — classement lisible sur ordinateur portable.
-- Mon profil — trophées rangés par rareté réelle, sans les comptes désactivés ou locaux.
-- Classement — un profil privé n'y apparaît plus, comme promis dans les réglages.
-- Mon profil — plus de pourcentage ni de barre sans place au classement.
-- Portail — classement, pseudos générés et maintenance dans la langue de l'application.
-- Première connexion — plus de fenêtres enchaînées après le choix du pseudo.
-- Mon profil et trophées — lectures liées au compte Emby, plus au pseudo.
+- Temps de visionnage — des lectures coupées comptaient. Seul le temps vraiment regardé compte.
+- Connexion — chaque nom a trois vrais essais, remis à zéro après une connexion réussie. L'écran dit combien de temps attendre.
+- Classement — un profil privé y apparaissait encore. Il n'y est plus.
+- Mon profil — les lectures étaient retrouvées par le pseudo, et pouvaient se mélanger à celles d'un autre membre. Elles suivent le compte Emby.
+- XP — l'XP pouvait se perdre quand deux gains arrivaient en même temps. Elle est toujours comptée.
+- Mes listes — leur ordre changeait tout seul, et créer une liste affichait parfois une erreur à tort. Les deux sont corrigés.
+- Soirées ciné — le nombre de places restantes ne s'affichait pas. Il s'affiche.
+- Première connexion — plusieurs fenêtres s'ouvraient à la suite après le choix du pseudo. Ce n'est plus le cas.
+- Données personnelles — le fichier à télécharger contient aussi les connexions et les informations du compte.
+- Suppression du compte — la fenêtre dit maintenant ce qui est gardé après la suppression.
+- Téléphone et tablette — le classement et la barre du haut débordaient de l'écran. Ils tiennent.
 
 ## [1.0.0-rc.9] - 2026-10-23
 
 ### Added
-- Accueil — bouton Lecture sur les bandeaux pour les titres déjà dans Emby.
-- Notifications — refus d'une demande signalé dans la cloche, avec le motif.
+- Accueil — un bouton « Lecture » apparaît sur les grands bandeaux quand le titre est déjà dans Emby.
+- Notifications — quand une demande est refusée, la cloche le dit, avec le motif.
 
 ### Changed
-- Accueil — repères de navigation du bandeau agrandis sur ordinateur.
-- Listes — page plus compacte sur téléphone.
+- Téléphone — la page des listes est plus compacte.
 
 ### Fixed
-- Accueil — bandeaux plus faciles à toucher, utilisables au clavier, sans survol collant.
-- Accueil — le bandeau n'affiche plus « Demander » sur un titre déjà dans Emby.
-- Accueil — animations réduites respectées : bandeaux immobiles, ajouts récents sans glissement.
-- Accueil — les titres mis en avant gardent leur image (cache d'images activé).
-- Profil — temps de visionnage et répartition films/séries réalistes (pauses et reprises ne les faussent plus).
-- Demandes — passage automatique en Disponible dès l'arrivée du contenu demandé.
-- Demandes — redemande possible : saisons manquantes, titres refusés (fiche, bandeau) ou absents d'Emby.
-- Demandes — jaquette manquante rétablie (nouvelles demandes et demandes existantes).
-- Demandes — disponibles bien retirées de l'onglet après le délai choisi par l'admin.
-- Demandes — envoi en échec : message clair au lieu d'un code technique.
-- Jaquettes — boutons « Demander » et « Redemander » correctement libellés.
-- Trophées — Ambassadeur compte les demandes disponibles ; Demandeur et Ambassadeur gardent les archivées.
-- Problèmes — formulaire de signalement et filtres accessibles (clavier, lecteurs d'écran, téléphone).
-- Problèmes — signalement en échec : message clair, saisie conservée.
-- Listes — échecs expliqués, plus de liste créée deux fois, sans survol collant.
-- Problèmes et Listes — couleurs du portail conservées après connexion (pastilles actives avec halo).
-- Remontées — fenêtre aux couleurs du portail, plus accessible, échecs expliqués, plus de zoom sur téléphone.
-- Chat — messages en temps réel sur chaque onglet et appareil, sans perte à la reconnexion.
-- Chat — un appareil figé ne bloque plus les messages des autres.
-- Chat — non-lus exacts : seuls les messages réellement affichés sont marqués lus.
-- Erreurs — messages lisibles et traduits (saisie refusée, démarrage, erreur serveur, trop de tentatives).
-- Confirmations — en file d'attente, sans validation involontaire (double clic, touche Entrée).
-- Fenêtres — Maj+Tab reste dans la fenêtre ouverte.
+- Accueil — le grand bandeau proposait « Demander » pour un titre déjà dans Emby. Il ne le propose plus.
+- Mon profil — les pauses gonflaient le temps de visionnage. Il est maintenant réaliste.
+- Demandes — une demande passe toute seule en « Disponible » dès que le titre arrive.
+- Demandes — une saison manquante, un titre refusé ou un titre qui n'est plus dans Emby peuvent être redemandés.
+- Demandes — un envoi raté affichait un code technique. C'est maintenant une phrase claire.
+- Problèmes — si l'envoi échoue, le texte est gardé et un message explique pourquoi.
+- Mes listes — un double clic pouvait créer deux fois la même liste. Une seule est créée.
+- Chat — des messages se perdaient avec plusieurs onglets ou appareils. Ils arrivent partout.
+- Chat — le nombre de messages non lus était faux. Il ne compte que ceux qui n'ont pas été vus.
+- Trophée « Ambassadeur » — il compte toutes les demandes devenues disponibles, même archivées.
+- Confirmations — un double clic ou la touche Entrée pouvait valider sans le vouloir. Ce n'est plus possible.
+- Téléphone — la page zoomait toute seule à l'ouverture d'un menu. Elle ne bouge plus.
 
 ## [1.0.0-rc.8] - 2026-10-11
 
 ### Fixed
-- Interface — contrôles natifs (listes, calendriers, défilement) affichés en thème sombre.
-- Crédits — la version affichée correspond de nouveau à la version installée.
+- Interface — des listes, des calendriers et des barres de défilement restaient en blanc. Tout suit le thème sombre.
+- Crédits — la page affichait une mauvaise version. Elle affiche la bonne.
 
 ## [1.0.0-rc.7] - 2026-07-07
 
 ### Added
-- Remontées — signalez un bug ou une suggestion au mainteneur depuis le menu du compte (si autorisé).
+- Signaler — le menu de l'avatar permet de signaler un bug ou de proposer une idée, si l'administrateur l'autorise.
 
 ## [1.0.0-rc.6] - 2026-06-30
 
 ### Changed
-- Confidentialité — pseudo aléatoire (« Renard-Bleu-42 ») au lieu de l'identifiant Emby pour les comptes sans pseudo.
-- Choix du pseudo — la modale 1ʳᵉ connexion pré-remplit le pseudo généré (à garder ou changer).
+- Pseudos — un membre sans pseudo apparaît sous un pseudo tiré au hasard, comme « Renard-Bleu-42 ». Avant, son nom Emby était visible.
+- Pseudos — la fenêtre de première connexion propose ce pseudo, à garder ou à changer.
 
 ## [1.0.0-rc.5] - 2026-06-30
 
 ### Added
-- Jaquettes — durée du film ou série affichée au survol partout.
-- Jaquettes — note TMDB (étoile dorée) affichée au survol.
-- Jaquettes — titre, date et note affichés sous la vignette sur mobile.
-- Préférences — option « Par défaut » : la langue suit le défaut du portail.
-- Problèmes — navigation par pages avec choix du nombre affiché (10/25/50/100).
-- Listes — bouton « Charger plus » pour voir au-delà de 50 titres.
-- Listes — onglet « Public » : « Charger plus » au-delà de 50 listes.
-- Notifications — bouton « Charger plus » pour voir les anciennes notifications.
-- Soutien — cœur d'en-tête ouvrant le lien de don du serveur (si configuré).
+- Affiches — la durée et la note du titre s'affichent au passage de la souris. Sur téléphone, le titre et la note sont écrits dessous.
+- Langue — « Par défaut » suit la langue choisie par l'administrateur.
+- Grandes listes — problèmes, listes et notifications se lisent page par page, ou avec « Charger plus ».
+- Soutien — un cœur en haut de l'écran ouvre le lien de don du serveur, s'il y en a un.
 
 ### Changed
-- Notifications — celles de plus de 6 mois supprimées automatiquement.
-- Fiche média — couleur de la note TMDB harmonisée en doré.
-- Avatars — anneau légendaire (niv. 50) : arc-en-ciel animé sur toutes les surfaces.
-- Préférences — le réglage « masquer le contenu adulte » déplacé ici, sous les genres.
-- Accueil — Populaires et Mieux notés viennent désormais de Découvrir.
-- Quoi de neuf — les nouveautés restent jusqu'à votre prochaine visite.
-- Notifications — marquées lues à la fermeture du panneau (surbrillance conservée à l'ouverture).
-- Formulaires — champs aux coins plus nets, distincts des filtres arrondis.
-- Fiche détail — accent et arrondis alignés sur la palette du portail.
-- Navigation mobile — onglet actif teinté de l'accent du portail.
+- Notifications — celles de plus de six mois sont effacées toutes seules.
+- Notifications — elles sont marquées lues à la fermeture de la cloche, et non à son ouverture.
+- Quoi de neuf aujourd'hui ? — les nouveautés restent affichées jusqu'à la prochaine visite.
+- Avatars — au niveau 50, l'anneau devient un arc-en-ciel animé.
+- Contenus adultes — le réglage pour les masquer est rangé dans les préférences, sous les genres.
 
 ### Fixed
-- Personne & saga — filmographie, biographie et collection affichées dans votre langue.
-- Profil — titres des carrousels (vus récemment, à finir, mes demandes) dans votre langue.
-- Bandes-annonces — bouton « Essayer une autre » quand une vidéo est bloquée dans votre pays.
-- Accueil — bande-annonce du visuel : carrousel en pause, reprise à la fermeture.
-- Onglets et menu du bas — lettres de bord des libellés non rognées.
-- Fiche détail — halo blanc intermittent des onglets au défilement corrigé.
-- Invitations — les profils privés et les admins ne peuvent plus être invités.
-- Notifications — navigation clavier (Échap pour fermer) et fin des doublons au chargement.
-- Notifications — surbrillance des non-lues suit la couleur d'accent de votre thème.
-- Reprendre la lecture — affiche uniquement vos titres en cours.
-- Demandes — refusées (au lieu d'être laissées passer) si la vérification adulte ne joint pas TMDB.
-- Listes — l'historique des collaborateurs affiche les pseudos, jamais les logins Emby.
-- Jaquettes — durée d'un titre à venir affichée dès que TMDB la publie.
-- Jaquettes — plus de décalage laissant un vide sombre sous l'affiche.
-- Accueil — bandeau vedette : un titre déjà demandé affiche « En attente ».
-- Demandes — les demandes de film en un clic affichent succès ou refus.
-- Mode maintenance — le portail est désormais entièrement verrouillé (page d'attente seule).
-- Surprise — titre et synopsis du tirage affichés dans votre langue.
-- Accueil — titres et synopsis des carrousels affichés dans votre langue.
-- Paramètres — couleurs de votre rang appliquées dès l'ouverture (plus de flash).
-- Salle ciné — bouton « Lancer » centré sur l'écran, ouverture Emby fiabilisée.
-- Salle ciné — bande-annonce reprend au retour de l'onglet Emby.
-- Salle ciné — décompte d'intro synchronisé avec le compte à rebours.
-- Salle ciné — plus de requêtes en boucle après avoir quitté la salle.
-- Salle ciné — les personnes rejoignant après vous apparaissent sans rafraîchir.
-- Salle ciné — changer d'onglet ne fait plus quitter votre siège.
-- Demandes — titres affichés dans votre langue.
-- Mes Listes — titres affichés dans votre langue (lignes, historique, export).
-- Problèmes — titres des tickets affichés dans votre langue (liste, détail).
-- Fiche média — lien TMDB ouvre dans la langue de l'app.
-- Dates affichées dans votre langue (au lieu de celle du navigateur).
-- Découvrir — listes (tendances, populaires, etc.) affichées dans votre langue.
-- Découvrir — page « Récemment ajoutés » : titres et synopsis dans votre langue.
-- Découvrir — historique et mes demandes : titres dans votre langue.
-- Changelog — versions sans nouveauté masquées (plus de cartes vides).
-- Avatars personnalisés affichés dans les contributeurs de listes et le sélecteur d'utilisateurs.
-- Pastilles « déjà demandé » affichées sur les grandes listes.
-- Quoi de neuf — barre XP pleine au niveau max (sans niveau 51).
-- Quoi de neuf — un ajout du jour reste visible même après fermeture de l'overlay.
-- Recommandés pour vous — le carrousel d'accueil affiche 20 titres distincts.
-- Contenu adulte — le masquage s'applique à toutes les listes, recherche et recommandations.
-- Demandes — les titres adultes ne sont demandables que si l'administrateur l'autorise.
-- Notifications — messages admin et notifs de listes affichent un libellé lisible.
-- Soirée ciné — événement privé : capacité suivie des invités (sélecteur masqué).
-- Erreurs réseau — message clair affiché au lieu d'une liste vide trompeuse.
-- Invitations — la recherche ne traite plus les caractères spéciaux comme des jokers.
+- Langue — beaucoup de titres, de résumés et de dates restaient en anglais ou dans la langue du navigateur. Ils suivent la langue choisie.
+- Contenus adultes — le réglage pour les masquer n'agissait pas partout. Il s'applique aux listes, à la recherche et aux idées de titres.
+- Demandes — un titre adulte ne peut être demandé que si l'administrateur l'autorise.
+- Demandes — demander un film en un clic n'affichait rien. Un message dit si la demande est acceptée ou refusée.
+- Accueil — un titre déjà demandé s'affiche maintenant « En attente » sur le grand bandeau.
+- Reprendre la lecture — la rangée montre seulement les titres en cours.
+- Confidentialité — un profil privé pouvait être invité à une soirée, et un nom de connexion apparaissait dans l'historique des listes. Les deux sont corrigés.
+- Salle de cinéma — changer d'onglet faisait perdre son siège. Le siège est gardé.
+- Salle de cinéma — les derniers arrivés n'apparaissaient pas sans recharger la page. Ils apparaissent.
+- Salle de cinéma — le compte à rebours et l'introduction n'étaient pas synchronisés. Ils le sont.
+- Bandes-annonces — si une vidéo est bloquée dans un pays, un bouton en propose une autre.
+- Maintenance — une partie du portail restait accessible. Seule la page d'attente s'affiche.
+- Avatars — la photo choisie par un membre ne s'affichait pas partout. Elle s'affiche.
+- Quoi de neuf aujourd'hui ? — au niveau maximum, un niveau 51 s'affichait. Il a disparu.
+- Erreurs réseau — une liste vide s'affichait quand le serveur ne répondait pas. Un message dit ce qui se passe.
 
 ## [1.0.0-rc.4] - 2026-05-30
 
 ### Changed
-- Avatars — anneau coloré par niveau (bronze → légendaire) partout.
-- Soirée ciné — avatars des sièges au style du classement.
+- Avatars — un anneau de couleur montre le niveau de chacun, du bronze au légendaire.
 
 ### Fixed
-- Bandeau événements — lisible (statique) en mode mouvement réduit.
-- Pastille Dispo — plus de clignotement quand l'index rattrape son retard.
-- Affiches de la home — plus de vignettes cassées au premier chargement.
-- Navigation — pastilles de disponibilité et de demande chargent même en défilement rapide.
+- Affiches — certaines restaient vides au premier chargement. Elles se chargent toutes.
+- Affiches — l'indication « Disponible » clignotait, ou manquait pendant un défilement rapide. Elle reste affichée.
+- Événements — le bandeau qui défile devient fixe si l'appareil réduit les animations.
 
 ## [1.0.0-rc.3] - 2026-05-22
 
@@ -391,228 +273,101 @@ utilisateurs.
 ## [1.0.0-rc.1] - 2026-05-21
 
 ### Added
-- Salle de cinéma — vue mobile dédiée (grille avatars 3 colonnes).
-- Salle de cinéma — progression par participant, tag « En retard ».
-- Salle de cinéma — présence temps réel (sièges libérés à la déconnexion).
-- Salle de cinéma — timer de lecture en direct pour tout événement.
-- Soirées ciné — capacité par événement choisie à la création (5/10/15/20).
+- Salle de cinéma — elle s'utilise sur téléphone, avec les avatars de chacun.
+- Salle de cinéma — la progression de chaque participant est visible, et une étiquette signale ceux qui sont en retard.
+- Salle de cinéma — un siège se libère dès que quelqu'un part.
+- Soirées ciné — le nombre de places se choisit à la création de la soirée.
 
 ### Changed
-- Pied de page — bandeau d'attribution retiré (crédits conservés sur la page Crédits).
-- Unification visuelle des jaquettes (toutes surfaces) avec retrait PEGI sur fiche détail
-- Accueil : rythme des listes uniformisé (titres aérés, jaquettes serrées).
-- Sous-titres — bibliothèque : 3 jaquettes par ligne sur mobile.
-- Page détail — densification mobile (plus d'info sur petit écran).
-- Page détail — retrait du bandeau « Disponible sur Emby » (info redondante).
-- Page détail — sidebar premium (icônes, pastille statut, libellés capitalisés).
-- Découvrir — grille resserrée sur mobile (auto-fit + clamp).
-- Page personne — hero responsive (photo + titre adaptés au mobile).
-- Jaquettes mobile : actions retirées, clic direct sur la fiche.
-- Accueil mobile : synopsis des héros masqués pour aérer.
-- Accueil — héros : diaporama d'images (10 s, fondu enchaîné).
-- Quoi de neuf — overlay affiché une seule fois par jour (bouton Fermer suffit).
-- Listes — 3 jaquettes par ligne sur mobile, espace resserré.
-- Salle de cinéma — sièges dynamiques centrés, badge « Complet ».
-- Salle de cinéma — sièges affichent avatar + pseudo, panneau marathon repositionné.
-- Salle de cinéma — bouton « Lancer » toujours cliquable, intro synchronisée.
+- Accueil — le grand bandeau fait défiler des images toutes les 10 secondes. La bande-annonce ne se lance plus que sur demande.
+- Affiches — elles ont la même apparence partout. Sur téléphone, un appui ouvre directement la fiche.
+- Quoi de neuf aujourd'hui ? — la fenêtre s'ouvre une seule fois par jour.
+- Fiche d'un titre — elle montre plus d'informations sur téléphone.
 
 ### Fixed
-- Soirées ciné : événements passés verrouillés (salle fermée, accept bloqué, pastille « Terminé »).
-- Choix du pseudo : modal ré-armé à chaque connexion, overlays masqués jusqu'à validation.
-- Accueil : rafale de toasts « Trop de tentatives » supprimée au chargement
-- Jaquettes : restauration contour blanc + médailles Top 3 (or/argent/bronze).
-- Jaquettes : durée affichée au survol (cache TMDB pour le Top 20).
-- Jaquettes : tooltips dates restaurés sur tous les rubans diagonaux.
-- Jaquettes : correction panel coincé après clic sur statut « Demandé ».
-- Jaquettes : animation pulse « Nouveau » rendue fluide (GPU).
-- Page détails : ruban de statut et chip disponibilité alignés sur le portail.
-- Jaquettes : tooltip du bouton signet renommé en « Ajouter à une liste ».
-- Hero Emby : titre réduit sur mobile pour libérer la zone vidéo.
-- Hero Emby : jaquettes mobile à hauteur normale (plus d'espace mort).
-- Navigation mobile : « Mon profil » remonté en 2ème position.
-- Demandes — message d'erreur clair quand la demande échoue (quota, doublon, blacklist).
-- Jaquettes mobile : pastille disponibilité repositionnée (plus de chevauchement).
-- Fiche personne — badge statut des demandes à nouveau visible sur la filmographie.
-- Recherche — refonte live TMDB avec cache 5 min (jaquettes toujours fraîches).
-- Fiche détail — langue et pays traduits dans la langue de l'interface.
-- Fiche détail — langue originale lue depuis TMDB (au lieu première piste).
-- Accueil — bandes-annonces héros : officielles + récentes prioritaires (meilleure VF).
-- Accueil — changement manuel de slide héros : compteur 10 s réinitialisé.
-- Accueil — bandes-annonces héros : lecture à la demande, plus d'auto-play en fond.
-- Préférences — barre Enregistrer reste visible après changement de langue ou genre.
-- Préférences — synopsis, recommandations et bandes-annonces rechargés à la nouvelle langue.
-- Préférences — onglets sticky : retrait du flou qui parasitait les cartes.
-- Salle de cinéma — s'adapte à toute taille d'écran sans scroll vertical.
-- Salle de cinéma — URL bloquée aux non-invités, audio coupé après l'intro.
+- Recherche — elle interroge directement le catalogue en ligne, pour des affiches toujours à jour.
+- Demandes — quand une demande échoue, le message dit pourquoi : limite atteinte, déjà demandé ou titre bloqué.
+- Fiche d'un titre — la langue originale était celle de la première piste du fichier. C'est la vraie, et son nom est traduit.
+- Préférences — changer de langue ne changeait pas les résumés ni les bandes-annonces déjà affichés. Ils se rechargent.
+- Préférences — le bouton « Enregistrer » disparaissait après un changement. Il reste visible.
+- Accueil — une rafale de messages « Trop de tentatives » apparaissait au chargement. Elle a disparu.
+- Soirées ciné — une soirée terminée pouvait encore être acceptée. Elle est fermée.
+- Salle de cinéma — l'adresse de la salle s'ouvrait sans invitation. Elle est réservée aux invités.
+- Pseudos — tant qu'aucun pseudo n'est choisi, la fenêtre revient à chaque connexion.
 
 ## [0.3.0] - 2026-05-14
 
 ### Added
-- Pages publiques de profil — carte, bio, genres et trophées accessibles depuis le classement
-- Bouton « Voir mon profil public » pour prévisualiser exactement ce que voient les autres
-- Profil — alias anonyme « Utilisateur 1234 » tant qu'aucun pseudo n'est défini
-- Pseudo personnalisé — choix obligatoire à la première connexion, contrôle de disponibilité, modifiable tous les 6 mois
-- Pseudos réservés (« admin », « administrateur », « administrator », « root »)
-- Avatar personnalisé — importez votre image (5 Mo max), retour à l'avatar par défaut possible
-- Aperçu en direct des titres et cosmétiques d'avatar avant validation
-- Page Paramètres premium en 5 onglets (identité, apparence, préférences, visibilité, compte)
-- Paramètres — onglet Compte affiche la date d'expiration (ou « Aucune limite »)
-- Connexion — page d'identification dédiée au portail
-- Connexion — indicateur de série de connexions et lien direct pour le mot de passe
-- Salle de cinéma — marathon : avancement temps réel, film suivant verrouillé à 85 %
-- Recherche — suggestions instantanées, recherches récentes, navigation clavier, raccourci Ctrl/Cmd+K
-- Tickets — choix précis du film, série, saison ou épisode au signalement (ou hors médias)
-- Tickets — page de détail repensée : aperçu visuel, avatars, badge admin, statut clair
-- Tickets — fermeture auto après 7 jours d'inactivité, alerte admin à l'ouverture, filtres statut/source/type
-- Centre d'aide intégré au menu avatar — 15 articles classés, recherche, lecteur plein écran
-- Aide modifiable par les administrateurs — éditeur riche, sauvegarde auto, brouillons, corbeille 30 jours
-- Chat — compteur de messages non lus persistant, historique chargé à l'ouverture, connexion temps réel maintenue
-- Chat — bouton signalement animé puis verrouillé après envoi
-- Notifications — admins et modérateurs voient les messages de chat signalés
-- Notifications — un administrateur peut envoyer un message ciblé qui apparaît dans la cloche
-- Classement mensuel — tous les utilisateurs visibles, comptes locaux et désactivés exclus
-- XP et trophées cumulés dès l'activation du compte par un administrateur
-- Trophées — 14 nouveaux trophées débloquables (sociaux, marathons, classiques, surprises)
-- Trophées listes — deux familles Curateur et Bibliothécaire (5 paliers chacune)
-- Crédits — nouvelle page partenaires accessible depuis le pied de page
-- Mention légale ajoutée en pied de page
-- Page introuvable — vraie 404 accessible avec retour au portail
-- Accessibilité — lien « Aller au contenu principal » au focus clavier
+- Profils — chaque membre a une page publique avec ses genres et ses trophées. Un bouton montre la sienne comme les autres la voient.
+- Pseudos — le pseudo se choisit à la première connexion, et peut changer tous les six mois.
+- Avatars — chacun peut envoyer sa propre photo.
+- Paramètres — une nouvelle page réunit l'identité, l'apparence, les préférences, la visibilité et le compte.
+- Aide — le menu de l'avatar ouvre un centre d'aide de 15 articles, avec une recherche.
+- Recherche — des propositions s'affichent pendant la frappe, avec les recherches récentes.
+- Problèmes — un signalement peut viser un film, une série, une saison ou un épisode précis.
+- Problèmes — un problème sans réponse se ferme tout seul après 7 jours.
+- Chat — il garde le nombre de messages non lus, et un message peut être signalé.
+- Salle de cinéma — pour un marathon, le film suivant s'ouvre quand celui en cours est presque fini.
+- Trophées — quatorze nouveaux trophées, et deux familles pour ceux qui créent des listes.
+- Connexion — le portail a sa propre page de connexion.
+- Crédits — une page présente les services utilisés par MediaKeeper.
+- Accessibilité — un raccourci au clavier mène directement au contenu.
 
 ### Changed
-- Classement — refonte premium showcase : hero champion du mois, bandeau stats, top 100, podium enrichi
-- Classement — avatar du 1er ne tourne plus, anneau or statique
-- Cartes média — ruban diagonal « Disponible » retiré (le point vert suffit)
-- Avatars — fond intérieur aligné au fond de page, silhouette plus présente, icône en remplacement de la lettre
-- Crédit TMDB — bandeau compact sur une ligne, padding réduit
-- Notifications — icônes harmonisées en lieu et place des emojis
-- Accueil et profil — espacement réduit sur mobile
-- Salle de cinéma — enchaînement de bandes-annonces avec transition noire, bouton Infos sur le trailer en cours
-- Salle de cinéma — jaquette affichée à l'écran après le compte à rebours
-- Demandes — auto-nettoyage des demandes disponibles après un délai (réglé par l'admin)
-- Listes — pseudos anonymisés côté propriétaire et contributeurs
-- Paramètres — onglet actif synchronisé avec l'URL (lien direct et refresh)
-- Quoi de neuf aujourd'hui — Top 3 du mois aligné sur le widget Classement, votre position en 4ᵉ ligne hors podium
-- Tickets — filtres allégés (pills statut, type, tri), filtre Source retiré
-- Tickets — raccourci « Mes tickets » retiré du menu avatar (doublon de l'onglet Problèmes)
-- URLs standardisées (anciens favoris à recréer)
-- Barre du haut — roue crantée retirée (configuration côté admin)
-- Barre du haut — bouton Tableau de bord devient une icône maison à droite des notifications
-- Barre du haut — onglets décalés du logo
-- Notifications — ouvrir la cloche marque tout comme lu (bouton « Tout marquer » retiré)
-- Onglets internes harmonisés sur le style glass du reste de l'app
-- Barre de navigation mobile — onglet actif encadre icône + libellé, onglet « Listes » ajouté
-- Barre du haut mobile allégée — Tableau de bord, Listes, Calendrier, Administration regroupés dans le menu avatar
-- Profil mobile — carte d'identité compactée (largeur, paddings, avatar réduits)
-- Profil — halos tournants et pulsation brumeuse retirés (visuel allégé)
-- Trophées — pulsation brumeuse retirée des cartes (halo coloré statique conservé)
-- Voir tous les trophées — animations résiduelles retirées des lignes
-- Trophées — XP de récompense réduit pour lisser la progression (XP déjà cumulé ajusté)
+- Classement — la page est refaite, avec un podium et les 100 premiers.
+- Profils — les pages et les trophées bougent moins et se chargent plus vite sur téléphone.
+- Téléphone — la barre du haut est allégée. Le calendrier, les listes et l'administration sont dans le menu de l'avatar.
+- Notifications — ouvrir la cloche marque tout comme lu.
+- Mes listes — les participants apparaissent sous leur pseudo, plus sous leur nom de connexion.
+- Demandes — une demande devenue disponible quitte la liste après un délai choisi par l'administrateur.
+- Trophées — ils rapportent moins d'XP, pour une progression plus régulière. L'XP déjà gagnée a été ajustée.
+- Adresses des pages — elles ont changé : les favoris du navigateur sont à refaire.
 
 ### Fixed
-- Accueil — image de fond visible quand la bande-annonce ne démarre pas (au lieu d'un écran noir)
-- Accueil — bandes-annonces : fondu noir cinématique entre deux trailers, prochain pré-chargé
-- Accueil — taper la bande-annonce active/coupe le son (bouton son retiré)
-- Hero « Récemment ajouté » — bande-annonce opaque en plein cadre, transitions alignées sur le hero principal, dégradés fondus avec la barre du haut
-- Hero « Récemment ajouté » — bouton « Plus d'infos » désormais visible (rendu cassé corrigé)
-- Hero « Récemment ajouté » — fin de bande-annonce passe au film suivant au lieu de boucler
-- Mobile — barre du haut toujours opaque, nom « MediaKeeper » désormais affiché à côté du logo
-- Mobile — espace réduit accueil, dropdown cloche non tronqué, crédit TMDB wrap propre
-- Mobile — boutons demander, lecture, re-demander et ajout liste toujours visibles sur les jaquettes
-- Mobile — voir tous les trophées en cartes compactes, tap pour déplier les détails
-- Mobile — grille des trophées du profil limitée à 2 lignes par page (fluidité préservée)
-- Mobile — effet d'avatar « couronne divine » et profil légendaire optimisés
-- Quoi de neuf aujourd'hui — avatars et images remplissent leur cercle sur mobile, taille réduite sur grands écrans
-- Quoi de neuf aujourd'hui — barre de défilement stylisée (gradient accent, fin du slab blanc)
-- Modale Signaler un problème — dropdown média se ferme au clic ailleurs
-- Profil public — avatar sans photo affiche l'icône silhouette
-- Profil public — barre XP affiche le seuil du niveau suivant (au lieu du courant)
-- Profil privé — page dédiée au lieu d'une erreur générique depuis le classement
-- Toast trophée — ne se ré-affiche plus à chaque refresh
-- Surprends-moi — erreurs intermittentes 500 sur clics rapides successifs corrigées
-- Recherche — jaquettes des résultats s'affichent désormais correctement
-- Carrousels — card « Voir plus » a les mêmes coins arrondis que les jaquettes adjacentes
-- Page détails média — page ouverte en haut systématiquement
-- Modale pseudo — plus de texte qui fuit en bas à gauche pendant la transition
-- Demandes — passage automatique à « Disponible » et notification dès l'arrivée du média
-- Top du mois — séries comptées 1 fois par utilisateur (plus de gonflage par épisodes)
-- Top genres — chaque série compte une fois par genre
-- Top du mois et genres — visionnages comptés à partir de 85 % de la durée
-- Trophées — déblocage immédiat sur chat, demandes, tickets, avatar, événements
-- Trophées — pourcentage global aligné sur les seuls trophées atteignables
-- Tableau de bord — raccourci masqué pour les modérateurs sans accès backoffice
-- Pastille de disponibilité — séries complètes ne s'affichent plus en « partiellement disponibles » après ré-import
-- Articles d'aide — modifications conservées pendant la frappe
-- Chat — salon par défaut créé automatiquement, fil fonctionnel dès la première ouverture
-- Titres d'onglet du navigateur corrigés sur les pages Demandes
-- Page Changelog — fond aligné sur le reste du module
-- Popups cloche et calendrier — repositionnés juste sous l'icône sur grands écrans
-- Barre du haut — rayon des coins du bouton calendrier et recherche aligné sur les autres icônes
-- Liste des demandes admin — action sur une ligne ne renvoie plus en haut
-- Création d'événement — clic à côté ne ferme plus la fenêtre, recherche limitée aux titres en bibliothèque
-- Bandeau d'événement à venir — fond transparent, texte plus discret, collé sous la barre du haut
-- Marque renommée « MediaKeeper » (K majuscule) partout dans l'interface
+- Accueil — un écran noir s'affichait quand la bande-annonce ne démarrait pas. Une image prend sa place.
+- Demandes — une demande passe en « Disponible » dès que le titre arrive, et la personne est prévenue.
+- Trophées — certains se débloquaient avec du retard. Ils se débloquent tout de suite après un message, une demande ou un événement.
+- Trophées — l'annonce d'un trophée revenait à chaque rechargement de la page. Elle ne s'affiche qu'une fois.
+- Trophées — le pourcentage comptait des trophées impossibles à gagner. Il ne compte plus que les autres.
+- Titres populaires — une série comptait autant de fois que ses épisodes. Elle compte une fois par personne.
+- Disponibilité — une série complète pouvait s'afficher « Partiellement disponible ». Elle s'affiche complète.
+- Surprise — des clics rapides affichaient une erreur. Ils n'en affichent plus.
+- Chat — il fonctionne dès la première ouverture, sans rien préparer.
+- Profil privé — l'ouvrir depuis le classement affichait une erreur. Une page explique que le profil est privé.
+- Événements — cliquer à côté de la fenêtre de création la fermait. Elle reste ouverte.
+- Recherche — les affiches des résultats ne s'affichaient pas. Elles s'affichent.
+- Téléphone — des textes et des fenêtres étaient coupés. Ils tiennent à l'écran.
 
 ## [0.2.0] - 2026-04-20
 
 ### Added
-- Overlay « Quoi de neuf aujourd'hui ? » : résumé quotidien du module Demandes avec nouveautés bibliothèque, événements à venir, classement du mois, quota de demandes, tickets ouverts, prochain trophée à décrocher et série de visionnages
-- Menu avatar : nouvelle entrée « Quoi de neuf aujourd'hui ? » pour rouvrir le résumé à tout moment
-- Admin demandes : saisie d'un motif au rejet d'une demande, affiché au survol du tag « Rejetée » côté utilisateur
-- Listes de lecture personnelles : créer une liste, la rendre privée / publique / collaborative, ajouter les films et séries, exporter en JSON ou CSV, copier une liste publique, panneau déplié avec items, contributeurs et historique
-- Nouveau bouton « Listes » dans la barre du haut, à droite du cœur
-- Refonte visuelle premium des pages Demandes, Listes et Problèmes : rangées pleine largeur avec arrière-plan du média, barre de statut animée, avatar du demandeur, numérotation, filtres par type (films / séries), action rapide approuver / refuser / supprimer en icônes
-- Clic sur la jaquette dans la liste des demandes ouvre la fiche du média
-- Bouton « copier le titre » au survol des rangées
-- Jaquettes : bouton « Ajouter à une liste » au survol, accroché au bord droit
-- Fiche détaillée d'un média : bande-annonce YouTube inline dans le hero (plus de lightbox), nouveaux carrousels « Par le réalisateur », « Avec l'acteur principal » et « Dans la même franchise »
-- Nouvelles pages Personne (filmographie filtrable réalisation / interprétation) et Franchise (liste ordonnée des films de la saga), accessibles depuis les crédits d'une fiche
+- Quoi de neuf aujourd'hui ? — un résumé du jour montre les nouveautés, les événements, le classement et le prochain trophée à gagner.
+- Mes listes — des listes de films et de séries peuvent être créées, privées, publiques ou à plusieurs, et téléchargées.
+- Fiche d'un titre — elle est refaite : distribution, avis, bonus, plateformes de streaming et titres proches.
+- Personnes et sagas — un clic sur un nom ou une saga montre tous ses films.
+- Demandes — le motif d'un refus est affiché.
+- Affiches — un bouton ajoute le titre à une liste.
 
 ### Changed
-- Jaquettes : tags d'état affichés en bandeau diagonal, palette recalibrée (bronze, ardoise, indigo, émeraude, rouille)
-- Accueil : chargement plus rapide, chaque rangée apparaît dès qu'elle est prête au lieu d'attendre la plus lente
-- Onglet « À voir aussi » : section « Titres similaires » retirée (peu pertinente sur les nouveautés), recommandations étendues à 20 titres
-- Demande supprimée par un admin : l'utilisateur peut immédiatement la soumettre à nouveau
-- Refonte complète de la fiche détaillée : hero plein écran avec affiche, logos studios, score et popularité, certification d'âge, onglets Vue d'ensemble / Distribution / Extras & avis / À voir aussi
-- Fiche détaillée enrichie : mots-clés, plateformes de streaming (FR), équipe clé (scénario, musique, photo, montage, production), équipe étendue (20 rôles), avis utilisateurs, extras (bande-annonces, teasers, making-of, coulisses), liens TMDB / IMDb / site officiel, bannière saga dédiée
-- Tag « Rejeté » passé au rouge pour mieux se distinguer du tag « Demandée », libellé au masculin sur les jaquettes
-- Menu avatar : entrée « Quoi de neuf » renommée « Changelog »
+- Accueil — chaque rangée s'affiche dès qu'elle est prête, sans attendre les autres.
+- Affiches — l'état d'une demande est écrit en travers de l'affiche, avec des couleurs plus claires.
+- Demandes — une demande supprimée par l'administrateur peut être refaite tout de suite.
 
 ### Fixed
-- Profil : section « Mes listes » désormais peuplée (elle restait vide à cause d'une erreur silencieuse)
-- Export CSV d'une liste : colonnes titre, année et date d'ajout, fichier nommé d'après la liste
-- Fiche média : bande-annonce affichée dans l'ordre langue utilisateur → anglais → langue originale, plus jamais manquante sur les titres étrangers
-- Fiche média : synopsis affiché en anglais quand aucune traduction française n'existe, au lieu de « Aucun synopsis disponible »
-- Items des listes : affiche, titre et année visibles (plus uniquement l'identifiant TMDB)
-- Historique d'une liste : le titre du média ajouté ou retiré s'affiche désormais entre guillemets
-- Tag diagonal d'état (« Rejetée x3 », « En cours »…) : contenu centré dans le bandeau, plus de débordement vers le bord de l'affiche
-- Accueil : bandeaux diagonaux « Rejetée » et « Validée » affichent à nouveau leur libellé (ils apparaissaient vides)
-- Bandeau « Rejetée xN » : libellé recentré quand le compteur x2/x3 est présent
-- Jaquettes de l'accueil : les demandes rejetées affichent désormais le tag « Rejetée » et le bouton « Re-demander » (au lieu de repasser à « Demander » comme si rien ne s'était passé)
-- Carrousels de la fiche détaillée (Distribution, Recommandations, Par le réalisateur, …) maintenant parfaitement alignés à gauche
-- Barre d'onglets de la fiche média : ne reste plus figée en haut au scroll
-- Profil : le bouton « Re-demander » d'une demande refusée ouvre désormais l'overlay de demande et passe en « Demandée » une fois la resoumission validée
-- Fiche média : le bouton « Ajouter à une liste » ouvre un overlay avec les listes existantes (plus la page dédiée)
-- Profil : carte « Vos genres » plus dense en Full HD — les tuiles internes (jour préféré, marathon, ratio…) s'affichent désormais en colonnes au lieu de s'empiler verticalement, alignant la hauteur avec « Trophées »
-- Alignement des carrousels : titre et première jaquette désormais parfaitement calés sur le même axe, sur toutes les rangées
-- Onglet « À voir aussi » : carrousels désormais alignés pleine largeur comme sur l'accueil
-- Cartes de l'onglet « À voir aussi » : pastille de disponibilité, bouton « Lancer » et tags (nouveauté, visionné…) affichés comme sur l'accueil
-- Bloc Saga de la fiche média : mêmes cartes interactives (pastille, lancer, demander, tags) que sur l'accueil
-- Fiche média : les statuts « Approuvée / Refusée / Demandée / Disponible » sont maintenant affichés en tag sur la jaquette (sous l'âge), plus en bouton désactivé
-- Fiche média : statut technique (« Returning Series », « Post Production »…) traduit en français
+- Mon profil — « Mes listes » restait vide. Les listes s'affichent.
+- Fiche d'un titre — la bande-annonce ou le résumé manquait quand il n'existait pas en français. La version anglaise s'affiche.
+- Accueil — un titre refusé affichait de nouveau « Demander ». Il affiche « Refusée » et propose de redemander.
+- Affiches — les étiquettes d'état étaient vides ou débordaient. Elles sont lisibles.
+- Mes listes — un titre n'était parfois qu'un numéro. Son affiche, son nom et son année s'affichent.
 
 ## [0.1.0] - 2026-04-18
 
 ### Added
-- Popup « Quoi de neuf ? » dédié au viewer Demandes, distinct de celui de l'admin
-- Bouton « Re-demander » sur les demandes refusées + badge x2/x3 indiquant le nombre de soumissions
-
-### Changed
-- Messages d'erreur du backend traduits côté interface plutôt qu'affichés en dur
+- Demandes — un titre refusé peut être redemandé. L'affiche dit combien de fois il a été demandé.
+- Journal des nouveautés — le portail a sa propre fenêtre de nouveautés.
 
 ### Fixed
-- Statut d'une demande mis à jour instantanément après action admin sur toutes les pages
-- Disponibilité d'un titre récemment ajouté refletée sous 1 minute au lieu de nécessiter un rechargement
-- Quota mensuel et XP protégés contre la perte sous clics rapides
-- Écran profil, bandes « Top année » et « À venir » chargent plus vite
-- Page profil ne déborde plus horizontalement sur mobile quand les statistiques sont bien remplies
+- Demandes — le changement d'état d'une demande se voit tout de suite, sur toutes les pages.
+- Disponibilité — un titre ajouté dans Emby apparaît en moins d'une minute, sans recharger la page.
+- Demandes — des clics rapides pouvaient fausser le nombre de demandes et l'XP. Ce n'est plus possible.
+- Mon profil — la page débordait de l'écran sur téléphone. Elle tient.

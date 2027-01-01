@@ -1,4 +1,4 @@
-// Floating "+" of the portal: on a phone above the page, under any open window,
+// Quick menu of the portal, under the MediaKeeper logo: on a phone above the page, under any open window,
 // and its chat panel above it; with a keyboard, its open menu reachable with Tab.
 
 import { test, expect } from '@playwright/test'
@@ -25,10 +25,11 @@ const chatHandlers = unread => [
   stub('chat-mark-read', url => url.pathname === '/api/portal/chat/mark-read', {}),
 ]
 
-async function openTickets(page, profile = {}, unread = 0) {
+async function openTickets(page, profile = {}, unread = 0, extraOverrides = []) {
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, ...profile },
     pageHandlers: [...portalTicketsHandlers(), ...chatHandlers(unread)],
+    extraOverrides,
   })
   await page.goto('/portal/tickets')
   await expect(page.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible()
@@ -43,11 +44,12 @@ const layerAt = (page, selector) =>
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
     if (hit?.closest('.pt-chat')) return 'chat'
     if (hit?.closest('.pt-fab')) return 'fab'
-    if (hit?.closest('.pt-popup-overlay')) return 'window'
+    if (hit?.closest('.pt-popup-overlay, .pt-bell-popup, .pt-cal-popup')) return 'window'
+    if (hit?.closest('.pt-bell-shade')) return 'shade'
     return hit ? hit.tagName : 'nothing'
   }, selector)
 
-test.describe('The floating "+" on a phone', () => {
+test.describe('The quick menu on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone layout')
   test.use({ viewport: { width: 393, height: 851 } })
 
@@ -73,10 +75,72 @@ test.describe('The floating "+" on a phone', () => {
     expect(tracker.unexpected).toEqual([])
   })
 
+  // The two that open from the top bar, long enough to come down to the button.
+  for (const [name, popup, open] of [
+    ['bell', '.pt-bell-popup', page => page.locator('.pt-bell').click()],
+    [
+      'calendar',
+      '.pt-cal-popup',
+      async page => {
+        await page.locator('.pt-avatar-trigger').click()
+        await page.locator('.pt-avatar-pop-item', { hasText: 'Calendar' }).click()
+      },
+    ],
+  ]) {
+    test(`goes under the ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 })
+      const ten = line => Array.from({ length: 10 }, (_, i) => line(i + 1))
+      const tracker = await openTickets(page, {}, 0, [
+        stub('bell-lines', url => url.pathname === '/api/portal/notifications', {
+          items: ten(id => ({
+            id,
+            type: 'awaited_film',
+            payload: { tmdb_id: id, media_type: 'movie', title: `Test Movie ${id}` },
+            read: true,
+            created_at: '2026-01-01T10:00:00Z',
+          })),
+          next_cursor: null,
+          has_more: false,
+        }),
+        stub('reminders', url => url.pathname === '/api/portal/follows/releases', {
+          items: ten(tmdb_id => ({
+            tmdb_id,
+            media_type: 'movie',
+            title: `Test Movie ${tmdb_id}`,
+            poster_url: null,
+            release_date: null,
+            is_out: false,
+          })),
+          next_cursor: null,
+        }),
+      ])
+      await open(page)
+      await expect(page.locator(popup).getByText('Test Movie 10', { exact: false })).toBeAttached()
+
+      await expect.poll(() => layerAt(page, '.pt-fab-main')).toBe('window')
+      expect(tracker.unexpected).toEqual([])
+    })
+  }
+
+  test('closes a short bell before it opens anything over it', async ({ page }) => {
+    const tracker = await openTickets(page, {}, 0, [
+      stub('bell-lines', url => url.pathname === '/api/portal/notifications', {
+        items: [],
+        next_cursor: null,
+        has_more: false,
+      }),
+    ])
+    await page.locator('.pt-bell').click()
+    await expect(page.locator('.pt-bell-popup')).toBeVisible()
+
+    expect(await layerAt(page, '.pt-fab-main')).toBe('shade')
+    expect(tracker.unexpected).toEqual([])
+  })
+
   test('opens its chat panel above itself', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true })
     await page.locator('.pt-fab-main').click()
-    await page.locator('.pt-fab-btn[title="Chat"]').click()
+    await page.getByRole('button', { name: 'Chat', exact: true }).click()
     await expect(page.locator('.pt-chat')).toBeVisible()
 
     expect(await layerAt(page, '.pt-fab-main')).toBe('chat')
@@ -84,8 +148,8 @@ test.describe('The floating "+" on a phone', () => {
   })
 })
 
-test.describe('The floating "+" with a keyboard', () => {
-  test('Tab walks the open menu from the "+", nearest button first', async ({ page }) => {
+test.describe('The quick menu with a keyboard', () => {
+  test('Tab walks the open menu from its button, top to bottom', async ({ page }) => {
     const tracker = await openTickets(page, { chat_enabled: true }, 3)
     const main = page.locator('.pt-fab-main')
     await expect(main).toHaveAccessibleName('Quick actions, 3 unread messages')
@@ -93,9 +157,9 @@ test.describe('The floating "+" with a keyboard', () => {
     await main.focus()
     await page.keyboard.press('Enter')
     await expect(main).toHaveAttribute('aria-expanded', 'true')
-    // Each stop sits higher on screen: the menu still stacks upward from the "+".
-    let previousTop = (await main.boundingBox()).y
-    for (const name of ['Chat, 3 unread messages', 'Surprise me!', 'Create event']) {
+    const button = (await main.boundingBox()).y
+    let previousTop = 0
+    for (const name of ['Chat, 3 unread messages', 'Surprise me!', 'Movie night']) {
       await page.keyboard.press('Tab')
       const focused = page.locator(':focus')
       await expect(focused).toHaveAccessibleName(name)
@@ -103,7 +167,8 @@ test.describe('The floating "+" with a keyboard', () => {
       await expect(focused).toHaveCSS('outline-style', 'solid')
       await expect(focused).toHaveCSS('outline-offset', '2px')
       const top = (await focused.boundingBox()).y
-      expect(top, `${name} above the previous stop`).toBeLessThan(previousTop)
+      expect(top, `${name} below the previous stop`).toBeGreaterThan(previousTop)
+      expect(top, `${name} above the button`).toBeLessThan(button)
       previousTop = top
     }
 

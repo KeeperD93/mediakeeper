@@ -26,7 +26,9 @@
           </div>
 
           <div v-if="media" class="atl-media">
-            <span class="atl-media-type">{{ media.media_type }}</span>
+            <span v-if="media.media_type" class="atl-media-type">
+              {{ $t(`portal.type.${media.media_type}`) }}
+            </span>
             <span class="atl-media-title">{{ media.title }}</span>
           </div>
 
@@ -53,24 +55,19 @@
 
             <ul v-else class="atl-list">
               <li v-for="lst in listsByTab[tab]" :key="lst.id">
-                <button
-                  type="button"
+                <AddToListRow
                   class="atl-row"
-                  :disabled="busy || inList(lst.id) || !lst.is_editable"
-                  :title="!lst.is_editable ? $t('portal.lists.addTo.readOnlyHint') : ''"
+                  :lst="lst"
+                  :disabled="busy || inList(lst.id) || !lst.can_add"
                   @click="pickList(lst)"
-                >
-                  <span class="atl-row-name">{{ lst.name }}</span>
-                  <span v-if="!lst.is_editable" class="atl-row-readonly">
-                    {{ $t('portal.lists.addTo.readOnly') }}
-                  </span>
-                  <span class="atl-row-priv" :class="`atl-row-priv--${lst.privacy}`">
-                    {{ $t(`portal.lists.privacy.${lst.privacy}`) }}
-                  </span>
-                  <span class="atl-row-count">{{ lst.item_count }}</span>
-                </button>
+                />
               </li>
             </ul>
+            <PortalLoadMore
+              :show="tab === 'public' && publicHasMore"
+              :loading="loadingMore"
+              @load="loadMorePublic"
+            />
 
             <button
               type="button"
@@ -104,6 +101,8 @@ import { resolveScopedError } from '@/composables/useApi'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
+import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
+import AddToListRow from './AddToListRow.vue'
 import ListFormModal from './ListFormModal.vue'
 import { MEDIA_TYPE } from '@/constants/media'
 
@@ -119,6 +118,8 @@ const svc = usePortalLists()
 
 const lists = svc.lists
 const publicLists = svc.publicLists
+const publicHasMore = svc.publicHasMore
+const loadingMore = ref(false)
 const busy = ref(false)
 const showCreate = ref(false)
 const picked = ref([])
@@ -132,18 +133,11 @@ const TABS = [
 ]
 
 // Union of fetchMyLists (owner + collab-contributor) and fetchPublicLists
-// (everything public/collaborative, everyone). A list is editable if the
-// user owns it or its privacy is collaborative — collaborative means
-// anyone can add; the backend auto-enrols the user as contributor on
-// first add. Only public_readonly lists not owned are read-only here.
-const isEditable = l => l.is_owner || l.privacy === 'collaborative'
+// (everything public/collaborative, everyone). ``can_add`` comes from the
+// server: anyone adds to a collaborative list, unless its owner took them off.
 const allLists = computed(() => {
-  const byId = new Map()
-  for (const l of lists.value) byId.set(l.id, { ...l, is_editable: isEditable(l) })
-  for (const l of publicLists.value) {
-    if (!byId.has(l.id)) byId.set(l.id, { ...l, is_editable: isEditable(l) })
-  }
-  return Array.from(byId.values())
+  const mine = new Set(lists.value.map(l => l.id))
+  return [...lists.value, ...publicLists.value.filter(l => !mine.has(l.id))]
 })
 
 const listsByTab = computed(() => ({
@@ -172,6 +166,18 @@ watch(
   // false -> true change to react to.
   { immediate: true },
 )
+
+async function loadMorePublic() {
+  if (loadingMore.value) return
+  loadingMore.value = true
+  try {
+    await svc.fetchPublicLists({ cursor: svc.publicCursor.value, append: true })
+  } catch (e) {
+    reportFailure('loadMore', e, 'common.apiError.loadFailed')
+  } finally {
+    loadingMore.value = false
+  }
+}
 
 function close() {
   if (!busy.value) emit('close')
@@ -384,17 +390,6 @@ useFocusTrap({
   background: rgb(var(--accent-rgb), 0.22);
   color: var(--accent-300);
 }
-.atl-row-readonly {
-  font-size: var(--portal-text-4xs);
-  font-weight: var(--portal-font-extrabold);
-  padding: 2px 6px;
-  border-radius: var(--portal-radius-xs);
-  background: rgb(156, 163, 175, 0.18);
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: var(--portal-tracking-caps);
-  flex-shrink: 0;
-}
 .atl-empty {
   color: var(--text-muted);
   font-size: var(--portal-text-sm);
@@ -448,37 +443,6 @@ useFocusTrap({
   color: var(--accent-300);
   font-weight: var(--portal-font-bold);
   justify-content: center;
-}
-.atl-row-name {
-  flex: 1;
-  font-weight: var(--portal-font-medium);
-}
-.atl-row-priv {
-  font-size: var(--portal-text-4xs);
-  font-weight: var(--portal-font-extrabold);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  text-transform: uppercase;
-  letter-spacing: var(--portal-tracking-caps);
-  flex-shrink: 0;
-}
-.atl-row-priv--private {
-  background: rgb(156, 163, 175, 0.18);
-  color: #d1d5db;
-}
-.atl-row-priv--public_readonly {
-  background: rgb(var(--portal-color-info-rgb), 0.18);
-  color: var(--portal-color-info-soft);
-}
-.atl-row-priv--collaborative {
-  background: rgb(var(--portal-color-premium-rgb), 0.18);
-  color: var(--portal-color-premium-soft);
-}
-.atl-row-count {
-  font-size: var(--portal-text-2xs);
-  color: var(--text-muted);
-  font-weight: var(--portal-font-bold);
-  flex-shrink: 0;
 }
 
 .atl-fade-enter-active {

@@ -278,7 +278,7 @@ async def test_the_scheduled_scan_tells_what_it_finds(db_session, team, monkeypa
         with monkeypatch.context() as down:
             for field, value in broken.items():
                 down.setitem(answer, field, value)
-            assert await library.get_duplicates(db_session) == []
+            assert await library.scan_duplicates(db_session) is None
             assert await _handlers._handler_duplicates(db_session) == {"new": 0}
     assert await _handlers._handler_duplicates(db_session) == {"new": 0}
 

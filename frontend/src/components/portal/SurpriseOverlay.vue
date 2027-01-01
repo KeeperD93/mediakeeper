@@ -3,7 +3,7 @@
     Fullscreen "Surprise me" overlay.
 
     Flow:
-      1. Pick a kind (movie / tv / manga / documentary).
+      1. Pick a kind (movie / animated movie / tv / manga / documentary).
       2. Backend returns ~50 random Emby items for that kind.
       3. User clicks "Lancer". A highlight sprints through the grid,
          slowing down over 5s, and lands on one card.
@@ -18,6 +18,7 @@
       class="so"
       role="dialog"
       aria-modal="true"
+      :aria-label="$t('portal.surprise.title')"
       tabindex="-1"
       @click.self="close"
     >
@@ -31,6 +32,7 @@
           :key="k.key"
           class="so-tab"
           :class="{ 'so-tab--active': kind === k.key }"
+          :aria-pressed="kind === k.key"
           :disabled="rolling"
           @click="selectKind(k.key)"
         >
@@ -92,7 +94,9 @@
           >
             <span class="so-cell-q">?</span>
           </div>
-          <div v-if="loading" class="so-loading">{{ $t('common.loading') }}</div>
+          <div v-if="loading || !pool.length" class="so-loading" role="status">
+            {{ loading ? $t('common.loading') : $t('portal.surprise.empty') }}
+          </div>
         </div>
       </div>
 
@@ -125,8 +129,8 @@
     </div>
 
     <TrailerLightbox
-      v-if="lightboxOpen && trailer"
-      :trailer="trailer"
+      v-if="lightboxOpen && trailers.length"
+      :trailers="trailers"
       @close="lightboxOpen = false"
     />
   </Teleport>
@@ -162,7 +166,7 @@ const {
   rolling,
   activeIdx,
   soundOn,
-  trailer,
+  trailers,
   toggleSound,
   selectKind,
   launchRoll,

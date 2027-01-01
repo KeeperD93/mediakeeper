@@ -14,6 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.daily_digest import EXPIRY_WARNING_DAYS
+from constants.notification_timing import NOTICE_HOUR
 from constants.notifications import (
     NOTIF_ACCESS_ENDING,
     NOTIF_NEW_DEVICE,
@@ -45,8 +46,6 @@ REFUSED_TRIES_QUIET: Final[timedelta] = timedelta(days=1)
 
 # How many days before an access ends its owner is told, once for each.
 ENDING_MILESTONES: Final[tuple[int, ...]] = (EXPIRY_WARNING_DAYS, 7, 1)
-# Not before this hour of the instance's clock: nobody is woken up for a date.
-ENDING_NOTICE_HOUR: Final[int] = 10
 
 
 def announce_sign_in(user_id: int, attempt_id: int, last_agent: str | None) -> None:
@@ -214,7 +213,7 @@ async def warn_of_ending_access(db: AsyncSession) -> int:
     """
     now = datetime.now(UTC)
     zone = await get_instance_zone(db)
-    if to_local(now, zone).hour < ENDING_NOTICE_HOUR:
+    if to_local(now, zone).hour < NOTICE_HOUR:
         return 0
     # Locked: a second process waits, then reads what this one said.
     profiles = (await db.scalars(

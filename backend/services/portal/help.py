@@ -90,6 +90,7 @@ async def get_by_slug(db: AsyncSession, slug: str,
         select(HelpArticle)
         .where(HelpArticle.slug == slug)
         .where(HelpArticle.deleted_at.is_(None))
+        .where(HelpArticle.is_draft.is_(False))
     )
     article = (await db.execute(stmt)).scalar_one_or_none()
     return serialize(article, lang=lang) if article else None

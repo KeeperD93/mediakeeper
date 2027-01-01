@@ -50,8 +50,10 @@
     <span class="wzh-pv-ic" :class="{ 'is-on': listsOn }">
       <Library :size="18" :stroke-width="1.8" />
     </span>
-    <span class="wzh-pv-ic wzh-pv-ic--round"><Calendar :size="18" /></span>
-    <span class="wzh-pv-ic"><Bell :size="18" /></span>
+    <span class="wzh-pv-ic wzh-pv-ic--round" :class="{ 'is-on': calendarOn }">
+      <Calendar :size="18" />
+    </span>
+    <span class="wzh-pv-ic" :class="{ 'is-on': bellOn }"><Bell :size="18" /></span>
     <span class="wzh-pv-avt">
       <WizardAvatar size="md" :initial="initial" :tier="tier" />
       <ChevronDown :size="14" :stroke-width="2.2" />
@@ -76,6 +78,8 @@ defineProps({
   clear: { type: Boolean, default: false },
   search: { type: String, default: DEMO_SEARCH.IDLE },
   listsOn: { type: Boolean, default: false },
+  calendarOn: { type: Boolean, default: false },
+  bellOn: { type: Boolean, default: false },
   initial: { type: String, default: '' },
   // Rank tier of the avatar's ring: the demos show a bronze member.
   tier: { type: String, default: RANK_TIER.BRONZE },

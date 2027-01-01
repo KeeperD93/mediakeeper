@@ -4,6 +4,8 @@ from __future__ import annotations
 import base64
 import json
 
+import pytest
+
 from core.pagination import decode_cursor, encode_cursor
 
 
@@ -62,3 +64,13 @@ def test_forged_boolean_id_returns_none():
     # int(True) == 1 would otherwise smuggle a boolean through as a valid id.
     assert decode_cursor(_raw_cursor({"id": True})) is None
     assert decode_cursor(_raw_cursor({"id": False})) is None
+
+
+@pytest.mark.parametrize("forged", [float("inf"), float("-inf"), float("nan"), 2**31, -(2**31) - 1, 10**400], ids=str)
+def test_a_number_no_column_can_hold_returns_none(forged):
+    # PostgreSQL refuses the whole query, and an endless one is no integer at all.
+    assert decode_cursor(_raw_cursor({"id": forged})) is None
+
+
+def test_the_largest_id_a_column_holds_is_kept():
+    assert decode_cursor(_raw_cursor({"id": 2**31 - 1})) == {"id": 2**31 - 1}

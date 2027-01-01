@@ -1,6 +1,6 @@
 {
   "name": "mediakeeper-frontend",
-  "version": "1.0.0-rc.10",
+  "version": "1.0.0-rc.12",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,12 +19,13 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint \"src/**/*.{js,ts,vue}\"",
+    "lint": "eslint \"src/**/*.{js,ts,vue}\" --pass-on-unpruned-suppressions",
     "lint:fix": "eslint \"src/**/*.{js,ts,vue}\" --fix",
     "format": "prettier --write \"src/**/*.{js,vue,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{js,vue,css,json}\"",
     "stylelint": "stylelint \"src/**/*.{css,vue}\"",
     "stylelint:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
+    "lint:baseline": "node scripts/style-baseline.mjs && eslint \"src/**/*.{js,ts,vue}\" --prune-suppressions && prettier --write eslint-suppressions.json",
     "typecheck": "vue-tsc --noEmit",
     "test:e2e": "playwright test --project=chromium-*",
     "test:e2e:headed": "playwright test --project=chromium-* --headed",
@@ -40,6 +41,7 @@
     ],
     "*.{css,vue}": [
       "stylelint --fix",
+      "node scripts/style-baseline.mjs",
       "node scripts/check-file-sizes.mjs"
     ],
     "*.{cjs,mjs}": [
@@ -59,10 +61,6 @@
     "esbuild": "^0.28.1",
     "cosmiconfig": {
       "js-yaml": "^4.3.2"
-    },
-    "js-beautify": {
-      "glob": "^14.0.6",
-      "minimatch": "^11.0.8"
     },
     "semver": "^7.8.6",
     "htmlparser2": {
@@ -107,11 +105,11 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-storybook": "^10.6.6",
-    "eslint-plugin-vue": "^10.13.0",
+    "eslint-plugin-vue": "^10.14.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^30.1.3",
-    "lighthouse": "^13.8.0",
+    "lighthouse": "^13.9.1",
     "lint-staged": "^17.7.0",
     "playwright": "^1.64.0",
     "postcss": "^8.5.35",

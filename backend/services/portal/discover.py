@@ -9,7 +9,7 @@ Implementation is split across three modules to keep each file under 300 lines:
   - discover_details.py     — get_full_details (cast, crew, videos, reco) and
                               search_tmdb_multi.
   - discover_categories.py  — generic paginated discover (CATEGORY_FILTERS dict,
-                              discover_paginated, discover_category, discover_provider).
+                              discover_paginated, discover_category).
 
 Consumers import from this file, not the split modules, so the public API
 stays stable.
@@ -36,10 +36,8 @@ from services.portal.discover_details import (
 from services.portal.discover_categories import (
     CATEGORY_FILTERS,
     VALID_SORTS,
-    LANGUAGE_TO_REGION,
     discover_paginated,
     discover_category,
-    discover_provider,
 )
 
 __all__ = [
@@ -48,8 +46,8 @@ __all__ = [
     "get_top_rated_year", "get_oscar_winners", "get_family", "get_upcoming",
     "get_by_provider", "get_media_videos", "get_full_details", "search_tmdb_multi",
     # Categories
-    "CATEGORY_FILTERS", "VALID_SORTS", "LANGUAGE_TO_REGION",
-    "discover_paginated", "discover_category", "discover_provider",
+    "CATEGORY_FILTERS", "VALID_SORTS",
+    "discover_paginated", "discover_category",
     # Helpers (still accessed by personal.py and the API layer)
     "_fetch_list", "_fetch_list_params", "_normalize",
 ]

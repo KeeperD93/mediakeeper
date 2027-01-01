@@ -22,6 +22,11 @@
     />
 
     <AdminListsTab v-if="activeTab === 'admin' && isAdmin" />
+    <FollowedTitles
+      v-else-if="activeTab === 'followed'"
+      class="arr-followed"
+      :media-type="MEDIA_TYPE.TV"
+    />
 
     <template v-else>
       <div v-if="loading" class="arr-loading"><MkSpinner size="md" /></div>
@@ -56,9 +61,12 @@
           />
           <ListExpansion
             v-if="expandedId === lst.id"
+            ref="expansion"
             :lst="lst"
             @remove-item="onRemoveItem(lst, $event)"
             @remove-contributor="onRemoveContributor(lst, $event)"
+            @restore-contributor="onRestoreContributor(lst, $event)"
+            @leave="onLeave(lst)"
           />
         </template>
       </div>
@@ -78,20 +86,23 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePortalLists } from '@/composables/portal/usePortalLists'
 import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
+import { MEDIA_TYPE } from '@/constants/media'
 import { TOAST_TYPE } from '@/constants/toast'
 import ListFormModal from '@/components/portal/lists/ListFormModal.vue'
 import ListRow from '@/components/portal/lists/ListRow.vue'
 import ListExpansion from '@/components/portal/lists/ListExpansion.vue'
 import AdminListsTab from '@/components/portal/lists/AdminListsTab.vue'
+import FollowedTitles from '@/components/portal/follows/FollowedTitles.vue'
 import TabStrip from '@/components/common/TabStrip.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { useConfirm } from '@/composables/useConfirm'
+import { useListMemberName } from '@/composables/portal/useListMemberName'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { USER_ROLE } from '@/constants/auth'
 import { Plus } from 'lucide-vue-next'
@@ -105,6 +116,7 @@ const { t } = useI18n()
 const { showToast } = useToast()
 const svc = usePortalLists()
 const mkConfirm = useConfirm()
+const memberName = useListMemberName()
 const { profile } = usePortalAuth()
 
 const isAdmin = computed(() => profile.value?.role === USER_ROLE.ADMIN)
@@ -113,14 +125,14 @@ const activeTab = ref('mine')
 const listsTabs = computed(() => {
   const tabs = [
     { id: 'mine', label: t('portal.lists.tabMine') },
+    { id: 'followed', label: t('portal.lists.tabFollowed') },
     { id: 'public', label: t('portal.lists.tabPublic') },
   ]
-  if (isAdmin.value) {
-    tabs.push({ id: 'admin', label: t('portal.lists.tabAdmin') })
-  }
+  if (isAdmin.value) tabs.push({ id: 'admin', label: t('portal.lists.tabAdmin') })
   return tabs
 })
 const expandedId = ref(null)
+const expansion = ref(null) // one at most, in the list of its v-for
 const formOpen = ref(false)
 const saving = ref(false)
 const formMode = ref('create')
@@ -146,11 +158,13 @@ async function attempt(where, fallbackKey, action) {
   }
 }
 
-async function loadTab(tab) {
+const LOAD_FAILED = 'common.apiError.loadFailed'
+const fetchTab = () =>
+  activeTab.value === 'mine' ? svc.fetchMyLists() : svc.fetchPublicLists({ limit: PUBLIC_PAGE })
+
+async function loadTab() {
   loading.value = true
-  await attempt('loadTab', 'common.apiError.loadFailed', () =>
-    tab === 'mine' ? svc.fetchMyLists() : svc.fetchPublicLists({ limit: PUBLIC_PAGE }),
-  )
+  await attempt('loadTab', LOAD_FAILED, fetchTab)
   loading.value = false
 }
 
@@ -169,8 +183,8 @@ async function switchTab(tab) {
   if (activeTab.value === tab) return
   activeTab.value = tab
   expandedId.value = null
-  if (tab === 'admin') return
-  await loadTab(tab)
+  if (tab === 'admin' || tab === 'followed') return // each loads its own
+  await loadTab()
 }
 
 function toggleExpand(id) {
@@ -206,7 +220,7 @@ async function onSubmitForm(data) {
   if (res?.success) {
     formOpen.value = false
     showToast(t('common.success'), TOAST_TYPE.OK)
-    await loadTab(activeTab.value)
+    await loadTab()
   }
 }
 
@@ -221,7 +235,7 @@ async function remove(lst) {
   const res = await attempt('remove', 'common.apiError.deleteFailed', () => svc.deleteList(lst.id))
   if (res?.success) {
     expandedId.value = null
-    await loadTab(activeTab.value)
+    await loadTab()
   }
 }
 
@@ -229,7 +243,7 @@ async function copy(lst) {
   const res = await attempt('copy', 'common.apiError.saveFailed', () => svc.copyList(lst.id))
   if (res?.success) {
     showToast(t('common.success'), TOAST_TYPE.OK)
-    if (activeTab.value === 'mine') await loadTab('mine')
+    if (activeTab.value === 'mine') await loadTab()
   }
 }
 
@@ -237,23 +251,61 @@ async function onRemoveItem(lst, itemId) {
   const res = await attempt('onRemoveItem', 'common.apiError.deleteFailed', () =>
     svc.removeItems(lst.id, { item_ids: [itemId] }),
   )
-  if (res?.success) {
-    showToast(t('common.success'), TOAST_TYPE.OK)
-    await svc.fetchList(lst.id)
-  }
+  await showOutcome(res)
 }
 
-async function onRemoveContributor(lst, userId) {
+// The open list stays open, unless it is no longer among those of the tab.
+async function reread() {
+  await attempt('reread', LOAD_FAILED, async () => {
+    await fetchTab()
+    await nextTick()
+    await expansion.value?.[0]?.refresh()
+  })
+}
+
+// Refused, the list has changed since it was read: closed, or somebody left.
+async function showOutcome(res) {
+  if (res?.success) showToast(t('common.success'), TOAST_TYPE.OK)
+  await reread()
+}
+
+async function onRemoveContributor(lst, contributor) {
+  const name = memberName(contributor)
+  const titles = { label: t('portal.lists.contributor.removeTitles'), checked: false }
+  const sure = await mkConfirm({
+    title: t('portal.lists.contributor.removeTitle'),
+    message: t('portal.lists.contributor.removeMessage', { name }),
+    option: titles,
+    variant: 'danger',
+    confirmLabel: t('portal.lists.contributor.removeConfirm'),
+  })
+  if (!sure) return
   const res = await attempt('onRemoveContributor', 'common.apiError.deleteFailed', () =>
-    svc.removeContributor(lst.id, userId),
+    svc.removeContributor(lst.id, contributor.id, { withTitles: titles.checked }),
   )
-  if (res?.success) {
-    showToast(t('common.success'), TOAST_TYPE.OK)
-    await loadTab(activeTab.value)
-  }
+  await showOutcome(res)
 }
 
-onMounted(() => loadTab('mine'))
+async function onLeave(lst) {
+  const sure = await mkConfirm({
+    title: t('portal.lists.contributor.leaveTitle'),
+    message: t('portal.lists.contributor.leaveMessage', { name: lst.name }),
+    variant: 'danger',
+    confirmLabel: t('portal.lists.contributor.leaveConfirm'),
+  })
+  if (!sure) return
+  const res = await attempt('onLeave', 'common.apiError.saveFailed', () => svc.leaveList(lst.id))
+  await showOutcome(res)
+}
+
+async function onRestoreContributor(lst, contributor) {
+  const res = await attempt('onRestoreContributor', 'common.apiError.saveFailed', () =>
+    svc.restoreContributor(lst.id, contributor.id),
+  )
+  await showOutcome(res)
+}
+
+onMounted(loadTab)
 </script>
 
 <style scoped>
@@ -289,6 +341,11 @@ onMounted(() => loadTab('mine'))
 .arr-create-btn:active,
 .arr-empty-cta:active {
   transform: scale(0.97);
+}
+
+/* Scrolled to the end, its last button clears the FAB of the page. */
+.arr-followed {
+  margin-bottom: var(--portal-fab-space);
 }
 
 .arr-empty-text {

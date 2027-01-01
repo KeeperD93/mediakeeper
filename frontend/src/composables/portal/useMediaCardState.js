@@ -12,6 +12,7 @@ import { useRequestStatus } from '@/composables/portal/useRequestStatus'
 import { AVAILABILITY, POSTER_STATUS, WATCH_STATUS } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { formatDate } from '@/utils/format'
+import { requestedTooltip } from '@/utils/portal/requestedTooltip'
 
 const NEW_THRESHOLD_DAYS = 7
 
@@ -22,12 +23,12 @@ export function useMediaCardState(props) {
 
   const availData = computed(() => {
     // Single source of truth: always consult the canonical availability
-    // cache when a tmdb_id is known. The backend `/availability` endpoint
+    // cache when the title has a number. The backend `/availability` endpoint
     // computes partial-vs-full for series properly, so a series that's
     // missing episodes correctly resolves to 'partial' even when the row
     // payload (e.g. /top20) pre-stamped 'full' as a hint.
     const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getAvailability(id) : null
+    const cached = id ? getAvailability(props.item) : null
     if (cached) return cached
     // Fallback: items that carry an inline `emby_url` / `availability`
     // (Top20, hero strips) render their pre-stamped value until the
@@ -41,13 +42,12 @@ export function useMediaCardState(props) {
     return null
   })
 
-  // Global request status for this tmdb_id (pending / approved / available /
+  // Global request status for this title (pending / approved / available /
   // rejected), null when there is none. Items served by the profile page may
   // carry their own `_request_status` — honour it as a fallback so the badge
   // stays visible even if the global cache wasn't primed for that item.
   const reqStatus = computed(() => {
-    const id = props.item?.tmdb_id || props.item?.id
-    const cached = id ? getStatus(id) : null
+    const cached = getStatus(props.item)
     if (cached) {
       const rc = props.item?._retry_count
       if (rc && !cached.retry_count) return { ...cached, retry_count: rc }
@@ -105,11 +105,7 @@ export function useMediaCardState(props) {
   const postitTooltip = computed(() => {
     const r = reqStatus.value
     if (!r) return ''
-    const date = r.requested_at ? formatDate(r.requested_at, locale.value) : ''
-    if (r.requested_by_self) return t('portal.card.tooltipRequestedByYou', { date })
-    const who = r.requester_username || r.requester || r.requested_by || ''
-    if (!who && !date) return ''
-    return t('portal.card.tooltipRequestedBy', { user: who, date })
+    return requestedTooltip(t, r, r.requested_at ? formatDate(r.requested_at, locale.value) : '')
   })
 
   // Watched / in_progress — surfaces the playback date.

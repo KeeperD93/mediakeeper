@@ -3,16 +3,30 @@
 ``MK_TEST_POSTGRES_URL=postgresql://user:password@localhost:5432/postgres pytest`` asks for
 it, as a CI job does. Name a server made for this: its ``mk_tests_*`` databases are dropped.
 """
+import asyncio
 import os
 
 import asyncpg
 import pytest
-from sqlalchemy import MetaData, event, make_url
+from sqlalchemy import MetaData, event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 SERVER_URL = os.getenv("MK_TEST_POSTGRES_URL", "")
 
 needs_postgres = pytest.mark.skipif(not SERVER_URL, reason="MK_TEST_POSTGRES_URL names no PostgreSQL server")
+
+
+async def somebody_waits(engine: AsyncEngine) -> None:
+    """Until a session of this database waits for a lock another one holds."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    blocked = 0
+    while not blocked:
+        await asyncio.sleep(0.01)
+        # A new transaction each time: this view does not move within one.
+        async with engine.connect() as connection:
+            blocked = await connection.scalar(waiting)
 
 
 class PostgresDatabase:

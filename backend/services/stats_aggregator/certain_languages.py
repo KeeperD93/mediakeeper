@@ -10,7 +10,7 @@ a title it chokes on; ``recreated`` asks again about the plays it moves onto the
 """
 import logging
 
-from sqlalchemy import Row, and_, bindparam, select, update
+from sqlalchemy import Row, and_, bindparam, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.playback import WATCH_ITEM_TYPES
@@ -89,6 +89,11 @@ async def _settle(db: AsyncSession, titles: dict[str, dict]) -> list[bool]:
         await (await db.connection()).execute(_WRITE, verdicts)
     await db.commit()
     return [verdict["certain"] for verdict in verdicts]
+
+
+async def count_languages_to_settle(db: AsyncSession) -> int:
+    """How many titles the media server is still to be asked about."""
+    return await db.scalar(select(func.count(PlaybackSession.item_id.distinct())).where(_UNSETTLED)) or 0
 
 
 async def settle_certain_languages(db: AsyncSession) -> dict:

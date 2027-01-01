@@ -5,14 +5,19 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.playback import TICKS_PER_SECOND, WATCH_ITEM_TYPES
+from constants.playback import (
+    RESUME_WINDOW,
+    SILENCE_LIMIT,
+    TICKS_PER_SECOND,
+    WATCH_ITEM_TYPES,
+)
 from core.datetimes import to_utc
 from models.playback_stats import LibraryCache, PlaybackSession
 from services.emby import get_raw_sessions
 from services.portal.gdpr_erased import is_erased, load_erased_identities
 from services.settings import get_active_media_source
 
-from ._cache import _normalize_library_name
+from ._cache import libraries_by_name
 from ._closure import _after_rows_closed
 from ._completions import record_completions
 from ._file_name import session_file_name
@@ -20,8 +25,6 @@ from ._held_hours import HeldHours
 from ._measure import (
     FRESH_START_MAX_SECONDS,
     MAX_REOPEN_CREDIT_SECONDS,
-    RESUME_WINDOW,
-    SILENCE_LIMIT,
     client_is_alive,
     fresh_start_seconds,
     measure_progress,
@@ -205,7 +208,7 @@ async def collect_active_sessions(db: AsyncSession, now: datetime | None = None)
     library_rows = (await db.execute(select(LibraryCache.lib_id, LibraryCache.name))).all()
     aliases = {
         "by_id": {str(row.lib_id): row.name for row in library_rows if row.lib_id and row.name},
-        "by_name": {_normalize_library_name(row.name): row.name for row in library_rows if row.name},
+        "by_name": libraries_by_name(row.name for row in library_rows),
     }
 
     hold = HeldHours()

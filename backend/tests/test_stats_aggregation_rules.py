@@ -16,7 +16,9 @@ import pytest
 
 from api.portal.top20 import get_top20
 from models.playback_stats import PlaybackSession
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.profile import UserProfile
+from models.portal.removed_title import RemovedTitle
 from models.user import User
 from services.portal.profile_stats_viewing import compute_genre_stats
 
@@ -87,6 +89,7 @@ def _episode(
     item_name: str,
     series_name: str,
     started_at: datetime,
+    series_id: str | None = None,
     watched_pct: float = 0.95,
     runtime_ticks: int = RUNTIME_HOUR,
     genres: str | None = None,
@@ -99,6 +102,7 @@ def _episode(
         item_name=item_name,
         item_type="Episode",
         series_name=series_name,
+        series_id=series_id,
         duration_ticks=runtime_ticks,
         position_ticks=int(runtime_ticks * watched_pct),
         started_at=started_at,
@@ -302,3 +306,52 @@ async def test_top_genre_counts_series_once(db_session, now_in_month):
     by_id = {row["id"]: row["count"] for row in stats}
     # Comedy = 35 (1 series + 1 movie), Drama = 18 (1 series only).
     assert by_id == {35: 2, 18: 1}
+
+
+@pytest.mark.asyncio
+async def test_a_genre_of_films_and_series_is_counted_once_under_its_name(db_session, now_in_month):
+    """TMDB numbers « Action » and science fiction apart for the series, and has no horror for them."""
+    user, profile = await _make_profile(db_session, username="fay", emby_user_id="EMBY-6")
+    played = {"user_id": "EMBY-6", "user_name": "fay", "started_at": now_in_month}
+    db_session.add_all([
+        _movie(session_key="F-1", item_id="MOVIE-1", item_name="Test Movie", genres="Action,Science Fiction", **played),
+        _episode(session_key="F-2", item_id="EP-1", item_name="E1", series_name="Show A", series_id="SHOW-1", genres="Action & Adventure", **played),
+        _episode(session_key="F-3", item_id="EP-2", item_name="E1", series_name="Show B", series_id="SHOW-2", genres="Horreur", **played),
+        EmbyTmdbIndex(emby_item_id="SHOW-2", tmdb_id=2, media_type="tv", title="Show B", genre_ids=[10765, 10759]),
+    ])
+    await db_session.commit()
+
+    stats = await compute_genre_stats(db_session, user, profile)
+    assert {row["id"]: row["count"] for row in stats} == {28: 3, 878: 2, 27: 1}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", [
+    ("Horror, Thriller", "Comédie, Familial", "Drame"), ("Horror, Thriller", "Komödie, Familie", "Drama"), ("ホラー", "コメディ", None),
+])
+async def test_top_genres_are_those_tmdb_numbers_whatever_the_language(db_session, now_in_month, names):
+    """A title TMDB says nothing of, or was not asked about, is still known by the names of its plays."""
+    user, profile = await _make_profile(db_session, username="erin", emby_user_id="EMBY-5")
+    played = {"user_id": "EMBY-5", "user_name": "erin", "started_at": now_in_month}
+    fright, laughs, drama = names
+    db_session.add_all([
+        _movie(session_key="E-1", item_id="MOVIE-1", item_name="Test Movie", genres=fright, **played),
+        # Out of the library since.
+        _movie(session_key="E-2", item_id="MOVIE-2", item_name="Test Movie 2", genres=laughs, **played),
+        *(_episode(session_key=f"E-3{n}", item_id=f"EP-{n}", item_name=f"E{n}", series_name="Show E", series_id="SHOW-3", genres=drama, **played) for n in range(3)),
+        _movie(session_key="E-4", item_id="MOVIE-4", item_name="Test Movie 4", genres="War", **played),
+        # A series TMDB was not asked about, whose first play names no genre.
+        _episode(session_key="E-50", item_id="EP-50", item_name="E0", series_name="Show F", genres=None, **played),
+        _episode(session_key="E-51", item_id="EP-51", item_name="E1", series_name="Show F", genres="Western", **played),
+        EmbyTmdbIndex(emby_item_id="MOVIE-1", tmdb_id=1, media_type="movie", title="Test Movie", genre_ids=[27, 53]),
+        RemovedTitle(emby_item_id="MOVIE-2", tmdb_id=2, media_type="movie", title="Test Movie 2", genre_ids=[35, 10751]),
+        EmbyTmdbIndex(emby_item_id="SHOW-3", tmdb_id=3, media_type="tv", title="Show E", genre_ids=[18]),
+        EmbyTmdbIndex(emby_item_id="MOVIE-4", tmdb_id=4, media_type="movie", title="Test Movie 4", genre_ids=[]),
+        # The media server, installed again, gave its id to another film: the names of the play answer.
+        _movie(session_key="E-6", item_id="MOVIE-6", item_name="Test Movie 6", genres="Adventure", **played),
+        EmbyTmdbIndex(emby_item_id="MOVIE-6", tmdb_id=6, media_type="movie", title="Another Movie", genre_ids=[99]),
+    ])
+    await db_session.commit()
+
+    stats = await compute_genre_stats(db_session, user, profile)
+    assert {row["id"]: row["count"] for row in stats} == {27: 1, 53: 1, 35: 1, 10751: 1, 18: 1, 10752: 1, 37: 1, 12: 1}

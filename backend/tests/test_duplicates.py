@@ -8,8 +8,10 @@ from pathlib import Path
 import pytest
 from _duplicates_bench import copy, delete, link_folder, listed, media_server
 from _media_helpers import single_media_root
+from _subtitle_fakes import _FakeResponse
 
 from services import duplicates
+from services.emby import library as emby_library
 
 # The most a test may wait for requests that run side by side: one that never
 # comes back must fail the test, not freeze the whole run.
@@ -199,6 +201,27 @@ async def test_the_list_is_kept_until_asked_again(authed_client, media, monkeypa
 
     assert await listed(authed_client) == both
     assert await listed(authed_client, "?force=true") == []
+
+
+@pytest.mark.parametrize("status", [503, 401, 200, None], ids=["starting", "refused", "a proxy", "stopped"])
+async def test_no_answer_is_not_no_duplicate(authed_client, media, monkeypatch, status):
+    """The dashboard said 0 while the media server was down, and for five minutes more."""
+    class Client:
+        async def get(self, *_args, **_kwargs):
+            if status is None:
+                raise OSError
+            return _FakeResponse(status, ["welcome"])
+
+    async def config(_db):
+        return "http://emby.test", "k"
+
+    monkeypatch.setattr(emby_library, "get_internal_client", lambda: Client())
+    monkeypatch.setattr(emby_library, "_get_emby_config", config)
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] is None
+    assert (await authed_client.get("/api/duplicates")).json() == []
+
+    media_server(monkeypatch, copy(media, "a", "same"), copy(media, "b", "same"))
+    assert (await authed_client.get("/api/duplicates/count")).json()["count"] == 1
 
 
 async def test_the_request_names_what_stays(authed_client, media):

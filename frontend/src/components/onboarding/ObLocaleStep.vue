@@ -25,6 +25,21 @@
         </select>
       </div>
 
+      <div v-if="country !== null" class="ob-field">
+        <label class="ob-label" :for="countryId">{{ $t('settings.countryTitle') }}</label>
+        <select
+          :id="countryId"
+          v-model="country"
+          class="ob-select mk-select-chevron mk-touch-mobile"
+        >
+          <option v-if="!country" value="">{{ $t('settings.countryToChoose') }}</option>
+          <option v-for="row in countries" :key="row.code" :value="row.code">
+            {{ row.label }}
+          </option>
+        </select>
+        <p class="ob-locale-hint">{{ $t('settings.countryDesc') }}</p>
+      </div>
+
       <div v-if="zoneRows.length" class="ob-field">
         <label class="ob-label" :for="zoneId">{{ $t('settings.timezoneTitle') }}</label>
         <select :id="zoneId" v-model="zoneKey" class="ob-select mk-select-chevron mk-touch-mobile">
@@ -40,10 +55,11 @@
 </template>
 
 <script setup>
-import { ref, toRef, useId } from 'vue'
+import { computed, ref, toRef, useId } from 'vue'
 import { Globe } from 'lucide-vue-next'
 import { useTimezoneClock } from '@/composables/useTimezoneChoice'
 import { AVAILABLE_LOCALES, getLocale, setLocale } from '@/i18n'
+import { countryRows } from '@/utils/instanceCountry'
 
 const props = defineProps({
   zoneRows: { type: Array, required: true },
@@ -51,11 +67,14 @@ const props = defineProps({
 })
 
 const zoneKey = defineModel('zoneKey', { type: String, required: true })
+const country = defineModel('country', { type: [String, null], required: true })
 
 const languageId = useId()
+const countryId = useId()
 const zoneId = useId()
 const clock = useTimezoneClock(toRef(props, 'zoneRow'))
 const currentLocale = ref(getLocale())
+const countries = computed(() => countryRows(currentLocale.value))
 
 async function onLocaleChange(code) {
   if (await setLocale(code)) currentLocale.value = code

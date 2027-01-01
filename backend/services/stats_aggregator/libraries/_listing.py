@@ -8,7 +8,9 @@ from typing import NamedTuple
 
 import httpx
 
+from constants.playback import RESOLUTION_4K
 from models.base import storable
+from services.emby.streams import resolution_of, tracks_of
 from services.stats_collector._measure import parse_emby_date
 from services.title_evidence import plain
 
@@ -59,6 +61,12 @@ class MediaServer:
         return None
 
 
+def _is_4k(files: list[dict]) -> bool | None:
+    """Whether one of them is. ``None`` when the media server tells the tracks of none: it is not that there is no picture."""
+    told = [file for file in files if "MediaStreams" in file]
+    return any(resolution_of(track) == RESOLUTION_4K for file in told for track in tracks_of(file, "Video")) if told else None
+
+
 class Listed(NamedTuple):
     """One title, under the names of ``LibraryTitle``."""
 
@@ -71,18 +79,20 @@ class Listed(NamedTuple):
     last_episode_number: int | None
     runtime_ticks: int | None
     released_at: datetime | None
+    is_4k: bool | None
 
     @classmethod
     def of(cls, item: Mapping) -> "Listed":
         # The database refuses what it cannot store, and one title would hold back its whole library.
         name = storable(item.get("Name") or "", _NAME_LENGTH)
         runtime = item.get("RunTimeTicks") or None
+        is_4k = _is_4k(item.get("MediaSources") or [])
         if item.get("Type") != EPISODE:
-            return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None)
+            return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None, is_4k)
         return cls(
             EPISODE, name, item.get("SeriesId"), series_key(item.get("SeriesName")),
             item.get("ParentIndexNumber"), item.get("IndexNumber"), item.get("IndexNumberEnd"), runtime,
-            parse_emby_date(item.get("PremiereDate")) or parse_emby_date(item.get("DateCreated")),
+            parse_emby_date(item.get("PremiereDate")) or parse_emby_date(item.get("DateCreated")), is_4k,
         )
 
 

@@ -30,6 +30,15 @@ class SourceUnavailable(Exception):
     """Raised by the function computing a list whose source did not answer: nothing it
     has is worth keeping, a partial list included."""
 
+    retry_after: float = _RETRY_SEC
+
+
+class SourceNotSet(SourceUnavailable):
+    """The source lacks a setting only an administrator can give: it is asked again at
+    each read, so that giving it shows at once."""
+
+    retry_after = 0
+
 
 class TTLCache:
     def __init__(self, ttl_seconds: float):
@@ -52,8 +61,8 @@ class TTLCache:
                 return self._data[key][1]
             try:
                 value, ttl = await factory(), self.ttl
-            except SourceUnavailable:
-                value, ttl = self._data.get(key, (0, []))[1], _RETRY_SEC
+            except SourceUnavailable as exc:
+                value, ttl = self._data.get(key, (0, []))[1], exc.retry_after
             self._data[key] = (time.monotonic() + ttl, value)
             return value
 

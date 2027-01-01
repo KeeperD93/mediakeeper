@@ -3,35 +3,8 @@ import json as _json
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.portal.exclusions import get_exclusion_filters as _get_exclusion_filters  # noqa: F401 - used next door
 from services.settings import get_setting, set_setting
-from models.playback_stats import PlaybackSession
-
-
-async def _get_exclusion_filters(db: AsyncSession):
-    """
-    Return a list of SQLAlchemy conditions to apply
-    to exclude blacklisted content from stats.
-    """
-    raw = await get_setting(db, "stats.exclusions")
-    if not raw:
-        return []
-
-    try:
-        exclusions = _json.loads(raw)
-    except Exception:
-        return []
-
-    filters = []
-    for exc in exclusions:
-        mode = exc.get("mode", "exact")
-        value = exc.get("value", "")
-        if not value:
-            continue
-        if mode == "exact":
-            filters.append(PlaybackSession.item_name != value)
-        elif mode == "contains":
-            filters.append(~PlaybackSession.item_name.icontains(value, autoescape=True))
-    return filters
 
 
 async def get_exclusions(db: AsyncSession) -> list:

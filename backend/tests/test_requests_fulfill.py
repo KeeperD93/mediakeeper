@@ -368,7 +368,7 @@ async def test_failed_flip_rolls_back_and_others_still_go_through(db_session, ch
     ([{"unexpected": True}], None),
 ])
 def test_requested_episodes_reading(raw, expected):
-    assert fulfill._requested_episodes(raw) == expected
+    assert fulfill.requested_episodes(raw) == expected
 
 
 @pytest.mark.asyncio

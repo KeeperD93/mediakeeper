@@ -10,6 +10,7 @@ import shutil
 import uuid
 from pathlib import Path
 
+from constants.subtitle_errors import LOCAL_FILE_NOT_FOUND
 from services.media_manager._claims import claim, in_use
 
 from ._constants import logger
@@ -117,34 +118,35 @@ async def _purge_old_rollbacks(rollback_path: Path) -> None:
 
 
 async def _safe_remux(
-    source: Path, streams: list[dict], file_size: int,
-) -> tuple[str | None, Path | None]:
+    source: Path, streams: list[dict], file_size: int, *, accept_region_loss: bool = False,
+) -> tuple[RemuxError | None, Path | None]:
     """Take *streams* out of *source*, or leave it exactly as it was.
 
     ``streams`` are the tracks as the screen showed them (``index``, ``type``,
     ``language``, ``title``) and ``file_size`` the size the file had then.
+    ``accept_region_loss``: the administrator was told that « fr-CA » becomes « fre ».
 
     Returns a ``(error, rollback_path)`` tuple. On success ``error`` is ``None``
     and ``rollback_path`` points at the copy of the original, kept beside it.
-    On failure ``error`` is a short technical code and nothing is left behind.
+    On failure ``error`` bears a short technical code and nothing is left behind.
     """
     # Another removal, a move, a rename or a deletion works on this file or its folder.
     if in_use(source):
-        return "file_busy", None
+        return RemuxError("file_busy"), None
     with claim(source):
         try:
-            return None, await _remux(source, streams, file_size)
+            return None, await _remux(source, streams, file_size, accept_region_loss=accept_region_loss)
         except RemuxError as exc:
-            return exc.code, None
+            return exc, None
         except Exception:  # noqa: BLE001 -- last resort, the source was not replaced
             logger.exception("[opensubtitles] Remux unexpected error for %s", source)
-            return "remux_error", None
+            return RemuxError("remux_error"), None
 
 
-async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
+async def _remux(source: Path, streams: list[dict], file_size: int, *, accept_region_loss: bool) -> Path:
     version = _version(source)
     if version is None:
-        raise RemuxError("local_file_not_found")
+        raise RemuxError(LOCAL_FILE_NOT_FOUND)
     _, size, _ = version
     # Numbers read on another version of the file may now be those of other tracks.
     if size != file_size:
@@ -161,9 +163,9 @@ async def _remux(source: Path, streams: list[dict], file_size: int) -> Path:
         raise RemuxError("stream_changed")
     dropped = sorted({track["index"] for track in streams})
     lost = await asyncio.to_thread(lost_by_ffmpeg, source, before, dropped)
-    if lost is not None:
-        logger.warning("[opensubtitles] ffmpeg would lose %s, nothing removed from %s", lost, source)
-        raise RemuxError("remux_incomplete")
+    if lost is not None and not (lost.regions and accept_region_loss):
+        logger.warning("[opensubtitles] ffmpeg would lose %s, nothing removed from %s", lost.what, source)
+        raise RemuxError("remux_region_lost" if lost.regions else "remux_incomplete", lost.regions)
     first_kept = next((s for s in before.get("streams", []) if s.get("index") not in dropped), {})
 
     # Same directory → same filesystem, so that the replacement is atomic.

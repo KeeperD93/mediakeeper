@@ -62,8 +62,18 @@ jobs:
 
       - name: Install ffmpeg
         # The track removal tests run the real one; on GitHub they fail without it.
+        # A mirror can crawl for a quarter of an hour, longer than this job may last: after
+        # three minutes another connection is tried, and goes on from what was downloaded.
         run: |
-          sudo apt-get update
+          patiently() {
+            for _ in 1 2 3; do
+              sudo timeout 180 apt-get "$@" && return
+            done
+            echo "::error::The package mirror is too slow. Nothing is wrong here: run this job again."
+            return 1
+          }
+          patiently update
+          patiently install -y --no-install-recommends --download-only ffmpeg
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version
 

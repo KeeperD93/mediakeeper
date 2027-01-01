@@ -27,7 +27,7 @@ def _patch(monkeypatch, detail):
 
 
 @pytest.mark.asyncio
-async def test_title_key_and_series_alias(monkeypatch):
+async def test_title_key_and_series_alias(db_session, monkeypatch):
     async def _detail(mt, tid, db=None, locale=None):
         return {"title": f"T{tid} [{mt}]"}
 
@@ -38,7 +38,7 @@ async def test_title_key_and_series_alias(monkeypatch):
         {"tmdb_id": None, "media_type": "season", "media_title": "S1"},  # no tmdb_id -> skip
         {"tmdb_id": 5, "media_type": "other", "media_title": "Off-library"},  # unmapped -> skip
     ]
-    out = await ml.localize_titles(None, items, "en", title_key="media_title")
+    out = await ml.localize_titles(db_session, items, "en", title_key="media_title")
     assert out[0]["media_title"] == "T900002 [tv]"  # series mapped to the TMDB tv type
     assert out[1]["media_title"] == "T900001 [movie]"
     assert out[2]["media_title"] == "S1"  # no tmdb_id -> untouched

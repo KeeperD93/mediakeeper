@@ -32,8 +32,8 @@ ADDED = datetime(2025, 1, 1, 12, tzinfo=UTC)
 def _title(item_id: str, tmdb_id: int, media_type: str = "movie", **fields) -> EmbyTmdbIndex:
     return EmbyTmdbIndex(**{
         "emby_item_id": item_id, "tmdb_id": tmdb_id, "media_type": media_type, "title": "Test Movie",
-        "production_year": 1960, "original_language": "fr", "collection_id": 77, "enriched_at": ADDED,
-        "date_created": ADDED, **fields,
+        "production_year": 1960, "original_language": "fr", "collection_id": 77, "genre_ids": [27], "christmas": True,
+        "runtime_minutes": 95, "enriched_at": ADDED, "date_created": ADDED, **fields,
     })
 
 
@@ -74,7 +74,7 @@ async def test_only_a_watched_title_is_remembered(db_session):
     assert set(removed) == {"seen", "show"}
     kept = removed["seen"]
     assert (kept.tmdb_id, kept.media_type, kept.title, kept.production_year) == (1, "movie", "Test Movie", 1960)
-    assert (kept.original_language, kept.collection_id) == ("fr", 77)
+    assert (kept.original_language, kept.collection_id, kept.runtime_minutes) == ("fr", 77, 95)
     assert (to_utc(kept.date_created), to_utc(kept.enriched_at)) == (ADDED, ADDED)
 
 
@@ -99,19 +99,22 @@ async def test_a_title_removed_twice_keeps_the_most_known_of_it(db_session, iden
     await db_session.commit()
     await purge_removed(db_session, "movie", {"another"})
     # Back, and gone again before TMDB was asked.
-    db_session.add(_title("seen", 1, title="Test Movie, restored", original_language=None, collection_id=None, enriched_at=None))
+    unasked = dict.fromkeys(("original_language", "collection_id", "genre_ids", "christmas", "runtime_minutes", "enriched_at"))
+    db_session.add(_title("seen", 1, title="Test Movie, restored", **unasked))
     await purge_removed(db_session, "movie", {"another"})
     await db_session.commit()
 
     kept = (await _removed(db_session))["seen"]
-    assert (kept.title, kept.original_language, kept.collection_id) == ("Test Movie, restored", "fr", 77)
+    assert (kept.title, kept.original_language, kept.collection_id, kept.genre_ids, kept.christmas) == ("Test Movie, restored", "fr", 77, [27], True)
+    assert kept.runtime_minutes == 95
 
     # The same item identified as another title: nothing of the first one is left.
-    db_session.add(_title("seen", *identified_as, original_language=None, collection_id=None, enriched_at=None))
+    db_session.add(_title("seen", *identified_as, **unasked))
     await purge_removed(db_session, identified_as[1], {"another"})
     await db_session.commit()
     kept = (await _removed(db_session))["seen"]
-    assert (kept.tmdb_id, kept.media_type, kept.original_language, kept.collection_id) == (*identified_as, None, None)
+    assert (kept.tmdb_id, kept.media_type, kept.original_language, kept.collection_id, kept.genre_ids, kept.christmas) == (*identified_as, None, None, None, None)
+    assert kept.runtime_minutes is None
 
 
 @pytest.mark.asyncio
@@ -179,6 +182,9 @@ async def test_a_title_that_comes_back_takes_what_was_kept_of_it(db_session, emb
         select(EmbyTmdbIndex).execution_options(populate_existing=True)
     )).scalars()}
     assert (back["seen"].original_language, back["seen"].collection_id, to_utc(back["seen"].enriched_at)) == ("fr", 77, ADDED)
+    assert [(back[title].genre_ids, back[title].christmas, back[title].runtime_minutes) for title in ("seen", "changed")] == [
+        ([27], True, 95), (None, None, None),
+    ]
     # Under the same id but identified as another title: nothing of it is taken.
     assert (back["changed"].original_language, back["changed"].collection_id, back["changed"].enriched_at) == (None, None, None)
     assert set(await _removed(db_session)) == {"changed", "known"}
@@ -236,8 +242,8 @@ async def test_trophies_count_a_removed_title_and_the_series_of_an_episode(db_se
     alice, _ = await make_portal_user(db_session, username="alice")
     await seed_achievements(db_session)
     db_session.add_all([
-        _title("seen", 1), _title("show", 4, "tv"), _title("back", 5),
-        _play("seen"), _play("episode-1", series_id="show"), _play("back"),
+        _title("seen", 1), _title("show", 4, "tv", title="Test Show"), _title("back", 5),
+        _play("seen"), _play("episode-1", series_id="show", series_name="Test Show"), _play("back"),
     ])
     await db_session.commit()
     await purge_removed(db_session, "movie", {"another"})

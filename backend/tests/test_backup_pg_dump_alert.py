@@ -56,7 +56,7 @@ async def test_pg_dump_failure_triggers_backup_alert(monkeypatch):
         return _FakeProc(returncode=2, stderr=b"permission denied")
 
     with patch("asyncio.create_subprocess_exec", new=_fake_create_subprocess), patch(
-        "services.monitoring.send_alert", new=AsyncMock(return_value=True)
+        "services.monitoring.webhook.send_alert", new=AsyncMock(return_value=True)
     ) as alert_mock:
         result = await dump_database()
 

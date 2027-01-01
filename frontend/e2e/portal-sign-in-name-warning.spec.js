@@ -22,12 +22,15 @@ const WARNING = {
   en: /This is also your sign-in name: with this username, every member will see it\./,
 }
 const OWED = { display_name: 'Renard-Bleu-42', display_name_must_set: true }
-/** The worst place to type from: the field just above the bar that holds « Save ». */
-const fieldAboveSaveBar = page =>
-  page.evaluate(() => {
+/** The worst place to type from: the field just above the bar that holds « Save », there from the first letter on. */
+const fieldAboveSaveBar = async page => {
+  await page.locator('#pt-set-username').fill('Bel')
+  await page.locator('.pt-settings-savebar').waitFor()
+  await page.evaluate(() => {
     const edges = selector => document.querySelector(selector).getBoundingClientRect()
     window.scrollBy(0, edges('#pt-set-username').bottom - edges('.pt-settings-savebar').top + 4)
   })
+}
 const PLACES = {
   'the first sign-in': {
     profile: { ...OWED, onboarding_pending: true },
@@ -95,7 +98,7 @@ test.describe('A username that is the sign-in name', () => {
           await openPortal(page, place, language)
           const field = page.locator(place.field)
           const warning = page.locator(place.warning)
-          await expect(page.locator('.wz, .pt-settings-savebar')).toBeVisible()
+          await expect(page.locator('.wz, .pt-settings-tabs')).toBeVisible()
           await place.reach?.(page)
           await field.fill('alice')
 

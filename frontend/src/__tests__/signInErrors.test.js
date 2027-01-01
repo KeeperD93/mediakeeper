@@ -86,7 +86,9 @@ describe('signInErrorMessage', () => {
   })
 
   it('ignores a wait on any other refusal', () => {
-    expect(message('invalid_credentials', 42)).toBe('Identifiants incorrects.')
+    expect(message('invalid_credentials', 42)).toBe(
+      "Identifiants incorrects, ou compte désactivé. Si votre mot de passe est bon, contactez l'administrateur.",
+    )
   })
 
   it.each([

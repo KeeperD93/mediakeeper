@@ -16,21 +16,27 @@
 }
 .set-input,
 .set-select {
-  background: var(--bg-primary);
+  background-color: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   color: var(--text-primary);
-  padding: 0.45rem 0.6rem;
+  padding-block: 0.45rem;
+  padding-left: 0.6rem;
   font: inherit;
   font-size: var(--text-sm);
   color-scheme: dark;
 }
 .set-input {
   width: 88px;
+  padding-right: 0.6rem;
   text-align: right;
 }
 .set-select {
   min-width: 130px;
+}
+/* The longest names of countries would push the row out of a phone. */
+.set-select--country {
+  width: 11rem;
 }
 .set-input:focus,
 .set-select:focus {

@@ -133,6 +133,24 @@ def test_a_genre_is_mastered_by_a_hundred_different_titles():
     assert value_of("genre_master", _films(100, genres="Drama,Drama")) == 1
 
 
+@pytest.mark.parametrize(("one", "other"), [
+    ("Comedy,Drama,Action", "Comédie,Drame,Action"),
+    ("Familial,Crime,Horreur", "famille, POLICIER ,Horror"),
+    # Some of the series.
+    ("Sci-Fi & Fantasy,Mystery,Kids", "Science-Fiction & Fantastique,Mystère,Kids"),
+    # TMDB has none of these: under one name whatever its case.
+    ("Anime,Sport,Food", "anime,SPORT,food"),
+])
+def test_a_genre_is_one_whatever_language_names_it(one, other):
+    """The series can bear those of another service, and a media server can change its language."""
+    films = [film._replace(genres=genres) for film, genres in zip(_films(100), [one, other] * 50, strict=True)]
+    assert value_of("genre_diversity", films) == 3
+    assert value_of("secret_butterfly", films) == 0
+    assert value_of("genre_master", films) == 3
+    assert value_of("genre_master", films[1:]) == 0
+    assert value_of("secret_butterfly", [*films, a_play(NOON, item_id="more", genres="Western,War")]) == 1
+
+
 def test_only_a_film_makes_somebody_bilingual():
     twice = [a_play(NOON + DAY * n, audio_language=code) for n, code in enumerate(("fre", "eng"))]
     assert value_of("secret_bilingual", twice) == 1

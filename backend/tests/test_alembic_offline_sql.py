@@ -140,3 +140,62 @@ def test_offline_sql_renders_102_without_reading_the_articles():
     sql = _render("101_what_each_library_holds:102_help_a_visit_is_what_counts")
     assert "SET version_num='102_help_a_visit_is_what_counts'" in sql
     assert "help_article_translations" not in sql
+
+
+def test_offline_sql_renders_the_trophies_that_wait_for_their_window():
+    sql = _render("102_help_a_visit_is_what_counts:103_a_trophy_waits_for_its_window")
+    assert "ALTER TABLE user_achievements ADD COLUMN window_due BOOLEAN DEFAULT false NOT NULL;" in sql
+
+
+def test_offline_sql_renders_what_a_title_knows_of_tmdb():
+    sql = _render("103_a_trophy_waits_for_its_window:104_a_title_knows_its_genres")
+    for table in ("emby_tmdb_index", "removed_titles"):
+        assert f"ALTER TABLE {table} ADD COLUMN genre_ids JSON;" in sql
+        assert f"ALTER TABLE {table} ADD COLUMN christmas BOOLEAN;" in sql
+
+
+def test_offline_sql_renders_the_series_a_member_follows():
+    sql = _render("104_a_title_knows_its_genres:105_a_member_follows_a_series")
+    assert "ALTER TABLE release_reminders ADD COLUMN checked_on DATE;" in sql
+    assert "CREATE TABLE series_follows" in sql
+    assert "CONSTRAINT uq_series_follow UNIQUE (user_id, tmdb_id)" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    assert "CREATE INDEX ix_series_follows_tmdb_id ON series_follows (tmdb_id)" in sql
+    # No sequence: the number is the one TMDB gives.
+    assert "tmdb_id INTEGER NOT NULL, \n    known_episodes JSON, \n    PRIMARY KEY (tmdb_id)" in sql
+
+
+def test_offline_sql_renders_the_finished_series_and_their_outlines():
+    sql = _render("105_a_member_follows_a_series:106_a_finished_series_stays_finished")
+    assert "CREATE TABLE finished_series" in sql
+    assert "CREATE TABLE series_outlines" in sql
+    assert "ALTER TABLE library_titles ADD COLUMN is_4k BOOLEAN" in sql
+    assert "CONSTRAINT uq_finished_series_member UNIQUE (user_id, series_key, season_number)" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+
+
+def test_offline_sql_renders_what_undoes_a_recalculation():
+    sql = _render("108_members_answer_polls:109_a_recalculation_can_be_undone")
+    assert "CREATE TABLE full_recalc_undo" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE" in sql
+    # No sequence: a member has one line.
+    assert "user_id INTEGER NOT NULL" in sql and "PRIMARY KEY (user_id)" in sql
+
+
+def test_offline_sql_renders_107_without_reading_the_plays():
+    sql = _render("106_a_finished_series_stays_finished:107_the_past_waits_to_be_recalculated")
+    assert "SET version_num='107_the_past_waits_to_be_recalculated'" in sql
+    assert "-- Offline SQL mode: what the installation already holds is only read online." in sql
+    assert "playback_sessions" not in sql
+    for table in ("emby_tmdb_index", "removed_titles"):
+        assert f"ALTER TABLE {table} ADD COLUMN runtime_minutes INTEGER;" in sql
+
+
+def test_offline_sql_renders_the_polls_and_their_answers():
+    sql = _render("107_the_past_waits_to_be_recalculated:108_members_answer_polls")
+    assert "CREATE TABLE polls" in sql
+    assert "CONSTRAINT ck_poll_anonymous_hides_names CHECK (NOT (anonymous AND names_visible))" in sql
+    assert "CREATE INDEX ix_polls_ends_at ON polls (ends_at)" in sql
+    assert "CONSTRAINT uq_poll_answer_member UNIQUE (poll_id, user_id)" in sql
+    assert "FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE" in sql
+    assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL" in sql

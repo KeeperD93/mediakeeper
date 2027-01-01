@@ -5,7 +5,7 @@ from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, BeforeValidator, ConfigDict, FailFast, Field, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile
@@ -17,6 +17,7 @@ from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import notification_prefs as prefs
 from services.portal import notification_timing as timings
+from services.portal import unlock_window
 
 router = APIRouter(prefix="/notification-settings", tags=["portal-notification-settings"])
 
@@ -43,7 +44,8 @@ class Choices(BaseModel):
     """The lines a member is setting, each to on or off."""
 
     model_config = ConfigDict(extra="forbid")
-    situations: dict[str, bool] = Field(..., max_length=_MAX_SITUATIONS)
+    # The first wrong line is reason enough.
+    situations: Annotated[dict[str, bool], FailFast()] = Field(..., max_length=_MAX_SITUATIONS)
 
 
 class Hours(BaseModel):
@@ -98,7 +100,8 @@ async def set_choices(
     if prefs.unsettable(data.situations, profile.role, backoffice=_backoffice(user)):
         raise HTTPException(status_code=400, detail="invalid_situation")
 
-    await prefs.save_choices(db, user.id, data.situations)
+    await unlock_window.forget_if_turned_on(db, user.id, data.situations)
+    await prefs.save_choices(db, user.id, data.situations)  # commits both
     return await _state(db, user, profile)
 
 

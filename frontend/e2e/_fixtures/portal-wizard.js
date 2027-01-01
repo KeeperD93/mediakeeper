@@ -34,10 +34,10 @@ export const WIZARD_HANDLERS = [
 ]
 
 // Opens the wizard on its welcome, without animations.
-export async function openWizard(page) {
+export async function openWizard(page, profile = DEFAULT_VIEWER_PROFILE) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const tracker = await mockAuthenticatedPortal(page, {
-    profile: { ...DEFAULT_VIEWER_PROFILE, onboarding_pending: true },
+    profile: { ...profile, onboarding_pending: true },
     pageHandlers: [...portalListsHandlers(), ...WIZARD_HANDLERS, ...notificationHandlers()],
   })
   await page.goto('/portal/lists')

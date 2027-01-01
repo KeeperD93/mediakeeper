@@ -84,7 +84,7 @@ describe('useAvailability — microtask coalescing', () => {
 
     apiPost.mockResolvedValueOnce({
       results: {
-        42: { availability: 'full', emby_item_id: 'x', emby_url: 'u' },
+        'movie:42': { availability: 'full', emby_item_id: 'x', emby_url: 'u' },
       },
     })
     await Promise.all([

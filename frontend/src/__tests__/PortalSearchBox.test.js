@@ -47,12 +47,15 @@ vi.mock('lucide-vue-next', () => ({
 }))
 
 import PortalSearchBox from '@/components/portal/PortalSearchBox.vue'
+import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import {
   useRecentSearches,
   __recent_search_constants,
 } from '@/composables/portal/usePortalSearchHistory'
 
-const RECENT_KEY = __recent_search_constants.RECENT_KEY
+const { setPortalAuth } = usePortalAuth()
+const keyOf = account => `${__recent_search_constants.RECENT_KEY}:${account}`
+const RECENT_KEY = keyOf(1)
 
 function buildBox() {
   return mount(PortalSearchBox, { attachTo: document.body })
@@ -72,6 +75,7 @@ beforeEach(() => {
   routeQ.value = undefined
   routeName.value = 'portal-home'
   if (typeof localStorage !== 'undefined') localStorage.clear()
+  setPortalAuth({ user_id: 1 })
   resetSharedState()
   vi.useFakeTimers()
 })
@@ -180,6 +184,30 @@ describe('PortalSearchBox — recent searches', () => {
 
     expect(localStorage.getItem(RECENT_KEY)).toBeNull()
     w.unmount()
+  })
+
+  it('keeps the searches of each account to itself', () => {
+    const { recents, add } = useRecentSearches()
+    add('of alice')
+
+    setPortalAuth({ user_id: 2 })
+    expect(recents.value).toEqual([])
+    add('of bob')
+    setPortalAuth(null)
+    expect(recents.value).toEqual([])
+    add('of nobody')
+
+    setPortalAuth({ user_id: 1 })
+    expect(recents.value).toEqual(['of alice'])
+    expect(Object.keys(localStorage).sort()).toEqual([keyOf(1), keyOf(2)])
+  })
+
+  it('drops a list that names no account', () => {
+    localStorage.setItem(__recent_search_constants.RECENT_KEY, '["of somebody"]')
+    setPortalAuth({ user_id: 2 })
+
+    expect(useRecentSearches().recents.value).toEqual([])
+    expect(localStorage).toHaveLength(0)
   })
 
   it('tolerates a corrupted localStorage payload without crashing', async () => {

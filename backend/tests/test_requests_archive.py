@@ -54,7 +54,7 @@ async def test_poster_status_ignores_archived_requests(db_session, make_user):
     await _request(db_session, uid, 2, "rejected", archived=True)
     await _request(db_session, uid, 3, "available")
 
-    assert set(await get_batch_status(db_session, [1, 2, 3])) == {"3"}
+    assert set(await get_batch_status(db_session, [("movie", number) for number in (1, 2, 3)])) == {"movie:3"}
 
 
 @pytest.mark.asyncio
@@ -141,7 +141,7 @@ async def test_status_change_brings_an_archived_request_back(db_session, make_us
 
     queue = await list_requests(db_session, page=1)
     assert [i["id"] for i in queue["items"]] == [rid]
-    assert set(await get_batch_status(db_session, [1])) == {"1"}
+    assert set(await get_batch_status(db_session, [("movie", 1)])) == {"movie:1"}
 
 
 @pytest.mark.asyncio

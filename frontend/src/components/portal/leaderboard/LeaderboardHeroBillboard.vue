@@ -171,7 +171,7 @@ const { displayed: displayedXp } = useCountUp(targetXp, { duration: 1400 })
 }
 .lb-hero-custom-title {
   font-style: italic;
-  color: var(--accent);
+  color: var(--portal-accent-400);
 }
 .lb-hero-xp {
   display: inline-flex;

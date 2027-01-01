@@ -117,7 +117,7 @@ async def test_surprise_endpoint_writes_ledger_row(client, db_session):
 
     fake_pool = AsyncMock(return_value=[])
     with patch(
-        "api.portal.library.avail_svc.get_surprise_pool", new=fake_pool,
+        "api.portal.library.get_surprise_pool", new=fake_pool,
     ):
         resp = await client.get(
             "/api/portal/library/surprise", params={"kind": "movie"},

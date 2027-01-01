@@ -4,7 +4,8 @@ import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useDuplicateDeletions } from '@/composables/useDuplicateDeletions'
-import { doubKey, formatBytes, reclaimableBytes } from '@/utils/duplicates'
+import { formatBytes } from '@/utils/bytes'
+import { doubKey, reclaimableBytes } from '@/utils/duplicates'
 
 export function useDuplicates() {
   const { t } = useI18n()

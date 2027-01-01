@@ -49,7 +49,7 @@ describe('useDailyDigestPresenters — figures of the day', () => {
     expect(streak.caption).toBe('jour consécutif')
     expect(streak.compactCaption).toBe("Jour d'affilée")
     expect(tickets.caption).toBe('aucun à suivre')
-    expect(tickets.compactCaption).toBe('Ticket ouvert')
+    expect(tickets.compactCaption).toBe('Problème ouvert')
   })
 
   it('words 0 in the plural in English', () => {
@@ -57,22 +57,22 @@ describe('useDailyDigestPresenters — figures of the day', () => {
     expect(streak.caption).toBe('days in a row')
     expect(streak.compactCaption).toBe('Days in a row')
     expect(tickets.caption).toBe('none to follow up')
-    expect(tickets.compactCaption).toBe('Open tickets')
+    expect(tickets.compactCaption).toBe('Open issues')
   })
 
-  it('keeps the singular at 1, the plural from 2, and the follow-up once a ticket is open', () => {
+  it('keeps the singular at 1, the plural from 2, and the follow-up once an issue is open', () => {
     const one = cardsFor(digest({ streak: 1, tickets_open: 1 }))
     expect(one.streak.caption).toBe('jour consécutif')
-    expect(one.tickets.compactCaption).toBe('Ticket ouvert')
+    expect(one.tickets.compactCaption).toBe('Problème ouvert')
     expect(one.tickets.caption).toBe('à suivre')
 
     const two = cardsFor(digest({ streak: 2, tickets_open: 2 }))
     expect(two.streak.caption).toBe('jours consécutifs')
-    expect(two.tickets.compactCaption).toBe('Tickets ouverts')
+    expect(two.tickets.compactCaption).toBe('Problèmes ouverts')
 
     const en = cardsFor(digest({ streak: 1, tickets_open: 1 }), 'en')
     expect(en.streak.caption).toBe('day in a row')
-    expect(en.tickets.compactCaption).toBe('Open ticket')
+    expect(en.tickets.compactCaption).toBe('Open issue')
   })
 
   it('adds rank and quota when they apply, in their order', () => {

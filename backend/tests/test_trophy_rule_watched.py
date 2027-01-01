@@ -41,7 +41,7 @@ def _episodes(count: int, gap: timedelta = HOUR / 2, **fields) -> list[Play]:
     ("secret_halloween", [a_play(datetime(2025, 10, 31, 21, tzinfo=UTC), genres="Horror")]),
     ("secret_valentine", [a_play(datetime(2026, 2, 14, 21, tzinfo=UTC), genres="Romance")]),
     ("secret_easter", [a_play(datetime(2026, 4, 5, 14, tzinfo=UTC), genres="Family")]),
-    ("secret_christmas", [a_play(datetime(2025, 12, 20, 21, tzinfo=UTC), item_name="A Test Christmas")]),
+    ("secret_christmas", [a_play(datetime(2025, 12, 25, 21, tzinfo=UTC), item_name="A Test Christmas")]),
     ("secret_summer", [a_play(datetime(2025, 9, 22, 21, tzinfo=UTC), genres="Adventure")]),
 ])
 def test_a_title_started_counts_once_it_is_watched_to_the_end(key, plays):
@@ -189,7 +189,7 @@ def test_the_lines_of_an_import_are_told_from_each_other():
 @pytest.mark.parametrize("imported_as", _NAMES)
 @pytest.mark.parametrize("key", ["secret_4k", "secret_purist"])
 def test_an_episode_under_two_ids_is_counted_once(key, imported_as):
-    titles = {"show-1": Title(2000, "fr", None, None, removed=False, is_series=True)}
+    titles = {"show-1": Title(2000, "fr", None, None, removed=False, name="Test Show", is_series=True)}
     plays = _here_and_imported(3, imported_as, series_id="show-1")
     assert value_of(key, plays, titles=titles) == 3
     # Not numbered by one of the tools: under its own id, it is still the same.

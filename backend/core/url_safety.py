@@ -198,13 +198,12 @@ def is_private_address(host: str) -> bool:
         return False
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         addr = addr.ipv4_mapped
+    # ``is_global`` alone leaves some multicast, reserved and former site-local ones out.
     return (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
+        not addr.is_global
         or addr.is_reserved
         or addr.is_multicast
-        or addr.is_unspecified
+        or getattr(addr, "is_site_local", False)
     )
 
 

@@ -145,6 +145,10 @@
                 {{ $t('portal.avatar.dailyDigest') }}
               </button>
 
+              <button class="pt-avatar-pop-item" type="button" @click="goToYearInReview">
+                {{ $t('portal.wrapped.title') }}
+              </button>
+
               <button class="pt-avatar-pop-item" type="button" @click="openHelp">
                 {{ $t('portal.avatar.help') }}
               </button>
@@ -262,6 +266,7 @@ const {
   toggleMenu,
   doLogout,
   goToChangelog,
+  goToYearInReview,
   openDailyDigest,
   openHelp,
   goToLists,
@@ -293,10 +298,12 @@ function installFromMenu() {
 }
 
 // Mobile avatar-menu shortcut — the visible calendar button is hidden
-// on phones, so this is how users reach the events popup.
+// on phones, so this is how users reach the events popup. The focus comes
+// back to the avatar, as above.
 async function openCalendarFromMenu() {
   menuOpen.value = false
+  avatarTriggerRef.value.focus()
   await nextTick()
-  calendarRef.value?.open?.()
+  calendarRef.value?.open?.(avatarTriggerRef.value)
 }
 </script>

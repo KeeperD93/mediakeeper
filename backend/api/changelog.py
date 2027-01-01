@@ -30,7 +30,7 @@ logger = logging.getLogger("mediakeeper.changelog")
 router = APIRouter(prefix="/api/changelog", tags=["changelog"])
 
 # Current version (single source of truth)
-APP_VERSION = "1.0.0-rc.10"
+APP_VERSION = "1.0.0-rc.12"
 
 # Changelog file paths
 _BASE_DIR = Path(__file__).resolve().parent.parent

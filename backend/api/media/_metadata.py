@@ -72,20 +72,24 @@ def _format_fps(rate: str) -> str:
     return f"{text} fps"
 
 
+# How ffprobe names each, richest first.
+_HDR_WORDS = (
+    ("dolby_vision", ("dovi", "dolby vision")),
+    ("hdr10_plus", ("hdr10+", "hdr10 plus")),
+    ("hdr10", ("content light", "mastering display")),
+)
+
+
 def _detect_hdr(stream: dict) -> str:
     """Detect the HDR type from the video track metadata. Returns a slug
     (``dolby_vision`` / ``hdr10_plus`` / ``hdr10`` / ``hlg``) or ``""``.
     """
     color_transfer = stream.get("color_transfer", "")
-    side_data = stream.get("side_data_list", [])
-    for sd in side_data:
-        sd_type = sd.get("side_data_type", "").lower()
-        if "dolby vision" in sd_type:
-            return "dolby_vision"
-        if "hdr10+" in sd_type or "hdr10 plus" in sd_type:
-            return "hdr10_plus"
-        if "content light" in sd_type or "mastering display" in sd_type:
-            return "hdr10"
+    # A Dolby Vision track also carries the HDR10 description older screens read: the richest wins.
+    described = [sd.get("side_data_type", "").lower() for sd in stream.get("side_data_list", [])]
+    for slug, words in _HDR_WORDS:
+        if any(word in one for one in described for word in words):
+            return slug
     if "smpte2084" in color_transfer or "pq" in color_transfer:
         return "hdr10"
     if "arib-std-b67" in color_transfer or "hlg" in color_transfer:

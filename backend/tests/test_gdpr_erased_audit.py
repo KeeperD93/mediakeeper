@@ -19,6 +19,7 @@ from services.portal.admin_users_constants import (
     ACTION_USER_EMBY_LINK_CHANGED,
     ACTION_USER_IMPORTED,
     ACTION_USER_NOTIFICATION_SENT,
+    ACTION_USER_PLAYS_ERASED,
     ACTION_USER_TAGS_UPDATED,
 )
 from services.portal.gdpr import purge_pending_deletions
@@ -50,7 +51,11 @@ NOTHING_PERSONAL = {
     constants.ACTION_DEBUG_ACHIEVEMENT_RECHECK_ALL,
     constants.ACTION_DEBUG_ZONE_CORRECTION,
     constants.ACTION_DEBUG_WATCH_XP_RECALC,
+    constants.ACTION_DEBUG_FULL_RECALC,
+    constants.ACTION_DEBUG_FULL_RECALC_UNDONE,
+    constants.ACTION_DEBUG_FULL_RECALC_UNDONE_PLAYER,
     constants.ACTION_SYSTEM_TIMEZONE_CHANGED,
+    constants.ACTION_SYSTEM_COUNTRY_CHANGED,
     constants.ACTION_SYSTEM_STREAK_PAUSE_ADDED,
     constants.ACTION_SYSTEM_STREAK_PAUSE_REMOVED,
     constants.ACTION_SYSTEM_HISTORY_RELINKED,
@@ -62,6 +67,11 @@ NOTHING_PERSONAL = {
     constants.ACTION_USER_DELETION_REQUEST_CANCELLED,
     constants.ACTION_ADULT_MARK_CONFIRMED,
     constants.ACTION_ADULT_MARK_REJECTED,
+    constants.ACTION_POLL_CREATED,
+    constants.ACTION_POLL_CORRECTED,
+    constants.ACTION_POLL_CLOSED,
+    constants.ACTION_POLL_DELETED,
+    constants.ACTION_POLL_ANSWER_REMOVED,
 }
 
 UNDO = {
@@ -82,6 +92,7 @@ def _rows_about(name: str, guid: str) -> list[tuple[str, dict | None]]:
         (ACTION_USER_CREATED, {"username": name, "source": "local", "role": "admin"}),
         (ACTION_USER_EMBY_LINK_CHANGED, {"emby_user_id": guid, "emby_username": name, "replaced": True}),
         (ACTION_USER_TAGS_UPDATED, {"tags": [f"{name} family"]}),
+        (ACTION_USER_PLAYS_ERASED, {"plays": 12, "measured_since": "2026-01-10T13:00:00+00:00", "left_with": [guid]}),
         (ACTION_USER_NOTIFICATION_SENT, {"title": f"Hello {name}", "len": 12}),
         (ACTION_DEBUG_XP_GRANTED, {"delta": 50, "note": f"bonus for {name}", "xp": 50, "level": 2}),
         (ACTION_DEBUG_ZONE_CORRECTION_PLAYER, {
@@ -89,6 +100,10 @@ def _rows_about(name: str, guid: str) -> list[tuple[str, dict | None]]:
             "xp": [100, 50], "level": [3, 2], "decorations": ["title_id"], "undo": UNDO,
         }),
         (ACTION_DEBUG_WATCH_XP_RECALC_PLAYER, {"xp": [50, 80], "level": [2, 2], "undo": WATCH_UNDO}),
+        (constants.ACTION_DEBUG_FULL_RECALC_PLAYER, {
+            "as_of": "2026-03-08T12:00:00+00:00", "xp": [50, 80], "not_reviewed": ["night_owl"],
+            "last_traces": [{"action": "watch_movie", "reference": "MOVIE-9:2026-03-07", "created_at": "2026-03-07T21:00:00+00:00"}],
+        }),
         (ACTION_DEBUG_ACHIEVEMENT_UNLOCKED, {"achievement_id": "night_owl"}),
     ]
 
@@ -122,6 +137,7 @@ async def test_the_trail_keeps_each_action_but_no_longer_who_they_were(db_sessio
         (ACTION_USER_CREATED, {"source": "local", "role": "admin"}),
         (ACTION_USER_EMBY_LINK_CHANGED, {"replaced": True}),
         (ACTION_USER_TAGS_UPDATED, {}),
+        (ACTION_USER_PLAYS_ERASED, {}),
         (ACTION_USER_NOTIFICATION_SENT, {"len": 12}),
         (ACTION_DEBUG_XP_GRANTED, {"delta": 50, "xp": 50, "level": 2}),
         (ACTION_DEBUG_ZONE_CORRECTION_PLAYER, {
@@ -129,6 +145,7 @@ async def test_the_trail_keeps_each_action_but_no_longer_who_they_were(db_sessio
             "xp": [100, 50], "level": [3, 2], "decorations": ["title_id"],
         }),
         (ACTION_DEBUG_WATCH_XP_RECALC_PLAYER, {"xp": [50, 80], "level": [2, 2]}),
+        (constants.ACTION_DEBUG_FULL_RECALC_PLAYER, {"as_of": "2026-03-08T12:00:00+00:00", "xp": [50, 80], "not_reviewed": ["night_owl"]}),
         (ACTION_DEBUG_ACHIEVEMENT_UNLOCKED, {"achievement_id": "night_owl"}),
     ]
 
@@ -157,6 +174,21 @@ async def test_the_trail_of_someone_else_forgets_them_too(db_session, linked_to,
     assert await _payloads(db_session, bob_id) == [
         (ACTION_USER_EMBY_LINK_CHANGED, left or row), (ACTION_USER_EMBY_LINK_CHANGED, None),
     ]
+
+
+@pytest.mark.parametrize("stayed_with", [["EMBY-ALICE"], ["EMBY-CAROL", "EMBY-ALICE"], ["EMBY-CAROL"]])
+async def test_plays_someone_else_left_with_them_no_longer_say_with_whom(db_session, stayed_with):
+    """Bob was linked to Alice's Emby user, then to his own: when his plays began to be measured still tells."""
+    await gdpr_on(db_session)
+    await member(db_session, guid="EMBY-ALICE")
+    bob_id = (await member(db_session, "bob", guid="EMBY-BOB", overdue=False)).id
+    row = {"plays": 3, "measured_since": "2026-01-10T13:00:00+00:00", "left_with": stayed_with}
+    await record_audit(db_session, admin_user_id=None, target_user_id=bob_id, action=ACTION_USER_PLAYS_ERASED, payload=row)
+
+    assert await purge_pending_deletions(db_session) == 1
+
+    left = {key: value for key, value in row.items() if key != "left_with"} if "EMBY-ALICE" in stayed_with else row
+    assert await _payloads(db_session, bob_id) == [(ACTION_USER_PLAYS_ERASED, left)]
 
 
 async def test_the_trail_of_someone_else_is_left_whole(db_session):

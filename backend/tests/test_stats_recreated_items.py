@@ -237,8 +237,9 @@ async def test_the_admin_endpoint_refuses_an_unknown_field(authed_client):
     assert res.status_code == 422
 @pytest.mark.asyncio
 async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
-    """The periodic library pass applies the relink, and does it first: the
-    passes that follow read titles the server can still answer about.
+    """The periodic library pass applies the relink, and does it before the passes
+    that read titles the server can still answer about. What the libraries hold
+    nothing of is noted as soon as they are read.
     """
     from services import background_tasks as bg
 
@@ -252,14 +253,36 @@ async def test_the_hourly_pass_relinks_before_reading_the_titles_again():
         return ran
 
     with patch.object(bg, "AsyncSession") as session_cls, \
-         patch.object(bg, "refresh_library_cache", record("refresh")), \
+         patch.object(bg, "read_libraries", record("refresh")), \
+         patch.object(bg, "read_library_access", record("access")), \
+         patch.object(bg, "note_what_is_lacking", record("lacking")), \
          patch.object(bg, "repair_recreated_items", record("relink")), \
          patch.object(bg, "repair_play_titles", record("titles")), \
+         patch.object(bg, "give_lengths_of_gone_films", record("gone films")), \
          patch.object(bg, "repair_episode_genres", record("genres")), \
-         patch.object(bg, "settle_certain_languages", record("languages")):
+         patch.object(bg, "repair_film_genres", record("film genres")), \
+         patch.object(bg, "settle_certain_languages", record("languages")), \
+         patch.object(bg, "ask_about_listed_titles", record("lists")):
         session_cls.return_value.__aenter__ = AsyncMock(return_value=object())
         session_cls.return_value.__aexit__ = AsyncMock(return_value=False)
         await bg.BackgroundTaskManager(object())._library_cache_pass()
 
-    assert [name for name, _ in calls] == ["refresh", "relink", "titles", "genres", "languages"]
+    assert [name for name, _ in calls] == [
+        "access", "refresh", "lacking", "relink", "titles", "gone films", "genres", "film genres", "languages", "lists",
+    ]
     assert dict(calls)["relink"] == {"apply": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["Audio", "AudioBook"])
+async def test_music_is_never_said_to_be_left_aside(db_session, kind):
+    """The theme songs of the series filled the list, and hid the titles that were in it."""
+    song = _movie("k1", "old-song", name="theme")
+    song.item_type = kind
+    db_session.add_all([song, _movie("k2", "old-film")])
+    await db_session.commit()
+
+    out = await _run(db_session, _client(alive=()))
+
+    assert [title["item_id"] for title in out["skipped_titles"]] == ["old-film"]
+    assert (out["candidates"], out["skipped"]) == (1, 1)

@@ -8,6 +8,9 @@ Routes mounted at ``/api/portal/admin/users``:
 - ``GET    /emby/accounts``           — list the Emby users ``?profile_id=`` can be linked to
 - ``POST   /emby/links``              — link accounts to the Emby users chosen for them
 - ``POST   /local``                   — provision an administrator's local account
+
+Whoever is linked to somebody else of the media server changes plays with them: the import, the sync
+and the links wait for the end of a recalculation of the trophies.
 """
 import logging
 
@@ -17,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._portal_admin_users_helpers import client_ip, client_ua
+from api._recalculation import OUTSIDE_RECALCULATION
 from api.auth import get_current_user, require_csrf
 from core.database import get_db
 from core.security import MAX_BCRYPT_PASSWORD_BYTES, password_byte_length
@@ -46,7 +50,7 @@ async def get_unimported(
     return await list_unimported_emby_users(db)
 
 
-@router.post("/emby/sync-ids")
+@router.post("/emby/sync-ids", dependencies=OUTSIDE_RECALCULATION)
 async def post_sync_emby_ids(
     request: Request,
     _csrf: None = Depends(require_csrf),
@@ -63,7 +67,7 @@ class EmbyImportSelection(BaseModel):
     emby_user_ids: list[str] = Field(..., min_length=1, max_length=200)
 
 
-@router.post("/emby/import")
+@router.post("/emby/import", dependencies=OUTSIDE_RECALCULATION)
 async def post_emby_import(
     data: EmbyImportSelection,
     request: Request,
@@ -116,7 +120,7 @@ class EmbyLinks(BaseModel):
     taken_from: list[int] = Field([], max_length=500)
 
 
-@router.post("/emby/links")
+@router.post("/emby/links", dependencies=OUTSIDE_RECALCULATION)
 async def post_emby_links(
     data: EmbyLinks,
     request: Request,

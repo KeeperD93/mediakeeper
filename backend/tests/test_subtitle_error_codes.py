@@ -196,7 +196,7 @@ async def test_safe_remux_returns_short_code_on_ffmpeg_failure(monkeypatch, tmp_
 
     error, rollback = await _remux._safe_remux(source, [], source.stat().st_size)
 
-    assert error == "ffmpeg_failed"
+    assert error.code == "ffmpeg_failed"
     assert _LEAK_MARKER not in str(error)
     assert rollback is None
 
@@ -218,6 +218,6 @@ async def test_safe_remux_returns_short_code_on_unexpected_exception(monkeypatch
 
     error, rollback = await _remux._safe_remux(source, [], source.stat().st_size)
 
-    assert error == "remux_error"
+    assert error.code == "remux_error"
     assert _LEAK_MARKER not in str(error)
     assert rollback is None

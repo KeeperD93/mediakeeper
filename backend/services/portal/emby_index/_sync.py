@@ -1,20 +1,29 @@
 """Orchestration: iterate over Emby items and apply the TMDB -> IMDB -> search cascade."""
 import logging
+from collections.abc import Mapping
 from datetime import datetime
+from math import inf
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
+from services.portal.named_series import name_gone_series
+from services.portal.recalc_awaited import is_recalculation_awaited
 from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
 
-from ._enrich import enrich_index
+from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
 from ._index_ops import _upsert_index
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
+from ._outlines import outline_gone_series
 from ._purge import purge_removed, recall_returned
 
 logger = logging.getLogger("mediakeeper.portal.emby_index")
+
+# As many items as the media server gives well within the time limit of a request.
+_PAGE_SIZE = 2000
 
 
 def _parse_emby_date_created(value: object) -> datetime | None:
@@ -57,6 +66,69 @@ def _parse_emby_date_created(value: object) -> datetime | None:
     return to_utc(parsed)
 
 
+async def _fetch_items(
+    client: httpx.AsyncClient, url: str, headers: Mapping[str, str], item_type: str, recent_limit: int | None,
+) -> tuple[list[dict], bool]:
+    """The items of this type, page after page or the newest ones alone, then whether they are the whole library.
+
+    A page that does not come, or an item added or removed between two of them, leaves some out: what came is
+    kept, and nothing may be told gone. Each page starts again on the last item of the one before, and the total
+    announced ends nothing: found elsewhere, something moved in between, whatever the server counts.
+    """
+    params = {
+        "IncludeItemTypes": item_type,
+        "Recursive": "true",
+        "Fields": "ProviderIds,ProductionYear,DateCreated",
+        "SortBy": "DateCreated" if recent_limit else "SortName",
+        "SortOrder": "Descending" if recent_limit else "Ascending",
+        "Limit": str(recent_limit or _PAGE_SIZE),
+        "EnableTotalRecordCount": "true",
+    }
+    items: dict[str, dict] = {}
+    start = announced = 0
+    last, whole = None, recent_limit is None
+    while True:
+        problem: int | str
+        try:
+            res = await client.get(f"{url}/Items", params={**params, "StartIndex": str(start)}, headers=headers)
+            problem = res.status_code
+            payload = res.json() if problem == 200 else None
+        except (httpx.RequestError, ValueError) as error:
+            problem, payload = type(error).__name__, None
+        if payload is None:
+            logger.warning("[EMBY_INDEX] No answer for %s from %s on: %s", item_type, start, problem)
+            return list(items.values()), False
+
+        page = payload.get("Items") or []
+        known = len(items)
+        items.update({item["Id"]: item for item in page if item.get("Id")})
+        announced = max(announced, payload.get("TotalRecordCount") or 0)
+        if last and last != (page[0].get("Id") if page else None):
+            whole = False
+        if recent_limit or len(items) == known:
+            break
+        last = page[-1].get("Id")
+        start += len(page) - 1
+
+    if recent_limit is None and not (whole := whole and len(items) >= announced):
+        logger.warning("[EMBY_INDEX] %s of %s %s listed, none is told gone", len(items), announced, item_type)
+    return list(items.values()), whole
+
+
+async def ask_about_all_watched(db: AsyncSession) -> None:
+    """Ask TMDB about every title somebody watched, then about every series that left, by its name when nothing else is
+    left of it, while a full recalculation is awaited: it reads them all, and none waits for a library nobody has watched.
+
+    It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
+    runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
+    awaited, tmdb_key = await is_recalculation_awaited(db), await _get_tmdb_key(db)
+    if awaited and tmdb_key:
+        await enrich_index(db, tmdb_key, all_watched=True)
+    await name_gone_series(db)
+    if awaited and tmdb_key:
+        await outline_gone_series(db, inf)
+
+
 async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = None) -> dict:
     """
     Fetch Emby library items and store their TMDB IDs.
@@ -94,44 +166,12 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
     # other category's index rows.
     seen_by_type: dict[str, set[str]] = {"movie": set(), "tv": set()}
     purge_ok_by_type: dict[str, bool] = {"movie": False, "tv": False}
-    PAGE_LIMIT = 10000
 
     for item_type, media_type in [("Movie", "movie"), ("Series", "tv")]:
         try:
-            params = {
-                "IncludeItemTypes": item_type,
-                "Recursive": "true",
-                "Fields": "ProviderIds,ProductionYear,DateCreated",
-                "Limit": str(recent_limit or PAGE_LIMIT),
-            }
-            if recent_limit:
-                params["SortBy"] = "DateCreated"
-                params["SortOrder"] = "Descending"
-            res = await client.get(f"{url}/Items", params=params, headers=headers)
-            if res.status_code != 200:
-                logger.warning("[EMBY_INDEX] HTTP %s for %s", res.status_code, item_type)
-                continue
-
-            payload = res.json()
-            items = payload.get("Items", []) or []
-            total = payload.get("TotalRecordCount", len(items))
-            # Emby's /Items has a Limit cap. If the real total exceeds
-            # what we received, the listing is truncated — purging would
-            # delete legitimate items that fell off the page.
-            # Recent mode fetches a small window on purpose, so the truncation
-            # check (and the purge it guards) is full-scan only.
-            truncated = recent_limit is None and len(items) < total
-            if truncated:
-                logger.warning(
-                    "[EMBY_INDEX] %s truncated (%s/%s) — skip purge",
-                    item_type, len(items), total,
-                )
-
+            items, whole = await _fetch_items(client, url, headers, item_type, recent_limit)
             for item in items:
-                emby_id = item.get("Id", "")
-                if not emby_id:
-                    counters["skipped"] += 1
-                    continue
+                emby_id = item["Id"]
                 seen_by_type[media_type].add(emby_id)
 
                 name = item.get("Name", "")
@@ -172,7 +212,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
             # Enable purge only AFTER the whole listing has been walked
             # without exception — a partial scan would leave seen_by_type
             # incomplete and cause valid rows to be deleted as orphans.
-            if recent_limit is None and not truncated and items:
+            if whole and items:
                 purge_ok_by_type[media_type] = True
 
         except Exception as e:
@@ -189,6 +229,9 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
     if recent_limit is None and tmdb_key:
         counters |= await enrich_index(db, tmdb_key)
+        # With the questions it left: the titles still to ask about were waiting before.
+        left = MAX_TMDB_FETCHES_PER_SYNC - counters["enriched"] - counters["left_to_enrich"]
+        await outline_gone_series(db, left)
 
     await db.commit()
     synced = counters["tmdb"] + counters["imdb"] + counters["search"]

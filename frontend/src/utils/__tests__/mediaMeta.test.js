@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  formatBytes,
-  formatDuration,
-  formatBitrate,
-  hdrLabel,
-  channelsLabel,
-  languageLabel,
-} from '../mediaMeta'
+import { formatDuration, formatBitrate, hdrLabel, channelsLabel, languageLabel } from '../mediaMeta'
 
 // Fake i18n: echo the key back when unknown (vue-i18n's default), so the
 // code-path fallbacks (languageLabel uppercase, etc.) can be exercised.
@@ -18,18 +11,6 @@ const I18N = {
 }
 const t = (key, params) =>
   key === 'mediaManager.channels.count' ? `${params.n} ch` : (I18N[key] ?? key)
-
-describe('formatBytes', () => {
-  it('returns empty for 0 / falsy', () => {
-    expect(formatBytes(0)).toBe('')
-    expect(formatBytes(undefined)).toBe('')
-  })
-  it('localizes unit and number', () => {
-    expect(formatBytes(1073741824, 'en')).toContain('GB')
-    expect(formatBytes(1073741824, 'fr')).toContain('Go')
-    expect(formatBytes(1048576, 'en')).toContain('MB')
-  })
-})
 
 describe('formatDuration', () => {
   it('formats h/m/s and drops empty hours', () => {

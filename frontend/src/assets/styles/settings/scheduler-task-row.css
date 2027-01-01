@@ -11,7 +11,9 @@
   padding: 10px 14px;
   transition: border-color var(--duration-fast);
 }
-.str-row.disabled {
+/* Not the whole row: its menu would be dimmed with it, and pass behind the next rows. */
+.str-row.disabled > .str-row-main,
+.str-row.disabled > .str-progress {
   opacity: 0.6;
 }
 .str-row-main {
@@ -143,7 +145,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  min-width: 0;
   flex-wrap: wrap;
 }
 .str-interval-label {

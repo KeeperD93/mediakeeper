@@ -67,6 +67,7 @@
     "networkError": "Network error",
     "unknownError": "Unknown error",
     "apiError": {
+      "http_413": "File too large.",
       "not_configured": "Service not configured",
       "invalid_webhook": "Invalid Discord webhook link",
       "send_failed": "Could not reach the Discord webhook.",
@@ -75,6 +76,7 @@
       "invalid_type": "Invalid type",
       "invalid_title": "Invalid title",
       "invalid_timezone": "Unknown time zone",
+      "invalid_country": "Unknown country",
       "invalid_description": "Invalid description",
       "no_download_link": "Download link unavailable",
       "download_failed": "The download failed, try again in a moment.",
@@ -86,7 +88,7 @@
       "item_not_found": "Item not found",
       "no_media_source": "No media source",
       "no_file_path": "File path missing",
-      "local_file_not_found": "Local file not found",
+      "local_file_not_found": "File not found in MediaKeeper's media folders: mount them at the same path as in Emby.",
       "stream_not_found": "Stream not found",
       "invalid_stream_type": "Invalid stream type",
       "use_delete_external_for_external_subs": "Use file deletion for external subtitles",
@@ -94,7 +96,8 @@
       "stream_changed": "The track is no longer the one shown: open the title again from the library to see its current tracks.",
       "file_changed": "The file has changed since its tracks were shown: open the title again from the library.",
       "file_busy": "Another operation is under way on this file or its folder: try again in a moment.",
-      "remux_incomplete": "This removal would lose more than the chosen tracks (cover, Dolby Vision, regional language…).",
+      "remux_incomplete": "This removal would lose more than the chosen tracks (cover, Dolby Vision, language…).",
+      "remux_region_lost": "A track you keep would lose the detail of its language: nothing was removed.",
       "insufficient_disk_space": "Not enough disk space: twice the size of the file is needed.",
       "backup_failed": "The backup copy could not be created.",
       "replace_failed": "The file could not be replaced: check the access rights.",
@@ -110,7 +113,10 @@
       "file_not_found": "File not found",
       "invalid_filename": "Invalid filename",
       "parent_directory_not_found": "Parent directory not found",
-      "path_outside_configured_zones": "Path outside configured zones",
+      "path_outside_configured_zones": "Outside the folders declared to MediaKeeper (MEDIAKEEPER_PATH_ROOTS).",
+      "folder_not_writable": "MediaKeeper cannot write in the folder of this video: check the access rights, the space left, and that it is not read-only.",
+      "quota_exhausted": "OpenSubtitles quota used up: the downloads start again tomorrow.",
+      "no_roots_configured": "No folder is declared to MediaKeeper: set MEDIAKEEPER_PATH_ROOTS.",
       "unknown_folder": "Unknown folder",
       "unknown_category": "Unknown category",
       "not_a_directory": "Not a directory",
@@ -129,6 +135,8 @@
       "import_file_too_large": "File too large",
       "import_invalid_json": "Invalid JSON file",
       "import_failed": "Import failed",
+      "recalculation_running": "A recalculation is running: try again in a few minutes.",
+      "recalculation_awaited": "A full recalculation is awaited: launch it first.",
       "watch_providers_failed": "Watch providers load failed",
       "log_read_failed": "Log read failed",
       "refresh_library_failed": "Library scan failed",
@@ -186,7 +194,7 @@
       "scheduler_not_initialized": "Scheduler not initialized.",
       "profile_not_found": "Profile not found.",
       "invalid_issue_type": "Invalid issue type.",
-      "ticket_not_found": "Ticket not found.",
+      "ticket_not_found": "Issue not found.",
       "forbidden": "Forbidden.",
       "batch_already_running": "Batch already running.",
       "no_profile_available": "No profile available.",
@@ -303,7 +311,7 @@
       "backendLabel": "Backend:",
       "frontendLabel": "Frontend:",
       "licensesTitle": "Open-source licenses",
-      "ffmpegText": "MediaKeeper uses tools from the FFmpeg project under the LGPLv2.1+ license. See {link}.",
+      "ffmpegText": "MediaKeeper uses tools from the FFmpeg project under the GPLv2+ license. See {link}.",
       "dependenciesText": "See requirements.txt and package.json for the full open-source dependency tree on {link}.",
       "thirdPartyTitle": "Third-party API attributions",
       "thirdPartyText": "User-facing attributions for TMDB, OpenSubtitles, Emby, Imgur and YouTube are listed on {link}."
@@ -334,6 +342,7 @@
     "requestsSection": "Requests module",
     "requestsUsers": "Users",
     "requestsAdmin": "Configuration",
+    "recalcAwaited": "a full recalculation is awaited",
     "settings": "Settings",
     "logs": "Logs",
     "system": "System",
@@ -341,13 +350,15 @@
     "scheduler": "Scheduler",
     "expand": "Expand",
     "collapse": "Collapse",
-    "updateAvailable": "v{version} available",
-    "updateAvailableTitle": "New version v{version} available — view the release notes on GitHub"
+    "updateAvailable": "New version",
+    "updateAvailableVersion": "v{version} is available",
+    "updateAvailableTitle": "New version v{version} is available: see the release notes on GitHub"
   },
   "toastModule": {
     "app": "MediaKeeper"
   },
   "topbar": {
+    "setupPill": "To do",
     "logout": "Log out",
     "theme": "Theme",
     "accent": "Accent color",
@@ -470,6 +481,7 @@
       "blockedWait": "Sign-in is blocked for now. Try again in {wait}.",
       "login_rate_limited": "Too many attempts in a short time. Try again in a moment.",
       "rateLimitedWait": "Too many attempts in a short time. Try again in {wait}.",
+      "invalid_credentials": "Invalid credentials, or account disabled. If your password is right, contact the administrator.",
       "account_disabled": "This account is no longer active. Contact the administrator.",
       "account_not_linked": "This Emby account isn't linked to MediaKeeper. Contact the administrator. If you administer MediaKeeper, use your MediaKeeper password.",
       "media_server_not_configured": "Member sign-in is unavailable: no media server is set up.",
@@ -496,6 +508,7 @@
     "ruleSpecial": "At least one special character (!{'@'}#$...)"
   },
   "dashboard": {
+    "diskFree": "{size} free",
     "title": "Dashboard",
     "subtitle": "Overview of your infrastructure",
     "totalPlays": "Total plays",
@@ -553,12 +566,14 @@
       "title": "User Portal — action",
       "manage": "Manage",
       "pending": "Pending",
-      "tickets": "Open tickets",
+      "tickets": "Open issues",
       "approvedWeek": "Approved 7d",
       "rejectedWeek": "Rejected 7d"
     },
     "portalEngagement": {
       "title": "User Portal — activity",
+      "day": "24h",
+      "week": "7d",
       "newLists": "New lists",
       "achievements": "Trophies",
       "chatMessages": "Chat messages",
@@ -628,6 +643,7 @@
     }
   },
   "stats": {
+    "playsCount": "{n} play | {n} plays",
     "title": "Statistics",
     "general": "General",
     "users": "Users",
@@ -795,6 +811,7 @@
       "found": "{n} title to relink | {n} titles to relink",
       "none": "No recreated title: the history is up to date.",
       "skipped": "{n} title left aside | {n} titles left aside",
+      "more": "and {n} more | and {n} more",
       "confirmTitle": "Relink the history?",
       "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
       "done": "History relinked: {rows} row(s) updated.",
@@ -943,7 +960,7 @@
       "item_busy": "Another operation is under way on this file or on the version to keep: try again in a moment.",
       "kept_elsewhere": "This file is kept for another title.",
       "not_found": "No longer on the disk: run the detection again.",
-      "path_not_allowed": "Outside MediaKeeper's media folders.",
+      "path_not_allowed": "Emby sees this file in a folder MediaKeeper does not know: mount the media at the same path as in Emby.",
       "delete_failed": "Check the access rights."
     }
   },
@@ -1317,6 +1334,7 @@
     "newPath": "New path",
     "existingFoldersCount": "{count} folder | {count} folders",
     "seriesNamePlaceholder": "Ex: Hero Inside (2023)",
+    "folderRenameOnly": "only the name of the folder changes",
     "seriesNameMissingShort": "Enter a series name",
     "createFolderHere": "Create a folder here",
     "createFolderPlaceholder": "New folder name...",
@@ -1600,7 +1618,6 @@
       "create_folder_failed": "The folder could not be created: check the access rights and the disk space.",
       "create_folders_failed": "The folders could not be created: check the access rights and the disk space.",
       "name_and_path_required": "Enter a name and choose a folder.",
-      "invalid_name": "This name is refused: it needs at least one unaccented letter or one digit.",
       "category_already_exists": "A tab already has this name, or an almost identical one.",
       "category_not_found": "This tab no longer exists, reload the page.",
       "category_set_mismatch": "The list of tabs has changed in the meantime, reload the page.",
@@ -1626,7 +1643,7 @@
     "saveError": "Save error",
     "taskConfigured": "Task {name} configured",
     "appearance": "Appearance",
-    "appearanceDesc": "Customize the accent color and visual settings.",
+    "appearanceDesc": "Set the rounding of the elements, the background image and the particles.",
     "tabAppearance": "Appearance",
     "tabConfig": "Configuration",
     "radiusLabel": "Element rounding",
@@ -1653,7 +1670,7 @@
       "saved": "Settings saved",
       "imageCache": {
         "label": "Image cache",
-        "desc": "Downloads and stores TMDB posters on the local disk. Subsequent requests are served without contacting TMDB."
+        "desc": "Keeps TMDB posters on the local disk, 2 GB at most. A poster kept there is served without contacting TMDB."
       },
       "dnsCache": {
         "label": "DNS cache",
@@ -1670,6 +1687,11 @@
     "updateCheckDesc": "Shows a notice in the sidebar when a new version is published.",
     "updateCheckLabel": "Check for new versions",
     "updateCheckLocked": "Disabled by the server configuration (MK_DISABLE_UPDATE_CHECK).",
+    "countryTitle": "Country",
+    "countryDesc": "The portal shows the age ratings and platforms of this country, and tells when a movie comes out there.",
+    "countryToChoose": "To choose",
+    "countryLoadFailed": "Could not read the country.",
+    "countrySaveFailed": "Could not save the country.",
     "timezoneTitle": "Time zone",
     "timezoneDesc": "Days, hours and months of trophies, XP, requests, the leaderboard and statistics are counted in this zone.",
     "timezoneNotSet": "No zone saved: everything is counted in universal time (UTC).",
@@ -1931,9 +1953,10 @@
       "event_room_opening": "Movie night reminders",
       "notification_summary": "Daily notification summary",
       "portal_announcements": "Portal announcements",
+      "poll_xp": "XP of the polls",
       "clear_image_cache": "Clear image cache"
     },
-    "watchlist_check": "Checks for missing episodes and updates the watchlist.",
+    "watchlist_check": "Checks for missing episodes and updates the watchlist. Without it, or without a TMDB key, the trophies for whole seasons and series can no longer be earned.",
     "log_rotation": "Log rotation and Emby log collection.",
     "notifications": "Checks and sends scheduled notifications (Discord…).",
     "duplicates": "Detects duplicate files in the Emby media library.",
@@ -1942,18 +1965,19 @@
     "emby_full_scan": "Reconciles the whole Emby/TMDB availability index (detects removals, fills missing matches).",
     "backup": "Creates an automatic backup based on configured components.",
     "healthcheck": "Analyzes media file health (codecs, resolution, subtitles…).",
-    "subtitle_auto": "Automatically downloads subtitles for new media based on the default profile.",
+    "subtitle_auto": "Downloads the subtitles of new media based on the default profile: when they arrive, then once a day for a week while one is missing.",
     "expire_users": "Automatically disables accounts (Emby + MediaKeeper) whose access window has expired.",
     "emby_accounts_check": "Signs out of the portal the members blocked or removed on Emby. A removed one is signed out at the second check; in doubt, nobody is.",
     "fulfill_requests": "Marks requests available once their content is in Emby, and notifies the requester.",
     "cleanup_available_requests": "Archives available requests after the configured delay; they still count in statistics.",
     "feedback_purge": "Permanently deletes feedback reports rejected more than 30 days ago.",
     "gdpr_purge": "Permanently removes user accounts marked for GDPR purge.",
-    "progress_notifications": "Checks hourly what progression has to announce: an XP boost whose window has just opened.",
-    "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library.",
+    "progress_notifications": "Checks hourly what progression has to announce: an XP boost that starts, the month's ranking, a run of days at stake, the year in review.",
+    "library_notifications": "Tells members when a title from their lists or their favorite genres lands in the library, or an episode of a series they follow.",
     "event_room_opening": "Tells the guests of a movie night when its room opens, 15 minutes before the start.",
     "notification_summary": "Sends their daily summary to the members who picked one, each at their own hour, and the grouped notifications a restart left waiting.",
-    "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day.",
+    "portal_announcements": "Tells the members about a news item coming out, a new portal version, an access that ends in 30, 7 or 1 day, an awaited film coming out, a poll to answer or its result.",
+    "poll_xp": "Pays the XP of the polls that are over and keep the names hidden, and forgets who answered the anonymous ones.",
     "quota_auto_recompute": "Nightly recompute of automatic request quotas from each user's recent activity.",
     "clear_image_cache": "Automatically clears the on-disk image cache (manual purge also available from the cache row).",
     "starting": "Starting…",
@@ -1975,9 +1999,9 @@
   "onboarding": {
     "subtitle": "Set up your personal media space",
     "stepWelcome": "Welcome",
-    "stepLocale": "Language and time zone",
-    "localeTitle": "Language and time zone",
-    "localeDesc": "Choose the interface language and the time zone of your instance. You can change both at any time in Settings, General tab.",
+    "stepLocale": "Language and region",
+    "localeTitle": "Language, country and time zone",
+    "localeDesc": "Choose the language of your instance, the members' portal included, its country and its time zone. You can later change your language and the time zone in Settings, General tab, and the portal's language and country in the portal's own settings.",
     "stepFolders": "Folders",
     "stepTour": "Tour",
     "stepDone": "Done",
@@ -1990,7 +2014,7 @@
     "embyKeyPlaceholder": "Dashboard → Advanced → Security → API Key",
     "embyKeyHelp": "How to get an API key",
     "tmdbTitle": "TMDB API",
-    "tmdbDesc": "TMDB is used to retrieve metadata (posters, descriptions, seasons) when renaming files.",
+    "tmdbDesc": "The whole portal relies on TMDB: search, posters, title pages, trends and upcoming releases. Without this free key it stays empty. It also helps to rename files.",
     "tmdbKey": "Bearer Token",
     "tmdbKeyPlaceholder": "eyJhbGciOiJIUzI1NiJ9...",
     "tmdbKeyHelp": "Get a key on themoviedb.org",
@@ -2112,15 +2136,15 @@
     "dirLocked": "The backup directory is locked by the BACKUP_PATH configuration.",
     "dirLockedNotice": "The backup directory is set by the BACKUP_PATH environment variable and can't be changed here. Edit your compose configuration to change it.",
     "retentionTitle": "Retention policy",
-    "retentionDesc": "Set the retention period or maximum number of backups.",
+    "retentionDesc": "By duration: deletes the backups older than the number of days set. By count: keeps the last ones with the database, and as many without, manual and automatic counted together; an incomplete one does not count. Disabled: keeps them all. The last one that holds the database is never deleted automatically. An incomplete automatic backup is replaced by the next try.",
     "retentionByDays": "By duration",
     "retentionByCount": "By count",
     "retentionOff": "Disabled",
     "retentionModeLabel": "Retention mode",
     "retentionDaysLabel": "Number of days to keep",
-    "retentionCountLabel": "Number of backups to keep",
+    "retentionCountLabel": "Number of complete backups to keep with the database, and as many without",
     "retentionDaysUnit": "days",
-    "retentionCountUnit": "backups max",
+    "retentionCountUnit": "with the database, and as many without",
     "retentionSaved": "Retention policy saved",
     "retentionDaysRange": "The retention period must be between 1 and {max} days.",
     "retentionCountRange": "The number of backups kept must be between 1 and {max}.",
@@ -2129,22 +2153,65 @@
   },
   "changelog": {
     "title": "Changelog",
-    "subtitle": "MediaKeeper change history",
     "latest": "Latest",
-    "whatsNew": "What's new?",
-    "viewFull": "View full changelog",
-    "gotIt": "Got it!",
-    "andMore": "+ {count} more changes",
+    "lastVersion": "Latest version",
+    "earlierVersion": "Earlier version",
+    "earlierVersions": "Earlier versions",
+    "whatsNew": "What's new",
+    "version": "Version {version}",
+    "changes": "{n} change | {n} changes",
+    "versionsLabel": "Versions",
+    "kindsLabel": "Filter by type of change",
+    "sidesLabel": "Part of the application",
+    "topicsLabel": "Topics",
+    "search": "Search the changes",
+    "found": "Search",
+    "noMatch": "No change matches.",
+    "showAll": "Show all",
+    "removeFilter": "Remove the filter: {name}",
+    "todoHint": "These points need something from you after the update.",
+    "empty": "No release notes yet.",
+    "loadError": "What's new could not be loaded. Reload the page.",
+    "sides": {
+      "admin": "Administration",
+      "portal": "Portal"
+    },
+    "kinds": {
+      "action": "To do",
+      "added": "New",
+      "changed": "Improvements",
+      "fixed": "Fixes",
+      "removed": "Removals"
+    },
+    "topics": {
+      "todo": "To do first",
+      "all": "All",
+      "stats": "Statistics",
+      "watchlist": "Watchlist",
+      "library": "Library",
+      "subtitles": "Subtitles",
+      "notifications": "Notifications",
+      "portal": "Portal",
+      "users": "Users",
+      "security": "Security",
+      "system": "System",
+      "home": "Home",
+      "titles": "Titles and requests",
+      "nights": "Movie nights",
+      "lists": "Lists",
+      "trophies": "Trophies and XP",
+      "profile": "Profile",
+      "account": "Account",
+      "help": "Help and chat",
+      "interface": "Interface",
+      "others": "Others"
+    },
     "cat": {
       "action": "Action required",
       "added": "Added",
       "fixed": "Fixed",
       "changed": "Changed",
       "removed": "Removed"
-    },
-    "surface": {
-      "admin": "Admin interface",
-      "portal": "User portal"
     }
   },
   "healthCheck": {
@@ -2161,6 +2228,10 @@
     "noScanYet": "No health scan has been run yet. Click the button to analyze your libraries.",
     "scanNow": "Scan now",
     "scanning": "Scanning…",
+    "scanErrors": {
+      "scan_failed": "The last scan did not finish: the results have not changed. Check that Emby answers, then scan again.",
+      "no_source": "The last scan did not run: Emby was not enabled in the settings."
+    },
     "lastScan": "Last scan",
     "justNow": "Just now",
     "byLibrary": "By library",
@@ -2208,6 +2279,7 @@
     "library": "Library",
     "search": "Search",
     "results": "results",
+    "resultsAtLeast": "at least {n} result | at least {n} results",
     "downloadsLeft": "downloads remaining",
     "scanMissing": "Refresh",
     "scanning": "Scanning…",
@@ -2347,6 +2419,9 @@
     "audioTrack": "the audio track",
     "subtitleTrack": "the subtitle track",
     "filesLeftAsIs": "{count} file left as it was. {reason} | {count} files left as they were. {reason}",
+    "regionLostTitle": "A language will be shortened",
+    "regionLostMessage": "A track you keep gives its language in detail: {languages}. After the removal, only the language will be left, as \"French\" for \"French (France)\". The sound and the subtitles do not change. | In {count} files, tracks you keep give their language in detail: {languages}. After the removal, only the language will be left, as \"French\" for \"French (France)\". The sound and the subtitles do not change.",
+    "regionLostConfirm": "Remove anyway",
     "removalUnconfirmed": "The server did not answer in time, the removal may still be running. Open the title again in a few minutes.",
     "backupKept": "Copy of the original kept for at least {days} days, in the file's folder. To go back, put it in the file's place: | {count} copies of the originals kept for at least {days} days, each in its file's folder. To go back, put them in their files' place:",
     "removeSelected": "Remove ({count})",
@@ -2478,7 +2553,7 @@
         "can_chat": "User can post in the lounge.",
         "can_portal": "User sees the Requests module and can submit requests.",
         "can_problems": "User can report and follow problems.",
-        "can_lists": "User can create and curate playlists.",
+        "can_lists": "User can create lists, and add titles to the “Collaborative” lists of the others.",
         "can_report_feedback": "The user can send bugs and suggestions to the maintainer (subject to your validation)."
       },
       "bulk": {
@@ -2527,7 +2602,7 @@
         "invalid_username": "Invalid username (3 characters minimum).",
         "invalid_password": "Invalid password (8 characters minimum).",
         "not_admin_name": "This name is not declared as an administrator. Add it, spelled exactly the same, to MK_ADMIN_USERS in the server configuration, then run docker compose up -d again (a plain restart keeps the old list).",
-        "username_unmatchable": "Write this name in lowercase and type it on the keyboard (for example “élodie”), here and in MK_ADMIN_USERS.",
+        "username_unmatchable": "Type this name on the keyboard instead of pasting it, here and in MK_ADMIN_USERS.",
         "username_on_emby": "An Emby account already uses this name. Pick another one, then declare it in MK_ADMIN_USERS.",
         "no_emby_link": "This member is linked to no Emby account. Link them from the Identity tab.",
         "link_local_account": "This account is for administration: it can't be linked to Emby.",
@@ -2712,6 +2787,7 @@
           "xpHistoryEmpty": "No XP gain recorded yet."
         },
         "xpAction": {
+          "poll_answered": "Poll answered",
           "watch_movie": "Movie watched",
           "watch_episode": "Episode watched",
           "complete_series": "Series completed",
@@ -2843,6 +2919,7 @@
           "emby_access_closed": "Signed out: Emby access closed",
           "password_reset": "Password reset",
           "notes_updated": "Admin notes updated",
+          "plays_erased": "Plays removed",
           "tags_updated": "Tags updated",
           "notification_sent": "Notification sent",
           "rgpd_export": "GDPR export",
@@ -2859,7 +2936,9 @@
           "achievement_unlocked": "Trophy unlocked",
           "achievement_locked": "Trophy removed",
           "zone_correction_player": "Trophies corrected (time zone)",
-          "watch_xp_recalc_player": "Watch XP recalculated"
+          "watch_xp_recalc_player": "Watch XP recalculated",
+          "full_recalc_player": "Trophies and XP recalculated",
+          "full_recalc_undone_player": "Recalculation of trophies and XP undone"
         }
       }
     }
@@ -2984,7 +3063,7 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Wrapped"
+      "wrapped": "Year in review"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -3000,6 +3079,7 @@
       "title": "Surprise me!",
       "roll": "Roll",
       "retry": "Try again",
+      "empty": "Nothing to draw here for now.",
       "soundOn": "Mute",
       "soundOff": "Unmute",
       "kinds": {
@@ -3046,6 +3126,7 @@
       },
       "tooltipRequestedBy": "Requested by {user} on {date}",
       "tooltipRequestedByYou": "Requested by you on {date}",
+      "tooltipRequestedOn": "Requested on {date}",
       "tooltipApprovedOn": "Approved on {date}",
       "tooltipRejectedOn": "Rejected on {date}",
       "tooltipWatchedOn": "Watched on {date}",
@@ -3157,6 +3238,13 @@
       "talkShow": "Talk Show",
       "guerrePolitique": "War & Politics"
     },
+    "setup": {
+      "catalogSoon": "The catalog is not ready yet: movies and series will show here once the administrator has finished the setup.",
+      "tmdbKey": "The TMDB key is missing, and it is free: without it, the search, the home and the title pages of the portal stay empty.",
+      "addTmdbKey": "Add the key",
+      "country": "The country of the portal is still to choose: it gives the age ratings, the platforms and the release dates.",
+      "pickCountry": "Choose the country"
+    },
     "discover": {
       "empty": "No results",
       "endOfList": "You've seen it all",
@@ -3245,13 +3333,21 @@
       "quickActions": "Quick actions",
       "quickActionsUnread": "Quick actions, 1 unread message | Quick actions, {n} unread messages"
     },
+    "quickMenu": {
+      "chat": "Talk with the other members",
+      "surprise": "A title drawn at random for you",
+      "nightTitle": "Movie night",
+      "night": "Plan a movie together",
+      "hint": "The chat, Surprise and movie nights are here.",
+      "hintNoChat": "Surprise and movie nights are here."
+    },
     "avatar": {
       "menu": "Account menu",
       "account": "My account",
       "settings": "Settings",
       "dailyDigest": "Today's digest",
       "help": "Help",
-      "whatsNew": "Changelog",
+      "whatsNew": "What's new",
       "feedback": "Report a bug or suggestion",
       "logout": "Log out",
       "admin": "Administrator",
@@ -3271,9 +3367,7 @@
       "otherBrowser": "Firefox cannot install apps on a computer yet: open the portal in Chrome or Edge to install it."
     },
     "changelog": {
-      "title": "What's new",
-      "subtitle": "All user-facing updates",
-      "empty": "No release notes yet."
+      "title": "What's new"
     },
     "dailyDigest": {
       "title": "Today's digest",
@@ -3371,10 +3465,10 @@
         "rankCompact": "Rank of {total}",
         "quota": "Requests left",
         "quotaOf": "of {total}",
-        "tickets": "Open tickets",
+        "tickets": "Open issues",
         "ticketsCaption": "to follow up",
         "ticketsCaptionNone": "none to follow up",
-        "ticketsCompact": "Open tickets | Open ticket | Open tickets",
+        "ticketsCompact": "Open issues | Open issue | Open issues",
         "streak": "Streak",
         "streakDays": "days in a row | day in a row | days in a row",
         "streakCompact": "Days in a row | Day in a row | Days in a row"
@@ -3584,7 +3678,7 @@
         "publicHint": "Other members can open your profile, and you appear on the leaderboard.",
         "recommended": "Default",
         "private": "Private",
-        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event.",
+        "privateHint": "Only you can see your profile. You don't appear on any leaderboard, and nobody can invite you to a private event. Your username does not show in the lists of the others and, on the titles you request, only administrators see it.",
         "privateXp": "Your experience points keep counting: if you go public again, you get your place on the leaderboard back.",
         "privateChat": "Your username stays visible where you write, in the chat for instance."
       },
@@ -3597,12 +3691,12 @@
           },
           "profile": {
             "title": "My profile",
-            "text": "Your level, your trophies, your pending requests and ideas to watch based on your tastes.",
+            "text": "Your level, your trophies, your pending requests and ideas based on your tastes.",
             "where": "My profile"
           },
           "lists": {
             "title": "Lists",
-            "text": "Create private, public or shared lists, and browse other members' lists.",
+            "text": "Create private, public or shared lists, and add titles to those open to everyone.",
             "where": "Lists"
           },
           "issues": {
@@ -3616,14 +3710,19 @@
             "where": "Calendar"
           },
           "fab": {
-            "title": "The \"+\" button",
-            "text": "It opens the chat, the Surprise (a title drawn for you) and event creation.",
+            "title": "The MediaKeeper logo",
+            "text": "It opens the chat, Surprise (a title drawn for you) and movie nights.",
             "where": "Bottom right"
           },
           "notifications": {
             "title": "Notifications",
-            "text": "Request available, answer to an issue, invitation: the bell lets you know.",
+            "text": "Request available, new episode of a series you follow, answer to an issue, invitation: the bell lets you know.",
             "where": "Bell, at the top"
+          },
+          "follow": {
+            "title": "Follow a series",
+            "text": "Follow a series or wait for a movie to come out: you're told on the day.",
+            "where": "Page of the title"
           }
         },
         "mapTitle": "Where to find them",
@@ -3632,20 +3731,19 @@
           "search": "\"Search\" field: to find a title and request it",
           "icons": "Icons: lists, calendar, notifications",
           "avatar": "Your avatar: Settings, Help, Today's digest",
-          "fab": "\"+\" button: bottom right"
+          "fab": "MediaKeeper logo: bottom right"
         },
         "phone": {
           "tabs": "Tabs at the bottom: Home, My profile, Lists, Issues",
           "top": "At the top: the magnifying glass (search), notifications, your avatar",
           "calendar": "Calendar: in your avatar menu",
-          "fab": "\"+\" button: bottom right"
+          "fab": "MediaKeeper logo: bottom right"
         }
       },
       "progress": {
         "rank": {
           "label": "Your rank card",
           "level": "Level {level}",
-          "xp": "{xp} / {next} XP",
           "xpMaxed": "{xp} XP · max level"
         },
         "xp": {
@@ -3689,7 +3787,12 @@
         "insecure": "Notifications need a secure address (https): they are not possible with the portal's current address.",
         "unsupported": "This browser does not offer notifications here. On iPhone or iPad, first add the portal to the home screen (Share, then \"Add to Home Screen\"), then open it from its icon.",
         "instanceOff": "Notifications on devices are switched off on this server. The portal's bell still lets you know.",
-        "failed": "Notifications could not be turned on for this device. Try again, or turn them on later in your Settings.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute. You can go on meanwhile.",
+        "failed": {
+          "browser": "Your browser could not turn notifications on. Try again, or turn them on later in your Settings, Notifications tab.",
+          "portal": "The portal did not answer. Try again, or turn notifications on later in your Settings, Notifications tab."
+        },
         "confirmTitle": "Are you sure?",
         "confirmText": "Nothing will reach this device while the portal is closed: you will have to open it and look at the bell.",
         "continueWithout": "Continue without",
@@ -3758,7 +3861,7 @@
           "avatarOwn": "Your picture"
         },
         "nextTitle": "What's next: \"Today's digest\"",
-        "nextText": "News, your progress and what's new in the library. This summary opens right away, then every day there is something new."
+        "nextText": "News, polls, your progress and what's new in the library. This summary opens right away, then every day there is something new."
       }
     },
     "lists": {
@@ -3770,14 +3873,21 @@
       "emptyOwn": "You have no lists yet.",
       "emptyPublic": "No public lists shared yet.",
       "tabMine": "My lists",
+      "tabFollowed": "Followed",
       "tabPublic": "Public",
       "tabAdmin": "Admin",
       "itemCount": "{count} title | {count} titles",
+      "itemsHidden": "{n} title hidden by your \"Hide adult content\" setting (adult, or with no known genre) | {n} titles hidden by your \"Hide adult content\" setting (adult, or with no known genre)",
       "ownedBy": "by {name}",
       "privacy": {
         "private": "Private",
         "public_readonly": "Public (read-only)",
         "collaborative": "Collaborative"
+      },
+      "privacyHint": {
+        "private": "Only you see it.",
+        "public_readonly": "Everyone sees it, only you change it.",
+        "collaborative": "Everyone sees it and can add titles to it. Members can remove their own; you can remove any."
       },
       "contentType": {
         "movies": "Movies",
@@ -3797,7 +3907,7 @@
         "name": "Name",
         "namePlaceholder": "My selection...",
         "description": "Comment",
-        "descriptionPlaceholder": "Personal note (optional)",
+        "descriptionPlaceholder": "Optional, read by whoever sees the list",
         "privacyLabel": "Privacy",
         "contentTypeLabel": "Content type",
         "genresLabel": "Genres",
@@ -3829,6 +3939,22 @@
         "removeSelected": "Remove selected"
       },
       "contributors": "Contributors",
+      "someMember": "A member",
+      "numberedMember": "A member (no. {n})",
+      "addedBy": "Added by {name}",
+      "contributor": {
+        "remove": "Take {name} off the list",
+        "restore": "Let {name} add titles again",
+        "removeTitle": "Take this contributor off?",
+        "removeMessage": "{name} will no longer be able to add titles to this list. You can let them back in later.",
+        "removeConfirm": "Take off",
+        "removeTitles": "Remove their titles too, for good",
+        "more": "and {n} other | and {n} others",
+        "leave": "Leave the list",
+        "leaveTitle": "Leave this list?",
+        "leaveMessage": "Your titles will leave “{name}”, and it will no longer be among your lists.",
+        "leaveConfirm": "Leave"
+      },
       "ownerBadge": "Owner",
       "history": {
         "title": "History",
@@ -3839,7 +3965,12 @@
         "updated": "Updated",
         "deleted": "Deleted",
         "contributorAdded": "Contributor added",
-        "contributorRemoved": "Contributor removed"
+        "contributorRemoved": "Contributor removed",
+        "contributorMuted": "Contributor shut out by an administrator",
+        "contributorUnmuted": "Contributor let back in",
+        "ownerMuted": "List blocked by an administrator",
+        "ownerUnmuted": "List unblocked",
+        "adminUndeleted": "List restored by an administrator"
       },
       "admin": {
         "title": "Lists moderation",
@@ -3853,10 +3984,13 @@
       "errors": {
         "not_found": "List not found",
         "forbidden": "Action not allowed",
-        "owner_muted": "Owner is muted",
-        "contributor_muted": "You are muted on this list",
-        "not_contributor": "You are not a contributor",
-        "list_full": "List is full",
+        "owner_muted": "This list is blocked by an administrator",
+        "contributor_muted": "You can no longer add titles to this list",
+        "list_full": "List full",
+        "contributor_gone": "This person no longer takes part in the list",
+        "contributor_full": "You have put as many titles as allowed in this list",
+        "too_many_titles": "Too many titles at once",
+        "title_unavailable": "TMDB did not confirm this title, try again",
         "rate_limited": "Too many quick edits, slow down"
       }
     },
@@ -3895,15 +4029,18 @@
         "event_removed": "You are taken off a movie night",
         "event_room_open": "Your movie night starts in 15 minutes",
         "list_copied": "Someone copies one of your lists",
-        "list_contributor_added": "You are added to a list",
+        "list_title_added": "Someone adds a title to one of your lists",
         "chat_mention": "Someone writes your name in the chat",
         "list_item_available": "A title from your lists lands in the library",
+        "followed_series_episodes": "New episodes of a series you follow",
+        "awaited_film": "A movie you are waiting for comes out, then lands in the library",
         "favorite_genre_added": "New titles in your favorite genres",
         "achievement_unlocked": "You unlock a trophy",
         "level_up": "You gain a level",
         "xp_boost_started": "An XP boost starts",
         "leaderboard_top3": "You enter the month's top 3",
         "leaderboard_month": "Your final rank for the month",
+        "year_in_review": "Your year in review is ready",
         "streak_at_risk": "Your run of days ends tonight",
         "new_device_sign_in": "Sign-in from a new device",
         "sign_in_refused": "Refused sign-in attempts",
@@ -3913,6 +4050,9 @@
         "maintenance_started": "The portal goes into maintenance",
         "news_published": "A news item comes out",
         "portal_version_released": "A new portal version",
+        "poll_opened": "A new poll",
+        "poll_reminder": "A reminder a day when a poll is waiting for your answer",
+        "poll_result": "The result of a poll",
         "admin_message": "A message from the administration",
         "new_request": "A new request",
         "ticket_created": "A new issue is reported",
@@ -3965,15 +4105,20 @@
         "adminMessage": "Admin message: \"{title}\"",
         "listCopied": "Someone copied one of your lists",
         "listContributorAdded": "You were added as a contributor to a list",
+        "listTitleAdded": "\"{title}\": {n} title added to your list | \"{title}\": {n} titles added to your list",
         "achievementUnlocked": "Trophy unlocked: \"{name}\"",
         "levelUp": "You reached level {level}!",
         "xpBoostStarted": "XP boost running: \"{name}\" (×{multiplier})",
         "leaderboardTop3": "You are in the month's top 3, at rank {rank}.",
         "leaderboardMonth": "The month's ranking is in: you finished at rank {rank} with {xp} XP.",
+        "yearInReview": "Your {year} in review is ready: look back on it in figures.",
         "streakAtRisk": "Your {days}-day run ends tonight unless you watch something.",
         "requestSeasonAvailable": "Season {season} of \"{title}\" is now available",
         "listItemAvailable": "\"{title}\", from your lists, has landed in the library",
         "listItemsAvailable": "{n} titles from your lists have landed in the library",
+        "followedSeries": "\"{title}\": {n} new episode in the library | \"{title}\": {n} new episodes in the library",
+        "awaitedFilmOut": "\"{title}\", which you were waiting for, is out",
+        "awaitedFilmArrived": "\"{title}\", which you were waiting for, has landed in the library",
         "favoriteGenreAdded": "{n} new title in your favorite genres | {n} new titles in your favorite genres",
         "newDevice": "Sign-in to your account from a new device: {device}. If this was not you, tell the administrator.",
         "newDeviceUnknown": "Sign-in to your account from an unrecognised device. If this was not you, tell the administrator.",
@@ -3985,6 +4130,9 @@
         "newsPublished": "Latest news: \"{title}\"",
         "newsPiledUp": "{n} news items to read",
         "portalVersion": "The portal moved to version {version}: see what's new.",
+        "pollOpened": "New poll: \"{title}\"",
+        "pollWaiting": "A poll is waiting for your answer: \"{title}\"",
+        "pollResult": "Poll result: \"{title}\"",
         "chatMention": "{from} wrote your name in the chat",
         "reportHandled": "Your report \"{title}\" has been handled",
         "chatReportHandled": "The chat message you reported has been handled",
@@ -4159,7 +4307,7 @@
         "modeLibrary": "From my library",
         "modeOther": "Off-library",
         "placeholder": "Type a movie or TV show title…",
-        "otherPlaceholder": "Briefly describe what the ticket is about",
+        "otherPlaceholder": "Briefly describe what the issue is about",
         "minChars": "Type at least {n} characters",
         "noResults": "No match in the library",
         "clear": "Clear selection",
@@ -4173,7 +4321,7 @@
         "empty": "No seasons available for this series",
         "episodes": "episodes",
         "reset": "Reset",
-        "summaryWhole": "Ticket on the whole series",
+        "summaryWhole": "The whole series",
         "summarySeasons": "{n} season selected | {n} seasons selected",
         "summaryEpisodes": "{n} episode selected | {n} episodes selected",
         "summaryMixed": "{s} season(s) + {e} episode(s) targeted",
@@ -4205,17 +4353,17 @@
         "title": "Conversation",
         "empty": "No messages yet",
         "statusFooter": {
-          "resolved": "Ticket resolved",
-          "closed": "Ticket closed — replies disabled"
+          "resolved": "Issue resolved",
+          "closed": "Issue closed — replies disabled"
         },
         "reply": {
           "send": "Send reply"
         }
       },
       "list": {
-        "count": "{n} ticket | {n} tickets",
+        "count": "{n} issue | {n} issues",
         "replyCount": "{n} reply | {n} replies",
-        "emptyTitle": "No tickets yet",
+        "emptyTitle": "No issues yet",
         "emptySub": "If anything goes wrong, report it so an admin can step in.",
         "filterTypeAll": "All types",
         "sortLabel": "Sort",
@@ -4227,7 +4375,7 @@
       "title": "Help",
       "subtitle": "Everything you need to know to get the most out of MediaKeeper.",
       "searchPlaceholder": "Search the help center…",
-      "searchResults": "{count} result(s)",
+      "searchResults": "{count} result | {count} results",
       "searchEmpty": "No article matches your search.",
       "categoryEmpty": "No article in this category.",
       "errorLoad": "Could not load the help center.",
@@ -4296,9 +4444,11 @@
     "wizardHelp": {
       "demosLabel": "Choose a demo",
       "demos": {
-        "request": "Make a request",
+        "request": "Request",
         "ticket": "Report an issue",
-        "list": "Create a list"
+        "list": "Create a list",
+        "follow": "Follow",
+        "night": "Movie night"
       },
       "pause": "Pause",
       "play": "Play",
@@ -4308,7 +4458,9 @@
       "captionsLabel": {
         "request": "Make a request, step by step",
         "ticket": "Report an issue, step by step",
-        "list": "Create a list, step by step"
+        "list": "Create a list, step by step",
+        "follow": "Follow a series or a movie, step by step",
+        "night": "Plan a movie night, step by step"
       },
       "captions": {
         "request": {
@@ -4322,12 +4474,24 @@
         "ticket": {
           "s1": "Issues tab, then \"Report an issue\".",
           "s2": "Pick the title from your library, the type of issue, describe it, then \"Save\".",
-          "s3": "The ticket shows in the list with its status; the team replies to you there."
+          "s3": "The issue shows in the list with its status; the team replies to you there."
         },
         "list": {
           "s1": "In Lists, tap \"New list\".",
-          "s2": "Give it a name, choose who can see it, then \"Save\".",
+          "s2": "Give it a name, choose who can see it or add to it, then \"Save\".",
           "s3": "On a title's page, the \"Add to list\" bookmark files it in your list."
+        },
+        "follow": {
+          "s1": "On the page of a series, tap \"Follow\".",
+          "s2": "Done: you find it in Lists, under the \"Followed\" tab.",
+          "s3": "For a movie that is not out yet, tap \"Tell me when it's out\".",
+          "s4": "On the day, the bell lets you know: new episode, movie out, then its arrival in the library."
+        },
+        "night": {
+          "s1": "Tap the MediaKeeper logo, at the bottom right, then \"Movie night\".",
+          "s2": "Choose private or public, give it a title, add one or more movies or series, then the date and the time.",
+          "s3": "Private: add your guests. Public: choose the number of seats. A comment if you like, then \"Create\".",
+          "s4": "It shows in the calendar. The room opens 15 minutes before the screening."
         }
       },
       "screens": {
@@ -4342,7 +4506,11 @@
         "runtime": "1h 52m",
         "language": "English",
         "issue": "The sound is about 2 seconds out of sync.",
-        "listName": "Movie weekend"
+        "listName": "Movie weekend",
+        "nightName": "Test Movie night",
+        "nightDate": "Saturday, June 13",
+        "nightMonth": "June",
+        "nightTime": "9:00 PM"
       },
       "guides": {
         "title": "Other guides",
@@ -4350,6 +4518,8 @@
         "xp": "How do I earn XP?",
         "leaderboard": "The monthly leaderboard",
         "calendar": "The calendar and creating events",
+        "follow": "Follow a series, wait for a movie",
+        "poll": "Answer a poll",
         "error": "The guide could not be loaded.",
         "retry": "Try again",
         "missing": "This guide is no longer available. Find every guide in your avatar menu, under Help."
@@ -4365,6 +4535,104 @@
         "maintenance": "Maintenance",
         "event": "Event",
         "other": "Other"
+      }
+    },
+    "polls": {
+      "section": "Polls",
+      "badge": "Poll",
+      "badgeOver": "Result",
+      "until": "Until {date}",
+      "over": "Ended on {date}",
+      "anonymous": "anonymous",
+      "see": {
+        "choice": "See the votes",
+        "written": "See the answers"
+      },
+      "back": {
+        "choice": "Back to the choices",
+        "written": "Back to the question"
+      },
+      "send": {
+        "choice": "Vote",
+        "written": "Send"
+      },
+      "change": {
+        "choice": "Change my vote",
+        "written": "Change my answer"
+      },
+      "touchToVote": "Touch an answer to vote.",
+      "touchToChange": "Touch another answer to change your mind.",
+      "several": "You can choose several answers.",
+      "yourAnswer": "Your answer",
+      "length": "{n} / {max}",
+      "writingWarning": "What you write can give you away: avoid a detail only you would know.",
+      "changeHere": "Your answer can only be changed where you gave it: same device, same browser.",
+      "elsewhere": "Your answer counts. It can only be changed where you gave it: same device, same browser. If that browser has been cleared since, it stays as it is.",
+      "removed": "An administrator removed your answer. You can give another one; you keep your XP.",
+      "saved": {
+        "choice": "Your vote is saved.",
+        "written": "Your answer is saved."
+      },
+      "paid": "+{xp} XP",
+      "notSent": "Your answer did not go through. Try again.",
+      "unknown": "We could not tell whether your answer went through. Try again: it will only count once.",
+      "leading": "Leading: {names}",
+      "tied": "Tied: {names}",
+      "ahead": "Leading",
+      "yourVote": "your vote",
+      "votesTitle": "The votes",
+      "answersTitle": "The answers",
+      "noVote": "No vote yet.",
+      "noAnswer": "No answer yet.",
+      "nobody": "Nobody answered.",
+      "gone": "This poll is no longer shown.",
+      "answersFailed": "The answers could not be read.",
+      "privacy": {
+        "choice": {
+          "anonymous": "Anonymous vote.",
+          "named": "Not anonymous: those who can answer and the administrators see your name and your answer.",
+          "namesToAdmins": "Not anonymous: the administrators see your name and your answer; the others see the votes, without your name.",
+          "hidden": "Not anonymous: only the administrators see the votes, with your name."
+        },
+        "written": {
+          "anonymous": "Anonymous answer.",
+          "named": "Not anonymous: those who can answer and the administrators read your answer, with your name.",
+          "namesToAdmins": "Not anonymous: the administrators read your answer with your name; the others read it without your name.",
+          "hidden": "Not anonymous: only the administrators read the answers, with your name."
+        }
+      },
+      "reward": {
+        "atOnce": "{xp} XP as soon as you answer.",
+        "atEnd": "{xp} XP at the end of the poll.",
+        "waiting": "{xp} XP are waiting for you at the end of the poll."
+      },
+      "count": {
+        "votes": "No vote | {n} vote | {n} votes",
+        "voters": "No voter | {n} voter | {n} voters",
+        "answers": "No answer | {n} answer | {n} answers"
+      },
+      "share": "{n}%",
+      "other": "Other, please specify",
+      "answersTo": "Details: {label}",
+      "deletedAccount": "Deleted account",
+      "multipleShares": "Several answers allowed: the percentages are those of the voters.",
+      "refused": {
+        "poll_not_found": "This poll no longer exists.",
+        "poll_question_missing": "Write the question.",
+        "poll_invalid_options": "It takes 2 to 10 answers, all different.",
+        "poll_invalid_settings": "These settings do not go together.",
+        "poll_already_open": "The same question is already open to the same people.",
+        "poll_too_many_open": "Three polls are already open: close one first.",
+        "poll_has_answers": "Somebody just answered: this poll can no longer be corrected.",
+        "poll_changed": "The poll just changed: please read it again.",
+        "poll_over": "This poll is over.",
+        "poll_invalid_choice": "Choose one of the answers offered.",
+        "poll_invalid_key": "The poll just changed: please read it again.",
+        "poll_text_missing": "Please write your answer.",
+        "poll_text_not_found": "This answer changed or is no longer there.",
+        "poll_answered_elsewhere": "Your answer can only be changed where you gave it: same device, same browser.",
+        "poll_another_account": "Another account signed in on this browser: nothing was sent.",
+        "poll_answer_failed": "Saving failed. Try again: your answer will only count once."
       }
     },
     "achievements": {
@@ -4395,7 +4663,7 @@
       "weekendWarrior": "Weekend Warrior",
       "weekendWarrior_desc": "Movies and episodes finished in a single weekend",
       "seasonBinge": "Season Binge",
-      "seasonBinge_desc": "Finish a whole season in 24h",
+      "seasonBinge_desc": "Watch every episode of a season within 24 hours (at least 3). Counts two weeks after its last episode came out or was added, then for good",
       "explorer": "Explorer",
       "explorer_desc": "Finish a movie or an episode in every movie and series library",
       "chatty": "Chatty",
@@ -4409,7 +4677,7 @@
       "secretNightOwl": "Night Owl",
       "secretNightOwl_desc": "Finish 50 movies or episodes started between midnight and 5am",
       "secretChristmas": "Christmas Spirit",
-      "secretChristmas_desc": "Finish a movie with Christmas in its title in December",
+      "secretChristmas_desc": "Finish a Christmas movie on December 25",
       "secretHalloween": "Trick or Treat",
       "secretHalloween_desc": "Finish a horror movie on October 31",
       "secretValentine": "Valentine",
@@ -4435,7 +4703,7 @@
       "titled": "Titled",
       "titled_desc": "Equip a title on your profile",
       "reporter": "Reporter",
-      "reporter_desc": "Create issue tickets",
+      "reporter_desc": "Report issues",
       "timeTraveler": "Time Traveler",
       "timeTraveler_desc": "Finish movies or episodes of series from different decades",
       "flightTime": "Flight Time",
@@ -4443,7 +4711,7 @@
       "ambassador": "Ambassador",
       "ambassador_desc": "Have your requests approved",
       "completionist": "Completionist",
-      "completionist_desc": "Finish all seasons of a series",
+      "completionist_desc": "Watch every season of a series to the end (at least 3 episodes, specials aside). Counts two weeks after its last episode came out or was added, then for good",
       "speedRunner": "Speed Runner",
       "speedRunner_desc": "Finish 5 different movies in a single day",
       "worldPalette": "World Palette",
@@ -4460,6 +4728,8 @@
       "curator_desc": "Public lists shared with the community",
       "librarian": "Librarian",
       "librarian_desc": "Build substantial collections",
+      "voter": "Model Citizen",
+      "voter_desc": "Answer the polls open to everyone",
       "secretNewYear": "Happy New Year",
       "secretNewYear_desc": "Be watching a movie or an episode at midnight on January 1st, and finish it",
       "secretClassic": "The Classic",
@@ -4487,7 +4757,7 @@
       "secretEaster": "Easter",
       "secretEaster_desc": "Finish a family movie on Easter day",
       "secretTotal": "The Whole Thing",
-      "secretTotal_desc": "Watch everything in a library",
+      "secretTotal_desc": "Watch every title of a library to the end (at least 100 movies or 1,000 episodes)",
       "secretLonely": "The Loner",
       "secretLonely_desc": "Finish a movie or an episode started between 8pm and 2am on Christmas Eve or New Year's Eve, while nobody else is watching",
       "secretTriple": "Triple Feature",
@@ -4521,15 +4791,20 @@
       "metaMasterDedication": "Master of Dedication",
       "metaMasterDedication_desc": "Unlock every trophy of the Dedication category possible on this instance, except the 10 years of Senior",
       "metaMasterDiversity": "Master of Diversity",
-      "metaMasterDiversity_desc": "Unlock every trophy in the Diversity category",
+      "metaMasterDiversity_desc": "Unlock every trophy of the Diversity category possible on this instance",
       "metaMasterSpecial": "Master of Specials",
-      "metaMasterSpecial_desc": "Unlock every trophy in the Specials category",
+      "metaMasterSpecial_desc": "Unlock every trophy of the Specials category possible on this instance",
       "metaMasterCommunity": "Master of Community",
       "metaMasterCommunity_desc": "Unlock every trophy of the Community category possible on this instance",
       "metaMasterRanking": "Master of Ranking",
       "metaMasterRanking_desc": "Unlock every trophy in the Ranking category",
       "metaMasterProfile": "Master of Profile",
-      "metaMasterProfile_desc": "Unlock every trophy of the Profile category, except The Whole Thing and The Ultimate Collector"
+      "metaMasterProfile_desc": "Unlock every trophy of the Profile category possible on this instance, except The Whole Thing and The Ultimate Collector"
+    },
+    "trophyWindow": {
+      "title": "Trophy unlocked!",
+      "others": "and {n} other trophy | and {n} other trophies",
+      "seeAll": "See my trophies"
     },
     "titles": {
       "projectionist": "The Projectionist",
@@ -4658,17 +4933,50 @@
       "noTrophiesInCategory": "No trophies in this category",
       "ofPlayers": "of players",
       "unlockedOn": "Unlocked on",
+      "trophyCategories": {
+        "all": "All",
+        "watching": "Watching",
+        "dedication": "Dedication",
+        "diversity": "Diversity",
+        "special": "Special",
+        "community": "Community",
+        "ranking": "Ranking",
+        "meta": "Profile",
+        "mastery": "Mastery",
+        "secret": "Secrets"
+      },
       "pinBadge": "Pin to profile",
       "unpinBadge": "Unpin from profile",
+      "trophyYears": "Years it was earned",
+      "trophyDetails": {
+        "counted": {
+          "languages": "{n} language counted so far | {n} languages counted so far",
+          "genres": "{n} genre counted so far | {n} genres counted so far",
+          "decades": "{n} decade counted so far | {n} decades counted so far",
+          "libraries": "{n} library counted so far | {n} libraries counted so far"
+        },
+        "left": {
+          "languages": "{n} more language to earn this trophy. | {n} more languages to earn this trophy.",
+          "genres": "{n} more genre to earn this trophy. | {n} more genres to earn this trophy.",
+          "decades": "{n} more decade to earn this trophy. | {n} more decades to earn this trophy.",
+          "libraries": "{n} more library to earn this trophy. | {n} more libraries to earn this trophy."
+        },
+        "leftNamed": {
+          "libraries": "{n} more library to earn this trophy: {names}. | {n} more libraries to earn this trophy: {names}."
+        },
+        "since": "Only the plays recorded by MediaKeeper count, since {date}.",
+        "none": "Nothing counts for this trophy yet.",
+        "kept": "This trophy is kept, even though this list would no longer earn it today.",
+        "decade": "{decade}s",
+        "seriesGenre": "{genre} (series)",
+        "failed": "The details could not be loaded."
+      },
       "pinnedBadges": "Pinned trophies",
-      "trophyUnlocked": "Trophy unlocked!",
-      "places": "places",
+      "places": "place | places",
       "defaultUserName": "User",
-      "viewedCount": "views",
+      "viewedCount": "{n} view | {n} views",
       "viewedPrefix": "Watched",
       "timesSuffix": "times",
-      "episodesSuffix": "episodes",
-      "rewatchedSuffix": "rewatched",
       "onlyLeft": "Only {count} left!",
       "secretLabel": "Secret",
       "seeAllTrophies": "See all trophies ({count})",
@@ -4695,7 +5003,12 @@
         "on": "Notifications are on for this device.",
         "off": "Notifications are off for this device.",
         "enable": "Turn notifications on",
-        "enableFailed": "Notifications could not be turned on for this device. Try again.",
+        "enabling": "Turning on…",
+        "enablingHint": "The first time, this can take half a minute.",
+        "enableFailed": {
+          "browser": "Your browser could not turn notifications on. Reload the page, then try again. If it goes on, an ad blocker or a VPN may be the cause.",
+          "portal": "The portal did not answer. Try again in a moment."
+        },
         "disable": "Turn off here",
         "test": "Send a test",
         "testSent": "Test sent to {n} device | Test sent to {n} devices",
@@ -4718,8 +5031,7 @@
         "saving": "Saving…",
         "saved": "Changes saved",
         "dirty": "Unsaved changes",
-        "error": "Could not save",
-        "noChanges": "No changes"
+        "error": "Could not save"
       },
       "identity": {
         "section": "Identity",
@@ -4727,7 +5039,7 @@
         "avatarUpload": "Choose an image",
         "avatarReplace": "Replace",
         "avatarRemove": "Remove",
-        "avatarSavedNow": "The image is saved as soon as you choose it: the \"Save\" button at the foot of the page does not apply to it.",
+        "avatarSavedNow": "The image is saved as soon as you choose it, without going through \"Save\".",
       "avatarHint": "JPG, PNG, WebP or GIF. 5 MB max.",
         "avatarOverride": "This avatar overrides the Emby one.",
         "avatarEmby": "Avatar synced from Emby.",
@@ -4790,7 +5102,7 @@
         "public": "Public",
         "publicHint": "Visible in the leaderboard and viewable by other users.",
         "private": "Private",
-        "privateHint": "Hidden from the leaderboard, profile not viewable, and not invitable to private events.",
+        "privateHint": "Hidden from the leaderboard, profile not viewable, not invitable to private events. Your username does not show in the lists of the others and, on the titles you request, only administrators see it.",
         "publicLocked": "Visibility forced by an administrator."
       },
       "account": {
@@ -4799,7 +5111,7 @@
         "passwordDevicesHint": "Changing it in Emby does not sign out the devices already signed in to the portal. To sign them out, ask your administrator.",
         "passwordEmbyCta": "Open Emby",
         "infoSection": "Information",
-        "embyUsername": "Emby username",
+        "signInName": "Sign-in name",
         "memberSince": "Member since",
         "accessExpires": "Account expiry",
         "accessExpiresNever": "No limit",
@@ -4855,7 +5167,7 @@
       "title": "Requests configuration",
       "totalUsers": "Users",
       "pendingRequests": "Pending requests",
-      "openTickets": "Open tickets",
+      "openTickets": "Open issues",
       "tabs": {
         "requests": "Requests",
         "blacklist": "Blacklist",
@@ -4898,14 +5210,17 @@
         "noError": "None"
       },
       "debug": {
-        "title": "Debug tools",
-        "hint": "Acts on the selected account immediately. Everything is logged.",
-        "userPicker": "User",
-        "userPickerHint": "Pick the account to edit",
-        "selected": "Selected account",
+        "tabs": {
+          "members": "Members",
+          "catalogue": "Catalogue",
+          "maintenance": "Maintenance"
+        },
+        "hint": "Every action made here is logged.",
+        "userPicker": "Member",
+        "userPickerHint": "Choose the account to look at or to edit.",
         "level": "Level {n}",
         "xp": "{n} XP",
-        "noUserSelected": "Pick a user to enable the actions.",
+        "noUserSelected": "Pick a member to enable the actions.",
         "xpSection": "Grant XP",
         "xpHint": "Positive value adds XP, negative removes it (total can never drop below zero).",
         "xpAmount": "Amount",
@@ -4918,30 +5233,87 @@
         "levelApply": "Set",
         "levelApplied": "Level set to {level}",
         "achievementSection": "Trophies",
-        "achievementHint": "Filter, then unlock or reset a trophy.",
+        "achievementHint": "Each action says its effect before it is confirmed.",
         "achievementSearch": "Search a trophy…",
-        "achievementUnlock": "Unlock",
-        "achievementLock": "Reset",
-        "achievementUnlocked": "Trophy unlocked",
-        "achievementLocked": "Trophy reset",
-        "categoryAll": "All",
+        "achievementUnlock": "Give",
+        "achievementLock": "Take back",
+        "xpTotal": "XP",
+        "levelNext": "{n} more XP to level {level}.",
+        "levelMax": "Highest level reached.",
+        "memberEarnsNone": "This account is not linked to Emby: it earns neither XP nor trophies by itself.",
+        "xpGiveConfirm": "Give {n} XP to {name}?",
+        "xpTakeConfirm": "Take {n} XP from {name}?",
+        "xpChange": "XP: {from} → {to}",
+        "levelChange": "Level: {from} → {to}",
+        "xpNotRanked": "Counts towards the level, not towards the monthly ranking.",
+        "levelConfirm": "Move {name} to level {level}?",
+        "trophyRestart": "Restart",
+        "trophyNamed": "\"{name}\" ({tier})",
+        "trophyAlone": "\"{name}\"",
+        "giveConfirm": "Give {trophy} to {name}?",
+        "giveDated": "It joins their profile, dated today.",
+        "giveNoXp": "It brings no XP.",
+        "giveAvatarEffect": "It opens an avatar effect.",
+        "giveTitle": "It opens the title \"{title}\".",
+        "giveTold": "The portal will tell them at the next check of their trophies, unless they turned these off.",
+        "takeConfirm": "Take {trophy} back from {name}?",
+        "takeRestarts": "Their progress starts over.",
+        "takeKeepsXp": "The XP already earned with this trophy stays.",
+        "takeWorn": "If they show it on their profile (badge, title or avatar effect), they lose it.",
+        "takeForgetsSeries": "The finished series that are no longer in the library are forgotten; only those whose episodes TMDB lists come back.",
+        "takeComesBack": "If its condition is still met, it comes back at the next check.",
+        "restartConfirm": "Restart the progress towards {trophy} for {name}?",
+        "restartComesBack": "It is worked out again from their history at the next check.",
+        "given": "{trophy} given to {name}",
+        "alreadyHeld": "{name} already holds {trophy}: nothing changed.",
+        "taken": "{trophy} taken back from {name}",
+        "restarted": "Progress towards {trophy} restarted for {name}",
+        "categoryAll": "All categories",
+        "catalogueSection": "Trophy catalogue",
+        "categoryLabel": "Category",
+        "tier": "Tier {n}",
+        "rarityAll": "All rarities",
+        "held": {
+          "all": "Unlocked or not",
+          "held": "Unlocked",
+          "missing": "Not yet unlocked"
+        },
+        "heldLabel": "Unlocked by this member",
+        "progressOf": "Progress of the member",
+        "progressOfNobody": "Nobody",
+        "trophiesFound": "No trophy matches. | {n} trophy | {n} trophies",
+        "holders": "Holders",
+        "holdersShare": "No player | {n} player · {pct}% | {n} players · {pct}%",
+        "holdersNone": "Nobody has it yet.",
+        "holdersFailed": "The list could not be loaded.",
+        "holderNotCounted": "left out of the percentage: this account earns no trophies",
+        "holderNoDate": "unknown date",
+        "heldSince": "Unlocked on {date}",
+        "heldNoDate": "Unlocked",
+        "notHeld": "Not yet unlocked",
+        "howToLabel": "How to earn it",
+        "reveal": "Reveal",
+        "secretHidden": "Secret trophy: open it to reveal how to earn it.",
+        "rewards": "Reward",
+        "rewardTitle": "Title \"{title}\"",
         "secretLabel": "Secret",
-        "tierLabel": "Tier",
+        "rarityLabel": "Rarity",
         "recheckSection": "Recheck all trophies",
         "recheckHint": "Recomputes every non-deactivated Emby account's trophies from its watch history (a local account earns none). Idempotent — no duplicate XP.",
         "recheckApply": "Run recheck",
         "recheckRunning": "Rechecking…",
+        "recheckWaits": "Launch the full recalculation first: this check would date everything from today, and tell the members.",
         "recheckDone": "{unlocks} new trophy unlock(s)",
         "recheckResult": "{users} users processed · {updated} with new trophy · {unlocks} total unlocks",
         "resetForAllSection": "Reset a trophy for everyone",
-        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix.",
+        "resetForAllHint": "Removes this trophy from every user and refunds the matching XP. Pair with \"Recheck all trophies\" to re-award it cleanly after a bug fix. For Completionist and Season Binge, the finished series that are no longer in the library are forgotten; only those whose episodes TMDB lists come back.",
         "resetForAllApply": "Reset for everyone",
         "resetForAllRunning": "Resetting…",
         "resetForAllConfirm": "Confirm resetting \"{ach}\" for ALL users? Matching XP will be refunded.",
         "resetForAllDone": "\"{ach}\" reset on {ua} user(s)",
         "resetForAllResult": "{ach} · {ua} trophies removed · {xp} XP entries removed · {profiles} profiles recomputed",
         "zoneSection": "Fix trophies counted in UTC",
-        "zoneHint": "Before the time zone was saved, time-of-day trophies were counted in universal time (UTC). This tool takes back, with their XP, those the instance's clock would not have given. First \"Run recheck\" until no new trophy, then simulate.",
+        "zoneHint": "Before the time zone was saved, time-of-day trophies were counted in universal time (UTC). This tool takes back, with their XP, those the instance's clock would not have given. The full recalculation does so too: while it is awaited, this tool is of no use. Otherwise, \"Run recheck\" until no new trophy, then simulate.",
         "zoneSimulate": "Simulate",
         "zoneSimulating": "Simulating…",
         "zoneApply": "Apply the fix",
@@ -4970,36 +5342,295 @@
           "backup_incomplete": "The backup is incomplete: nothing was changed.",
           "apply_uncertain": "Uncertain result: simulate again to see what is left to fix."
         },
-        "watchXpSection": "Recalculate watch XP",
-        "watchXpHint": "Redoes the XP earned by watching, watched title by watched title, with the current rule: 20 XP per hour of the title, on the date it was watched. Visits, requests, trophies and admin grants do not move. A backup is made just before.",
-        "watchXpSimulate": "Simulate",
-        "watchXpSimulating": "Simulating…",
-        "watchXpPlayers": "{players} player affected out of {total}: watch XP {before} → {after} | {players} players affected out of {total}: watch XP {before} → {after}",
-        "watchXpLevels": "Levels: {up} go up, {down} go down (by {max} at most)",
-        "watchXpLost": "{lost} player loses all their watch XP: {noEnd} with no title finished, {stats} with statistics deleted or merged | {lost} players lose all their watch XP: {noEnd} with no title finished, {stats} with statistics deleted or merged",
-        "watchXpSkipped": "Watched titles not counted: {noAccount} without an account, {notEarning} on an account that does not earn, {excluded} excluded, {cooldown} watched again within 24 h, {parallel} played at the same time as another, {beforeLedger} too old",
-        "watchXpNamesakes": "{namesake} watched title linked by name to another account | {namesake} watched titles linked by name to another account",
-        "watchXpEvents": "Bonuses applied: {events}; ignored because switched off: {ignored}",
-        "watchXpEvent": "{name} ({titles} title(s), {xp} XP)",
-        "watchXpMonths": "Past months whose leader changes: {n}",
-        "watchXpNothing": "Nothing to recalculate.",
-        "watchXpRow": "XP {xp} → {xpAfter} · level {level} → {levelAfter}",
-        "watchXpApply": "Apply",
-        "watchXpApplying": "Applying…",
-        "watchXpConfirm": "Recalculate the watch XP of {players} player? A backup is made first; only it can undo this. | Recalculate the watch XP of {players} players? A backup is made first; only it can undo this.",
-        "watchXpApplied": "Watch XP recalculated for {players} player. Backup: {name} | Watch XP recalculated for {players} players. Backup: {name}",
-        "watchXpErrors": {
-          "plan_changed": "The data changed since the simulation: run it again.",
-          "simulation_stale": "This simulation is over an hour old: run it again.",
-          "already_running": "A recalculation is already running.",
-          "backup_incomplete": "Incomplete backup: nothing was changed.",
-          "apply_failed": "The recalculation failed: nothing was changed.",
-          "apply_uncertain": "Uncertain result: run the simulation again to see what was applied."
+        "recalc": {
+          "title": "Full recalculation",
+          "hint": "Reads the whole history of every member again with the rules of today: trophies, dates, XP and levels.",
+          "awaited": "To do once after the update: until then, what was earned before keeps its former rules and its former dates.",
+          "awaitedImport": "A history was imported: launch the recalculation to give the trophies it proves, on their true day. The import makes nobody lose any.",
+          "awaitedAgain": "The last recalculation could not read every member: those left need another one.",
+          "applied": "Last recalculation: {date}.",
+          "notAwaited": "Nothing is waiting to be recalculated.",
+          "simulate": "Simulate",
+          "simulateAgain": "Simulate again",
+          "simulateHint": "Shows what would change, member by member. Nothing is written.",
+          "applyHint": "Writes what the simulation shows, with the portal closed. A backup is made just before, nobody is told, and all of it can be undone for 30 days.",
+          "undo": "Undo the recalculation",
+          "undoHint": "Gives everybody back the trophies, the dates and the XP they had before. What was earned since stays.",
+          "undoUntil": "Possible until {date}.",
+          "undoReopened": "If you open the portal without another recalculation, the trophies it proved will come back play after play, dated that day.",
+          "nothingToUndo": "Nothing to undo for now.",
+          "needSimulation": "Simulate first.",
+          "needZone": "A time zone is needed first.",
+          "needClosedPortal": "The portal has to be in maintenance first.",
+          "running": {
+            "simulate": "Simulating",
+            "apply": "Recalculating",
+            "undo": "Undoing"
+          },
+          "step": {
+            "waiting": "Waiting for what had begun before to end.",
+            "planning": "Reading the history of every member again.",
+            "backing_up": "Making the backup.",
+            "writing": "Writing the changes.",
+            "checking": "Checking the trophies of whoever watched something meanwhile."
+          },
+          "count": "Member {done} of {total}",
+          "goesOn": "You can close this page: the work goes on, and you will find how far it is here.",
+          "lost": "The server does not answer: trying again in a moment.",
+          "simulated": "Simulation over: nothing was written.",
+          "appliedTo": "Recalculation over: {n} member changed. | Recalculation over: {n} members changed.",
+          "appliedNothing": "Recalculation over: there was nothing to change.",
+          "appliedToNobody": "Recalculation over: nobody changed.",
+          "trophiesMoved": "Trophies given: {given}, taken back: {taken}, dated again: {redated}.",
+          "spared": "Kept because you asked: {n} trophy. | Kept because you asked: {n} trophies.",
+          "gone": "Left aside, deleted meanwhile: {n} member. | Left aside, deleted meanwhile: {n} members.",
+          "broken": "{n} member could not be read: nothing changed for them, and another recalculation awaits them. The logs say why. | {n} members could not be read: nothing changed for them, and another recalculation awaits them. The logs say why.",
+          "backup": "Backup made just before: {name}.",
+          "next": "To do next: tell the members, then open the portal again.",
+          "nextNothing": "All that is left is to open the portal again.",
+          "nextNews": "Write a news item",
+          "nextPortal": "Portal settings",
+          "undone": "Recalculation undone: {n} member has back what they had. | Recalculation undone: {n} members have back what they had.",
+          "leftAsTheyAre": "Changed since by something else, and left as they are. Trophies: {trophies}, XP gains: {xp}.",
+          "cut": {
+            "simulate": "A restart cut the simulation. Nothing had been written: launch it again.",
+            "apply": "A restart cut the recalculation before its end: nothing was written. Launch the simulation again.",
+            "applyWritten": "A restart cut the last checks, but the recalculation was written in full.",
+            "undo": "A restart cut the undoing before its end: nothing changed. You can launch it again.",
+            "undoWritten": "A restart cut the last checks, but the recalculation is undone in full."
+          },
+          "isWritten": "Checked: everything was written.",
+          "isNotWritten": "Checked: nothing was written.",
+          "errors": {
+            "portal_open": "The portal is open: put it in maintenance, then try again.",
+            "zone_not_chosen": "No time zone is chosen (Settings → General).",
+            "simulation_stale": "This simulation is over six hours old: launch it again.",
+            "month_turned": "A new month began since the simulation: launch it again.",
+            "plan_changed": "Something changed since the simulation, and nothing was written: launch it again.",
+            "backup_incomplete": "The backup could not be made in full: nothing was written.",
+            "apply_failed": "The recalculation failed: nothing was written.",
+            "apply_uncertain": "The database did not confirm what was written.",
+            "nothing_to_undo": "There is nothing left to undo.",
+            "undo_failed": "The undoing failed: nothing changed.",
+            "undo_uncertain": "The database did not confirm the undoing.",
+            "already_running": "A simulation, a recalculation or an undoing is already running.",
+            "no_simulation": "This simulation is no longer there: launch it again.",
+            "recalculation_waited": "Something else did not end in time, an import or a check for instance: try again in a few minutes.",
+            "recalculation_broke": "An unforeseen problem stopped it: the logs say which."
+          },
+          "readiness": {
+            "title": "Before launching",
+            "ready": "everything is ready",
+            "left": "{n} thing to look at | {n} things to look at",
+            "zoneReady": "Time zone chosen",
+            "zoneMissing": "Time zone not chosen yet: nothing can be applied without it.",
+            "zoneOpen": "Choose it",
+            "portalReady": "Portal in maintenance",
+            "portalMissing": "Portal open: it has to be in maintenance to apply.",
+            "portalClose": "Put it in maintenance",
+            "portalConfirm": "Put the portal in maintenance?",
+            "portalConfirmTold": "The members are told and see the holding page. Administrators keep their access.",
+            "librariesReady": "Libraries known in full",
+            "librariesMissing": "Libraries not known in full yet: about an hour, up to seven days if one is new or lacks files.",
+            "seriesReady": "Episodes to come checked less than two days ago",
+            "seriesMissing": "Episodes to come not checked for two days: a \"Watchlist scan\" is needed.",
+            "seriesScan": "Launch it now",
+            "seriesAsked": "\"Watchlist scan\" asked for: this line turns green once it is over.",
+            "watchedReady": "Watched titles: TMDB answered for all of them",
+            "watchedLeft": "Watched titles: {n} more to ask TMDB about",
+            "goneReady": "Series gone from Emby: all looked for",
+            "goneLeft": "Series gone from Emby: {n} more to look for",
+            "goneUnknown": "Series gone from Emby: looked for as soon as the libraries are known",
+            "languagesReady": "Languages of the former plays: all checked",
+            "languagesLeft": "Languages of the former plays: {n} more to check",
+            "noTmdb": "Without a TMDB key, some trophies cannot be reviewed: the simulation names them.",
+            "canWait": "What is not ready holds nothing back: the trophies concerned are \"not reviewed\", and another recalculation can see to them."
+          },
+          "resultTitle": "What the simulation found",
+          "madeAt": "Made on {date}. It can be applied for six hours.",
+          "nothing": "Nothing to change: everything is right already. Apply it all the same, for the recalculation to be noted as done.",
+          "outOf": "{n} of {m}",
+          "fromTo": "{from} → {to}",
+          "upAndDown": "{up} up, {down} down",
+          "noDate": "unknown date",
+          "fact": {
+            "members": "Members who change",
+            "given": "Trophies given",
+            "taken": "Trophies taken back",
+            "redated": "Dated again",
+            "kept": "Kept",
+            "notReviewed": "Not reviewed",
+            "lower": "Progress going down",
+            "levels": "Levels",
+            "xp": "XP of everybody"
+          },
+          "brokenNow": "Not read, and nothing will change for them: {names}. The logs say why.",
+          "lookFirst": "To look at first: at least one trophy is taken back from more than half of those who hold it.",
+          "takenList": "Taken back, trophy by trophy",
+          "takenListHint": "How many lose it, out of how many who hold it.",
+          "keptList": "Kept, and why",
+          "keptListHint": "The history no longer proves them, but nothing says they were wrong: nobody loses them.",
+          "notReviewedList": "Not reviewed, trophy by trophy",
+          "notReviewedHint": "What it takes to tell is missing today: nothing moves, and another recalculation can review them.",
+          "membersTitle": "Member by member",
+          "memberSearch": "Search a member…",
+          "memberFilter": "Members to show",
+          "filter": {
+            "all": "All of them",
+            "taken": "Those who lose a trophy",
+            "down": "Those whose level goes down"
+          },
+          "membersFound": "No member matches. | {n} member | {n} members",
+          "showMore": "Show {n} more member | Show {n} more members",
+          "givenHint": "A date can be older than the account of the member: it is that of the play that earned it.",
+          "takesOff": "No longer worn: {what}.",
+          "decoration": {
+            "selected_title": "their title",
+            "avatar_effect": "their avatar effect",
+            "selected_badges": "one badge or more"
+          },
+          "seriesToFind": "Series watched, gone from Emby and not found again: {n}. Completionist and Season Binge may lack them.",
+          "secret": "Secret trophy: the detail would tell how it is earned.",
+          "keep": "Leave it to this member",
+          "keptNote": "Kept because you asked: {n}. Collector, Masters and Veteran will be counted again with them.",
+          "confirmApply": "Apply the recalculation?",
+          "confirmPlayers": "{n} member will change. | {n} members will change.",
+          "confirmNobody": "Nobody will change: the recalculation will be noted as done.",
+          "confirmBackup": "A backup is made just before.",
+          "confirmSilence": "Nobody is told: no bell, no phone.",
+          "confirmUndoable": "You can undo it for 30 days.",
+          "confirmUndo": "Undo the recalculation?",
+          "taken": {
+            "films": "Movies watched to the end: {n} of {m}. A movie only begun used to be enough.",
+            "series": "Series with an episode watched to the end: {n} of {m}.",
+            "rewatched": "Titles watched to the end {times} times: {n} of {m}.",
+            "genres": "Genres found in the titles watched to the end: {n} of {m}.",
+            "mastered_genres": "Genres with {titles} titles watched to the end: {n} of {m}.",
+            "decades": "Decades found: {n} of {m}.",
+            "days": "Days found: {n} of {m}.",
+            "weekend": "Titles watched to the end on the best weekend: {n} of {m}.",
+            "run_of_days": "Days in a row, at best: {n} of {m}.",
+            "nights": "Titles begun at night and watched to the end: {n} of {m}.",
+            "long_days": "Days of {hours} hours or more: {n} of {m}.",
+            "hours": "Hours watched: {n} of {m}.",
+            "whole_on_the_day": "Found whole: {n} of {m}. A season only begun used to be enough.",
+            "evenings": "Movie parties a guest came to: {n} of {m}.",
+            "level": "Level {n} once the XP is worked out again: level {m} is needed.",
+            "trophies_left": "Trophies left, among those asked for: {n} of {m}.",
+            "before_the_measure": "Counted before the time watched was really measured, and not found again since.",
+            "not_on_christmas_day": "Won on another day than December 25.",
+            "more_is_asked": "It now asks for {m}, and {n} are found: that was enough when it was won.",
+            "condition_not_met": "No play meets the condition. {condition}"
+          },
+          "kept": {
+            "more_is_asked": "It asks for more than before: whoever had it keeps it.",
+            "another_language_counted": "The language heard used to count: whoever had it keeps it.",
+            "proof_not_kept": "What proved it was not noted yet.",
+            "proof_gone": "What proved it may be gone since: picture, title, messages, list or library.",
+            "won_otherwise": "It was earned otherwise, and nothing allows it to be counted again.",
+            "ranking_changed_since": "The ranking of that month may have changed since.",
+            "never_wrong": "It cannot have been won by mistake.",
+            "gift": "Given by hand by an administrator.",
+            "no_xp_row": "It left no trace of XP: it may have been given by hand.",
+            "undated": "Its date is unknown: nothing says which rules it was won by.",
+            "won_with_these_rules": "Won with the rules of today.",
+            "won_since_the_measure": "Won once the time watched was really measured.",
+            "already_recalculated": "Already reviewed by a former recalculation.",
+            "may_have_counted": "A play, a title or a party not everything is known of may have counted.",
+            "a_higher_tier_stays": "A higher tier stays: this one was won on the way.",
+            "plays_lost": "Plays from before it was won are gone: they may have proved it.",
+            "plays_erased": "Plays were removed since (erased, or given to another account): all that was won before stays.",
+            "before_pauses_were_kept": "Won before pauses were noted.",
+            "won_on_another_clock": "Won on the clock of another time zone, left since."
+          }
+        },
+        "howToFinished": "\"Finished\": got to {reached}% of the title, after really watching at least {watched}% of its length, in one or several sittings over {days} days. A title counts for the day and time its last sitting began, on the clock of the instance. Titles left out of the statistics count for no trophy.",
+        "howTo": {
+          "watch_movies": "Finish {threshold} different movies. A movie watched again counts once.",
+          "watch_series": "Finish at least one episode of {threshold} different series.",
+          "audio_languages": "Finish movies or episodes in {threshold} different audio languages. The language heard is what counts; a play from before MediaKeeper noted it only counts if its file held a single language.",
+          "original_languages": "Finish movies or episodes from {threshold} different original languages. The original language of the work is what counts, not the one heard.",
+          "subtitle_languages": "Finish movies or episodes with subtitles on screen in {threshold} different languages. Plays from before MediaKeeper noted the subtitles on screen do not count.",
+          "rewatch_count": "Finish the same movie or the same episode {times} times. | Finish {threshold} different movies or episodes {times} times each.",
+          "genre_diversity": "Finish movies or episodes of {threshold} different genres. A title counts for all its genres, an episode for those of its series.",
+          "requests_created": "Request a movie or a series, whatever the answer. | Request {threshold} movies or series, whatever the answer. A deleted request no longer counts.",
+          "chat_messages": "Send {threshold} messages in the chat. A deleted message does not count, nor the oldest ones, that the chat erases.",
+          "season_binge": "Finish every episode the library holds of a season (at least {episodes}, with no gap in their numbers) within {hours} hours, in any order. The season counts {days} days after its last episode came out or was added, if no other one is announced. | Finish every episode the library holds of {threshold} seasons (at least {episodes} each, with no gap in their numbers), each season within {hours} hours. A season counts {days} days after its last episode came out or was added, if no other one is announced.",
+          "library_explorer": "Finish a movie or an episode in every movie or series library. What does not count: music, collections, a library that stayed empty for {days} days, and those the media server closes to the member.",
+          "night_watch": "Finish a movie or an episode started between midnight and {to} a.m. | Finish {threshold} movies or episodes started between midnight and {to} a.m. A title watched again counts again.",
+          "marathon_hours": "Watch {hours} hours or more of movies and episodes on the same day. There is no need to finish them. | Watch {hours} hours or more of movies and episodes on the same day, on {threshold} different days. There is no need to finish them.",
+          "weekend_plays": "Finish {threshold} movies or episodes started on the Saturday or the Sunday of one weekend. A title watched again counts again.",
+          "speed_runner": "Finish {movies} different movies on the same day. | Finish {movies} different movies on the same day, on {threshold} different days.",
+          "binge_session": "Finish {episodes} different episodes of the same series on the same day. | Finish {episodes} different episodes of the same series on the same day, {threshold} times.",
+          "secret_early_bird": "Finish a movie or an episode started between {from} and {to} a.m.",
+          "secret_newyear": "Be watching a movie or an episode as the new year begins at midnight, and finish it in the same sitting.",
+          "secret_friday13": "Finish a horror movie started on a Friday the 13th. An episode does not count.",
+          "secret_halloween": "Finish a horror movie started on {day}. An episode does not count.",
+          "secret_valentine": "Finish a romance movie started on {day}. An episode does not count.",
+          "secret_easter": "Finish a family movie started on Easter Sunday. An episode does not count.",
+          "secret_christmas": "Finish a Christmas movie started on {day}: TMDB files it as one, or its title names Christmas in French or in English. An episode does not count.",
+          "secret_indecisive": "Stop {titles} different movies or episodes partway on the same day, before finishing a single one.",
+          "secret_summer": "Finish an adventure or action movie started between {from} and {to} inclusive. An episode does not count.",
+          "secret_ghost": "Finish a movie or an episode started between midnight and {to} a.m., with nobody else watching meanwhile. It takes at least one other player on the instance. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_countdown": "Start playback at midnight, give or take a minute ({from} to {to}), on any day. There is no need to finish it.",
+          "secret_sunday": "Watch {hours} hours or more of movies and episodes on one Sunday. There is no need to finish them.",
+          "secret_butterfly": "Finish movies or episodes of {genres} different genres on the same day. A title counts for all its genres.",
+          "secret_triple": "Finish {movies} different movies of the same collection on the same day. The collections are those of TMDB.",
+          "secret_gourmet": "Finish a movie or an episode started between {from}:00 and {to}:00, {threshold} days in a row. Only the \"Pause days\", when the server was down, do not break the run.",
+          "streak_days": "Watch at least {minutes} minutes a day, {threshold} days in a row. Only the \"Pause days\", when the server was down, do not break the streak; music and audiobooks do not count.",
+          "secret_dedication": "Finish a movie or an episode on {threshold} different days, in a row or not. The day it ends is the one that counts.",
+          "secret_lonely": "Finish a movie or an episode started between {from}:00 and {to}:00, on the night of {first} or {second}, with nobody else watching meanwhile. It takes at least one other player on the instance. Only plays measured by MediaKeeper count, not imported history.",
+          "leaderboard_top10": "End a month in the top {position} of the monthly ranking. It takes at least {players} ranked players that month; a private profile is not ranked.",
+          "leaderboard_top5": "End a month in the top {position} of the monthly ranking. It takes at least {players} ranked players that month; a private profile is not ranked.",
+          "leaderboard_top3": "End a month in the top {position} of the monthly ranking. It takes at least {players} ranked players that month; a private profile is not ranked.",
+          "leaderboard_first": "End a month first in the monthly ranking, ties included. It takes at least {players} ranked players that month; a private profile is not ranked. | End {threshold} months first in the monthly ranking, ties included, in a row or not. It takes at least {players} ranked players in those months; a private profile is not ranked.",
+          "achievements_unlocked": "Hold {threshold} trophies, including secrets and those an administrator gave.",
+          "profile_level": "Reach level {threshold}. All XP counts, including what an administrator gave.",
+          "avatar_changed": "Upload your own profile picture. The one taken from the media server does not count.",
+          "member_years": "Have had an account on the portal for a year ({days} days). | Have had an account on the portal for {threshold} years (of {days} days).",
+          "title_equipped": "Choose a title to show on your profile, whichever it is.",
+          "tickets_created": "Report an issue with a title, solved or not. | Report {threshold} issues with titles, solved or not.",
+          "total_watch_hours": "Add up {threshold} hours of movies and episodes. All the time watched counts, even unfinished; two screens at once count once.",
+          "requests_approved": "Have a request accepted, by an administrator or automatically. | Have {threshold} requests accepted, by an administrator or automatically. A request refused or deleted afterwards no longer counts.",
+          "genre_master": "Finish {titles} different movies or episodes of the same genre. A title counts for all its genres. | Finish {titles} different movies or episodes in each of {threshold} genres. A title counts for all its genres.",
+          "events_created": "Host a movie party where at least one other member entered the room. A cancelled party does not count. | Host {threshold} movie parties where at least one other member entered the room. A cancelled party does not count.",
+          "surprise_used": "Open \"Surprise me!\" once. There is no need to draw. | Open \"Surprise me!\" {threshold} times; switching to another kind there counts too. Drawing again without leaving it does not count.",
+          "series_completed": "Finish every episode the library holds of a series (at least {episodes}), specials aside. The series counts {days} days after its last episode came out or was added, if no other one is announced in the seasons already there. A new season announced does not hold it back. | Finish every episode the library holds of {threshold} series (at least {episodes} each), specials aside. A series counts {days} days after its last episode came out or was added, if no other one is announced in the seasons already there. A new season announced does not hold it back.",
+          "decades_watched": "Finish movies or episodes from {threshold} different decades. An episode counts for the year its series began.",
+          "lists_public_created": "Have a shared list, public or collaborative. | Have {threshold} shared lists at the same time, public or collaborative. A list deleted or made private again no longer counts.",
+          "lists_max_items": "Have a list of at least {threshold} titles, shared or private.",
+          "polls_answered": "Answer a poll open to everyone. If it hides who voted, it counts once it is over. | Answer {threshold} polls open to everyone. One that hides who voted counts once it is over.",
+          "secret_first_play": "Start a first playback, even without finishing it.",
+          "secret_classic": "Finish a movie released before {year}. An episode does not count.",
+          "secret_nostalgia": "Finish a movie or an episode again, at least {days} days after finishing it for the first time.",
+          "secret_double": "Finish two different movies back to back, the second one started within {minutes} minutes of the end of the first. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_4k": "Finish {threshold} different movies or episodes in 4K.",
+          "secret_bilingual": "Finish the same movie in two different audio languages. An episode does not count, nor do plays from before MediaKeeper noted the language heard.",
+          "secret_bgNoise": "Watch for {hours} hours in a row, with no break over {minutes} minutes. Several titles back to back count. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_ultramarathon": "Watch for {hours} hours in a row, with no break over {minutes} minutes. Several titles back to back count. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_zapper": "Start {titles} different movies or episodes within {minutes} minutes. There is no need to finish them.",
+          "secret_ultimate_collector": "Hold every other trophy, except \"The Whole Thing\" and the {years} years of \"Senior\". Secrets included; those this instance offers no way to earn are not asked for.",
+          "secret_purist": "Finish {threshold} different movies or episodes in their original language. A play from before MediaKeeper noted the language heard only counts if its file held a single language.",
+          "secret_sync": "Watch the same movie or episode at the same time as someone else, for at least {minutes} minutes besides pauses. There is no need to finish it. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_allnight": "Watch from {from}:00 to {to}:00, with no break over {minutes} minutes and no more than {breaks} minutes of breaks in all. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_no_life": "Add up {hours} hours of watching within {within} hours. Only plays measured by MediaKeeper count, not imported history.",
+          "secret_king": "End first in the monthly ranking {threshold} months in a row, ties included. A month with fewer than {players} ranked players does not count, and does not break the run.",
+          "secret_pilot": "Be the first of all to finish a movie or an episode, within {days} days of the movie being added, or the series for an episode. It takes at least one other player on the instance.",
+          "secret_pipi": "Take {threshold} breaks of {from} to {to} minutes and resume playback each time. They add up from one day to the next.",
+          "secret_late": "Finish a movie or an episode at least {days} days after the movie was added to the library, or the series for an episode.",
+          "secret_total": "Finish every title of one library that holds at least {movies} movies or {episodes} episodes, specials aside. The library must have been followed for {days} days and have received nothing for {hours} hours; a title removed is still asked for during {days} days.",
+          "meta_master_watching": "Hold the {threshold} trophies asked for in the \"Watching\" category, secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_dedication": "Hold the {threshold} trophies asked for in the \"Dedication\" category, except the {years} years of \"Senior\", secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_diversity": "Hold the {threshold} trophies asked for in the \"Diversity\" category, secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_special": "Hold the {threshold} trophies asked for in the \"Special\" category, secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_community": "Hold the {threshold} trophies asked for in the \"Community\" category, secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_ranking": "Out of reach here: a player alone can earn no trophy of the \"Ranking\" category. | Hold the {threshold} trophies asked for in the \"Ranking\" category, secrets included; those this instance offers no way to earn are not asked for.",
+          "meta_master_profile": "Hold the {threshold} trophies asked for in the \"Profile\" category, except \"The Whole Thing\" and \"The Ultimate Collector\", secrets included; those this instance offers no way to earn are not asked for."
         },
         "errorGeneric": "Action failed"
       },
       "adultMarks": {
-        "intro": "A confirmed title leaves the search, the home page and the suggestions of members who hide adult content, and they can no longer request it. While adult content requests are off in the settings, no member can request it. A rejected title stays visible and cannot be reported again.",
+        "intro": "A confirmed title leaves the search, the home page, the suggestions and the lists for members who hide adult content, and they can no longer request it. While adult content requests are off in the settings, no member can request it. A rejected title stays visible and cannot be reported again.",
         "tabPending": "Pending",
         "tabConfirmed": "Confirmed",
         "tabRejected": "Rejected",
@@ -5069,6 +5700,85 @@
           "not_found": "This news item no longer exists."
         }
       },
+      "polls": {
+        "title": "Polls",
+        "hint": "Members answer in “Today's digest”. {n} polls can be open at a time.",
+        "create": "Create a poll",
+        "full": "{n} polls are open: close one to create another.",
+        "created": "Poll launched: members are told within the next few minutes.",
+        "openTitle": "Open polls",
+        "openEmpty": "No open poll",
+        "pastTitle": "History",
+        "endsOn": "Ends on {date} · {left}",
+        "endedOn": "Ended on {date}",
+        "facts": {
+          "anonymous": "Anonymous",
+          "named": "Not anonymous",
+          "written": "Written answer",
+          "multiple": "Several answers allowed",
+          "hidden": "Answers hidden from the members",
+          "namesHidden": "Names for the administrators only",
+          "resultDays": "Result shown for {n} day | Result shown for {n} days",
+          "resultNever": "Result not shown at the end"
+        },
+        "audience": {
+          "everyone": "Everyone",
+          "staff": "Moderators and administrators",
+          "admins": "Administrators",
+          "moderators": "Moderators"
+        },
+        "showResults": "See the results",
+        "hideResults": "Hide the results",
+        "correct": "Correct",
+        "fixed": "Somebody has already answered: this poll can no longer be corrected.",
+        "close": "Close",
+        "closeTitle": "Close this poll?",
+        "closeMessage": "“{question}”: nobody will be able to answer any more, and it cannot be reopened.",
+        "closed": "Poll closed.",
+        "deleteTitle": "Delete this poll?",
+        "deleteMessage": "“{question}”: its answers go with it. The members keep their XP.",
+        "deleted": "Poll deleted.",
+        "noAnswerYet": "Nobody has answered yet.",
+        "noAnswer": "Nobody answered.",
+        "leading": "Leading",
+        "anonymousNames": "Anonymous poll: nobody sees who answered what, administrators included.",
+        "removeText": "Delete this answer",
+        "removeTextTitle": "Delete this answer?",
+        "removeTextMessage": "Every identical answer goes with it. Their authors keep their XP.",
+        "textRemoved": "Answer deleted.",
+        "correctTitle": "Correct the poll",
+        "question": "Question",
+        "description": "Description (optional)",
+        "kind": "How do the members answer?",
+        "kindChoice": "They choose among your answers",
+        "kindWritten": "They write their answer",
+        "options": "Answers to choose from ({min} to {max})",
+        "option": "Answer {n}",
+        "removeOption": "Remove answer {n}",
+        "addOption": "Add an answer",
+        "multiple": "Several answers can be chosen",
+        "addOther": "Add “Other, please specify”, where each member writes their answer",
+        "duration": "Duration",
+        "hours": "{n} hour | {n} hours",
+        "days": "{n} day | {n} days",
+        "whoAnswers": "Who can answer",
+        "anonymous": "Anonymous: nobody sees who answered what, not even you",
+        "resultsVisible": "The members see the answers",
+        "namesVisible": "They also see who answered what",
+        "resultShown": "Result shown after the end",
+        "never": "Never",
+        "nobodyAsked": "No account matches: nobody will see this poll.",
+        "fewAsked": "Only {n} person can answer: their answer will be guessed. | Only {n} people can answer: their answers will be guessed.",
+        "toldBefore": "What the members read before they answer",
+        "noXp": "No XP: only a poll open to everyone gives some.",
+        "createHint": "The poll opens at once and the members are told within the next few minutes. It can be corrected as long as nobody has answered.",
+        "correctHint": "Its duration, its audience, whether it is anonymous and what the members see no longer change.",
+        "launch": "Launch the poll",
+        "leaveTitle": "Close without saving?",
+        "leaveMessage": "What you wrote will be lost.",
+        "leave": "Close",
+        "stay": "Continue"
+      },
       "req": {
         "title": "Requests",
         "subtitle": "Approve, reject and monitor member requests",
@@ -5121,8 +5831,8 @@
           "eventsDesc": "Capacity of rooms created by members.",
           "chat": "Chat",
           "chatDesc": "Community chat history retention.",
-          "language": "Language",
-          "languageDesc": "Default language for new members.",
+          "language": "Language and country",
+          "languageDesc": "Default language for new members and country of the portal.",
           "maintenance": "Maintenance",
           "maintenanceDesc": "Public holding page and days the server was down."
         },
@@ -5214,7 +5924,7 @@
               "visit": "Days visited",
               "request": "Requests",
               "list": "Lists created",
-              "ticket": "Tickets"
+              "ticket": "Issues"
             }
           },
           "min": {
@@ -5386,6 +6096,7 @@
       "communityRatings": "Community reviews",
       "watchTrailer": "Trailer",
       "tryAnotherTrailer": "Try another",
+      "noTrailerPlays": "None of the trailers of this title can be played here.",
       "budget": "Budget",
       "revenue": "Revenue",
       "releaseDate": "Release date",
@@ -5468,10 +6179,44 @@
         "Costume Design": "Costume design"
       }
     },
+    "follows": {
+      "loadFailed": "These titles could not be loaded.",
+      "muted": "Saved, but you turned these notifications off: turn them back on in Settings, Notifications tab.",
+      "tv": {
+        "follow": "Follow",
+        "followed": "Following",
+        "stop": "Stop following",
+        "stopNamed": "Stop following {title}",
+        "started": "You will be told about new episodes of {title}.",
+        "stopped": "You no longer follow {title}.",
+        "empty": "You follow no series yet. To be told about new episodes, open the page of a series and choose \"Follow\"."
+      },
+      "movie": {
+        "follow": "Tell me when it's out",
+        "followed": "Reminder on",
+        "stop": "Cancel the reminder",
+        "stopNamed": "Cancel the reminder for {title}",
+        "started": "You will be told when {title} comes out, then when it lands in the library.",
+        "startedFor": "You will be told on {date} that {title} is out, then when it lands in the library.",
+        "stopped": "The reminder for {title} is cancelled.",
+        "comesOut": "Out on {date}",
+        "cameOut": "Came out on {date}",
+        "noDate": "Release date unknown",
+        "empty": "No reminder. To set one, open the page of a movie that is not out yet and choose \"Tell me when it's out\"."
+      },
+      "errors": {
+        "failed": "This choice was not saved. Try again.",
+        "adult_content_hidden": "You hide adult titles: this one cannot be followed.",
+        "already_available": "This movie is already in the library.",
+        "already_released": "This movie is already out.",
+        "title_unavailable": "This title could not be checked. Try again in a moment.",
+        "too_many_reminders": "You already have 1,000 reminders, which is the most. Cancel one in the Calendar to add this one.",
+        "too_many_series": "You already follow 1,000 series, which is the most. Remove one from your Lists to follow this one."
+      }
+    },
     "calendar": {
       "title": "Release calendar",
-      "reminders": "My reminders",
-      "noReminders": "No reminders set"
+      "reminders": "My reminders"
     },
     "parties": {
       "title": "Watch parties",
@@ -5484,23 +6229,191 @@
       "none": "No upcoming parties"
     },
     "widget": {
-      "title": "Requests & Tickets",
+      "title": "Requests & Issues",
       "pendingRequests": "pending",
-      "openTickets": "open tickets",
+      "openTickets": "open issues",
       "totalUsers": "users"
     },
     "wrapped": {
-      "yourYear": "Your cinema year",
-      "tapToContinue": "Tap to continue",
-      "moviesWatched": "Movies watched",
-      "favoriteGenre": "Favorite genre",
-      "totalTime": "Total time",
-      "hours": "hours",
-      "topMovie": "Most watched movie",
-      "level": "Your level",
-      "badgesUnlocked": "badges unlocked",
-      "thanks": "Thanks for this year!",
-      "backToProfile": "Back to profile"
+      "title": "Year in review",
+      "subtitle": "Your {year} in figures",
+      "years": "Choose a year",
+      "inProgress": "In progress",
+      "inProgressHint": "The year is not over: these figures will still change.",
+      "movies": "movie watched | movies watched",
+      "episodes": "episode watched | episodes watched",
+      "trophies": "trophy won | trophies won",
+      "levels": "level gained | levels gained",
+      "levelReached": "Level {level} reached",
+      "topMovies": "Your favorite movies",
+      "topSeries": "Your favorite series",
+      "topGenres": "Your favorite genres",
+      "topTrophies": "Your finest trophies",
+      "nothingYet": "Nothing to look back on yet: watch a movie or an episode, and your year starts here.",
+      "nothingThatYear": "There is nothing to look back on for that year.",
+      "otherYears": "See my other years",
+      "loadFailed": "Your year in review could not be loaded.",
+      "backToProfile": "Back to my profile",
+      "fromProfile": "Relive your year: your months, your favourites, your records.",
+      "scenes": {
+        "bar": "The scenes of your year",
+        "position": "Scene {n} of {total}: {title}",
+        "next": "Next scene",
+        "play": "Play by itself",
+        "pause": "Pause",
+        "calm": "Without animation",
+        "summary": "See the summary",
+        "replay": "See it again from the start",
+        "open": "See it again in scenes",
+        "title": {
+          "days": "Each line, one day",
+          "hours": "Your very own time",
+          "hoursOf": {
+            "night_owl": "A true\nnight owl",
+            "early_bird": "Up before\neverybody else"
+          },
+          "months": "Your months, your titles",
+          "twelveMonths": "Twelve months, twelve titles",
+          "favorites": "Your must-sees",
+          "records": "Your records",
+          "rival": "Your greatest rival",
+          "genres": "Your genres, up for grabs",
+          "decades": "{n} decade | {n} decades",
+          "languages": "{n} language heard | {n} languages heard",
+          "trophies": "{n} trophy | {n} trophies"
+        },
+        "count": {
+          "plays": "{n} play | {n} plays",
+          "months": "{n} month | {n} months",
+          "movies": "{n} movie | {n} movies",
+          "episodes": "{n} episode | {n} episodes",
+          "titles": "{n} title | {n} titles",
+          "times": "{n} time | {n} times",
+          "days": "{n} day | {n} days",
+          "evenings": "{n} evening | {n} evenings",
+          "levels": "{n} level gained | {n} levels gained"
+        },
+        "percent": "{n}%",
+        "time": {
+          "minutes": "{m}m",
+          "hours": "{h}h",
+          "hoursMinutes": "{h}h {m}m",
+          "hoursWord": "hour | hours",
+          "minutesWord": "minute | minutes"
+        },
+        "opening": {
+          "hello": "{name}, here is your year",
+          "helloSoFar": "{name}, here is your year so far",
+          "story": "{plays}, {months}, one story."
+        },
+        "days": {
+          "pick": "Day of the year",
+          "hint": "Slide around the circle",
+          "day": "{day}: {time}",
+          "nothing": "{day}: nothing"
+        },
+        "hours": {
+          "pick": "Hour of the week",
+          "best": "Your very own time: {day}, {hour}.",
+          "hour": "{day}, from {from} to {to}: {time}"
+        },
+        "months": {
+          "pick": "Month of the year",
+          "month": "{month}: {time}",
+          "nothing": "Nothing that month.",
+          "favorite": "Your title of the month: {title}"
+        },
+        "favorites": {
+          "top_movies": "Movies",
+          "top_series": "Series"
+        },
+        "records": {
+          "longest": "your longest sitting",
+          "streak": "in a row, from {from} to {to}",
+          "seriesFinished": "series finished this year | series finished this year",
+          "more": "more time watched than in {year}",
+          "less": "time watched, next to {year}",
+          "same": "as much time watched as in {year}",
+          "rewatched": "{title}, the movie you came back to the most",
+          "firstTitle": "{title} opened the year",
+          "requests": "request granted | requests granted",
+          "eveningsHeld": "you held with the others | you held with the others"
+        },
+        "rival": {
+          "hint": "One person kept up with you, month after month.",
+          "reveal": "Reveal",
+          "retry": "Try again",
+          "failed": "Your rival could not be called.",
+          "gone": "Your rival slipped away: their profile is public no more.",
+          "months": "{name}, {n} month out of {all} one place apart. | {name}, {n} months out of {all} one place apart.",
+          "duel": {
+            "months_ahead": "Months ahead of the other",
+            "trophies": "Trophies won in the year",
+            "level": "Level today"
+          }
+        },
+        "genres": {
+          "hint": "Throw a bubble.",
+          "genre": "{genre}: {share}% of your genres, {titles}"
+        },
+        "roots": {
+          "pick": "Decades of your titles",
+          "decade": "{decade}s: {titles}",
+          "oldest": "The oldest one: {title}, {year}.",
+          "heard": "Your titles, by language heard"
+        },
+        "trophies": {
+          "word": "trophy | trophies",
+          "bestRank": "Best place in the ranking: #{rank}, in {month}."
+        },
+        "card": {
+          "label": "Year in review {year}",
+          "time": "Time watched",
+          "month": "Busiest month",
+          "movies": "Movies",
+          "episodes": "Episodes",
+          "genre": "Genre",
+          "trophies": "Trophies"
+        }
+      },
+      "viewer": {
+        "night_owl": {
+          "name": "Night owl",
+          "why": "At least a third of your time between 11 pm and 6 am."
+        },
+        "early_bird": {
+          "name": "Early bird",
+          "why": "At least a third of your time between 6 am and noon."
+        },
+        "marathoner": {
+          "name": "Marathoner",
+          "why": "At least five days of eight hours or more."
+        },
+        "nostalgic": {
+          "name": "Nostalgic",
+          "why": "At least a third of your titles are older than the year 2000."
+        },
+        "globetrotter": {
+          "name": "Globetrotter",
+          "why": "Titles from six languages or more."
+        },
+        "movie_lover": {
+          "name": "Movie lover",
+          "why": "At least two thirds of your time went to movies."
+        },
+        "series_fan": {
+          "name": "Series fan",
+          "why": "At least four fifths of your time went to series."
+        },
+        "explorer": {
+          "name": "Explorer",
+          "why": "No genre took more than a fifth of your genres."
+        },
+        "own_pace": {
+          "name": "At your own pace",
+          "why": "A bit of everything, whenever you feel like it."
+        }
+      }
     },
     "type": {
       "tv": "TV show",

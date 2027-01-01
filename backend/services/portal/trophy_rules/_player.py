@@ -30,10 +30,12 @@ from ._play import (
     FinishedPlay,
     Play,
     Title,
-    plain_name,
+    title_among,
     with_start,
 )
 from ._progress import Moments, Progress
+from ._proofs import Proofs
+from ._works import Inventory
 
 type Month = tuple[int, int]
 # A doubt that spares no date.
@@ -59,8 +61,13 @@ class Player:
     paused_days: Collection[date] = frozenset()
     breaks: Sequence[Break] = ()
     others: Others = Others()
-    # The libraries of films, of series or of both that hold something, or may: id -> normalised name.
+    # The libraries of films, of series or of both that hold something, or may, and that this player
+    # can open: id -> normalised name.
     libraries: Mapping[str, str] = field(default_factory=dict)
+    # The ids of every other one the media server has.
+    other_libraries: Collection[str] = frozenset()
+    # What these hold, title by title, as far as the rules can judge this player on it.
+    inventory: Inventory = Inventory()
     # Rule key -> one moment per thing done outside of watching.
     counters: Mapping[str, Moments] = field(default_factory=dict)
     # The rank in each finished month at least two players took part in, oldest first; ``None`` in
@@ -84,16 +91,12 @@ class Player:
         return to_local(moment, self.zone) or moment
 
     def title_of(self, play: Play) -> Title | None:
-        """What is known of the film played, or of the series of the episode, gone since or not.
+        return title_among(self.titles, play)
 
-        A media server installed again gives its ids to other titles: one that is gone only
-        answers for the plays that bear its name."""
-        title = self.titles.get(play.index_id) if play.index_id else None
-        if title is None or title.is_series != (play.item_type == EPISODE):
-            return None
-        if title.removed and plain_name(title.name) != plain_name(play.series_name if title.is_series else play.item_name):
-            return None
-        return title
+    def series_number(self, play: Play) -> int | None:
+        """The TMDB number of the series of an episode."""
+        title = self.title_of(play) if play.item_type == EPISODE else None
+        return title.tmdb_id if title else None
 
     def apart(self, play: Play) -> Hashable:
         """What only differs between two titles for certain, to count different ones: watched here and
@@ -124,13 +127,19 @@ class Player:
                 titles[play.title_in_series].append(play)
         return titles
 
-    def unknown_title_at(self, field: str, films_only: bool) -> datetime | None:
+    def unknown_titles(
+        self, field: str, films_only: bool, on_day: Callable[[datetime], bool] | None = None,
+    ) -> Iterator[FinishedPlay]:
+        """The plays of the titles whose ``field`` is not known for certain, oldest first."""
+        plays = self.finished if on_day is None else [play for play in with_start(self.finished) if on_day(play.local_start)]
+        return (play for play in plays if not (films_only and play.item_type == EPISODE) and not self._knows(play, field))
+
+    def unknown_title_at(
+        self, field: str, films_only: bool, on_day: Callable[[datetime], bool] | None = None,
+    ) -> datetime | None:
         """When a title was first watched whose ``field`` is not known for certain: what the rules on
-        the titles now find in a later one, they may have found in that one."""
-        return next((
-            play.completed_at for play in self.finished
-            if not (films_only and play.item_type == EPISODE) and not self._knows(play, field)
-        ), None)
+        the titles now find in a later one, they may have found in that one, had it been ``on_day``."""
+        return next((play.completed_at for play in self.unknown_titles(field, films_only, on_day)), None)
 
     def _knows(self, play: Play, field: str) -> bool:
         """Whether what the index says of ``field``, nothing included, is said of that title."""
@@ -142,6 +151,11 @@ class Player:
         value = getattr(title, field)
         # Played before it was added: the server recreated the title since, and its first date is lost.
         return value is not None and (field != "date_created" or play.started_at is None or value <= play.started_at)
+
+    @cached_property
+    def proofs(self) -> Proofs:
+        """Which works of the inventory were watched to the end."""
+        return Proofs(self.inventory, self.finished, self.titles)
 
     @cached_property
     def dated(self) -> list[DatedPlay]:
@@ -197,6 +211,10 @@ class Need(Enum):
     PAUSED_DAYS = auto()
     BREAKS = auto()
     LIBRARIES = auto()
+    # The series they watched as the libraries hold them; and each library they may have seen whole,
+    # on top of that.
+    INVENTORY = auto()
+    WHOLE_LIBRARIES = auto()
     COUNTERS = auto()
     PODIUMS = auto()
     PROFILE = auto()
@@ -204,7 +222,8 @@ class Need(Enum):
 
 @dataclass(frozen=True)
 class Rule:
-    judge: Callable[[Player], Progress]
+    # ``None`` when nothing says: whoever asks then leaves the trophy, and the progress shown, as they are.
+    judge: Callable[[Player], Progress | None]
     needs: frozenset[Need] = frozenset({Need.PLAYS})
     # Reads what the player holds at its turn, with what the same check has just given.
     at_its_turn: bool = False
@@ -212,14 +231,16 @@ class Rule:
     title_field: str | None = None
     # Leaves the episodes aside: a series nobody knows leaves no doubt.
     films_only: bool = False
+    # The days it looks at: a title started on another one leaves no doubt either.
+    on_day: Callable[[datetime], bool] | None = None
     # Reads the clock of the instance: ``zone_correction`` judges it again once a zone is chosen.
     by_the_clock: bool = False
 
-    def read(self, player: Player) -> Progress:
+    def read(self, player: Player) -> Progress | None:
         """The progress, without the dates that something lost, or never known, could move."""
         progress = self.judge(player)
         doubt = min(self._doubts(player), default=None)
-        return progress if doubt is None else progress.known_until(doubt)
+        return progress if progress is None or doubt is None else progress.known_until(doubt)
 
     def _doubts(self, player: Player) -> Iterator[datetime]:
         yield from (moment for need, moment in player.doubts.items() if need in self.needs)
@@ -228,5 +249,5 @@ class Rule:
             yield ALWAYS
         if Need.OTHERS in self.needs and player.others.has_undated_plays:
             yield ALWAYS
-        if self.title_field and (moment := player.unknown_title_at(self.title_field, self.films_only)):
+        if self.title_field and (moment := player.unknown_title_at(self.title_field, self.films_only, self.on_day)):
             yield moment

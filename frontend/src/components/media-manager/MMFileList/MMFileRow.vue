@@ -50,7 +50,7 @@
     <span v-if="f.type === FILE_TYPE.FILE && f.name.includes('.')" class="mm-fext">
       {{ f.name.split('.').pop() }}
     </span>
-    <span v-if="f.type === FILE_TYPE.FILE" class="mm-fsize">{{ f.size_label }}</span>
+    <span v-if="f.type === FILE_TYPE.FILE" class="mm-fsize">{{ formatBytes(f.size) }}</span>
     <span
       v-if="f.type === FILE_TYPE.FILE && showQualityScore"
       class="mm-quality-badge"
@@ -91,6 +91,7 @@
 <script setup>
 import { ArrowLeftRight, Check, Folder, Info, Video, X } from 'lucide-vue-next'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { formatBytes } from '@/utils/bytes'
 
 defineProps({
   f: { type: Object, required: true },

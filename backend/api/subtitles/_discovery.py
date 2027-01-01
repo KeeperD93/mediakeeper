@@ -78,7 +78,7 @@ async def search_streams(
     query: str = Query(..., min_length=1),
     stream_type: str = Query("all"),  # all, audio, subtitle
     start: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=0, le=200),  # 0: only how many there are
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
@@ -112,7 +112,9 @@ async def batch_remove_streams(
     async def _process(op: RemoveStreamsOperation) -> dict:
         streams = [stream.model_dump() for stream in op.streams]
         async with sem, AsyncSessionLocal() as item_db:
-            result = await remove_streams(item_db, op.item_id, streams, op.file_size)
+            result = await remove_streams(
+                item_db, op.item_id, streams, op.file_size, accept_region_loss=req.accept_region_loss,
+            )
         return {"item_id": op.item_id, **result}
 
     return {"results": await asyncio.gather(*(_process(op) for op in req.operations))}

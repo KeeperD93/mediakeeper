@@ -28,6 +28,9 @@ networks:
     external: true
 ```
 
+Replace `/media` with the path Emby reads the same folder at, and list
+it in `MEDIAKEEPER_PATH_ROOTS` ([media folders](README.md#media-folders)).
+
 Restart the stack: `docker compose up -d --force-recreate mediakeeper`.
 
 ## 2. MediaKeeper environment
