@@ -15,6 +15,11 @@ import {
 
 // Files per request, so that each one is answered before a proxy gives up on it.
 const DELETE_CHUNK = 10
+const NOT_FOUND = 'not_found'
+
+// One film that two paths list, a disk and the pool it belongs to.
+const isSameFile = (a, b) =>
+  a.item === b.item && a.src.name === b.src.name && a.src.size_bytes === b.src.size_bytes
 
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
@@ -71,7 +76,7 @@ export function useDuplicateDeletions({
    * of, refused otherwise. Resolves to the number deleted.
    */
   async function deleteCopies(targets, told = {}) {
-    let deleted = 0
+    const deleted = []
     const failures = new Map()
     deleting.value = true
     for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
@@ -87,9 +92,13 @@ export function useDuplicateDeletions({
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
-        for (const { error } of results)
-          if (error) failures.set(error, (failures.get(error) || 0) + 1)
-        deleted += done.length
+        deleted.push(...done)
+        chunk.forEach((copy, n) => {
+          const { error } = results[n]
+          // It went from both paths at once: the second was not left behind.
+          if (error === NOT_FOUND && deleted.some(other => isSameFile(other, copy))) unlist(copy)
+          else if (error) failures.set(error, (failures.get(error) || 0) + 1)
+        })
         await forgetCopies(done)
       } catch (e) {
         await afterNoAnswer(e)
@@ -97,12 +106,12 @@ export function useDuplicateDeletions({
       }
     }
     deleting.value = false
-    if (deleted) await loadHistory()
+    if (deleted.length) await loadHistory()
     for (const [code, count] of failures) {
       const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
     }
-    return deleted
+    return deleted.length
   }
   // The server may have deleted some, and go on: only the list can tell.
   async function afterNoAnswer(error) {
@@ -115,19 +124,22 @@ export function useDuplicateDeletions({
       console.error('[useDuplicateDeletions.afterNoAnswer]', e)
     }
   }
-  async function forgetCopies(copies) {
-    if (!copies.length) return
-    for (const { src } of copies) {
-      // A file may be listed under several titles.
-      for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
-        item.sources = item.sources.filter(s => s.path !== src.path)
-        if (item.copies) item.copies--
-        if (copySets(item).length < 2) item.differs_by = null
-      }
-      historyStats.value.total_deleted++
-      historyStats.value.total_bytes_freed += src.size_bytes || 0
+  function unlist({ src }) {
+    // A file may be listed under several titles.
+    for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
+      item.sources = item.sources.filter(s => s.path !== src.path)
+      if (item.copies) item.copies--
+      if (copySets(item).length < 2) item.differs_by = null
     }
     duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
+  }
+  async function forgetCopies(copies) {
+    if (!copies.length) return
+    for (const copy of copies) {
+      unlist(copy)
+      historyStats.value.total_deleted++
+      historyStats.value.total_bytes_freed += copy.src.size_bytes || 0
+    }
     try {
       await apiPost('/api/duplicates/history/add', {
         entries: copies.map(({ item, src }) => ({

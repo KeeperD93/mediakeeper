@@ -270,6 +270,27 @@ describe('duplicates page — deletions', () => {
     ])
   })
 
+  it('a film listed by two paths goes from both at once, and is told once', async () => {
+    const twice = ['disk', 'pool'].map(folder => ({
+      ...source(`${folder}/b.mkv`, GB),
+      name: 'b.mkv',
+    }))
+    library = [title(1, source('a.mkv', 3 * GB), ...twice, source('c.mkv', GB))]
+    // The other path to the film leads nowhere any more; the last file was gone before.
+    answer = ({ path }) => (path.includes('disk') ? { success: true } : { error: 'not_found' })
+    await openPage()
+
+    await click(find('.doub-keep-btn'))
+    await accept()
+
+    expect(toasts()).toEqual([
+      '1 file not deleted. No longer on the disk: run the detection again.',
+      '1 version deleted',
+    ])
+    expect(listed()).toEqual(['a.mkv', 'c.mkv'])
+    expect(history.map(entry => entry.filename)).toEqual(['b.mkv'])
+  })
+
   it('files of different programmes: no rule, and a warning by hand', async () => {
     const episode = (name, episodes, version) => ({ ...source(name, GB), episodes, version })
     library = [
