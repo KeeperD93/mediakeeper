@@ -287,6 +287,8 @@
   font-family: var(--font-mono);
 }
 .cinema-duplicates .cmp-actions {
-  display: flex;
-  gap: var(--space-1);
+  white-space: nowrap;
+}
+.cinema-duplicates .cmp-actions button + button {
+  margin-left: var(--space-1);
 }

@@ -10,7 +10,7 @@ import {
   getRuleDeletions,
   languageNames,
   languagesLost,
-  shortPath,
+  tellApart,
 } from '@/utils/duplicates'
 
 // Files per request, so that each one is answered before a proxy gives up on it.
@@ -24,6 +24,7 @@ export function useDuplicateDeletions({
   rules,
   historyStats,
   readDuplicates,
+  loadHistory,
   loadHistoryStats,
 }) {
   const { t, locale } = useI18n()
@@ -48,13 +49,14 @@ export function useDuplicateDeletions({
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.delete'),
       message: t('duplicates.applyRulesConfirm', { count, size }, count),
-      items: targets.map(({ src }) => shortPath(src.path)),
+      items: targets.map(({ src, kept }) => tellApart([src, ...kept].map(s => s.path))[0]),
       variant: 'danger',
       confirmLabel: t('common.delete'),
     })
     if (!confirmed) return
     const deleted = await deleteCopies(targets)
-    if (deleted) showToast(t('duplicates.filesDeletedByRules', { count: deleted }), TOAST_TYPE.OK)
+    if (deleted)
+      showToast(t('duplicates.filesDeletedByRules', { count: deleted }, deleted), TOAST_TYPE.OK)
   }
 
   const shown = src => ({
@@ -94,6 +96,7 @@ export function useDuplicateDeletions({
       }
     }
     deleting.value = false
+    if (deleted) await loadHistory()
     for (const [code, count] of failures) {
       const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
@@ -106,7 +109,7 @@ export function useDuplicateDeletions({
     showToast(resolveApiError(error.message, 'duplicates.noAnswer'), TOAST_TYPE.WARN)
     try {
       await readDuplicates(true)
-      await loadHistoryStats()
+      await Promise.all([loadHistory(), loadHistoryStats()])
     } catch (e) {
       console.error('[useDuplicateDeletions.afterNoAnswer]', e)
     }
@@ -177,15 +180,26 @@ export function useDuplicateDeletions({
       .map(src => ({ item, src, kept: [keepSrc] }))
     if (!targets.length) return
     const { told, warning } = warningFor(item, targets)
+    const n = targets.length
+    const files = [keepSrc, ...targets.map(({ src }) => src)]
+    const ends = tellApart(files.map(src => src.path))
+    // Two copies may differ by their quality alone.
+    const named = (src, i) =>
+      [ends[i], src.resolution, src.size_bytes && formatBytes(src.size_bytes)]
+        .filter(Boolean)
+        .join(' · ')
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.keepOne'),
-      message: t('duplicates.keepConfirm', { n: targets.length }) + warning,
-      items: targets.map(({ src }) => shortPath(src.path)),
-      variant: warning ? 'danger' : 'warn',
+      message: t('duplicates.keepConfirm', { n }, n) + warning,
+      items: files.map((src, i) =>
+        t(i ? 'duplicates.fileGoes' : 'duplicates.fileStays', { file: named(src, i) }),
+      ),
+      variant: 'danger',
+      confirmLabel: t('duplicates.deleteVersions', { n }, n),
     })
     if (!confirmed) return
     const deleted = await deleteCopies(targets, told)
-    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }), TOAST_TYPE.OK)
+    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }, deleted), TOAST_TYPE.OK)
   }
 
   return { deleting, rulesMatchCount, applyRules, deleteSource, keepSource }

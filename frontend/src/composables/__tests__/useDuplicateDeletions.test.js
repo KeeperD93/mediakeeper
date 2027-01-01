@@ -46,6 +46,7 @@ function page(sources, rules = [{ field: 'keep_largest' }]) {
     rules: ref(rules),
     historyStats: ref({ total_deleted: 0, total_bytes_freed: 0 }),
     readDuplicates: vi.fn(),
+    loadHistory: vi.fn(),
     loadHistoryStats: vi.fn(),
   })
   return { item, duplicates, ...deletions }

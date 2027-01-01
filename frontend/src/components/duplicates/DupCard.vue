@@ -68,7 +68,7 @@
               :key="si"
               :class="{ 'cmp-best': isBest(item, src) }"
             >
-              <td class="cmp-file" :title="src.name">{{ src.name }}</td>
+              <td class="cmp-file" :title="names[si]">{{ names[si] }}</td>
               <td>{{ src.resolution }}</td>
               <td>{{ src.codec }}</td>
               <td>{{ fmtSize(src.size_bytes) }}</td>
@@ -102,7 +102,7 @@
           :class="{ 'doub-source-best': isBest(item, src) }"
         >
           <div class="doub-source-info">
-            <p class="doub-filename" :title="src.name">{{ src.name }}</p>
+            <p class="doub-filename" :title="names[si]">{{ names[si] }}</p>
             <div class="doub-tags">
               <span class="doub-tag">{{ src.resolution || 'N/A' }}</span>
               <span class="doub-tag">{{ src.codec || 'N/A' }}</span>
@@ -138,6 +138,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EyeOff, Files, Film, Zap } from 'lucide-vue-next'
 import { fmtSize } from '@/utils/statsFormat'
@@ -149,14 +150,22 @@ import {
   reclaimableFor,
   scoreColor,
   srcScore,
+  tellApart,
 } from '@/utils/duplicates'
 
-defineProps({
+const props = defineProps({
   item: { type: Object, required: true },
   isCompareOpen: { type: Boolean, default: false },
 })
 const emit = defineEmits(['keep', 'delete', 'ignore', 'toggle-compare'])
 const { t, locale } = useI18n()
+
+// Two files of one name are told apart by their folders.
+const names = computed(() => {
+  const { sources } = props.item
+  const own = sources.map(src => src.name)
+  return new Set(own).size === own.length ? own : tellApart(sources.map(src => src.path))
+})
 
 // A disc may hold thirty subtitles: a tag names the first ones.
 const MOST_NAMED = 3

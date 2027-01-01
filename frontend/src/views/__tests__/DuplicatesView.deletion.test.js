@@ -80,6 +80,8 @@ beforeEach(() => {
         deletions.push(sent.copies)
         body = { results: sent.copies.map(answer) }
       } else if (route === '/history/add') history.push(...sent.entries)
+      else if (route.startsWith('/history?'))
+        body = { items: history.map((entry, id) => ({ id, ...entry })).reverse(), has_more: false }
       else if (route === '/history/stats') body = { total_deleted: 0, total_bytes_freed: 0 }
       return new Response(JSON.stringify(body))
     }),
@@ -132,7 +134,9 @@ describe('duplicates page — deletions', () => {
     })
     expect(history.map(entry => entry.filename)).toEqual(['small1.mkv', 'small2.mkv'])
     expect(listed()).toEqual([])
-    expect(toasts()).toEqual(['2 file(s) deleted by rules'])
+    expect(toasts()).toEqual(['2 files deleted by the rules'])
+    // Without opening the page again.
+    expect(texts('.hist-title')).toEqual(['Test Movie 2', 'Test Movie 1'])
   })
 
   it('a refused copy stays listed, with the reason, and out of the history', async () => {
@@ -147,7 +151,7 @@ describe('duplicates page — deletions', () => {
     expect(history.map(entry => entry.filename)).toEqual(['small2.mkv'])
     expect(toasts()).toEqual([
       '1 file not deleted. No other version exists on the disk: run the detection again.',
-      '1 file(s) deleted by rules',
+      '1 file deleted by the rules',
     ])
   })
 
@@ -220,7 +224,12 @@ describe('duplicates page — deletions', () => {
     await openPage()
 
     await click([...document.querySelectorAll('.doub-keep-btn')][2])
-    await click(find('.mk-confirm-btn-confirm'))
+    expect(asked()).toEqual([
+      'Keep: media/c.mkv · 1 GB',
+      'Delete: media/a.mkv · 3 GB',
+      'Delete: media/b.mkv · 2 GB',
+    ])
+    await click(button('Delete 2 versions', find('.mk-confirm-panel')))
 
     expect(sentPaths()).toEqual([
       [

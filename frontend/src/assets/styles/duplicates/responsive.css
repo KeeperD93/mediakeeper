@@ -20,6 +20,13 @@
     flex-direction: column;
     align-items: flex-start;
   }
+  .cinema-duplicates .doub-source-info {
+    width: 100%;
+  }
+  .cinema-duplicates .doub-filename {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .cinema-duplicates .doub-source-acts {
     width: 100%;
   }

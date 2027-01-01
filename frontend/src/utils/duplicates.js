@@ -148,8 +148,17 @@ export function reclaimableBytes(item) {
 
 export const reclaimableFor = item => formatBytes(reclaimableBytes(item))
 
-// The folder and the name of a file: two versions often share the name alone.
-export const shortPath = path => path.split(/[\\/]/).slice(-2).join('/')
+// The end of each path, from its folder on, and long enough to tell them apart: two libraries
+// often hold the same folder and the same name.
+export function tellApart(paths) {
+  const parts = paths.map(path => path.split(/[\\/]/))
+  const longest = Math.max(...parts.map(names => names.length))
+  for (let n = 2; n < longest; n++) {
+    const ends = parts.map(names => names.slice(-n).join('/'))
+    if (new Set(ends).size === ends.length) return ends
+  }
+  return paths
+}
 
 export function formatDuration(seconds) {
   const minutes = Math.round(seconds / 60)

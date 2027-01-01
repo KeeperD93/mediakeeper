@@ -160,6 +160,7 @@ export function useDuplicates() {
       rules,
       historyStats,
       readDuplicates,
+      loadHistory,
       loadHistoryStats,
     },
   )

@@ -8,8 +8,8 @@ import {
   isBest,
   reclaimableFor,
   scoreColor,
-  shortPath,
   srcScore,
+  tellApart,
 } from '@/utils/duplicates'
 
 const hi = { path: '/1', height: 2160, codec: 'HEVC', size_bytes: 8e9, bitrate: 25e6 }
@@ -109,8 +109,17 @@ describe('getRuleDeletions', () => {
 
 describe('labels', () => {
   it('names a file with its folder, and a length in hours', () => {
-    expect(shortPath('/media/Films/Test Movie/a.mkv')).toBe('Test Movie/a.mkv')
-    expect(shortPath('D:\\Films\\a.mkv')).toBe('Films/a.mkv')
+    expect(tellApart(['/media/Films/Test Movie/a.mkv', '/media/Films/Test Movie/b.mkv'])).toEqual([
+      'Test Movie/a.mkv',
+      'Test Movie/b.mkv',
+    ])
+    expect(tellApart(['D:\\Films\\a.mkv'])).toEqual(['Films/a.mkv'])
+    // Two libraries with the same folder and the same name, then one folder inside another.
+    expect(tellApart(['/media/Films/A/a.mkv', '/media/Films 4K/A/a.mkv'])).toEqual([
+      'Films/A/a.mkv',
+      'Films 4K/A/a.mkv',
+    ])
+    expect(tellApart(['/A/a.mkv', '/media/A/a.mkv'])).toEqual(['/A/a.mkv', 'media/A/a.mkv'])
     expect(formatDuration(1500)).toBe('25 min')
     expect(formatDuration(7500)).toBe('2 h 05')
   })
