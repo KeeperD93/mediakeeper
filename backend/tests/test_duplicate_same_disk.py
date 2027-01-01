@@ -193,17 +193,16 @@ def test_a_deletion_that_was_over_leaves_nothing_to_give_back(media, notes):
 
 def test_a_volume_away_is_waited_for(media, notes):
     film = copy(media, "A")
-    hidden = _cut_short(film)
-    hidden.rename(media / "elsewhere")
-    film.parent.rmdir()
+    _cut_short(film)
+    # Set aside, not removed: on Linux, a folder made anew may get the number of the one that went.
+    film.parent.rename(media / "unplugged")
     film.parent.mkdir()  # the mount point, empty: another folder
 
     start_again()
     assert len(list(notes.iterdir())) == 1
 
     film.parent.rmdir()
-    hidden.parent.mkdir()
-    (media / "elsewhere").rename(hidden)
+    (media / "unplugged").rename(film.parent)
     start_again()
     assert files_left(media) == {"A/Test Movie.mkv": "A"}
 
