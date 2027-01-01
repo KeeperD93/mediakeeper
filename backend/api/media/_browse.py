@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.auth import admin_at_the_files
 from models.user import User
 from services.media_manager import MEDIA_FOLDERS, count_files, list_files
+from services.media_manager.files import by_name
 from services.path_config import is_path_within_backup_dir, validate_path_in_roots
 
 from ._helpers import _get_browse_roots
@@ -54,7 +55,7 @@ def _list_subdirs(target: Path) -> list[dict]:
     ``iterdir`` + per-entry ``is_dir`` and backup-zone checks block the event
     loop on large NAS directories."""
     dirs = []
-    for entry in sorted(target.iterdir(), key=lambda e: e.name.lower()):
+    for entry in sorted(target.iterdir(), key=by_name):
         if not entry.is_dir():
             continue
         name = entry.name

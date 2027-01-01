@@ -25,7 +25,7 @@ import {
   endProgress,
 } from './mediaManagerState'
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
-import { bareEpisodes, episodeOf } from './mediaManagerEpisodes'
+import { episodeOf, readBareNumbers, seasonOfFolder } from './mediaManagerEpisodes'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { collectFiles } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
@@ -317,10 +317,13 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
     .filter(Boolean)
     .sort((a, b) => a - b)[0]
   const usualSeason = currentSeason.value || firstTold || 1
-  const seasons = told.map(one => one.season ?? usualSeason)
+  // Files of several seasons at once: the one chosen in the panel cannot be that of them all.
+  const folders = matchFiles.map(f => seasonOfFolder(f.path))
+  const byFolder = !currentSeason.value || new Set(folders.filter(n => n !== null)).size > 1
+  told.forEach((one, i) => (one.season ??= (byFolder ? folders[i] : null) ?? usualSeason))
   const _lang = titleLang.value
   const allEps = {}
-  for (const sNum of new Set(seasons)) {
+  for (const sNum of new Set(told.map(one => one.season))) {
     try {
       const data = await apiGet(
         `/api/media/tmdb/tv/${item.id}/season/${sNum}?language=${encodeURIComponent(_lang)}`,
@@ -332,29 +335,27 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   }
   if (!wanted()) return
   const episodeIn = (season, number) => allEps[season].find(e => e.number === number)
-  const found = told.map((one, i) => episodeIn(seasons[i], one.episode))
-  const silent = told.flatMap((one, i) => (one.episode === null ? [i] : []))
-  const bare = bareEpisodes(
-    silent.map(i => matchFiles[i].name),
-    number => episodeIn(usualSeason, number),
+  const alone = readBareNumbers(
+    told,
+    matchFiles.map(f => f.name),
+    episodeIn,
   )
-  if (bare) silent.forEach((at, i) => (found[at] = episodeIn(usualSeason, bare[i])))
-  const lone = silent.length === 1 ? silent[0] : null
+  const found = told.map(one => episodeIn(one.season, one.episode))
   // The others are guessed, in the order of the list, among the episodes no file announced.
   const left = {}
   for (const sNum in allEps) left[sNum] = allEps[sNum].filter(e => !found.includes(e))
   matchFiles.forEach((f, i) => {
     const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    const ep = found[i] ?? left[seasons[i]].shift()
+    const ep = found[i] ?? left[told[i].season].shift()
     const number = ep?.number ?? told[i].episode ?? i + 1
-    const sn = String(seasons[i]).padStart(2, '0')
+    const sn = String(told[i].season).padStart(2, '0')
     const en = String(number).padStart(2, '0')
     newNames.value.push({
       name: sanitize(`${fr} - S${sn}E${en} - ${ep?.name ?? `Episode ${number}`}${ext}`),
       ext: ext.replace('.', ''),
       path: f.path,
       oldName: f.name,
-      mismatch: !found[i] || i === lone,
+      mismatch: !found[i] || alone.has(i),
     })
   })
 }

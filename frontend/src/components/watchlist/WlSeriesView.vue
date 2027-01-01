@@ -87,6 +87,7 @@ import { useWlsExport } from './WlSeriesView/useWlsExport'
 import { dedupeByTmdb } from './WlSeriesView/dedupeByTmdb'
 import { CircleCheck, RefreshCw } from 'lucide-vue-next'
 import { EPISODE_STATUS, SERIES_STATUS } from '@/constants/watchlist'
+import { byName } from '@/utils/byName'
 import { formatAgo as formatAgoUtil } from '@/utils/formatAgo'
 
 defineProps({ type: String })
@@ -146,7 +147,7 @@ const displayedSeries = computed(() => {
 
   // Tri
   if (sortBy.value === 'missing') list.sort((a, b) => b._fm - a._fm)
-  else if (sortBy.value === 'name') list.sort((a, b) => a.name.localeCompare(b.name))
+  else if (sortBy.value === 'name') list.sort((a, b) => byName(a.name, b.name))
   else if (sortBy.value === 'progress') list.sort((a, b) => a._pct - b._pct)
   else if (sortBy.value === 'year') list.sort((a, b) => (b.year || 0) - (a.year || 0))
 
