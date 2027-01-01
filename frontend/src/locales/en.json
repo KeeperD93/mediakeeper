@@ -828,6 +828,7 @@
         "movie_not_found": "no film of that name on the media server",
         "several_movies": "several films carry that name, nothing tells which one it was",
         "title_uncertain": "a title matches, but nothing proves it is the same one",
+        "only_a_copy": "only a copy is left, in another library: it gets the history after a week, unless the original comes back",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }

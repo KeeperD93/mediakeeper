@@ -828,6 +828,7 @@
         "movie_not_found": "aucun film de ce nom sur le serveur média",
         "several_movies": "plusieurs films portent ce nom, rien ne dit lequel c'était",
         "title_uncertain": "un titre correspond, mais rien ne prouve que c'est le même",
+        "only_a_copy": "il n'en reste qu'une copie, dans une autre bibliothèque : elle recevra l'historique au bout d'une semaine si l'original ne revient pas",
         "nothing_to_match_on": "ni nom de série ni titre enregistré",
         "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
       }

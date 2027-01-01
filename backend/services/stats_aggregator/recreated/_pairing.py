@@ -20,6 +20,7 @@ from constants.stats_repair import (
     BY_NAME,
     EPISODE_NOT_FOUND,
     LOOKUP_FAILED,
+    ONLY_A_COPY,
     SERIES_NOT_FOUND,
     SEVERAL_SERIES,
     TITLE_UNCERTAIN,
@@ -178,12 +179,19 @@ async def _by_files(server: Server, known: Known, library: Library, group: Group
     to be asked about a series that is left aside in the end; then it has the last word, as they were read a moment ago."""
     found = await server.titles(group.name, SERIES) or []
     akin, named = {one.id for one in found}, _bearers(found, group)
-    holders = library.with_the_files_of(group, akin)
-    if len(holders) > 1:
-        # Two copies: the one played is known by its id, or not at all.
-        holders = [series_id for series_id in holders if series_id == group.series_id]
-    if not holders:
+    holders, played_id = library.with_the_files_of(group, akin), group.series_id
+    if played_id in holders:
+        holders = [played_id]
+    elif played_id and played_id in known.still_there and compare_series(library.held_by(group, played_id)).same is not False:
+        # Deleted from a series that stays: another that holds them is a copy of it.
         return None
+    else:
+        if holders and not (holders := [series_id for series_id in holders if not library.is_copy(group, series_id)]):
+            return None, _all_left(group, ONLY_A_COPY)
+        # Two copies, or one that is still read: nothing tells which was played. A library never read whole goes on
+        # holding what the server forgot.
+        if len(holders) != 1 or any([await server.name_of(series_id) != "" for series_id in library.on_their_way(group)]):
+            return None
     [series_id] = holders
     namesakes = dict.fromkeys(library.named.get(group.key, set()) & library.series.keys()) | {one: bearer.tmdb_id for one, bearer in named.items()}
     # Under another name, those that bear the one played have to have said no: one may only miss its episodes.

@@ -13,6 +13,7 @@ __all__ = [
     "MOVIE_NOT_FOUND",
     "SEVERAL_MOVIES",
     "TITLE_UNCERTAIN",
+    "ONLY_A_COPY",
     "NOTHING_TO_MATCH_ON",
     "LOOKUP_FAILED",
     "BY_NAME",
@@ -38,6 +39,9 @@ SEVERAL_MOVIES: Final[str] = "several_movies"
 #: One title carries that name, but nothing proves it is the one that was played,
 #: or something says otherwise; the id may also have served two titles.
 TITLE_UNCERTAIN: Final[str] = "title_uncertain"
+
+#: Only a copy holds its files, that was there beside it: the one played can still come back.
+ONLY_A_COPY: Final[str] = "only_a_copy"
 
 #: The row holds neither a series name nor a title: nothing to search on.
 NOTHING_TO_MATCH_ON: Final[str] = "nothing_to_match_on"
