@@ -65,6 +65,34 @@ describe('RichTextEditor', () => {
     expect(wrapper.find('.rte-btn.active').attributes('aria-pressed')).toBe('true')
   })
 
+  it('names the size of the text the caret is in, for the same one to be picked again', async () => {
+    mountEditor('<p>one</p><p>two</p>')
+    const caret = place => wrapper.vm.editor.commands.setTextSelection(place)
+    const select = wrapper.find('.rte-select')
+    caret({ from: 1, to: 4 })
+    await select.setValue('1.35em')
+    caret({ from: 6, to: 9 })
+    await vi.waitFor(() => expect(select.element.value).toBe(''))
+
+    await select.setValue('1.35em')
+    const large = text => `<p><span style="font-size: 1.35em;">${text}</span></p>`
+    expect(written()).toBe(large('one') + large('two'))
+    caret(2)
+    await vi.waitFor(() => expect(select.element.value).toBe('1.35em'))
+  })
+
+  it('takes a reset from the parent after two changes that cancel each other', async () => {
+    mountEditor('<p>saved</p>')
+    await wrapper.setProps({
+      'onUpdate:modelValue': html => wrapper.setProps({ modelValue: html }),
+    })
+    wrapper.vm.editor.commands.insertContent('typed ')
+    wrapper.vm.editor.commands.undo()
+    await wrapper.vm.$nextTick()
+    await wrapper.setProps({ modelValue: '<p>reset</p>' })
+    expect(wrapper.vm.editor.getText()).toBe('reset')
+  })
+
   it('puts a colour and a highlight, and takes them away', async () => {
     mountEditor('<p>hello</p>')
     const palette = at => wrapper.findAll('.rte-palette')[at].findAll('.rte-swatch')

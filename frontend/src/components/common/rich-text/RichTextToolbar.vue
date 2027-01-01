@@ -24,6 +24,7 @@
           :class="{ 'mk-select-chevron': short }"
           :title="$t('richText.size')"
           :aria-label="$t('richText.size')"
+          :value="editor.getAttributes('textStyle').fontSize ?? ''"
           @change="resize($event.target.value)"
         >
           <option value="">{{ $t('richText.sizeDefault') }}</option>

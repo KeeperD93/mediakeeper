@@ -27,13 +27,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-// `isEmittingFromEditor` short-circuits the modelValue watcher when the
-// HTML coming back from the parent originates from this editor's own
-// `onUpdate`. Without it, TipTap's internal HTML serialisation may differ
-// from what we just emitted (whitespace, attribute order…), the watcher
-// then calls `setContent` and the caret jumps to the start mid-typing —
-// which the user perceives as "my edit was reverted".
-let isEmittingFromEditor = false
+// The last HTML this editor gave: coming back from the parent, it changes nothing. Written
+// again, the caret would jump to the start in the middle of the typing.
+let given = null
 
 const editor = new Editor({
   content: props.modelValue || '',
@@ -62,20 +58,16 @@ const editor = new Editor({
     ...(props.short && { transformPastedHTML: keepPaletteStyles }),
   },
   onUpdate: ({ editor: e }) => {
-    isEmittingFromEditor = true
-    emit('update:modelValue', e.getHTML())
+    given = e.getHTML()
+    emit('update:modelValue', given)
   },
 })
 
 watch(
   () => props.modelValue,
   next => {
-    if (!editor) return
-    if (isEmittingFromEditor) {
-      isEmittingFromEditor = false
-      return
-    }
-    if (editor.getHTML() === next) return
+    if (next === given || editor.getHTML() === next) return
+    given = null
     // v3 emits an update by default; a parent-driven reset must stay silent.
     editor.commands.setContent(next || '', { emitUpdate: false })
   },
