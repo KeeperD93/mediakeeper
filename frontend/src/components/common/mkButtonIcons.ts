@@ -10,6 +10,7 @@
  * mapping in MK_BUTTON_ICONS. Keep alphabetical by kebab-case key.
  */
 import {
+  ArrowUp,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -33,6 +34,7 @@ import {
 import type { Component } from 'vue'
 
 export const MK_BUTTON_ICONS: Readonly<Record<string, Component>> = Object.freeze({
+  'arrow-up': ArrowUp,
   check: Check,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,

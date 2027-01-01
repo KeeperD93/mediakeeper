@@ -56,7 +56,8 @@ async function openPage(page) {
     ],
   })
   await page.goto('/media-manager')
-  await page.getByRole('button', { name: 'Series' }).last().click()
+  // The kind of title: a tab and the window to move files have a button of this name too.
+  await page.locator('.mm-type-btn', { hasText: 'Series' }).click()
 }
 
 const listed = page => page.locator('.mm-file-row .mm-fname').allTextContents()

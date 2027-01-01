@@ -1668,6 +1668,64 @@
       "naming_rule_not_safe": "This advanced replacement cannot be read, or would take too long to apply: make it simpler."
     }
   },
+  "fileManager": {
+    "version": {
+      "openNew": "Try the new version",
+      "openClassic": "Back to the previous version",
+      "notKept": "Your choice holds for this browser only: it could not be kept with your account."
+    },
+    "places": {
+      "title": "Places",
+      "all": "Show all",
+      "add": "Place",
+      "addTitle": "Add a place",
+      "name": "Displayed name",
+      "folder": "Folder on the server",
+      "above": "Go up one folder",
+      "noFolder": "No folder here.",
+      "forget": "Remove from the list",
+      "forgetTitle": "Remove \"{name}\" from the list?",
+      "forgetMessage": "The folder and its files stay on the disk. You can add it again."
+    },
+    "path": {
+      "title": "Open folder",
+      "all": "All places",
+      "together": "{n} folder open | {n} folders open together",
+      "reload": "Read the folder again",
+      "around": "Folders beside it",
+      "first": "First",
+      "last": "Last",
+      "rank": "{at} of {total}",
+      "folders": "{n} folder | {n} folders",
+      "files": "{n} file | {n} files"
+    },
+    "bar": {
+      "filter": "Filter",
+      "order": "Sort by",
+      "by": {
+        "name": "Name",
+        "size": "Size",
+        "date": "Date"
+      },
+      "reversed": "reverse order",
+      "tickAll": "Tick all",
+      "untickAll": "Untick all",
+      "ticked": "{n} ticked | {n} ticked",
+      "showOthers": "{n} item not shown | {n} items not shown",
+      "hideOthers": "Hide the other items"
+    },
+    "list": {
+      "title": "Files and folders",
+      "new": "New",
+      "retry": "Try again",
+      "noPlace": "No place yet",
+      "noPlaceHint": "Add the folder that holds your media to start.",
+      "noMatch": "No name matches this filter",
+      "empty": "This folder is empty",
+      "unread": "Place that could not be read: {names} | Places that could not be read: {names}",
+      "unnamed": "{n} other item, whose name cannot be shown | {n} other items, whose names cannot be shown"
+    }
+  },
   "settings": {
     "title": "Settings",
     "sourceMedia": "Media source",

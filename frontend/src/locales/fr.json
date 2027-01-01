@@ -1668,6 +1668,64 @@
       "naming_rule_not_safe": "Ce remplacement avancé ne peut pas être lu, ou serait trop long à appliquer : simplifiez-le."
     }
   },
+  "fileManager": {
+    "version": {
+      "openNew": "Essayer la nouvelle version",
+      "openClassic": "Revenir à l'ancienne version",
+      "notKept": "Votre choix vaut pour ce navigateur seulement : il n'a pas pu être gardé avec votre compte."
+    },
+    "places": {
+      "title": "Emplacements",
+      "all": "Tout voir",
+      "add": "Emplacement",
+      "addTitle": "Ajouter un emplacement",
+      "name": "Nom affiché",
+      "folder": "Dossier du serveur",
+      "above": "Remonter d'un dossier",
+      "noFolder": "Aucun dossier ici.",
+      "forget": "Retirer de la liste",
+      "forgetTitle": "Retirer « {name} » de la liste ?",
+      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau."
+    },
+    "path": {
+      "title": "Dossier ouvert",
+      "all": "Tous les emplacements",
+      "together": "{n} dossier ouvert | {n} dossiers ouverts ensemble",
+      "reload": "Relire le dossier",
+      "around": "Dossiers voisins",
+      "first": "Premier",
+      "last": "Dernier",
+      "rank": "{at} sur {total}",
+      "folders": "{n} dossier | {n} dossiers",
+      "files": "{n} fichier | {n} fichiers"
+    },
+    "bar": {
+      "filter": "Filtrer",
+      "order": "Trier par",
+      "by": {
+        "name": "Nom",
+        "size": "Taille",
+        "date": "Date"
+      },
+      "reversed": "ordre inverse",
+      "tickAll": "Tout cocher",
+      "untickAll": "Tout décocher",
+      "ticked": "{n} coché | {n} cochés",
+      "showOthers": "{n} élément non affiché | {n} éléments non affichés",
+      "hideOthers": "Cacher les autres éléments"
+    },
+    "list": {
+      "title": "Fichiers et dossiers",
+      "new": "Nouveau",
+      "retry": "Réessayer",
+      "noPlace": "Aucun emplacement",
+      "noPlaceHint": "Ajoutez le dossier où se trouvent vos médias pour commencer.",
+      "noMatch": "Aucun nom ne correspond à ce filtre",
+      "empty": "Ce dossier est vide",
+      "unread": "Emplacement illisible : {names} | Emplacements illisibles : {names}",
+      "unnamed": "{n} autre élément, dont le nom ne peut pas être affiché | {n} autres éléments, dont les noms ne peuvent pas être affichés"
+    }
+  },
   "settings": {
     "title": "Paramètres",
     "sourceMedia": "Source média",

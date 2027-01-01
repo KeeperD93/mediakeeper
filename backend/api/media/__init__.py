@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from . import (
     _browse,
     _categories,
+    _folder,
     _metadata,
     _move,
     _names,
@@ -26,5 +27,6 @@ router.include_router(_tags.router)
 router.include_router(_metadata.router)
 router.include_router(_release_tags.router)
 router.include_router(_names.router)
+router.include_router(_folder.router)
 
 __all__ = ["router"]
