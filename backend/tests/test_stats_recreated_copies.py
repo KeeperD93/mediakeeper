@@ -111,20 +111,22 @@ async def test_a_series_away_for_a_while_finds_its_plays_again(db_session, fails
     assert {(name, series_id) for _, name, series_id in (await history(db_session)).values()} == {("Test Series", "back")}
 
 
-async def test_once_the_libraries_forget_the_series_its_copy_takes_over(db_session):
+@pytest.mark.parametrize("left", [{"shows": []}, {}], ids=["the series", "its library"])
+async def test_once_the_libraries_forget_the_series_its_copy_takes_over(db_session, left):
     """One of the two was deleted for good."""
     await _hour(db_session, START, times=BEFORE, shows=[_watched()], uhd=[_copy()])
     db_session.add_all(_seen())
     await db_session.commit()
-    await _hour(db_session, THEN, times=SETTLED_READINGS - 1, shows=[], uhd=[_copy()])
+    await _hour(db_session, THEN, times=SETTLED_READINGS - 1, **left, uhd=[_copy()])
     assert await _where(db_session) == {"old"}
-    await _hour(db_session, THEN + (SETTLED_READINGS - 1) * HOUR, shows=[], uhd=[_copy()])
+    await _hour(db_session, THEN + (SETTLED_READINGS - 1) * HOUR, **left, uhd=[_copy()])
     assert await _where(db_session) == {"copy"}
 
 
 @pytest.mark.parametrize("together", [0, 1], ids=["the hour after", "both there for an hour"])
 @pytest.mark.parametrize("busy", [0, 5], ids=["at once", "once its library is at rest"])
-async def test_a_series_moved_to_another_library_is_no_copy(db_session, together, busy):
+@pytest.mark.parametrize("fails", ["", "shows"], ids=["", "its former library does not answer any more"])
+async def test_a_series_moved_to_another_library_is_no_copy(db_session, together, busy, fails):
     """It came when the other left. A reading can take ten minutes more than an hour."""
     await _hour(db_session, START, times=BEFORE, shows=[_watched()], uhd=[])
     db_session.add_all(_seen())
@@ -132,7 +134,10 @@ async def test_a_series_moved_to_another_library_is_no_copy(db_session, together
     arrived = [held(f"other{hour}", (1,), name=f"Other Series {hour}", seconds=lambda n: 1300.5 + n) for hour in range(1 + busy)]
     at = THEN
     for hour in range(3 + busy):
-        await _hour(db_session, at, shows=[_watched()] if hour < together else [], uhd=[_copy("new"), *arrived[:1 + hour]])
+        await _hour(
+            db_session, at, fails=fails if hour >= together else "", shows=[_watched()] if hour < together else [],
+            uhd=[_copy("new"), *arrived[:1 + hour]],
+        )
         at += HOUR + timedelta(minutes=10)
     assert await _where(db_session) == {"new"}
 

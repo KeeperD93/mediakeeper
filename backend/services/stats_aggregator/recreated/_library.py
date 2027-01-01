@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from itertools import batched
 from typing import cast
 
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
@@ -141,15 +141,17 @@ def _shelve(shelves: dict[str, datetime], row: Row) -> None:
 
 
 async def _departures(db: AsyncSession, pasts: Iterable[Past]) -> Departures:
-    """``pasts``: those the server no longer knows. A library that could not be read whole goes on holding them."""
-    last = cast(datetime, assume_utc(await db.scalar(select(func.max(LibraryCache.listed_at)))))
+    """``pasts``: those the server no longer knows. A library that could not be read whole since goes on holding them."""
+    read = {lib_id: assume_utc(at) for lib_id, at in await db.execute(select(LibraryCache.lib_id, LibraryCache.listed_at))}
+    last = max(at for at in read.values() if at)
     left: dict[str, dict[str, datetime]] = defaultdict(dict)
     for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
         for item_id, library_id, missed in await db.execute(
             select(LibraryTitle.item_id, LibraryTitle.library_id, LibraryTitle.missed_readings).where(LibraryTitle.item_id.in_(some))
         ):
-            # One reading an hour.
-            left[item_id][library_id] = last - timedelta(hours=missed) - _ALONG
+            # One reading an hour, of a library that is no more as well.
+            if at := read.get(library_id, last):
+                left[item_id][library_id] = at - timedelta(hours=missed) - _ALONG
     return Departures(left)
 
 
