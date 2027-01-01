@@ -14,6 +14,9 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.
 
+### Fixed
+- Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+
 ## [1.0.0-rc.12] - 2026-12-31
 
 ### Changed
