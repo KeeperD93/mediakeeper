@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_internal_client
+from services.path_config import is_in_trash
 
 from .config import _get_emby_config
 from .streams import (
@@ -162,10 +163,11 @@ def _loose_id(item: dict) -> str | None:
 
 
 def _add_sources(sources: dict[str, dict], item: dict) -> None:
-    """The files of ``item``, by path: one named twice is one."""
+    """The files of ``item``, by path: one named twice is one. What waits in the trash is no copy, whatever the
+    media server makes of it."""
     for src in item.get("MediaSources", []):
         path = src.get("Path")
-        if not path or path in sources:
+        if not path or path in sources or is_in_trash(path):
             continue
 
         video_stream = next(

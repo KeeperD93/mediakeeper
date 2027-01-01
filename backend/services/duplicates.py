@@ -19,6 +19,7 @@ from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
 from services.media_manager._paths import _entry_within_media_roots
+from services.path_config import is_in_trash
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
@@ -48,7 +49,7 @@ LATE_NAMES_S = 2
 class _Copy(NamedTuple):
     """What the disk says of a path named by the media server."""
 
-    path: Path | None  # None: outside the media folders
+    path: Path | None  # None: outside the media folders, or in the trash
     stat: os.stat_result | None = None  # None: gone, or unreadable
     gone: bool = False
 
@@ -142,7 +143,8 @@ def _overlap(a: Path, b: Path) -> bool:
 
 def _look_up(path: str) -> _Copy:
     real = _ensure_within_media_roots(path)
-    if real is None:
+    # What waits in the trash leaves one day: it is no copy to keep, nor one to delete from here.
+    if real is None or is_in_trash(path) or is_in_trash(real):
         return _Copy(None)
     try:
         return _Copy(real, real.stat())
