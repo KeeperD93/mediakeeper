@@ -1,5 +1,6 @@
 """Emby/Jellyfin library: scan, latest additions, duplicates, series search."""
 import logging
+import unicodedata
 from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -263,6 +264,8 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
             page = res.json()
             items, total = page.get("Items") or [], page.get("TotalRecordCount") or 0
             for item in items:
+                # What groups a title nobody identified: some disks keep an accent apart from its letter.
+                item.update({name: unicodedata.normalize("NFC", item[name]) for name in ("Name", "SeriesName") if item.get(name)})
                 shown = {field: item[field] for field in _SHOWN if field in item}
                 _, sources = titles.setdefault(_item_group_key(item), (shown, {}))
                 _add_sources(sources, item)
