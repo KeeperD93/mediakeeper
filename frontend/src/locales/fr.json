@@ -283,6 +283,41 @@
       "moD": "{mo} mois {d}j"
     }
   },
+  "richText": {
+    "h2": "Titre niveau 2",
+    "h3": "Titre niveau 3",
+    "bold": "Gras",
+    "italic": "Italique",
+    "underline": "Souligné",
+    "strike": "Barré",
+    "highlight": "Surlignage",
+    "color": "Couleur du texte",
+    "size": "Taille du texte",
+    "sizeDefault": "Taille",
+    "sizeS": "Petit",
+    "sizeM": "Grand",
+    "sizeL": "Très grand",
+    "sizeXL": "Géant",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "alignLeft": "Aligner à gauche",
+    "alignCenter": "Centrer",
+    "alignRight": "Aligner à droite",
+    "link": "Insérer un lien",
+    "quote": "Citation",
+    "table": "Insérer un tableau",
+    "colors": {
+      "white": "Blanc",
+      "grey": "Gris",
+      "red": "Rouge",
+      "orange": "Orange",
+      "yellow": "Jaune",
+      "green": "Vert",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "none": "Enlever la couleur"
+    }
+  },
   "attribution": {
     "githubLink": "code source sur GitHub",
     "credits": {
@@ -4415,30 +4450,6 @@
         "fieldCategory": "Catégorie",
         "fieldIcon": "Icône",
         "fieldOrder": "Ordre"
-      },
-      "editor": {
-        "h2": "Titre niveau 2",
-        "h3": "Titre niveau 3",
-        "bold": "Gras",
-        "italic": "Italique",
-        "underline": "Souligné",
-        "strike": "Barré",
-        "highlight": "Surlignage",
-        "color": "Couleur du texte",
-        "size": "Taille du texte",
-        "sizeDefault": "Taille",
-        "sizeS": "Petit",
-        "sizeM": "Grand",
-        "sizeL": "Très grand",
-        "sizeXL": "Géant",
-        "bulletList": "Liste à puces",
-        "orderedList": "Liste numérotée",
-        "alignLeft": "Aligner à gauche",
-        "alignCenter": "Centrer",
-        "alignRight": "Aligner à droite",
-        "link": "Insérer un lien",
-        "quote": "Citation",
-        "table": "Insérer un tableau"
       }
     },
     "wizardHelp": {

@@ -283,6 +283,41 @@
       "moD": "{mo} mo {d}d"
     }
   },
+  "richText": {
+    "h2": "Heading 2",
+    "h3": "Heading 3",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "highlight": "Highlight",
+    "color": "Text colour",
+    "size": "Text size",
+    "sizeDefault": "Size",
+    "sizeS": "Small",
+    "sizeM": "Large",
+    "sizeL": "Extra large",
+    "sizeXL": "Huge",
+    "bulletList": "Bullet list",
+    "orderedList": "Numbered list",
+    "alignLeft": "Align left",
+    "alignCenter": "Align center",
+    "alignRight": "Align right",
+    "link": "Insert link",
+    "quote": "Quote",
+    "table": "Insert table",
+    "colors": {
+      "white": "White",
+      "grey": "Grey",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "violet": "Violet",
+      "none": "Remove the colour"
+    }
+  },
   "attribution": {
     "githubLink": "source code on GitHub",
     "credits": {
@@ -4415,30 +4450,6 @@
         "fieldCategory": "Category",
         "fieldIcon": "Icon",
         "fieldOrder": "Order"
-      },
-      "editor": {
-        "h2": "Heading 2",
-        "h3": "Heading 3",
-        "bold": "Bold",
-        "italic": "Italic",
-        "underline": "Underline",
-        "strike": "Strikethrough",
-        "highlight": "Highlight",
-        "color": "Text colour",
-        "size": "Text size",
-        "sizeDefault": "Size",
-        "sizeS": "Small",
-        "sizeM": "Large",
-        "sizeL": "Extra large",
-        "sizeXL": "Huge",
-        "bulletList": "Bullet list",
-        "orderedList": "Numbered list",
-        "alignLeft": "Align left",
-        "alignCenter": "Align center",
-        "alignRight": "Align right",
-        "link": "Insert link",
-        "quote": "Quote",
-        "table": "Insert table"
       }
     },
     "wizardHelp": {

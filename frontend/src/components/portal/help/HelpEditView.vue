@@ -50,7 +50,7 @@
       </label>
     </div>
 
-    <HelpEditor v-model="local.bodyHtml" @update:model-value="scheduleSave" />
+    <RichTextEditor v-model="local.bodyHtml" @update:model-value="scheduleSave" />
 
     <footer class="pt-help-edit-foot">
       <button
@@ -78,7 +78,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Check, Loader2, Trash2 } from 'lucide-vue-next'
 
-import HelpEditor from './HelpEditor.vue'
+import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'
 import { usePortalHelpAdmin } from '@/composables/portal/usePortalHelpAdmin'
 import { HELP_ICON_NAMES } from '@/utils/portal/helpIconMap'
 import { useConfirm } from '@/composables/useConfirm'
