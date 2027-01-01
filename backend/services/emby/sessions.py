@@ -132,7 +132,8 @@ async def get_sessions(db: AsyncSession):
             "client": s.get("Client", "Inconnu"),
             "ip": s.get("RemoteEndPoint", ""),
             "is_playing": now_playing is not None and not play_state.get("IsPaused", False),
-            "is_paused": play_state.get("IsPaused", False),
+            # Emby can keep the pause of what was last played, once nothing plays any more.
+            "is_paused": now_playing is not None and play_state.get("IsPaused", False),
             "media": now_playing.get("Name", "") if now_playing else "",
             "media_type": now_playing.get("Type", "") if now_playing else "",
             "series": now_playing.get("SeriesName", "") if now_playing else "",
