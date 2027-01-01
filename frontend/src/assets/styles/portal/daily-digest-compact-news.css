@@ -58,8 +58,8 @@
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
+  /* Without "line-clamp": where it is known, the height no longer says that the text is cut. */
   -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 .ddc-links {
   display: flex;

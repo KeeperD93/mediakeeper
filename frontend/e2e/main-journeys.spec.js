@@ -213,3 +213,14 @@ test('reads a formatted news item', async ({ page }) => {
   await expect(card.getByText('First line')).toBeVisible()
   expect((await card.locator('.ddc-text').first().boundingBox()).height).toBeGreaterThan(60)
 })
+
+// One block for the closed card: only the measure of what is cut brings the button.
+test('unfolds a news item made of a title and a list', async ({ page }) => {
+  const content = `<h2>Hello</h2><ul>${'<li><p>A line</p></li>'.repeat(6)}</ul>`
+  await openDigest(page, true, { news: [{ ...DIGEST.news[0], content }] })
+  const card = page.locator('.ddc-news')
+
+  await card.getByRole('button', { name: 'Lire la suite' }).click()
+
+  expect((await card.locator('.ddc-text').boundingBox()).height).toBeGreaterThan(100)
+})
