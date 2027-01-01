@@ -6,6 +6,7 @@ the plays proved to be of this one, and to those that bear the id it had once mo
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from itertools import batched
 from typing import NamedTuple
 
@@ -18,6 +19,7 @@ from services.portal.named_ids import is_named
 from services.stats_aggregator.libraries._listing import series_key
 from services.stats_aggregator.recreated._journal import CHUNK
 from services.stats_aggregator.recreated._known import Known
+from services.stats_aggregator.recreated._lookup import Number
 from services.stats_aggregator.recreated._played import Group
 
 
@@ -34,8 +36,21 @@ class SeriesFound:
     back: set[str]
     # What it was found by.
     by: str
+    # Where it holds an episode today.
+    numbers: Collection[Number]
+    # Whether nothing tells of another series that would have borne the name it was played under.
+    is_alone: bool = False
     # ``{(old id, name)}``: what else it is proved to have been played as.
     known_as: set[tuple[str, str | None]] = field(default_factory=set)
+
+    @cached_property
+    def _last_of(self) -> Mapping[int, int]:
+        """The last episode it holds of each season."""
+        last: dict[int, int] = {}
+        for season, number in self.numbers:
+            if season is not None and number is not None:
+                last[season] = max(number, last.get(season, number))
+        return last
 
     @property
     def new_names(self) -> dict[str, str]:
@@ -58,6 +73,14 @@ class SeriesFound:
         if key != self.group.key:
             return (play.series_id, key) in self.known_as
         return play.item_id in self.group.items or play.series_id in self.group.ids
+
+    def has_lost(self, play: Row) -> bool:
+        """Whether a play of its name can only be of an episode deleted from a season it still holds."""
+        number = play.season_number, play.episode_number
+        return (
+            self.is_alone and (not play.series_id or play.series_id in self.group.ids)
+            and None not in number and number not in self.numbers and play.episode_number < self._last_of.get(play.season_number, 0)
+        )
 
 
 class Moves(NamedTuple):
@@ -90,8 +113,11 @@ async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Know
         all_follow, new_names = one.is_respelled and not has_a_rival, one.new_names
         sure = {play.id for play in moved}
         names |= {
-            play.id: (play.series_name, one.name, one.id) for play in plays if play.series_name in new_names
-            and (all_follow or play.id in sure or play.series_id == one.id or play.item_id in one.today)
+            play.id: (play.series_name, one.name, one.id) for play in plays if play.series_name in new_names and (
+                all_follow or play.id in sure or play.series_id == one.id or play.item_id in one.today
+                # Left behind, they would cut a series in two, and a day of it with them.
+                or not has_a_rival and one.has_lost(play)
+            )
         }
     return Moves(_by_value(ids, "from", "to"), _by_value(names, "from", "to", "of"))
 
@@ -99,8 +125,10 @@ async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Know
 async def _plays_near(db: AsyncSession, one: SeriesFound) -> Sequence[Row]:
     """Those of its names, and of its ids under any other. Read again: some came while the server answered."""
     return (await db.execute(
-        select(PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id)
-        .where(or_(PlaybackSession.series_name.in_(one.group.names), PlaybackSession.series_id.in_(one.group.ids)))
+        select(
+            PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id, PlaybackSession.season_number,
+            PlaybackSession.episode_number,
+        ).where(or_(PlaybackSession.series_name.in_(one.group.names), PlaybackSession.series_id.in_(one.group.ids)))
         .order_by(PlaybackSession.id)
     )).all()
 

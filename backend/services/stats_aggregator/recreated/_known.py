@@ -2,6 +2,7 @@
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from itertools import batched
 
 from sqlalchemy import Row, select
@@ -28,6 +29,17 @@ class Known:
     # The series that never moved: they still bear the id and the name they were played under, or hold an episode
     # that does.
     still_there: Collection[str] = frozenset()
+
+    @cached_property
+    def _by_name(self) -> Mapping[str | None, Collection[int]]:
+        named = defaultdict(set)
+        for (_, key), numbers in self.numbers.items():
+            named[key].update(numbers)
+        return named
+
+    def is_one(self, key: str | None) -> bool:
+        """Whether TMDB gives no two numbers to the series that bore that name here."""
+        return len(self._by_name[key]) < 2
 
     def is_another(self, group: Group, series_id: str, tmdb_id: int | None = None) -> bool:
         """Whether the series played is known not to be this one, of the same name: it is still there, or TMDB

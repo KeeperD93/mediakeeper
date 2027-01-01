@@ -13,7 +13,10 @@ from tests._recreated_series_helpers import (
     next_pass,
     of_a_file,
     plays_of,
+    read,
+    relink,
     server_of,
+    shelve,
     story,
 )
 from tests._stats_recreated_helpers import _run
@@ -48,6 +51,14 @@ async def test_a_name_put_right_since_reaches_the_plays_that_took_the_wrong_one(
     assert await history(db_session) == {
         **{f"old-{n}": (f"new-{n}", "Test Series", "new") for n in NUMBERS}, "new-8": ("new-8", "Test Series", "new"),
     }
+
+
+async def test_the_titles_of_a_few_episodes_are_enough_to_follow(db_session):
+    """Their ids already agree: two lengths alone would say nothing."""
+    plays = plays_of("old", (1, 2), series_id="old", title=story, seconds=of_a_file)
+    await next_pass(db_session, held("new", (1, 2), name="Test-Series", title=story, seconds=of_a_file), plays=plays)
+    await next_pass(db_session, held("new", (1, 2), name="Test Series Revisited", title=story, seconds=of_a_file))
+    assert await _names(db_session) == {"Test Series Revisited"}
 
 
 async def test_a_spelling_put_right_since_is_followed_as_well(db_session):
@@ -100,10 +111,22 @@ async def test_an_id_that_is_no_series_any_more_gives_no_name(db_session):
     assert await _names(db_session) == {FOLDER}
 
 
+async def test_what_the_libraries_remember_of_episodes_gone_proves_nothing(db_session):
+    await next_pass(db_session, _under(FOLDER), plays=_seen())
+    await shelve(db_session, _under("Test Series"))
+    await db_session.execute(update(LibraryTitle).values(missed_readings=1))
+    await read(db_session)
+    await relink(db_session, (), _under("Test Series"))
+    assert await _names(db_session) == {FOLDER}
+
+
 async def test_a_series_no_relink_named_keeps_the_names_it_was_played_under(db_session):
-    plays = plays_of("new", NUMBERS, series_id="new", title=story, seconds=of_a_file)
-    await next_pass(db_session, _under("Test Series Revisited"), plays=plays)
-    assert await _names(db_session) == {"Test Series"}
+    """Next to one that was, and that the server calls otherwise the same day."""
+    other = held("other", NUMBERS, name="Other Series Revisited", title=histoire, seconds=lambda n: of_a_file(n) + 300)
+    plays = plays_of("other", NUMBERS, name="Other Series", series_id="other", title=histoire, seconds=lambda n: of_a_file(n) + 300)
+    await next_pass(db_session, _under(FOLDER), other, plays=[*_seen(), *plays])
+    await next_pass(db_session, _under("Test Series"), other)
+    assert (await _names(db_session, "old"), await _names(db_session, "other")) == ({"Test Series"}, {"Other Series"})
 
 
 async def test_what_followed_can_be_put_back(db_session):

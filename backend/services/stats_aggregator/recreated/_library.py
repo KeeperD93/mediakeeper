@@ -11,7 +11,6 @@ from itertools import batched
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.libraries import LISTED_COLLECTION_TYPES
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache
 from services.stats_aggregator.recreated._journal import CHUNK
@@ -39,7 +38,7 @@ class Library:
     series: Mapping[str, Episodes] = field(default_factory=dict)
     # Those that bear a name played, in any library.
     named: Mapping[str | None, Set[str]] = field(default_factory=dict)
-    # The place of an episode and how long its file lasts, to the tick -> the series at rest that hold it.
+    # The place of an episode and how long its file lasts, to the tick -> the series that hold it, in any library too.
     files: Mapping[tuple[Number, int], Collection[str]] = field(default_factory=dict)
 
     def held_by(self, group: Group, series_id: str) -> list[tuple[Clues, Clues]]:
@@ -65,8 +64,9 @@ class Library:
 
 async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
     """``episodes``: those the server no longer knows, and that their name was not enough to find."""
-    libraries = await at_rest(db)
-    files = await _read_files(db, {length for past in episodes for length in past.clues.measured}, libraries)
+    if not (libraries := await at_rest(db)):
+        return Library()
+    files = await _read_files(db, {length for past in episodes for length in past.clues.measured})
     lengths = defaultdict(set)
     for (_, length), holders in files.items():
         for series_id in holders:
@@ -92,12 +92,12 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
     return Library({series_id: Episodes.of(some) for series_id, some in listed.items()}, named, files)
 
 
-async def _read_files(db: AsyncSession, lengths: Collection[int], libraries: Collection[str]) -> dict[tuple[Number, int], set[str]]:
+async def _read_files(db: AsyncSession, lengths: Collection[int]) -> dict[tuple[Number, int], set[str]]:
     files = defaultdict(set)
-    for some in batched(lengths if libraries else (), CHUNK, strict=False):
+    for some in batched(lengths, CHUNK, strict=False):
         for season, number, length, series_id in await db.execute(
             select(LibraryTitle.season_number, LibraryTitle.episode_number, LibraryTitle.runtime_ticks, LibraryTitle.series_id)
-            .where(*IS_THERE, LibraryTitle.library_id.in_(libraries), LibraryTitle.series_id.is_not(None), LibraryTitle.runtime_ticks.in_(some))
+            .where(*IS_THERE, LibraryTitle.series_id.is_not(None), LibraryTitle.runtime_ticks.in_(some))
         ):
             files[(season, number), length].add(series_id)
     return files
@@ -117,11 +117,9 @@ async def films_as_long(db: AsyncSession, films: Collection[Past]) -> set[str]:
 
 async def at_rest(db: AsyncSession) -> set[str]:
     """The libraries the last reading went through whole, and where it found nothing new."""
-    libraries = [
-        library for library in await db.execute(
-            select(LibraryCache.lib_id, LibraryCache.collection_type, LibraryCache.quiet_readings, LibraryCache.listed_at, LibraryCache.updated_at)
-        ) if library.collection_type in LISTED_COLLECTION_TYPES and library.listed_at
-    ]
+    libraries = (await db.execute(
+        select(LibraryCache.lib_id, LibraryCache.quiet_readings, LibraryCache.listed_at, LibraryCache.updated_at).where(LibraryCache.listed_at.is_not(None))
+    )).all()
     # One that said nothing this time keeps the date of the time before.
     last = max((library.listed_at for library in libraries), default=None)
     return {library.lib_id for library in libraries if library.quiet_readings and library.listed_at == library.updated_at == last}

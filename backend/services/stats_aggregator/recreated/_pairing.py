@@ -125,6 +125,11 @@ async def _pair_episodes(
             case.series, case.verdicts = judged
 
     result.series = [case.series for case in cases if case.series]
+    found_as = defaultdict(list)
+    for one in result.series:
+        found_as[one.group.key].append(one)
+    for one in result.series:
+        one.is_alone = one.is_alone and _is_alone(one, found_as[one.group.key], known, ids)
     for case in cases:
         for past in case.group.pasts:
             new_id, reason = case.verdicts[past.item_id]
@@ -185,7 +190,9 @@ async def _by_files(server: Server, known: Known, library: Library, group: Group
     verdicts = _verdicts(group.pasts, listed, SeriesProof(same, by_files=True, to_the_tick=True))
     if not _back(verdicts):
         return None
-    return _found(series_id, name, group, episodes, verdicts, BY_FILES), verdicts
+    series = _found(series_id, name, group, episodes, verdicts, BY_FILES)
+    series.is_alone = not (library.named.get(group.key, set()) | named.keys()) - {series_id, group.series_id}
+    return series, verdicts
 
 
 async def _with_the_others(
@@ -205,6 +212,13 @@ async def _with_the_others(
     listed, proof = _compare(episodes, [*group.pasts, *beside])
     verdicts = _verdicts(group.pasts, listed, proof)
     return (_found(one.id, one.name, group, episodes, verdicts, BY_NAME), verdicts) if _back(verdicts) else None
+
+
+def _is_alone(one: SeriesFound, found: Collection[SeriesFound], known: Known, ids: Mapping[str | None, Set[str]]) -> bool:
+    """Whether neither the history nor TMDB tells of another series that bore the name it was played under. ``found``:
+    those found again under that name."""
+    its = {one.id, *(other.group.series_id for other in found if other.id == one.id)}
+    return ids[one.group.key] <= its and known.is_one(one.group.key)
 
 
 def _listed(episodes: Episodes, past: Past) -> list[Found]:
@@ -239,7 +253,7 @@ def _verdicts(pasts: Collection[Past], listed: Mapping[str, list[Found]], proof:
 
 
 def _found(series_id: str, name: str, group: Group, episodes: Episodes, verdicts: Mapping[str, Verdict], by: str) -> SeriesFound:
-    return SeriesFound(series_id, name, group, episodes.ids, _back(verdicts), by)
+    return SeriesFound(series_id, name, group, episodes.ids, _back(verdicts), by, set(episodes.by_number))
 
 
 def _all_left(group: Group, reason: str) -> dict[str, Verdict]:
