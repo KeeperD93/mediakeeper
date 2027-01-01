@@ -21,6 +21,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — la recherche automatique coupait certains titres, comme « Independence Day », cherché « Ind ». Elle cherche maintenant le titre entier.
 - Gestionnaire de médias — déplacer une quinzaine de fichiers d'un disque à un autre bloquait MediaKeeper pour tout le monde, jusqu'à la fin des copies. Tout le monde peut maintenant continuer à naviguer pendant ce temps.
 - Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
+- Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

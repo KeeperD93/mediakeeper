@@ -6,7 +6,9 @@ import {
   _t,
   activeCat,
   subPath,
+  files,
   filtered,
+  hiddenCount,
   checked,
   selectedTmdb,
   tmdbResults,
@@ -15,6 +17,7 @@ import {
   newNames,
   naming,
   titleLang,
+  expandedFolders,
   expandedMode,
   moveHistory,
   _saveMoveHistory,
@@ -27,7 +30,7 @@ import {
 import { sanitize, getGenreCategory } from './mediaManagerHelpers'
 import { episodeOf, readBareNumbers, seasonOfFolder } from './mediaManagerEpisodes'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
-import { collectFiles } from './mediaManagerListing'
+import { listInside } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
 import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
@@ -37,13 +40,10 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 
 // ─── FILES OF THE CHOSEN FOLDERS ───
 // The place is read once, at the start: the user may open another tab meanwhile.
-async function _listFolders(dirs, stopped) {
+function _placesOf(dirs) {
   const inFolder = subPath.value ? `${subPath.value}/` : ''
   // From "All", each folder is that of its own tab.
-  const folders = dirs.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
-  const found = { files: [], hidden: 0, unreadable: 0 }
-  for (const [cat, sub] of folders) await collectFiles(found, cat, sub, stopped)
-  return found
+  return dirs.map(d => [d._cat ?? activeCat.value, inFolder + d.name])
 }
 
 const _foldersUnreadable = n => _t('mediaManager.foldersUnreadable', { count: n }, n)
@@ -56,7 +56,8 @@ function _whyNoFile({ hidden, unreadable }, emptyKey) {
 }
 
 async function _expandFolders(dirs, wanted) {
-  const found = await _listFolders(dirs)
+  const folders = _placesOf(dirs)
+  const found = await listInside(folders)
   const allFiles = found.files
   if (!wanted()) return null
   if (!allFiles.length) {
@@ -64,7 +65,9 @@ async function _expandFolders(dirs, wanted) {
     return null
   }
   if (found.unreadable) showToast(_foldersUnreadable(found.unreadable), TOAST_TYPE.WARN, 8000)
-  expandedMode.value = true
+  expandedFolders.value = folders
+  files.value = allFiles
+  hiddenCount.value = found.hidden
   filtered.value = allFiles
   checked.value = new Set(allFiles.map((_, i) => i))
   return allFiles
@@ -87,7 +90,7 @@ export async function extractFromSubfolders() {
   extractionRunning.value = true
   setExtractionCancelled(false)
   setProgress(5)
-  const found = await _listFolders(dirs, () => mmState.extractionCancelled)
+  const found = await listInside(_placesOf(dirs), () => mmState.extractionCancelled)
   const filesToMove = found.files
   if (mmState.extractionCancelled) {
     endProgress()

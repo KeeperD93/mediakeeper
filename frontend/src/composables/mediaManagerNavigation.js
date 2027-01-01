@@ -16,6 +16,7 @@ import {
   listError,
   filterQuery,
   sortMode,
+  expandedFolders,
   expandedMode,
   tags,
   selectedTmdb,
@@ -33,7 +34,7 @@ import {
   modalFolders,
   _autoSearchState,
 } from './mediaManagerState'
-import { fetchListing } from './mediaManagerListing'
+import { fetchListing, listInside } from './mediaManagerListing'
 import { titleFolder, titleOf } from './mediaManagerEpisodes'
 import { baseName, cleanName, detectSeasonNum } from './mediaManagerHelpers'
 import { stopNaming, takeTurn } from './mediaManagerTurns'
@@ -168,7 +169,7 @@ function _forget(keepsSeries = false) {
   hiddenCount.value = 0
   checked.value = new Set()
   newNames.value = newNames.value.filter(n => !n.path)
-  expandedMode.value = false
+  expandedFolders.value = []
 }
 
 // The title found, or still being searched for, is that of the rows ticked or of the folder before.
@@ -257,11 +258,23 @@ async function _listEveryTab() {
   return every
 }
 
+// What the list shows: the files of the folders opened together, every tab at once, or one folder.
+async function _listShown() {
+  if (expandedMode.value) {
+    const folders = expandedFolders.value
+    const { files: inside, hidden, unreadable } = await listInside(folders)
+    if (inside.length && !unreadable) return { items: inside, hidden }
+    // Emptied, or one of them has another name by now: back to the folder they are in.
+    if (expandedFolders.value === folders) expandedFolders.value = []
+  }
+  return multiCatMode.value ? _listEveryTab() : fetchListing(activeCat.value, subPath.value)
+}
+
 // Only the last list asked for is shown: an earlier one, answering late, is
 // that of another tab or folder.
 let _lastRequest = 0
 
-/** Read again what the list shows: a folder of the tab, or every tab at once. */
+/** Read again what the list shows. */
 export async function loadFiles() {
   const request = ++_lastRequest
   loading.value = true
@@ -270,9 +283,7 @@ export async function loadFiles() {
   let listed = { items: [], hidden: 0 }
   let failure = null
   try {
-    listed = await (multiCatMode.value
-      ? _listEveryTab()
-      : fetchListing(activeCat.value, subPath.value))
+    listed = await _listShown()
     await loadTags()
   } catch (e) {
     console.error('[mediaManagerNavigation.loadFiles] folder not listed', e)
@@ -293,6 +304,24 @@ export async function loadFiles() {
   _autoSearchState.dirChangePending = false
   if (failure === null) _autoSearchFn?.()
   loading.value = false
+}
+
+/**
+ * Takes what was deleted out of the list, the rest staying where it is: read again, a long list
+ * goes back to its top. The names made for those files go too.
+ */
+export function takeOut(paths) {
+  const stays = f => !paths.has(f.path)
+  const ticked = new Set([...checked.value].map(i => filtered.value[i]))
+  files.value = files.value.filter(stays)
+  filtered.value = filtered.value.filter(stays)
+  checked.value = new Set(filtered.value.flatMap((f, i) => (ticked.has(f) ? [i] : [])))
+  const inside = [...paths].map(path => `${path}/`)
+  newNames.value = newNames.value.filter(
+    n => stays(n) && !inside.some(folder => n.path.startsWith(folder)),
+  )
+  // A list already on its way may still hold them.
+  if (loading.value || !filtered.value.length) loadFiles()
 }
 
 export async function loadTags() {
@@ -344,14 +373,16 @@ export function applyFilter() {
   }
   const dirs = list.filter(f => f.type === FILE_TYPE.FOLDER)
   const fls = list.filter(f => f.type === FILE_TYPE.FILE)
+  // Files of several folders go by folder first.
+  const nameOf = f => (expandedMode.value ? f.path : f.name)
   const cmp = (a, b) => {
     if (analysisActive.value) {
       const aIssue = namingIssues.value[a.path] ? 1 : 0
       const bIssue = namingIssues.value[b.path] ? 1 : 0
       if (aIssue !== bIssue) return bIssue - aIssue
     }
-    if (sortMode.value === 'name-asc') return byName(a.name, b.name)
-    if (sortMode.value === 'name-desc') return byName(b.name, a.name)
+    if (sortMode.value === 'name-asc') return byName(nameOf(a), nameOf(b))
+    if (sortMode.value === 'name-desc') return byName(nameOf(b), nameOf(a))
     if (sortMode.value === 'size-asc') return (a.size || 0) - (b.size || 0)
     if (sortMode.value === 'size-desc') return (b.size || 0) - (a.size || 0)
     return 0
