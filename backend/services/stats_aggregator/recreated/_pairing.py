@@ -123,67 +123,73 @@ def _elsewhere(
     if len(named) < 2:
         return None
     # Between namesakes, titles prove one only if they deny every other: a remake can share them.
-    proofs = {
-        series_id: _unless_another(compare_series(library.held_by(group, series_id)), known, group, series_id, tmdb_id)
-        for series_id, tmdb_id in namesakes.items()
-    }
-    same = [series_id for series_id, proof in proofs.items() if proof.same]
-    if len(same) == 1 and all(proof.same is False for series_id, proof in proofs.items() if series_id != same[0]):
-        return same[0], BY_TITLES
-    return None
+    proofs = {series_id: compare_series(library.held_by(group, series_id)) for series_id in namesakes}
+    others = {series_id for series_id, proof in proofs.items() if _is_another(proof, known, group, series_id, namesakes[series_id])}
+    proved = [series_id for series_id, proof in proofs.items() if proof.same and series_id not in others]
+    denied = {series_id for series_id, proof in proofs.items() if proof.same is False}
+    # Installed again, the server can have given the id played to one of them: what it says denies nobody then.
+    if group.series_id not in namesakes:
+        denied |= others
+    return (proved[0], BY_TITLES) if len(proved) == 1 and len(denied) == len(namesakes) - 1 else None
 
 
-def _unless_another(proof: SeriesProof, known: Known, group: Group, series_id: str, tmdb_id: int | None) -> SeriesProof:
+def _is_another(proof: SeriesProof, known: Known, group: Group, series_id: str, tmdb_id: int | None) -> bool:
     """Titles do not stand against what is known of the two series. The files do."""
-    if proof.by_titles_alone and known.is_another(group, series_id, tmdb_id):
-        return replace(proof, same=False)
-    return proof
+    return proof.by_titles_alone and known.is_another(group, series_id, tmdb_id)
 
 
 async def _judge_series(
     server: Server, known: Known, library: Library, group: Group,
 ) -> tuple[SeriesFound | None, dict[str, Verdict]]:
     """The series when it is the same, then the verdict on each of its episodes."""
-
-    def all_left(reason: str) -> dict[str, Verdict]:
-        return {past.item_id: (None, reason) for past in group.pasts}
-
     found = await server.titles(group.name, "Series")
     if found is None:
-        return None, all_left(LOOKUP_FAILED)
+        return None, _all_left(group, LOOKUP_FAILED)
     # ``Test Series`` and ``Test-Series`` are one: the hyphen arrives with the server's own identification, not
     # with the folder. Several is a doubt: none is better placed than the others by its name alone.
-    named, akin = [one for one in found if series_key(one.name) == group.key], {one.id for one in found}
-    left = all_left(SERIES_NOT_FOUND)
+    named = [one for one in found if series_key(one.name) == group.key]
+    left = _all_left(group, SERIES_NOT_FOUND)
     if len(named) == 1:
         [one] = named
         episodes = await server.episodes(one.id)
         if episodes is None:
-            return None, all_left(LOOKUP_FAILED)
+            return None, _all_left(group, LOOKUP_FAILED)
         listed, proof = _compare(episodes, group.pasts)
-        proof = _unless_another(proof, known, group, one.id, one.tmdb_id)
+        if _is_another(proof, known, group, one.id, one.tmdb_id):
+            proof = replace(proof, same=False)
         left = _verdicts(group.pasts, listed, proof)
         if proof.same:
             return SeriesFound(one.id, one.name, group, episodes.ids, _back(left), BY_NAME), left
 
+    akin = {one.id for one in found}
     if not (only := _elsewhere(known, library, group, named, akin)):
         return None, left
-    # The server has the last word on that one: the libraries were read a moment ago, an hour at most.
     series_id, by = only
+    series, verdicts = await _confirm(server, group, series_id, by, series_id in akin, any(one.id != series_id for one in named))
+    return series, verdicts or left
+
+
+async def _confirm(
+    server: Server, group: Group, series_id: str, by: str, is_akin: bool, has_a_namesake: bool,
+) -> tuple[SeriesFound | None, dict[str, Verdict]]:
+    """The server has the last word: the libraries were read a moment ago, an hour at most. No verdict when it says no."""
     episodes, name = await server.episodes(series_id), await server.name_of(series_id)
     if episodes is None or not name:
-        return None, all_left(LOOKUP_FAILED)
+        return None, _all_left(group, LOOKUP_FAILED)
     listed, proof = _compare(episodes, group.pasts)
     # Another series may be close, that lasts about the same: its episodes are told to the tick, no longer to the second.
     if by == BY_FILES:
-        same = are_same_files(pairs_of(group, episodes), group.played, is_akin=series_id in akin)
-        proof = SeriesProof(same, by_files=True, within=0, has_a_namesake=any(one.id != series_id for one in named))
+        same = are_same_files(pairs_of(group, episodes), group.played, is_akin=is_akin)
+        proof = SeriesProof(same, by_files=True, within=0, has_a_namesake=has_a_namesake)
     else:
         proof = replace(proof, within=0)
     verdicts = _verdicts(group.pasts, listed, proof)
-    if not (back := _back(verdicts)):
-        return None, left
-    return SeriesFound(series_id, name, group, episodes.ids, back, by), verdicts
+    back = _back(verdicts)
+    return (SeriesFound(series_id, name, group, episodes.ids, back, by), verdicts) if back else (None, {})
+
+
+def _all_left(group: Group, reason: str) -> dict[str, Verdict]:
+    return {past.item_id: (None, reason) for past in group.pasts}
 
 
 def _back(verdicts: Mapping[str, Verdict]) -> set[str]:

@@ -1,4 +1,5 @@
 """What the database says of the titles the relink looks at, read once, before the media server is asked about any."""
+from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import batched
@@ -19,8 +20,9 @@ IS_THERE = (LibraryTitle.item_id.is_not(None), LibraryTitle.missed_readings == 0
 
 @dataclass(frozen=True)
 class Known:
-    # TMDB number of a series, by the id and the name it had: installed again, the server deals its ids anew.
-    numbers: Mapping[tuple[str, str | None], int] = field(default_factory=dict)
+    # TMDB number of a series, by the id and the name it had: installed again, the server deals its ids anew. Two
+    # when it gave this one to a namesake.
+    numbers: Mapping[tuple[str, str | None], Collection[int]] = field(default_factory=dict)
     # Episode still there -> the id and the name of its series today.
     places: Mapping[str, tuple[str | None, str | None]] = field(default_factory=dict)
     # The series that never moved: they still bear the id and the name they were played under, or hold an episode
@@ -32,9 +34,9 @@ class Known:
         gives them two numbers."""
         if group.series_id != series_id and group.series_id in self.still_there:
             return True
-        played = {self.numbers.get((played_id, group.key)) for played_id in group.ids} - {None}
-        now = tmdb_id or self.numbers.get((series_id, group.key))
-        return bool(played) and now is not None and now not in played
+        played = {number for played_id in group.ids for number in self.numbers.get((played_id, group.key), ())}
+        now = {tmdb_id} if tmdb_id else set(self.numbers.get((series_id, group.key), ()))
+        return bool(played and now) and played.isdisjoint(now)
 
     def never_moved(self, play: Row, series_id: str) -> bool:
         """Whether a play is of an episode still there, in a series other than ``series_id``. Not of an id given
@@ -55,14 +57,13 @@ async def read_known(db: AsyncSession, history: Iterable[Past], orphans: Collect
     return Known(await _numbers(db), places, still_there | await _still_there(db, played))
 
 
-async def _numbers(db: AsyncSession) -> dict[tuple[str, str | None], int]:
-    numbers = {}
-    # What is there comes last: it knows better than what was kept of a title once gone.
+async def _numbers(db: AsyncSession) -> dict[tuple[str, str | None], set[int]]:
+    numbers = defaultdict(set)
     for model in (RemovedTitle, EmbyTmdbIndex):
         for series_id, name, tmdb_id in await db.execute(
             select(model.emby_item_id, model.title, model.tmdb_id).where(model.media_type == "tv")
         ):
-            numbers[series_id, series_key(name)] = tmdb_id
+            numbers[series_id, series_key(name)].add(tmdb_id)
     return numbers
 
 

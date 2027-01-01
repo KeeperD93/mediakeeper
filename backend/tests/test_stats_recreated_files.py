@@ -2,10 +2,10 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import update
-
 from models.library_title import LibraryTitle
+from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
+from sqlalchemy import update
 from tests._recreated_series_helpers import (
     MINUTES,
     SHELVED_AT,
@@ -122,6 +122,22 @@ async def test_tmdb_tells_two_namesakes_of_the_same_titles(db_session):
     )
     assert out["paired"] == 4
     assert {series_id for _, _, series_id in (await history(db_session)).values()} == {"new"}
+
+
+@pytest.mark.parametrize("numbered", [False, True])
+async def test_an_id_given_since_to_a_namesake_of_the_same_titles_tells_nothing(db_session, numbered):
+    """Installed again, the server gave « 500 » to the other series of that name: it is not the one played."""
+    def held_now(series_id: str, tmdb_id: int, longer: float) -> dict:
+        return held(series_id, (1, 2), title=story, seconds=lambda n: of_a_file(n) + longer, tmdb_id=tmdb_id if numbered else None)
+
+    if numbered:
+        db_session.add_all([
+            RemovedTitle(emby_item_id="500", tmdb_id=111, media_type="tv", title="Test Series"),
+            EmbyTmdbIndex(emby_item_id="500", tmdb_id=222, media_type="tv", title="Test Series"),
+        ])
+    await _nothing_moves(
+        db_session, plays_of("old", (1,), series_id="500", title=story, seconds=of_a_file), held_now("500", 222, 300), held_now("501", 111, 0),
+    )
 
 
 async def test_a_namesake_the_libraries_do_not_list_yet_is_a_doubt(db_session):
