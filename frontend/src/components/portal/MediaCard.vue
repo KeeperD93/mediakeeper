@@ -4,7 +4,11 @@
     :class="{ 'mk-mediacard--fill': fill }"
     :style="{ '--mk-poster-base-w': width }"
     @click="onCardClick"
+    @focusin="onFocusIn"
   >
+    <RouterLink v-if="detailRoute" :to="detailRoute" class="mk-mediacard__open sr-only">
+      {{ title }}
+    </RouterLink>
     <PosterCard
       :title="title"
       :image="image"
@@ -36,7 +40,8 @@ import PosterCard from '@/components/portal/PosterCard.vue'
 import AddToListOverlay from '@/components/portal/lists/AddToListOverlay.vue'
 import { useMediaCardState } from '@/composables/portal/useMediaCardState'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
-import { POSTER_STATUS, WATCH_STATUS } from '@/constants/portal'
+import { MEDIA_TYPE } from '@/constants/media'
+import { PORTAL_TAB, POSTER_STATUS, WATCH_STATUS } from '@/constants/portal'
 import { REQUEST_STATUS } from '@/constants/requests'
 import { USER_ROLE } from '@/constants/auth'
 import { formatRuntime } from '@/utils/format'
@@ -77,6 +82,14 @@ const {
 } = useMediaCardState(props)
 
 const title = computed(() => props.item?.title || '')
+// Without a TMDB number, `id` is the one of the media server: it would open another title.
+const detailRoute = computed(
+  () =>
+    props.item?.tmdb_id && {
+      name: PORTAL_TAB.MEDIA_DETAIL,
+      params: { type: props.item.media_type || MEDIA_TYPE.MOVIE, id: props.item.tmdb_id },
+    },
+)
 const image = computed(() => props.item?.poster_url || props.item?.poster || null)
 
 // Year derivation — items expose either an already-extracted ``year``
@@ -154,6 +167,12 @@ function onCardClick(e) {
   emit('select', props.item)
 }
 
+// The browser is content once a strip of the poster shows. A click of the mouse scrolls nothing.
+function onFocusIn(e) {
+  if (!e.target.matches(':focus-visible')) return
+  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 function onPlay() {
   const url = safeHref(availData.value?.emby_url)
   if (!url) return
@@ -178,9 +197,15 @@ function onBlacklist() {}
 
 <style scoped>
 .mk-mediacard {
+  position: relative; /* holds its sr-only link */
   display: inline-block;
   flex-shrink: 0;
   cursor: pointer;
+  /* Left clear by a scroll to the poster: the bars of the page above and below, and on the
+     right what a row may take back when it settles on the nearest poster. */
+  scroll-margin-block: calc(var(--portal-space-12) * 2)
+    calc(var(--portal-bottom-nav-space) + var(--portal-space-2));
+  scroll-margin-inline-end: var(--mk-poster-base-w);
 }
 
 /* PosterCard reads --mk-poster-w from its own scope (where it sets a 185px

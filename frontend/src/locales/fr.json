@@ -3150,7 +3150,8 @@
       "actionPending": "EN ATTENTE",
       "btnBookmark": "Ajouter à une liste",
       "btnBlacklist": "Blacklister",
-      "tmdbRating": "Note TMDB : {pct} %"
+      "tmdbRating": "Note TMDB : {pct} %",
+      "named": "{action} : {title}"
     },
     "seeMore": "Voir plus",
     "seeAll": "Voir tout",

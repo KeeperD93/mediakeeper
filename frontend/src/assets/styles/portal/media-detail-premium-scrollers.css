@@ -59,6 +59,11 @@
   font-weight: var(--portal-font-extrabold);
   margin-bottom: 0.35rem;
 }
+/* Room for the focus ring of the first poster, which stays where it was. */
+.vmd2-collection .vmd2-scroller {
+  margin-inline: calc(-1 * var(--portal-space-1));
+  padding-inline: var(--portal-space-1);
+}
 
 /* --- Extras (videos) --- */
 .vmd2-video-card {
