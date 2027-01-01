@@ -40,7 +40,7 @@ from services.scheduler._db import _ensure_tasks_exist
 from services.scheduler._scheduler import Scheduler
 
 ACTS_OUTSIDE = {
-    "backup_auto", "emby_refresh", "event_room_opening", "expire_users", "fulfill_requests",
+    "backup_auto", "duplicates_trash", "emby_refresh", "event_room_opening", "expire_users", "fulfill_requests",
     "library_notifications", "notification_summary", "notifications", "portal_announcements",
     "progress_notifications", "subtitle_auto",
 }

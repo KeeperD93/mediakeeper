@@ -81,10 +81,22 @@ beforeEach(() => {
       else if (route === '/delete') {
         deletions.push(sent.copies)
         body = { results: sent.copies.map(answer) }
-      } else if (route === '/history/add') history.push(...sent.entries)
-      else if (route.startsWith('/history?'))
+        // The server writes its own history.
+        for (const [i, copy] of sent.copies.entries())
+          if (!body.results[i].error)
+            history.push({
+              title: copy.title,
+              filename: copy.path.split('/').pop(),
+              size_bytes: copy.size_bytes,
+              action: 'deleted',
+            })
+      } else if (route.startsWith('/history?'))
         body = { items: history.map((entry, id) => ({ id, ...entry })).reverse(), has_more: false }
-      else if (route === '/history/stats') body = { total_deleted: 0, total_bytes_freed: 0 }
+      else if (route === '/history/stats')
+        body = {
+          total_deleted: history.length,
+          total_bytes_freed: history.reduce((sum, entry) => sum + entry.size_bytes, 0),
+        }
       return new Response(JSON.stringify(body))
     }),
   )
@@ -130,6 +142,7 @@ describe('duplicates page — deletions', () => {
       size_bytes: GB,
       duration_s: 0,
       audio: ['eng'],
+      title: 'Test Movie 1',
       kept: [{ path: '/media/big1.mkv', size_bytes: 9 * GB, duration_s: 0, audio: ['eng'] }],
       despite_difference: false,
       despite_languages: [],
@@ -140,6 +153,7 @@ describe('duplicates page — deletions', () => {
     expect(toasts()).toEqual(['2 files deleted by the rules'])
     // Without opening the page again.
     expect(texts('.hist-title')).toEqual(['Test Movie 2', 'Test Movie 1'])
+    expect(texts('.doub-kpi .kpi-val').slice(2)).toEqual(['2', '2 GB'])
   })
 
   it('a refused copy stays listed, with the reason, and out of the history', async () => {

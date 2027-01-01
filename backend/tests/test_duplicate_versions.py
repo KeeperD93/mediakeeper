@@ -13,6 +13,7 @@ from _duplicates_bench import (
     LONG_AGO,
     copy,
     delete,
+    leaving,
     link_folder,
     listed,
     media_root,
@@ -102,9 +103,9 @@ async def test_another_length_is_another_version(authed_client, media, monkeypat
     # The unknown one could be either: no rule may choose.
     assert await _versions(authed_client) == ([2, 0, 0, 1], "duration")
 
-    response = await authed_client.post("/api/duplicates/delete", json={"copies": [{
-        **shown(paths[3], duration_s=7800), "kept": [shown(paths[1], duration_s=6000)],
-    }]})
+    response = await authed_client.post("/api/duplicates/delete", json={"for_good": True, "copies": [
+        leaving(paths[3], duration_s=7800, kept=[shown(paths[1], duration_s=6000)]),
+    ]})
     assert response.json() == {"results": [{"error": "different_version"}]}
     assert paths[3].exists()
 
@@ -131,8 +132,8 @@ async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, mon
     marks = [{Path(s["path"]).parent.name: s["shared"] for s in title["sources"]} for title in await titles(authed_client)]
     assert marks == [{"A": False, "B": True}, {"Link": True, "C": False}]
 
-    response = await authed_client.post("/api/duplicates/delete", json={"copies": [
-        {**shown(first), "kept": [shown(both)]}, {**shown(both), "kept": [shown(last)]},
+    response = await authed_client.post("/api/duplicates/delete", json={"for_good": True, "copies": [
+        leaving(first, both), leaving(both, last),
     ]})
     assert response.json() == {"results": [{"success": True}, {"error": "kept_elsewhere"}]}
     assert both.exists()

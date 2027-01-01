@@ -11,11 +11,13 @@ logger = logging.getLogger("mediakeeper.duplicates")
 
 
 class Due(NamedTuple):
-    """An entry that has waited long enough. ``kept``: the versions, one of which must still stand for it, ``None``
-    when its deletion was asked for and cut short."""
+    """An entry that has waited long enough. ``kept``: the versions that must still stand for it, all of them or one
+    at least (``every``), ``None`` when its deletion was asked for and cut short."""
 
+    trash: Path
     entry_id: str
-    kept: list[str] | None
+    kept: list[str] | None = None
+    every: bool = True
 
 
 def count_a_day(trash: Path, limit: int, now: float) -> list[Due]:
@@ -38,12 +40,14 @@ def count_a_day(trash: Path, limit: int, now: float) -> list[Due]:
 
 def _due(entry: Path, waited_enough: bool) -> list[Due]:
     if entry.name.endswith(LEAVING):
-        return [Due(id_of(entry), None)]
+        return [Due(entry.parent, id_of(entry))]
     card = read_card(entry)
     if card is None:  # nobody knows where it comes from: it only goes by hand
         return []
     if not content_of(entry) and is_back(entry, card):
         drop_empty(entry)
         return []
+    if not waited_enough:
+        return []
     media_folder = entry.parent.parent
-    return [Due(id_of(entry), [str(media_folder / path) for path in card.kept])] if waited_enough else []
+    return [Due(entry.parent, id_of(entry), [str(media_folder / path) for path in card.kept], card.every)]

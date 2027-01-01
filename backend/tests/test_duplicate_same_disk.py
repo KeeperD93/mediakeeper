@@ -10,7 +10,6 @@ from _media_helpers import files_left, start_again
 
 from services import duplicates
 from services.media_manager import _scratch
-from services.media_manager import move as move_mod
 
 REFUSED = {"error": "same_file"}
 
@@ -114,7 +113,7 @@ async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client,
     def refused(_path):
         raise PermissionError
 
-    monkeypatch.setattr(move_mod, "_sync_delete", refused)
+    monkeypatch.setattr(duplicates, "_sync_delete", refused)
 
     assert await delete(authed_client, film, other) == {"error": "delete_failed"}
     assert files_left(media) == {"A/Test Movie.mkv": "A", "B/Test Movie.mkv": "B"}

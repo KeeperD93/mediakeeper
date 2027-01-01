@@ -22,7 +22,6 @@ export function useDuplicateDeletions({
   activeDuplicates,
   ignoredRead,
   rules,
-  historyStats,
   readDuplicates,
   loadHistory,
   loadHistoryStats,
@@ -78,8 +77,10 @@ export function useDuplicateDeletions({
       const chunk = targets.slice(i, i + DELETE_CHUNK)
       try {
         const { results } = await apiPost('/api/duplicates/delete', {
-          copies: chunk.map(({ src, kept }) => ({
+          for_good: true,
+          copies: chunk.map(({ item, src, kept }) => ({
             ...shown(src),
+            title: item.title,
             kept: kept.map(shown),
             despite_difference: !!told.differs,
             despite_languages: told.lost ?? [],
@@ -90,14 +91,14 @@ export function useDuplicateDeletions({
         for (const { error } of results)
           if (error) failures.set(error, (failures.get(error) || 0) + 1)
         deleted += done.length
-        await forgetCopies(done)
+        forgetCopies(done)
       } catch (e) {
         await afterNoAnswer(e)
         break
       }
     }
     deleting.value = false
-    if (deleted) await loadHistory()
+    if (deleted) await Promise.all([loadHistory(), loadHistoryStats()])
     for (const [code, count] of failures) {
       const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
@@ -115,8 +116,7 @@ export function useDuplicateDeletions({
       console.error('[useDuplicateDeletions.afterNoAnswer]', e)
     }
   }
-  async function forgetCopies(copies) {
-    if (!copies.length) return
+  function forgetCopies(copies) {
     for (const { src } of copies) {
       // A file may be listed under several titles.
       for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
@@ -124,22 +124,8 @@ export function useDuplicateDeletions({
         if (item.copies) item.copies--
         if (copySets(item).length < 2) item.differs_by = null
       }
-      historyStats.value.total_deleted++
-      historyStats.value.total_bytes_freed += src.size_bytes || 0
     }
     duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
-    try {
-      await apiPost('/api/duplicates/history/add', {
-        entries: copies.map(({ item, src }) => ({
-          title: item.title,
-          filename: src.name,
-          size_bytes: src.size_bytes || 0,
-          action: 'deleted',
-        })),
-      })
-    } catch {
-      /* silent: history tracking is best-effort */
-    }
   }
   // A deletion by hand may go against the limits of the rules, once told so.
   function warningFor(item, targets) {

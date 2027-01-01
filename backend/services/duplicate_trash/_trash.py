@@ -108,9 +108,9 @@ def _describe(entry: Path, counted: int) -> dict | None:
         state = STATE_HERE if names else STATE_MISSING
     described = {"id": id_of(entry), "state": state, "counted": counted}
     if card is None:
-        return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": []}
+        return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True}
     media_folder = entry.parent.parent
     return described | {
         "title": card.title, "name": shown(card.name), "folder": shown(card.folder), "size": card.size,
-        "at": card.at, "kept": [str(media_folder / path) for path in card.kept],
+        "at": card.at, "kept": [str(media_folder / path) for path in card.kept], "every": card.every,
     }

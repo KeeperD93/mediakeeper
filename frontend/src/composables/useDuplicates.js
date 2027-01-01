@@ -149,7 +149,6 @@ export function useDuplicates() {
       activeDuplicates,
       ignoredRead,
       rules,
-      historyStats,
       readDuplicates,
       loadHistory,
       loadHistoryStats,

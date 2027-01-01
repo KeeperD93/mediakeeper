@@ -1,0 +1,103 @@
+"""The trash as the Duplicates page shows it, and what is asked of it there."""
+from collections.abc import Awaitable, Callable
+from functools import partial
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from constants import duplicate_errors as errs
+from constants.duplicate_trash import DELETED, RESTORED
+from core.database import release_connection
+from services.media_manager import get_categories
+from services.media_manager._claims import claim, in_use
+
+from ._cards import is_replaced
+from ._folders import ANSWER_TIMEOUT_S, ask, ask_each, still_there, trash_in
+from ._gestures import Done, aim_of, erase, give_back
+from ._history import remember
+from ._settings import get_trash_settings
+from ._trash import entries, id_of, read_trash
+
+
+async def list_trash(db: AsyncSession) -> dict:
+    """What waits in the trash of each media folder that answers, the last one put there first. ``silent``: the
+    media folders that do not answer, their trash with them."""
+    days = (await get_trash_settings(db)).days
+    labels = {category.get("path"): category.get("label") for category in await get_categories(db)}
+    await release_connection(db)
+    answers = await ask_each(_read)
+    found: dict[str, dict] = {}
+    for folder, listed in answers.items():
+        for entry in listed or ():
+            # A disk and the pool it belongs to show the same one.
+            found.setdefault(entry["id"], {**entry, "media_folder": folder})
+    there = await still_there(path for entry in found.values() for path in entry["kept"])
+    return {
+        "items": [
+            {
+                **{key: value for key, value in entry.items() if key not in ("counted", "kept", "every")},
+                "left": max(0, days - entry["counted"]),
+                "replaced": is_replaced(entry["kept"], entry["every"], there),
+            }
+            for entry in sorted(found.values(), key=lambda entry: entry["at"], reverse=True)
+        ],
+        "silent": [labels.get(folder) or Path(folder).name for folder, listed in answers.items() if listed is None],
+    }
+
+
+def _read(folder: str) -> list[dict]:
+    trash = trash_in(folder)
+    return read_trash(trash) if trash else []
+
+
+def _held(folder: str) -> list[Path]:
+    trash = trash_in(folder)
+    return entries(trash) if trash else []
+
+
+async def restore_from_trash(db: AsyncSession, entry_ids: list[str]) -> list[dict]:
+    return await _one_by_one(db, entry_ids, _restore, RESTORED)
+
+
+async def delete_from_trash(db: AsyncSession, entry_ids: list[str]) -> list[dict]:
+    return await _one_by_one(db, entry_ids, _delete, DELETED)
+
+
+async def _one_by_one(
+    db: AsyncSession, entry_ids: list[str], gesture: Callable[[str, Path], Awaitable[Done | str]], action: str,
+) -> list[dict]:
+    """One result for each, in the order asked: ``success`` with the name of the file, or an ``error`` code."""
+    await release_connection(db)
+    answers = await ask_each(_held)
+    places = {id_of(entry): (folder, entry) for folder, held in answers.items() for entry in held or ()}
+    missing = errs.NO_ANSWER if None in answers.values() else errs.ALREADY_DONE
+    results = []
+    for entry_id in entry_ids:
+        outcome = await gesture(*places[entry_id]) if entry_id in places else missing
+        if isinstance(outcome, str):
+            results.append({"error": outcome})
+            continue
+        await remember(db, action, outcome)
+        results.append({"success": True, "name": outcome.name})
+    return results
+
+
+async def _restore(folder: str, entry: Path) -> Done | str:
+    """The media manager neither moves nor deletes the folder a file goes back to meanwhile."""
+    try:
+        aim = await ask(folder, aim_of, entry, seconds=ANSWER_TIMEOUT_S)
+    except OSError:  # a ``TimeoutError`` is one
+        return errs.RESTORE_FAILED
+    places = [entry.with_name(id_of(entry)), *([aim] if aim else [])]
+    if in_use(*places):
+        return errs.ITEM_BUSY
+    with claim(*places):
+        return await ask(folder, give_back, entry.parent, id_of(entry), seconds=None)
+
+
+async def _delete(folder: str, entry: Path) -> Done | str:
+    place = entry.with_name(id_of(entry))
+    if in_use(place):
+        return errs.ITEM_BUSY
+    with claim(place):
+        return await ask(folder, partial(erase, by_hand=True), entry.parent, id_of(entry), seconds=None)

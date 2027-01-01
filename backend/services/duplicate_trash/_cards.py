@@ -27,6 +27,7 @@ class Card:
     size: int
     at: int
     kept: list[str]  # the versions that stood for it, from the media folder on when they are in it
+    every: bool  # all of them did, not one at least
 
 
 def write_whole(path: Path, told: object) -> None:
@@ -68,7 +69,14 @@ def read_card(entry: Path) -> Card | None:
         folder=folder, name=name, title=shown(told.get("title")) or shown(name),
         size=size if type(size) is int and size >= 0 else 0, at=at if type(at) is int and at >= 0 else 0,
         kept=[path for path in kept if isinstance(path, str) and "\0" not in path] if isinstance(kept, list) else [],
+        every=told.get("every") is not False,
     )
+
+
+def is_replaced(kept: list[str], every: bool, there: set[str]) -> bool:
+    """Whether the versions that stood for a file still do, ``there`` being those at their place."""
+    standing = [path in there for path in kept]
+    return bool(standing) and (all(standing) if every else any(standing))
 
 
 def _stays_inside(folder: str, name: str) -> bool:
@@ -81,7 +89,7 @@ def _stays_inside(folder: str, name: str) -> bool:
 
 
 def shown(text: object) -> str:
-    """What an answer can carry: one name badly written on the disk would take the whole list down."""
+    """What an answer, or the history, can carry: one name badly written on the disk would take the whole list down."""
     return text.encode("utf-8", "replace").decode()[:TITLE_MAX] if isinstance(text, str) else ""
 
 

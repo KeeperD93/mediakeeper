@@ -10,21 +10,22 @@ from services.media_manager.move import _sync_delete_unless
 
 # Written out: under another name, the trashes already on the disks would be forgotten.
 TRASH = ".mediakeeper-trash"
+URL = "/api/duplicates/trash"
 A_DAY = 86_400
 START = 1_800_000_000.0
 ENTRY_RE = re.compile("[0-9a-f]{32}")
 
 
-def put(film: Path, *kept: Path, title: str = "Test Movie") -> str | None:
+def put(film: Path, *kept: Path, every: bool = False) -> str | None:
     """The code that says why it stayed, ``None`` once it is in the trash."""
     return _sync_delete_unless(
-        film, lambda _hidden: None, lambda hidden: _gestures.put(hidden, film, title, list(kept)),
+        film, lambda _hidden: None, lambda hidden: _gestures.put(hidden, film, "Test Movie", list(kept), every=every),
     )
 
 
-def put_id(media: Path, film: Path, *kept: Path) -> str:
+def put_id(media: Path, film: Path, *kept: Path, every: bool = False) -> str:
     before = {entry["id"] for entry in _trash.read_trash(media / TRASH)}
-    assert put(film, *kept) is None
+    assert put(film, *kept, every=every) is None
     [entry_id] = {entry["id"] for entry in _trash.read_trash(media / TRASH)} - before
     return entry_id
 
@@ -59,3 +60,9 @@ def seen(folder: Path) -> dict[str, str]:
         if path.is_file() and path.name.removesuffix(".part") not in {".ignore", ".embyignore", "card.json", "days.json"}:
             left["/".join("<id>" if ENTRY_RE.match(part) else part for part in parts)] = path.read_text()
     return left
+
+
+async def trash(client) -> dict:
+    response = await client.get(URL)
+    assert response.status_code == 200, response.text
+    return response.json()

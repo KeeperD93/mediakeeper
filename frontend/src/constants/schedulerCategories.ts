@@ -24,6 +24,7 @@ export const SCHEDULER_CATEGORIES: Readonly<Record<SchedulerCategoryKey, Schedul
       tasks: Object.freeze([
         'watchlist_scan',
         'duplicates_scan',
+        'duplicates_trash',
         'emby_refresh',
         'healthcheck_scan',
         'subtitle_auto',

@@ -14,10 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import duplicate_errors as errs
 from constants.video_files import VIDEO_SUFFIXES
+from services.duplicate_trash import put, size_of
 from services.duplicate_versions import sort_versions, why_not_copies
 from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
+from services.media_manager._io import _sync_delete
 from services.media_manager._paths import _entry_within_media_roots
 from services.path_config import is_in_trash
 
@@ -60,6 +62,7 @@ class Told(NamedTuple):
     difference: bool = False  # the version kept is another programme
     languages: Iterable[str] = ()  # those that go with the copy, and no other
     every_kept: bool = False  # all the versions named stay, not one of them at least
+    for_good: bool = False  # deleted, not put in the trash
 
 
 NOTHING_TOLD = Told()
@@ -90,16 +93,18 @@ async def list_duplicates(db: AsyncSession, force: bool = False) -> list | None:
     return items
 
 
-def _forget_list() -> None:
+def forget_list() -> None:
     global _deletions
     _deletions += 1
     _cache["items"] = None
 
 
 async def delete_copy(target: dict, kept: list[dict], told: Told = NOTHING_TOLD) -> dict:
-    """Delete one copy, once one of the ``kept`` ones was seen whole on the disk, or all when told so.
+    """Put one copy in the trash, or delete it for good, once one of the ``kept`` ones was seen whole on the disk, or
+    all when told so. ``size``: what left its place.
 
-    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``."""
+    Both are as the screen showed them: ``path``, ``size_bytes``, ``duration_s``, ``audio``, and the ``title`` of the
+    copy."""
     # One at a time: two requests must not each rely on the copy the other deletes.
     async with _deletion_lock:
         try:
@@ -107,11 +112,11 @@ async def delete_copy(target: dict, kept: list[dict], told: Told = NOTHING_TOLD)
         except TimeoutError:
             result = {"error": errs.COPY_NOT_VERIFIED}
         finally:
-            _forget_list()
+            forget_list()
     if "error" in result:
         logger.warning("[DUPLICATES] Not deleted (%s): %r", result["error"], target["path"])
     else:
-        logger.info("[DUPLICATES] Deleted: %r", target["path"])
+        logger.info("[DUPLICATES] %s: %r", "Deleted" if told.for_good else "In the trash", target["path"])
     return result
 
 
@@ -128,8 +133,17 @@ async def _delete_alone(target: dict, kept: list[dict], told: Told) -> dict:
             refusal = await _on_disk(_why_it_stays, target, kept, told)
         if refusal:
             return {"error": refusal}
+        sizes: list[int] = []
+
+        def leave(hidden: Path) -> str | None:
+            sizes.append(size_of(hidden))
+            if told.for_good:
+                return _sync_delete(hidden)
+            return put(hidden, copy, target.get("title", ""), _standing(target, kept, told, hidden), every=told.every_kept)
+
         # Claims the copy again before anything else can run.
-        return await delete_file(target["path"], partial(_why_it_comes_back, target, kept, told))
+        result = await delete_file(target["path"], partial(_why_it_comes_back, target, kept, told), leave)
+        return result if "error" in result else {**result, "size": sizes[0]}
 
 
 def _places(target: dict, kept: list[dict]) -> tuple[Path | None, set[Path]]:
@@ -239,6 +253,17 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable %r: %s", str(copy.path), exc)
         return errs.COPY_NOT_VERIFIED
+
+
+def _standing(target: dict, kept: list[dict], told: Told, hidden: Path) -> list[Path]:
+    """The versions that stand for the copy, as the last check has just found them, or all those told to stay: the
+    trash only lets it go while they are there."""
+    same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
+    copy, versions = _look_up(str(hidden)), [(_look_up(other["path"]), other["size_bytes"]) for other in same or kept]
+    return [
+        version.path for version, size in versions
+        if version.path and (told.every_kept or _why_it_does_not_vouch(version, size, copy) is None)
+    ]
 
 
 def _why_it_stays(target: dict, kept: list[dict], told: Told, place: Path | None = None) -> str | None:

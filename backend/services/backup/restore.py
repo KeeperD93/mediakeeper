@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.achievements import LACKING_KEY
 from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from constants.db_locks import LOCK_PUSH_KEYS
+from constants.duplicate_trash import TRASH_DAYS_SETTING
 from constants.full_recalc import (
     HISTORY_IMPORTED_KEY,
     NAMED_SERIES_ASKED_KEY,
@@ -71,6 +72,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
     RECALC_RUNNING_KEY,
+    TRASH_DAYS_SETTING,
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     XP_HISTORY_START_KEY,

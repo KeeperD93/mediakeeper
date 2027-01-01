@@ -103,7 +103,20 @@ def test_what_is_due_says_what_was_kept(media):
 
     due = _sweep.count_a_day(media / TRASH, 0, START)
 
-    assert due == [(entry_id, [str(kept), str(elsewhere)])]
+    assert due == [(media / TRASH, entry_id, [str(kept), str(elsewhere)], False)]
+
+
+@pytest.mark.parametrize("kept, every, there, replaced", [
+    (["a", "b"], False, {"b"}, True),
+    (["a", "b"], True, {"b"}, False),
+    (["a", "b"], True, {"a", "b", "c"}, True),
+    (["a"], False, set(), False),
+    ([], False, {"a"}, False),
+    ([], True, {"a"}, False),
+])
+def test_what_still_stands_for_a_file(kept, every, there, replaced):
+    """One version is enough, unless the rules let it go on the strength of several; none is never enough."""
+    assert _cards.is_replaced(kept, every, there) is replaced
 
 
 def test_only_the_page_erases_what_came_back_half_way(media):

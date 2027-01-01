@@ -275,9 +275,9 @@ def test_a_file_whose_card_says_nothing_is_still_listed_and_given_back(media, tm
 
 
 @pytest.mark.parametrize("values, expected", [
-    ({"title": "Test \ud800", "size": -5, "at": "yesterday", "kept": "all"}, ("Test ?", 0, 0, [])),
-    ({"title": 12, "size": True, "at": None, "kept": [3, "a\0b"]}, ("Test Movie.mkv", 0, 0, [])),
-    ({"title": "x" * 600}, ("x" * 500, 1, ..., [])),
+    ({"title": "Test \ud800", "size": -5, "at": "yesterday", "kept": "all", "every": 3}, ("Test ?", 0, 0, [], True)),
+    ({"title": 12, "size": True, "at": None, "kept": [3, "a\0b"]}, ("Test Movie.mkv", 0, 0, [], False)),
+    ({"title": "x" * 600}, ("x" * 500, 1, ..., [], False)),
 ])
 def test_what_a_card_says_badly_is_replaced(media, values, expected):
     entry_id = put_id(media, copy(media, "A"))
@@ -287,7 +287,7 @@ def test_what_a_card_says_badly_is_replaced(media, values, expected):
 
     json.dumps(entry, ensure_ascii=False).encode()  # as the answer is written
     assert entry["state"] == "here"
-    for value, wished in zip((entry["title"], entry["size"], entry["at"], entry["kept"]), expected, strict=True):
+    for value, wished in zip((entry[key] for key in ("title", "size", "at", "kept", "every")), expected, strict=True):
         assert wished is ... or value == wished
 
 

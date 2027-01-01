@@ -1,13 +1,17 @@
-from typing import Annotated, List, Literal, Optional
+from pathlib import PurePath
+from typing import Annotated, List, Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
-from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED
-from core.database import get_db
+from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED, TRASH_OFF
+from constants.duplicate_trash import DELETED, TRASHED
+from core.database import get_db, release_connection
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from services.duplicate_rules import get_rules, save_rules
+from services.duplicate_trash import Done, get_trash_settings, remember
 from services.duplicates import Told, delete_copy, list_duplicates
 from api.auth import get_current_user
 from models.user import User
@@ -37,6 +41,8 @@ class ShownCopy(BaseModel):
 
 
 class CopyToDelete(ShownCopy):
+    # As the page names it: what the trash and the history say of a file.
+    title: str = Field(max_length=4096)
     # The versions the user was told would stay: one of them must be on the disk.
     kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
     # Set once the user was told that the version kept is another programme.
@@ -49,15 +55,22 @@ class CopyToDelete(ShownCopy):
 
 class DeleteCopiesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # What the user was told: gone for good, or kept in the trash. Required, a page that says nothing of it promised neither.
+    for_good: bool
     copies: list[CopyToDelete] = Field(min_length=1, max_length=100)
 
 
 @router.post("/delete")
 @limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = Depends(get_current_user)):
-    """Delete copies one by one, each only if another version of the title remains.
+async def delete_copies(
+    req: DeleteCopiesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+):
+    """Delete copies one by one, or put them in the trash, each only if another version of the title remains.
 
     One result per copy, in the order received: ``success`` or an ``error`` code."""
+    if not req.for_good and not (await get_trash_settings(db)).on:
+        return {"results": [{"error": TRASH_OFF}] * len(req.copies)}
+    await release_connection(db)
     kept_paths = {other.path for copy in req.copies for other in copy.kept}
     results = []
     for copy in req.copies:
@@ -65,8 +78,11 @@ async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = De
             results.append({"error": KEPT_ELSEWHERE})
             continue
         kept = [other.model_dump() for other in copy.kept]
-        told = Told(copy.despite_difference, copy.despite_languages, copy.every_kept)
-        results.append(await delete_copy(copy.model_dump(), kept, told))
+        told = Told(copy.despite_difference, copy.despite_languages, copy.every_kept, req.for_good)
+        result = await delete_copy(copy.model_dump(), kept, told)
+        if "error" not in result:
+            await remember(db, DELETED if req.for_good else TRASHED, Done(copy.title, PurePath(copy.path).name, result.pop("size")))
+        results.append(result)
     return {"results": results}
 
 
@@ -153,17 +169,6 @@ async def remove_ignored(req: IgnoreRequest, db: AsyncSession = Depends(get_db),
 
 # ── Cleanup history ──
 
-class CleanupEntry(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    title: Optional[str] = Field(default=None, max_length=512)
-    filename: Optional[str] = Field(default=None, max_length=512)
-    size_bytes: int = Field(default=0, ge=0)
-    action: str = Field(default="deleted", max_length=32)
-
-class CleanupRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    entries: List[CleanupEntry] = Field(max_length=1000)
-
 @router.get("/history")
 async def get_history(
     limit: int = Query(50, ge=1, le=200),
@@ -202,16 +207,3 @@ async def get_history_stats(db: AsyncSession = Depends(get_db), _: User = Depend
         "total_deleted": total_res.scalar() or 0,
         "total_bytes_freed": size_res.scalar() or 0,
     }
-
-@router.post("/history/add")
-@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
-async def add_history(
-    req: CleanupRequest,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    for e in req.entries:
-        db.add(DoublonCleanup(title=e.title, filename=e.filename, size_bytes=e.size_bytes, action=e.action))
-    await db.commit()
-    return {"success": True, "added": len(req.entries)}

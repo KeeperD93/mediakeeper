@@ -61,15 +61,18 @@ async function openPage(page, rules = []) {
         has_more: false,
       })),
       answer('/api/duplicates/history/stats', { total_deleted: 0, total_bytes_freed: 0 }),
-      answer('/api/duplicates/history/add', request => {
-        const created_at = '2026-01-01T12:00:00+00:00'
-        for (const entry of request.postDataJSON().entries)
-          history.unshift({ id: history.length + 1, created_at, ...entry })
-        return { success: true, added: 1 }
-      }),
       answer('/api/duplicates/delete', request => {
         const { copies } = request.postDataJSON()
         deletions.push(...copies)
+        for (const { title, path, size_bytes } of copies)
+          history.unshift({
+            id: history.length + 1,
+            created_at: '2026-01-01T12:00:00+00:00',
+            title,
+            filename: path.split('/').pop(),
+            size_bytes,
+            action: 'deleted',
+          })
         return { results: copies.map(() => ({ success: true })) }
       }),
       { name: 'backoffice-shell', match: () => true, handler: jsonResponse({ items: [] }) },
