@@ -1,3 +1,4 @@
+import { resolveScopedError } from '@/composables/useApi'
 import { NEWS_TYPE } from '@/constants/dailyDigest'
 
 /** A date as `<input type="datetime-local">` takes it, on the clock of this device. */
@@ -26,6 +27,15 @@ export function formOf(article) {
     start_at: toLocalInput(article?.start_at),
     end_at: toLocalInput(article?.end_at),
   }
+}
+
+/** This screen's words for a refusal, else what the failed action was. */
+export function newsRefusal(err, fallbackKey) {
+  return resolveScopedError(
+    'portal.admin.news.errors',
+    err instanceof Error ? err.message : '',
+    fallbackKey,
+  )
 }
 
 /** What the form sends. */

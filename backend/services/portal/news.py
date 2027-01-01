@@ -8,18 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.portal_content import INVALID_IMAGE_URL, START_AT_MUST_PRECEDE_END_AT
 from core.datetimes import assume_utc
-from core.errors import CodedError
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.news import News, NewsRead
 from services.instance_time import to_local
 from services.portal import strip_tags_and_trim
 from services.portal.image_urls import safe_image_url
+from services.portal.news_content import NewsInputError, clean_content, content_html
 
 logger = logging.getLogger("mediakeeper.portal.news")
-
-
-class NewsInputError(CodedError, ValueError):
-    """A rejected admin input; ``code`` is safe to send to the client."""
 
 
 def _clean_image_url(raw: str | None) -> str | None:
@@ -59,7 +55,7 @@ async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
     article = News(
         author_id=author_id,
         title=strip_tags_and_trim(data["title"], 300),
-        content=strip_tags_and_trim(data["content"], 10000),
+        content=clean_content(data["content"]),
         image_url=_clean_image_url(data.get("image_url")),
         type=data.get("type", "announcement"),
         pinned=data.get("pinned", False),
@@ -134,7 +130,7 @@ async def list_active_for_user(
         {
             "id": n.id,
             "title": n.title,
-            "content": n.content,
+            "content": content_html(n.content),
             "image_url": n.image_url,
             "type": n.type,
             "pinned": n.pinned,
@@ -181,17 +177,19 @@ async def update_news(db: AsyncSession, news_id: int, data: dict) -> dict:
     new_start = data["start_at"] if "start_at" in data else article.start_at
     new_end = data["end_at"] if "end_at" in data else article.end_at
     _validate_window(new_start, new_end)
-    # Checked before the first assignment, so a refused address leaves the row as it was.
+    # Checked before the first assignment, so a refusal leaves the row as it was.
     if "image_url" in data:
         data = {**data, "image_url": _clean_image_url(data["image_url"])}
+    if data.get("content") is not None:
+        data = {**data, "content": clean_content(data["content"])}
     for key in (
         "title", "content", "image_url", "type", "pinned",
         "notify_discord", "start_at", "end_at",
     ):
         if key in data:
             val = data[key]
-            if key in ("title", "content") and isinstance(val, str):
-                val = strip_tags_and_trim(val, 10000 if key == "content" else 300)
+            if key == "title" and isinstance(val, str):
+                val = strip_tags_and_trim(val, 300)
             setattr(article, key, val)
     db.add(article)
     await db.commit()
@@ -213,7 +211,7 @@ def _serialize(n: News) -> dict:
         "id": n.id,
         "author_id": n.author_id,
         "title": n.title,
-        "content": n.content,
+        "content": content_html(n.content),
         "image_url": n.image_url,
         "type": n.type,
         "pinned": n.pinned,

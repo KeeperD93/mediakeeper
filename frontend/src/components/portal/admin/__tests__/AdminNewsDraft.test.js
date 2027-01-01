@@ -18,6 +18,7 @@ vi.mock('@/composables/portal/usePortalNews', () => ({
   usePortalNews: () => ({ news, hasMore: ref(false), loading: ref(false), ...api }),
 }))
 
+import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'
 import AdminNews from '../AdminNews.vue'
 import { mountInFrench } from '@/__tests__/pollFixtures'
 
@@ -26,7 +27,7 @@ const DELAY = 500
 const article = (changes = {}) => ({
   id: 1,
   title: 'Saved title',
-  content: 'Saved text',
+  content: '<p>Saved text</p>',
   image_url: null,
   type: 'announcement',
   pinned: false,
@@ -43,6 +44,11 @@ const button = text => buttons().find(one => one.text() === text)
 const press = async text => {
   await button(text).trigger('click')
   await flushPromises()
+}
+const text = () => page.findComponent(RichTextEditor).vm.editor
+const write = async html => {
+  text().commands.setContent(html)
+  await nextTick()
 }
 const field = name => page.get(`#${label(name).element.control.id}`)
 const label = name => page.findAll('label').find(one => one.text() === name)
@@ -80,7 +86,7 @@ describe('what is written', () => {
     await openNew()
     expect(notice().exists()).toBe(false)
     await field('Titre').setValue('Happy new year')
-    await field('Contenu').setValue('First line\nSecond line')
+    await write('<p>First <strong>line</strong></p><p>Second line</p>')
     await field('Type').setValue('event')
     await field("Adresse de l'image (optionnelle)").setValue('https://i.imgur.com/test.png')
     await field('Date de début (optionnelle)').setValue('2027-01-02T10:00')
@@ -93,7 +99,7 @@ describe('what is written', () => {
     await openNew()
     expect(notice().text()).toContain('Brouillon du 1 janvier 2027 à 14:32 retrouvé.')
     expect(field('Titre').element.value).toBe('Happy new year')
-    expect(field('Contenu').element.value).toBe('First line\nSecond line')
+    expect(text().getHTML()).toBe('<p>First <strong>line</strong></p><p>Second line</p>')
     expect(field('Type').element.value).toBe('event')
     expect(field("Adresse de l'image (optionnelle)").element.value).toBe(
       'https://i.imgur.com/test.png',
@@ -128,7 +134,9 @@ describe('what is written', () => {
     expect(JSON.parse(localStorage.getItem('mk_news_draft:alice:new')).fields.title).toBe(
       'Happy new year',
     )
-    expect(vi.getTimerCount()).toBe(0)
+    localStorage.clear()
+    await settle(DELAY * 2)
+    expect(kept()).toEqual([])
   })
 
   it('leaves no draft once it is back to how the form opened', async () => {
@@ -165,7 +173,7 @@ describe('a draft found', () => {
   const draftOf = async changes => {
     show([article()])
     await openItem(1)
-    await field('Contenu').setValue('Draft text')
+    await write('<p>Draft text</p>')
     await press('Annuler')
     page.unmount()
     show([article(changes)])
@@ -176,12 +184,12 @@ describe('a draft found', () => {
     await draftOf()
     confirm.mockResolvedValueOnce(false)
     await press('Reprendre la version enregistrée')
-    expect(field('Contenu').element.value).toBe('Draft text')
+    expect(text().getText()).toBe('Draft text')
 
     confirm.mockResolvedValueOnce(true)
     await press('Reprendre la version enregistrée')
     await settle()
-    expect(field('Contenu').element.value).toBe('Saved text')
+    expect(text().getText()).toBe('Saved text')
     expect(notice().exists()).toBe(false)
     expect(kept()).toEqual([])
     expect(document.activeElement).toBe(page.get('[role="dialog"]').element)
@@ -205,9 +213,9 @@ describe('a draft found', () => {
     expect(notice().text()).not.toContain('plus ancienne')
     page.unmount()
 
-    await draftOf({ updated_at: '2026-12-31T08:00:00Z', content: 'Newer text' })
+    await draftOf({ updated_at: '2026-12-31T08:00:00Z', content: '<p>Newer text</p>' })
     expect(notice().text()).toContain("ce brouillon part d'une version plus ancienne")
-    await field('Contenu').setValue('Draft text, further')
+    await write('<p>Draft text, further</p>')
     await press('Annuler')
     await openItem(1)
     expect(notice().text()).toContain('plus ancienne')
@@ -215,14 +223,14 @@ describe('a draft found', () => {
 })
 
 describe('the draft ends', () => {
-  const write = async () => {
+  const change = async () => {
     show([article()])
     await openItem(1)
     await field('Titre').setValue('Other title')
   }
 
   it('with the publication, even when the last words were still waiting to be kept', async () => {
-    await write()
+    await change()
     await press('Enregistrer')
     await settle()
     expect(page.find('[role="dialog"]').exists()).toBe(false)
@@ -232,7 +240,7 @@ describe('the draft ends', () => {
   it('but not with a refused one', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     api.updateNews.mockRejectedValueOnce(new Error('http_500'))
-    await write()
+    await change()
     await press('Enregistrer')
     await settle()
     expect(page.get('[role="alert"]').text()).not.toBe('')
@@ -240,7 +248,7 @@ describe('the draft ends', () => {
   })
 
   it('with the item it belongs to', async () => {
-    await write()
+    await change()
     await press('Annuler')
     expect(kept()).toHaveLength(1)
     confirm.mockResolvedValueOnce(true)

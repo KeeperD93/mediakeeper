@@ -21,7 +21,9 @@
         </RichTextPalette>
         <select
           class="rte-select"
+          :class="{ 'mk-select-chevron': short }"
           :title="$t('richText.size')"
+          :aria-label="$t('richText.size')"
           @change="resize($event.target.value)"
         >
           <option value="">{{ $t('richText.sizeDefault') }}</option>
@@ -71,6 +73,7 @@ import { HIGHLIGHT_COLORS, TEXT_COLORS, TEXT_SIZES } from '@/constants/richText'
 
 const props = defineProps({
   editor: { type: Object, required: true },
+  short: { type: Boolean, default: false },
 })
 
 /** Every command first gives the focus back to the text it acts on. */
@@ -123,10 +126,11 @@ const groups = [
     tools: [
       button('link', Link, ['link'], setLink),
       button('quote', Quote, ['blockquote'], () => command().toggleBlockquote().run()),
-      button('table', Table, null, () =>
-        command().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-      ),
-    ],
+      !props.short &&
+        button('table', Table, null, () =>
+          command().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+        ),
+    ].filter(Boolean),
   },
 ]
 

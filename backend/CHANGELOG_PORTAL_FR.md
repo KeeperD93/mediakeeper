@@ -17,6 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Changed
+- Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité pouvaient disparaître, et deux lignes se suivaient. Le texte s'affiche maintenant comme il a été écrit, avec ses titres, ses couleurs et ses listes.
 - Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
 
 ### Fixed

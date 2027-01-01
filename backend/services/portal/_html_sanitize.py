@@ -16,6 +16,7 @@ A ``DOMPurify`` second pass on the client is still cheap insurance.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Set
 
 import bleach
 from bleach.css_sanitizer import CSSSanitizer
@@ -52,7 +53,7 @@ ALLOWED_CSS_PROPS = ("color", "background-color", "font-size", "text-align")
 ALLOWED_PROTOCOLS = frozenset({"http", "https", "mailto"})
 
 
-def _attr_filter(tag: str, name: str, value: str) -> bool:
+def allow_attribute(tag: str, name: str, value: str) -> bool:
     allowed = set(ALLOWED_ATTRS.get("*", [])) | set(ALLOWED_ATTRS.get(tag, []))
     if name not in allowed:
         return False
@@ -123,27 +124,35 @@ def _force_noopener_on_blank_targets(html: str) -> str:
     return _BLANK_TARGET_LINK_RE.sub(_harden, html)
 
 
-def sanitize_html(raw: str) -> str:
+def sanitize_html(
+    raw: str,
+    *,
+    tags: Set[str] = ALLOWED_TAGS,
+    attributes: Callable[[str, str, str], bool] = allow_attribute,
+    css_sanitizer: CSSSanitizer = _CSS_SANITIZER,
+) -> str:
     """Drop unsafe tags / attributes / protocols from a WYSIWYG paste.
 
     Rules: tags outside ``ALLOWED_TAGS`` are stripped; ``<script>`` and
     ``<style>`` blocks are removed *with their content*; attributes go
-    through ``_attr_filter``; inline CSS goes through bleach's
+    through ``allow_attribute``; inline CSS goes through bleach's
     ``CSSSanitizer`` so only the four whitelisted properties survive
     and ``url(...)`` payloads are rejected; only http/https/mailto are
     accepted on ``href``. Finally, every ``<a target="_blank">`` link
     is hardened with ``rel="noopener noreferrer"`` (existing rel tokens
     are preserved and merged with the required ones).
+
+    The keyword arguments are for a surface that takes less than a help article.
     """
     if not raw:
         return ""
     pre = _DANGEROUS_BLOCKS_RE.sub("", raw)
     cleaned = bleach.clean(
         pre,
-        tags=ALLOWED_TAGS,
-        attributes=_attr_filter,
+        tags=tags,
+        attributes=attributes,
         protocols=ALLOWED_PROTOCOLS,
-        css_sanitizer=_CSS_SANITIZER,
+        css_sanitizer=css_sanitizer,
         strip=True,
         strip_comments=True,
     )

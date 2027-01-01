@@ -20,17 +20,15 @@
           <span class="ddc-when">{{ main.date }}</span>
         </div>
         <h2 class="ddc-news-title">{{ main.title }}</h2>
-        <p
-          v-if="main.paragraphs.length"
+        <div
+          v-if="main.lead"
           ref="firstRef"
           class="ddc-text"
           :class="{ 'ddc-text--clamp': !mainOpen }"
         >
-          {{ main.paragraphs[0] }}
-        </p>
-        <template v-if="mainOpen">
-          <p v-for="(text, i) in main.paragraphs.slice(1)" :key="i" class="ddc-text">{{ text }}</p>
-        </template>
+          <NewsText :html="main.lead" />
+        </div>
+        <NewsText v-if="mainOpen && main.rest" class="ddc-text" :html="main.rest" />
         <div v-if="hasMore" class="ddc-links">
           <button
             type="button"
@@ -80,7 +78,7 @@
             <span class="ddc-when">{{ row.view.date }}</span>
           </button>
           <div v-if="openId === row.key" class="ddc-rowbody">
-            <p v-for="(text, i) in row.view.paragraphs" :key="i">{{ text }}</p>
+            <NewsText :html="row.view.html" />
           </div>
         </template>
       </template>
@@ -108,6 +106,7 @@ import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
 import DigestReleaseRow from './DigestReleaseRow.vue'
+import NewsText from './NewsText.vue'
 import '@/assets/styles/portal/daily-digest-compact-news.css'
 
 const props = defineProps({
@@ -139,7 +138,7 @@ const openId = ref(null)
 const imageFailed = ref(false)
 const firstRef = ref(null)
 const clamped = ref(false)
-const hasMore = computed(() => main.value.paragraphs.length > 1 || clamped.value)
+const hasMore = computed(() => Boolean(main.value.rest) || clamped.value)
 
 function toggleMain() {
   mainOpen.value = !mainOpen.value
@@ -154,7 +153,7 @@ function toggleRow(row) {
   else if (row.kind === DIGEST_ROW_KIND.NEWS) emit('read', row.key)
 }
 
-// The first paragraph stops at two lines: « Read more » shows when it is cut.
+// The first block stops at two lines: « Read more » shows when it is cut.
 function measure() {
   const el = firstRef.value
   if (el && !mainOpen.value) clamped.value = el.scrollHeight > el.clientHeight + 1

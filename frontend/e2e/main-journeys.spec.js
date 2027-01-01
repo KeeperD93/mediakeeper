@@ -1,4 +1,4 @@
-// The five journeys a member takes most, replayed on every engine: Chromium, and those of
+// The journeys a member takes most, replayed on every engine: Chromium, and those of
 // Safari and Firefox. They ask what an engine can get wrong: does the page draw, does it
 // react, does it fit the screen, does the code run to the end.
 
@@ -10,6 +10,7 @@ import {
   portalSettingsHandlers,
   signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
+import { DIGEST, openDigest } from './_fixtures/portal-daily-digest.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
 const ENGLISH = { ...DEFAULT_VIEWER_PROFILE, language: 'en' }
@@ -198,4 +199,17 @@ test('waits in the cinema room and talks', async ({ page }) => {
   await field.press('Enter')
   await expect(chat.getByText('Hello Bob')).toBeVisible()
   expect(unexpected).toEqual([])
+})
+
+test('reads a formatted news item', async ({ page }) => {
+  const words = 'Enough words to fill more than two lines on any screen. '.repeat(12)
+  const content = `<h2>Hello</h2><p>${words}</p><ul><li><p>First line</p></li></ul>`
+  await openDigest(page, true, { news: [{ ...DIGEST.news[0], content }] })
+  const card = page.locator('.ddc-news')
+  expect((await card.locator('.ddc-text').boundingBox()).height).toBeLessThan(60)
+
+  await card.getByRole('button', { name: 'Lire la suite' }).click()
+
+  await expect(card.getByText('First line')).toBeVisible()
+  expect((await card.locator('.ddc-text').first().boundingBox()).height).toBeGreaterThan(60)
 })

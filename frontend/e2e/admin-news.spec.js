@@ -31,6 +31,11 @@ async function openNews(page, items = []) {
         },
       },
       {
+        name: 'news-preview',
+        match: url => url.pathname === '/api/portal/news/preview',
+        handler: jsonResponse({ content: '<p>As published</p>' }),
+      },
+      {
         name: 'news-list',
         match: url => url.pathname === '/api/portal/news/admin',
         handler: route => jsonResponse({ items, next_cursor: null, has_more: false })(route),
@@ -59,7 +64,21 @@ test('a news item closed by accident is found again, then published', async ({ p
   const sent = await openNews(page)
   let dialog = await openForm(page)
   await dialog.getByLabel('Titre').fill('Happy new year')
-  await dialog.getByLabel('Contenu').fill('Hello everyone.')
+  const text = dialog.getByRole('textbox', { name: 'Contenu' })
+  // A tool gives the focus back to the text on the next frame: nobody types faster.
+  const use = async tool => {
+    await dialog.getByTitle(tool).click()
+    await expect(text).toBeFocused()
+  }
+  await text.click()
+  await page.keyboard.type('Hello ')
+  await use('Gras')
+  await page.keyboard.type('everyone')
+  await use('Gras')
+  await page.keyboard.type('.')
+  await page.keyboard.press('Enter')
+  await use('Liste à puces')
+  await page.keyboard.type('First line')
 
   // A click beside the window, where it used to close.
   await page.mouse.click(4, 4)
@@ -71,15 +90,25 @@ test('a news item closed by accident is found again, then published', async ({ p
   dialog = await openForm(page)
   await expect(dialog.getByRole('status')).toContainText(/Brouillon du .+ retrouvé\./)
   await expect(dialog.getByLabel('Titre')).toHaveValue('Happy new year')
-  await expect(dialog.getByLabel('Contenu')).toHaveValue('Hello everyone.')
+  await expect(dialog.getByRole('textbox', { name: 'Contenu' })).toContainText('Hello everyone.')
   const results = await new AxeBuilder({ page }).include('[role=dialog]').analyze()
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([])
+
+  // The preview is the server's: here it gives back a word of its own.
+  await dialog.getByRole('button', { name: 'Aperçu' }).click()
+  await expect(dialog.locator('.dd-news')).toContainText('As published')
+  await expect(dialog.locator('.ddc-news')).toContainText('As published')
+  await dialog.getByRole('button', { name: 'Retour' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Contenu' })).toContainText('First line')
 
   await dialog.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText('Happy new year')).toBeVisible()
   expect(sent).toHaveLength(1)
-  expect(sent[0]).toMatchObject({ title: 'Happy new year', content: 'Hello everyone.' })
+  expect(sent[0]).toMatchObject({
+    title: 'Happy new year',
+    content: '<p>Hello <strong>everyone</strong>.</p><ul><li><p>First line</p></li></ul>',
+  })
 
   dialog = await openForm(page)
   await expect(dialog.getByLabel('Titre')).toHaveValue('')

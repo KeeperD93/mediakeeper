@@ -30,7 +30,7 @@ const entry = (rank, name, extra = {}) => ({
 const news = (id, extra) => ({
   id,
   title: `Test news ${id}`,
-  content: 'First paragraph.\n\nSecond paragraph.',
+  content: '<p>First paragraph.</p><p>Second paragraph.</p>',
   image_url: null,
   type: 'announcement',
   pinned: false,

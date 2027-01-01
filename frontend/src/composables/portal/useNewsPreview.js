@@ -1,0 +1,36 @@
+import { ref } from 'vue'
+import { usePortalNews } from '@/composables/portal/usePortalNews'
+import { newsRefusal, payloadOf } from '@/utils/portal/newsForm'
+
+/**
+ * The item being written as the members would get it: its text comes back from the server,
+ * filtered as a publication would be. `item` is null while nothing is previewed.
+ */
+export function useNewsPreview(form) {
+  const { previewNews } = usePortalNews()
+  const item = ref(null)
+  const error = ref('')
+  const loading = ref(false)
+
+  async function open() {
+    error.value = ''
+    loading.value = true
+    try {
+      const { content } = await previewNews(form.content)
+      const sent = payloadOf(form)
+      const date = sent.start_at ?? new Date().toISOString()
+      item.value = { ...sent, id: 0, content, created_at: date, is_new: true }
+    } catch (e) {
+      console.error('[useNewsPreview.open]', e)
+      error.value = newsRefusal(e, 'portal.admin.news.preview.failed')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function close() {
+    item.value = null
+  }
+
+  return { item, error, loading, open, close }
+}

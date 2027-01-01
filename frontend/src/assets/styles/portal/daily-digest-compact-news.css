@@ -1,4 +1,4 @@
-/* Daily digest, compact view: the news (DigestCompactNews.vue). The first paragraph
+/* Daily digest, compact view: the news (DigestCompactNews.vue). The first block
  * stops at two lines; unread items stay in view, read ones wait behind « +N ». */
 
 .ddc-news {
@@ -45,6 +45,11 @@
   font-size: var(--portal-text-sm);
   line-height: 1.45;
   color: var(--portal-text-secondary-solid);
+}
+/* No heading of the text stands above the title of the item. */
+:is(.ddc-news, .ddc-rowbody) .news-text {
+  --news-heading: 1.08em;
+  --news-subheading: 1.04em;
 }
 .ddc-text + .ddc-text {
   margin-top: var(--portal-space-2);
@@ -104,9 +109,9 @@
   line-height: var(--portal-lh-normal);
   color: var(--portal-text-secondary-solid);
 }
-.ddc-rowbody p {
+.ddc-rowbody > p {
   margin: 0;
 }
-.ddc-rowbody p + p {
+.ddc-rowbody > p + p {
   margin-top: var(--portal-space-2);
 }

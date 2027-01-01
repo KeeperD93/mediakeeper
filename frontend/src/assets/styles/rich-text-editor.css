@@ -68,13 +68,17 @@
 
 .rte-select {
   height: 32px;
-  padding: 0 0.5rem;
-  background: var(--portal-surface-4);
+  padding-block: 0;
+  padding-left: 0.5rem;
+  background-color: var(--portal-surface-4);
   border: 1px solid var(--portal-border-default);
   border-radius: var(--portal-radius-sm);
   color: var(--portal-text-body);
   font-size: var(--portal-text-xs);
   cursor: pointer;
+}
+.rte-select:not(.mk-select-chevron) {
+  padding-right: 0.5rem;
 }
 .rte-select option {
   background: var(--portal-chrome-bg);
@@ -217,4 +221,83 @@
   height: 0;
   color: var(--portal-text-muted);
   pointer-events: none;
+}
+
+/* ─────────────────────────── A short text (a news item) ─────────────────────────── */
+
+.rte--short {
+  --pt-help-c1: var(--portal-accent-500);
+  --pt-help-c2: var(--portal-accent-light);
+  --pt-help-rgb1: var(--portal-accent-500-rgb);
+  --rte-target: var(--portal-touch-target);
+}
+.rte--short .rte-toolbar {
+  position: relative;
+  padding: var(--portal-space-1);
+}
+.rte--short .rte-sep {
+  display: none;
+}
+.rte--short .rte-btn {
+  width: var(--rte-target);
+  height: var(--rte-target);
+}
+.rte--short .rte-btn:focus-visible,
+.rte--short .rte-select:focus-visible,
+.rte--short .rte-swatch:focus-visible,
+.rte--short:has(.rte-prose:focus-visible) {
+  outline: var(--portal-focus-ring);
+}
+.rte--short .rte-select {
+  height: var(--rte-target);
+}
+/* On a phone the palette opens under the whole toolbar: under its button, it would leave it. */
+.rte--short .rte-pop {
+  position: static;
+}
+.rte--short .rte-palette {
+  right: 0;
+  background: var(--portal-bg-primary);
+  grid-template-columns: repeat(5, var(--rte-target));
+  justify-content: center;
+}
+.rte--short .rte-swatch {
+  width: var(--rte-target);
+  height: var(--rte-target);
+}
+.rte--short .rte-prose {
+  min-height: 160px;
+  overflow-wrap: anywhere;
+}
+/* As the members will read it: the markers of the lists, dark words on a light highlight. */
+.rte--short .rte-prose ul {
+  list-style: disc;
+}
+.rte--short .rte-prose ol {
+  list-style: decimal;
+}
+.rte--short .rte-prose li > p {
+  margin: 0;
+}
+.rte--short .rte-prose mark {
+  color: var(--portal-bg-primary) !important;
+}
+
+@media (min-width: 768px) {
+  .rte--short {
+    --rte-target: 32px;
+  }
+  .rte--short .rte-toolbar {
+    padding: 0.45rem 0.6rem;
+  }
+  .rte--short .rte-sep {
+    display: inline;
+  }
+  .rte--short .rte-pop {
+    position: relative;
+  }
+  .rte--short .rte-palette {
+    right: auto;
+    justify-content: start;
+  }
 }

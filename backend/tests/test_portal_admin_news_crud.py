@@ -60,7 +60,7 @@ async def test_update_news_returns_success(client, db_session):
     match = next((it for it in items if it["id"] == news_id), None)
     assert match is not None
     assert match["title"] == "Updated"
-    assert match["content"] == "New body"
+    assert match["content"] == "<p>New body</p>"
 
 
 @pytest.mark.asyncio

@@ -5704,6 +5704,15 @@
         "confirmDelete": "Permanently delete this news entry?",
         "editMode": "Edit news entry",
         "editSave": "Save",
+        "count": "{n} / {max} characters",
+        "tooHeavy": "Too much formatting: remove some colours or sizes.",
+        "preview": {
+          "open": "Preview",
+          "back": "Back",
+          "full": "What the members will see",
+          "compact": "In the compact view",
+          "failed": "The preview could not be prepared."
+        },
         "draft": {
           "found": "Draft of {date} found.",
           "outdated": "The news item has been saved again since: this draft starts from an older version.",
@@ -5720,6 +5729,8 @@
           "start_at_must_precede_end_at": "The end date must come after the start date.",
           "invalid_image_url": "Image address refused: only TMDB and Imgur are displayed in the portal.",
           "validation_failed": "The title and the content are both required.",
+          "content_required": "The content is required.",
+          "content_too_long": "The content is too long: 10,000 characters at most, formatting not counted.",
           "not_found": "This news item no longer exists."
         }
       },

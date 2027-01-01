@@ -12,6 +12,7 @@ vi.mock('vue-i18n', async importOriginal => ({
 }))
 
 import AdminNewsForm from '../AdminNewsForm.vue'
+import NewsImageField from '../NewsImageField.vue'
 
 const POSTER = 'https://image.tmdb.org/t/p/w500/test.jpg'
 
@@ -108,10 +109,10 @@ describe('AdminNewsForm.vue — the preview', () => {
     wrapper.unmount()
   })
 
-  it('drops its pending timers when the window closes', async () => {
-    const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
-    await imageField(wrapper).setValue(POSTER)
-    expect(vi.getTimerCount()).toBeGreaterThan(0)
+  it('drops its pending timer when the window closes', async () => {
+    const wrapper = mount(NewsImageField, { props: { modelValue: '' } })
+    await wrapper.setProps({ modelValue: POSTER })
+    expect(vi.getTimerCount()).toBe(1)
 
     wrapper.unmount()
 

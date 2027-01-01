@@ -28,7 +28,7 @@ const DISMISS = '/api/portal/daily-digest/dismiss'
 const news = (id, extra = {}) => ({
   id,
   title: `Test news ${id}`,
-  content: 'One short paragraph.',
+  content: '<p>One short paragraph.</p>',
   image_url: null,
   type: 'announcement',
   pinned: false,

@@ -70,7 +70,6 @@
 import { ref, onMounted } from 'vue'
 import { useNewsDrafts } from '@/composables/portal/useNewsDrafts'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
-import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -79,6 +78,7 @@ import { Pencil, Trash2 } from 'lucide-vue-next'
 import AdminNewsForm from './AdminNewsForm.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { localizedDate } from '@/utils/datetime'
+import { newsRefusal } from '@/utils/portal/newsForm'
 
 const { news, hasMore, fetchNews, createNews, updateNews, deleteNews, loading } = usePortalNews()
 const { showToast } = useToast()
@@ -92,15 +92,6 @@ const editingId = ref(null)
 const editing = ref(null)
 const formError = ref('')
 const saving = ref(false)
-
-// This screen's words for a refusal, else what the failed action was.
-function refusalText(err, fallbackKey) {
-  return resolveScopedError(
-    'portal.admin.news.errors',
-    err instanceof Error ? err.message : '',
-    fallbackKey,
-  )
-}
 
 function openCreate() {
   editingId.value = null
@@ -142,7 +133,7 @@ async function onSubmit(payload) {
     await fetchNews(true, { admin: true })
   } catch (e) {
     console.error('[AdminNews.onSubmit]', e)
-    formError.value = refusalText(e, 'common.apiError.saveFailed')
+    formError.value = newsRefusal(e, 'common.apiError.saveFailed')
   } finally {
     saving.value = false
   }
@@ -162,7 +153,7 @@ async function remove(id) {
     await fetchNews(true, { admin: true })
   } catch (e) {
     console.error('[AdminNews.remove]', e)
-    showToast(refusalText(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
+    showToast(newsRefusal(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
   }
 }
 

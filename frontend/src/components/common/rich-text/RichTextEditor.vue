@@ -1,6 +1,6 @@
 <template>
-  <div class="rte">
-    <RichTextToolbar :editor="editor" />
+  <div class="rte" :class="{ 'rte--short': short }">
+    <RichTextToolbar :editor="editor" :short="short" />
     <EditorContent class="rte-content" :editor="editor" />
   </div>
 </template>
@@ -15,10 +15,15 @@ import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
 
 import RichTextToolbar from './RichTextToolbar.vue'
+import { keepPaletteStyles } from '@/utils/richText'
 import '@/assets/styles/rich-text-editor.css'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
+  /** A few lines and not an article: no table, and what is pasted takes the colours here. */
+  short: { type: Boolean, default: false },
+  /** The id of the words naming this field. */
+  labelledby: { type: String, default: null },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -45,12 +50,17 @@ const editor = new Editor({
     FontSize,
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
-    Table.configure({ resizable: true }),
-    TableRow,
-    TableCell,
-    TableHeader,
+    ...(props.short
+      ? []
+      : [Table.configure({ resizable: true }), TableRow, TableCell, TableHeader]),
   ],
-  editorProps: { attributes: { class: 'rte-prose' } },
+  editorProps: {
+    attributes: {
+      class: 'rte-prose',
+      ...(props.labelledby && { 'aria-labelledby': props.labelledby }),
+    },
+    ...(props.short && { transformPastedHTML: keepPaletteStyles }),
+  },
   onUpdate: ({ editor: e }) => {
     isEmittingFromEditor = true
     emit('update:modelValue', e.getHTML())

@@ -1,0 +1,96 @@
+/* The formatted text of a news item (NewsText.vue), in both views of the daily digest and in
+ * the preview of the administration. Sizes follow the view it stands in, which may change
+ * the space between two blocks and the size of the headings. */
+
+.news-text {
+  --news-gap: var(--portal-space-2);
+  --news-heading: 1.25em;
+  --news-subheading: 1.1em;
+
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+}
+.news-text > * {
+  margin: 0;
+}
+.news-text > * + * {
+  margin-top: var(--news-gap);
+}
+/* A line left empty on purpose keeps its height. */
+.news-text p:empty::before {
+  content: '\200b';
+}
+.news-text :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--portal-text-primary-solid);
+  font-size: var(--news-subheading);
+  font-weight: var(--portal-font-bold);
+  line-height: var(--portal-lh-compact);
+}
+.news-text :is(h1, h2) {
+  font-size: var(--news-heading);
+}
+.news-text strong {
+  color: var(--portal-text-primary-solid);
+}
+.news-text :is(ul, ol) {
+  padding-left: 1.4em;
+}
+/* The reset of the page takes the markers away. */
+.news-text ul {
+  list-style: disc;
+}
+.news-text ol {
+  list-style: decimal;
+}
+.news-text li::marker {
+  color: var(--portal-accent-light);
+}
+.news-text li + li {
+  margin-top: var(--portal-space-0-5);
+}
+.news-text :is(li, blockquote) > * {
+  margin: 0;
+}
+.news-text a {
+  color: var(--portal-accent-light);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.news-text a:focus-visible {
+  outline: var(--portal-focus-ring);
+  outline-offset: var(--portal-focus-ring-offset);
+}
+.news-text blockquote {
+  padding: var(--portal-space-1-5) var(--portal-space-3);
+  border-left: var(--portal-border-width-accent) solid var(--portal-accent-500);
+  border-radius: var(--portal-radius-xs);
+  background: var(--portal-surface-2);
+}
+/* Dark on the light colours of the palette, its own colour or not. */
+.news-text mark {
+  padding: 0 var(--portal-space-1);
+  border-radius: var(--portal-radius-xs);
+  color: var(--portal-bg-primary);
+  box-decoration-break: clone;
+}
+.news-text :is(pre, code) {
+  border-radius: var(--portal-radius-xs);
+  background: var(--portal-surface-3);
+  font-family: var(--portal-font-mono);
+  font-size: 0.95em;
+  white-space: pre-wrap;
+}
+.news-text code {
+  padding: 0 var(--portal-space-1);
+}
+.news-text pre {
+  padding: var(--portal-space-2) var(--portal-space-3);
+}
+.news-text pre code {
+  padding: 0;
+  background: none;
+}
+.news-text hr {
+  border: none;
+  border-top: var(--portal-border-width) solid var(--portal-border-strong);
+}
