@@ -13,7 +13,7 @@ import DigestNews from '../DigestNews.vue'
 const news = (id, extra = {}) => ({
   id,
   title: `Test news ${id}`,
-  content: 'First paragraph.',
+  content: '<p>First paragraph.</p>',
   image_url: null,
   type: 'announcement',
   pinned: false,
@@ -22,7 +22,10 @@ const news = (id, extra = {}) => ({
   ...extra,
 })
 
-const LONG = 'First paragraph.\n\nSecond paragraph.\n\nThird paragraph.'
+const LONG = '<p>First paragraph.</p><p>Second paragraph.</p><p>Third paragraph.</p>'
+const FORMATTED =
+  '<p></p><h2>Hello</h2><p>One <strong>bold</strong> word</p><p></p>' +
+  '<ul><li><p>First</p></li><li><p>Second</p></li></ul><p>End</p><p></p>'
 
 const release = { version: '1.2.3', date: '2026-11-13', is_new: false, categories: {} }
 const RELEASE = 'release'
@@ -40,7 +43,7 @@ describe('DigestNews.vue (full view)', () => {
 
     await button.trigger('click')
 
-    expect(wrapper.findAll('.dd-news-more').map(p => p.text())).toEqual([
+    expect(wrapper.findAll('.dd-news-more > p').map(p => p.text())).toEqual([
       'Second paragraph.',
       'Third paragraph.',
     ])
@@ -50,11 +53,36 @@ describe('DigestNews.vue (full view)', () => {
     expect(wrapper.emitted('seen')).toBeUndefined()
   })
 
-  it('splits on line breaks when the text has no blank line', async () => {
-    wrapper = mount(DigestNews, { props: { news: [news(1, { content: 'One.\nTwo.' })] } })
-    expect(wrapper.find('.dd-news-text').text()).toBe('One.')
+  it('shows the headings and the first block, then the rest with its formatting', async () => {
+    wrapper = mount(DigestNews, { props: { news: [news(1, { content: FORMATTED })] } })
+    expect(wrapper.find('.dd-news-text').element.innerHTML).toBe(
+      '<h2>Hello</h2><p>One <strong>bold</strong> word</p>',
+    )
     await wrapper.find('.dd-link-button').trigger('click')
-    expect(wrapper.find('.dd-news-more').text()).toBe('Two.')
+    expect(wrapper.find('.dd-news-more').element.innerHTML).toBe(
+      '<ul><li><p>First</p></li><li><p>Second</p></li></ul><p>End</p>',
+    )
+  })
+
+  it('shows the whole text of another item under its row', async () => {
+    wrapper = mount(DigestNews, { props: { news: [news(1), news(2, { content: LONG })] } })
+    await wrapper.find('.dd-more-row').trigger('click')
+    expect(wrapper.find('.dd-more-body .news-text').element.innerHTML).toBe(LONG)
+  })
+
+  it('opens a link beside the portal', () => {
+    const link = '<a href="https://example.test" target="_blank" rel="noopener noreferrer">x</a>'
+    wrapper = mount(DigestNews, { props: { news: [news(1, { content: `<p>${link}</p>` })] } })
+    expect(wrapper.find('.dd-news-text a').attributes()).toMatchObject({
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    })
+  })
+
+  it('still runs nothing, should the server let something through', () => {
+    const content = '<p onclick="x()">Hi<img src="y" onerror="x()"></p><script>x()</script>'
+    wrapper = mount(DigestNews, { props: { news: [news(1, { content }), news(2, { content })] } })
+    expect(wrapper.html()).not.toMatch(/onclick|onerror|<script/)
   })
 
   it('has no « Read more » for a text that fits, and counts it as shown', () => {
@@ -219,7 +247,7 @@ describe('DigestCompactNews.vue (compact view)', () => {
 
     await wrapper.find('.ddc-link-button').trigger('click')
 
-    expect(wrapper.findAll('.ddc-text')).toHaveLength(3)
+    expect(wrapper.findAll('.ddc-text .news-text > p, .news-text.ddc-text > p')).toHaveLength(3)
     expect(wrapper.find('.ddc-text').classes()).not.toContain('ddc-text--clamp')
     expect(wrapper.emitted('read')).toEqual([[1]])
   })

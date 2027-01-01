@@ -290,14 +290,6 @@
       "count": 3
     }
   },
-  "src/assets/styles/portal/help-overlay-editor.css": {
-    "mediakeeper/hover-gated": {
-      "count": 1
-    },
-    "mediakeeper/no-token-fallback": {
-      "count": 1
-    }
-  },
   "src/assets/styles/portal/help-overlay.css": {
     "mediakeeper/known-breakpoints": {
       "count": 2

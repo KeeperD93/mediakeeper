@@ -59,7 +59,8 @@ describe('the window', () => {
 
   it('neither closes nor sends while a save is running', async () => {
     opened({ busy: true })
-    await wrapper.get('.pt-popup-overlay').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(send().element.disabled).toBe(true)
   })

@@ -10,11 +10,20 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Added
+- Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
+- Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.
+
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 
 ### Fixed
+- Aide — dans l'éditeur d'un article, la même taille de texte ne pouvait pas être choisie deux fois de suite. Le menu suit maintenant le texte sélectionné.
+- Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
+- Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.
+- Administration du portail — au clavier, après un enregistrement refusé, la touche Tab passait derrière la fenêtre, par exemple celle d'une actualité. Elle y reste maintenant.
+- Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.

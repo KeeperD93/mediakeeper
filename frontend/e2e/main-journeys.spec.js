@@ -1,4 +1,4 @@
-// The five journeys a member takes most, replayed on every engine: Chromium, and those of
+// The journeys a member takes most, replayed on every engine: Chromium, and those of
 // Safari and Firefox. They ask what an engine can get wrong: does the page draw, does it
 // react, does it fit the screen, does the code run to the end.
 
@@ -10,6 +10,7 @@ import {
   portalSettingsHandlers,
   signInAnswer,
 } from './_fixtures/portal-auth-mocks.js'
+import { DIGEST, openDigest } from './_fixtures/portal-daily-digest.js'
 import { portalHomeHandlers } from './_fixtures/portal-home.js'
 
 const ENGLISH = { ...DEFAULT_VIEWER_PROFILE, language: 'en' }
@@ -23,6 +24,29 @@ const answer = (pathname, body, method) => ({
 const HOME = [
   ...portalHomeHandlers({ instant: true }),
   answer('/api/portal/trailers/resolve', null),
+]
+
+const FILM = {
+  id: 12345,
+  tmdb_id: 12345,
+  media_type: 'movie',
+  title: 'Test Movie',
+  year: '2024',
+  overview: 'A drama.',
+  poster: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+  backdrop: '',
+  genres: ['Drama'],
+  videos: [],
+  cast: [],
+  directors: [],
+  recommendations: [],
+}
+
+const TITLE = [
+  answer('/api/portal/catalog/detail/movie/12345', FILM),
+  answer('/api/portal/trailers/resolve', null),
+  answer('/api/portal/availability', { results: {} }),
+  answer('/api/portal/requests/batch-status', { results: {} }),
 ]
 
 /** Whatever the journey, the code raised no error and nothing sticks out sideways. */
@@ -97,29 +121,9 @@ test('browses the home', async ({ page }) => {
 })
 
 test('opens a title and asks for it', async ({ page }) => {
-  const film = {
-    id: 12345,
-    tmdb_id: 12345,
-    media_type: 'movie',
-    title: 'Test Movie',
-    year: '2024',
-    overview: 'A drama.',
-    poster: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
-    backdrop: '',
-    genres: ['Drama'],
-    videos: [],
-    cast: [],
-    directors: [],
-    recommendations: [],
-  }
   const { unexpected } = await mockAuthenticatedPortal(page, {
     profile: ENGLISH,
-    pageHandlers: [
-      answer('/api/portal/catalog/detail/movie/12345', film),
-      answer('/api/portal/trailers/resolve', null),
-      answer('/api/portal/availability', { results: {} }),
-      answer('/api/portal/requests/batch-status', { results: {} }),
-    ],
+    pageHandlers: TITLE,
   })
   await page.goto('/portal/media/movie/12345')
 
@@ -127,6 +131,45 @@ test('opens a title and asks for it', async ({ page }) => {
   await page.locator('.vmd2-actions').getByRole('button', { name: 'Request' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(unexpected).toEqual([])
+})
+
+// The line of a list greys out once the title is in it, and the browser drops the focus.
+test('puts a title in three lists from the keyboard', async ({ page }) => {
+  const mine = { privacy: 'private', is_owner: true, can_add: true, item_count: 0 }
+  const items = [1, 2, 3, 4, 5].map(id => ({ ...mine, id, name: `List ${id}` }))
+  const filled = []
+  await mockAuthenticatedPortal(page, {
+    profile: ENGLISH,
+    pageHandlers: [
+      ...TITLE,
+      answer('/api/portal/lists', { items }),
+      answer('/api/portal/lists/public', { items: [] }),
+      {
+        name: 'add',
+        match: url => /\/lists\/\d+\/items$/.test(url.pathname),
+        handler: (route, request) => {
+          filled.push(Number(new URL(request.url()).pathname.split('/').at(-2)))
+          return jsonResponse({ success: true, duplicates: 0 })(route)
+        },
+      },
+    ],
+  })
+  await page.goto('/portal/media/movie/12345')
+  await page.getByTitle('Add to list').click()
+  const line = id => page.getByRole('dialog').getByRole('button', { name: `List ${id}` })
+  await line(2).focus()
+
+  for (const id of [2, 3, 4]) {
+    await expect(line(id)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(line(id)).toBeDisabled()
+    await expect(line(id + 1)).toBeEnabled()
+    await expect(page.locator('body')).toBeFocused()
+    await page.keyboard.press('Tab')
+  }
+
+  await expect(line(5)).toBeFocused()
+  expect(filled).toEqual([2, 3, 4])
 })
 
 test('changes tab in the settings', async ({ page }) => {
@@ -198,4 +241,28 @@ test('waits in the cinema room and talks', async ({ page }) => {
   await field.press('Enter')
   await expect(chat.getByText('Hello Bob')).toBeVisible()
   expect(unexpected).toEqual([])
+})
+
+test('reads a formatted news item', async ({ page }) => {
+  const words = 'Enough words to fill more than two lines on any screen. '.repeat(12)
+  const content = `<h2>Hello</h2><p>${words}</p><ul><li><p>First line</p></li></ul>`
+  await openDigest(page, true, { news: [{ ...DIGEST.news[0], content }] })
+  const card = page.locator('.ddc-news')
+  expect((await card.locator('.ddc-text').boundingBox()).height).toBeLessThan(60)
+
+  await card.getByRole('button', { name: 'Lire la suite' }).click()
+
+  await expect(card.getByText('First line')).toBeVisible()
+  expect((await card.locator('.ddc-text').first().boundingBox()).height).toBeGreaterThan(60)
+})
+
+// One block for the closed card: only the measure of what is cut brings the button.
+test('unfolds a news item made of a title and a list', async ({ page }) => {
+  const content = `<h2>Hello</h2><ul>${'<li><p>A line</p></li>'.repeat(6)}</ul>`
+  await openDigest(page, true, { news: [{ ...DIGEST.news[0], content }] })
+  const card = page.locator('.ddc-news')
+
+  await card.getByRole('button', { name: 'Lire la suite' }).click()
+
+  expect((await card.locator('.ddc-text').boundingBox()).height).toBeGreaterThan(100)
 })

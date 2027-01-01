@@ -56,3 +56,7 @@ export const DIGEST_ROW_RANK = Object.freeze({
   BOOST: 4,
   EVENT: 5,
 } as const)
+
+/** Letters a news item takes, its formatting left out, and what it may weigh with it. */
+export const NEWS_TEXT_MAX = 10_000
+export const NEWS_HTML_MAX = 100_000

@@ -3,7 +3,7 @@
  *
  * The toggle persists immediately, the editors / DPO / delay use a
  * Save button. The pending-deletion table loads only when the toggle
- * is on. We stub HelpEditor + GdprPendingTable so the tests stay fast
+ * is on. We stub the editor + GdprPendingTable so the tests stay fast
  * and focused on the orchestration logic in GdprSection.vue.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -44,8 +44,8 @@ vi.mock('@/composables/portal/useGdprAdmin', () => ({
   }),
 }))
 
-// HelpEditor pulls TipTap which is heavy and not under test here.
-vi.mock('@/components/portal/help/HelpEditor.vue', () => ({
+// The editor pulls TipTap which is heavy and not under test here.
+vi.mock('@/components/common/rich-text/RichTextEditor.vue', () => ({
   default: {
     name: 'HelpEditorStub',
     props: ['modelValue'],

@@ -283,6 +283,41 @@
       "moD": "{mo} mois {d}j"
     }
   },
+  "richText": {
+    "h2": "Titre niveau 2",
+    "h3": "Titre niveau 3",
+    "bold": "Gras",
+    "italic": "Italique",
+    "underline": "Souligné",
+    "strike": "Barré",
+    "highlight": "Surlignage",
+    "color": "Couleur du texte",
+    "size": "Taille du texte",
+    "sizeDefault": "Taille",
+    "sizeS": "Petit",
+    "sizeM": "Grand",
+    "sizeL": "Très grand",
+    "sizeXL": "Géant",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "alignLeft": "Aligner à gauche",
+    "alignCenter": "Centrer",
+    "alignRight": "Aligner à droite",
+    "link": "Insérer un lien",
+    "quote": "Citation",
+    "table": "Insérer un tableau",
+    "colors": {
+      "white": "Blanc",
+      "grey": "Gris",
+      "red": "Rouge",
+      "orange": "Orange",
+      "yellow": "Jaune",
+      "green": "Vert",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "none": "Enlever la couleur"
+    }
+  },
   "attribution": {
     "githubLink": "code source sur GitHub",
     "credits": {
@@ -4423,30 +4458,6 @@
         "fieldCategory": "Catégorie",
         "fieldIcon": "Icône",
         "fieldOrder": "Ordre"
-      },
-      "editor": {
-        "h2": "Titre niveau 2",
-        "h3": "Titre niveau 3",
-        "bold": "Gras",
-        "italic": "Italique",
-        "underline": "Souligné",
-        "strike": "Barré",
-        "highlight": "Surlignage",
-        "color": "Couleur du texte",
-        "size": "Taille du texte",
-        "sizeDefault": "Taille",
-        "sizeS": "Petit",
-        "sizeM": "Grand",
-        "sizeL": "Très grand",
-        "sizeXL": "Géant",
-        "bulletList": "Liste à puces",
-        "orderedList": "Liste numérotée",
-        "alignLeft": "Aligner à gauche",
-        "alignCenter": "Centrer",
-        "alignRight": "Aligner à droite",
-        "link": "Insérer un lien",
-        "quote": "Citation",
-        "table": "Insérer un tableau"
       }
     },
     "wizardHelp": {
@@ -5701,10 +5712,33 @@
         "confirmDelete": "Supprimer définitivement cette actualité ?",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
+        "count": "{n} / {max} caractères",
+        "tooHeavy": "Trop de mise en forme : enlever des couleurs ou des tailles.",
+        "preview": {
+          "open": "Aperçu",
+          "back": "Retour",
+          "full": "Ce que verront les membres",
+          "compact": "En vue compacte",
+          "failed": "L'aperçu n'a pas pu être préparé."
+        },
+        "draft": {
+          "found": "Brouillon du {date} retrouvé.",
+          "outdated": "L'actualité a été enregistrée de nouveau depuis : ce brouillon part d'une version plus ancienne.",
+          "restart": "Repartir de zéro",
+          "restartEdit": "Reprendre la version enregistrée",
+          "eraseTitle": "Effacer ce brouillon ?",
+          "eraseMessage": "Ce qui y est écrit sera perdu.",
+          "erase": "Effacer le brouillon",
+          "keep": "Garder le brouillon",
+          "saved": "Brouillon enregistré à {time}",
+          "refused": "Ce navigateur ne peut pas garder de brouillon : fermer la fenêtre effacera le texte."
+        },
         "errors": {
           "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
           "invalid_image_url": "Adresse d'image refusée : seules TMDB et Imgur s'affichent dans le portail.",
           "validation_failed": "Le titre et le contenu sont obligatoires.",
+          "content_required": "Le contenu est obligatoire.",
+          "content_too_long": "Le contenu est trop long : 10 000 caractères au plus, sans compter la mise en forme.",
           "not_found": "Cette actualité n'existe plus."
         }
       },

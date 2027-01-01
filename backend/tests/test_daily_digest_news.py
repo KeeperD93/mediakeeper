@@ -41,7 +41,8 @@ async def test_the_digest_lists_live_news_pinned_first(db_session):
 
     assert [item["title"] for item in items] == ["Old pinned", "In its window", "Live"]
     assert items[0] | {"id": None, "created_at": None} == {
-        "id": None, "title": "Old pinned", "content": "First paragraph.\n\nSecond paragraph.",
+        "id": None, "title": "Old pinned",
+        "content": "<p>First paragraph.</p><p>Second paragraph.</p>",
         "image_url": None, "type": "announcement", "pinned": True, "created_at": None,
         "is_new": True,
     }
