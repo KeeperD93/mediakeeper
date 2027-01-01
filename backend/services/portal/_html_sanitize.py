@@ -21,6 +21,9 @@ from collections.abc import Callable, Set
 import bleach
 from bleach.css_sanitizer import CSSSanitizer
 
+from constants.portal_content import CONTENT_UNREADABLE
+from services.portal._html_tidy import HtmlRefused, check_readable
+
 
 ALLOWED_TAGS = frozenset({
     "p", "br", "hr", "blockquote", "pre", "code",
@@ -143,17 +146,24 @@ def sanitize_html(
     are preserved and merged with the required ones).
 
     The keyword arguments are for a surface that takes less than a help article.
+
+    Raises ``HtmlRefused`` for a text that would cost too much to read, which no editor writes.
     """
     if not raw:
         return ""
+    check_readable(raw)
     pre = _DANGEROUS_BLOCKS_RE.sub("", raw)
-    cleaned = bleach.clean(
-        pre,
-        tags=tags,
-        attributes=attributes,
-        protocols=ALLOWED_PROTOCOLS,
-        css_sanitizer=css_sanitizer,
-        strip=True,
-        strip_comments=True,
-    )
+    try:
+        cleaned = bleach.clean(
+            pre,
+            tags=tags,
+            attributes=attributes,
+            protocols=ALLOWED_PROTOCOLS,
+            css_sanitizer=css_sanitizer,
+            strip=True,
+            strip_comments=True,
+        )
+    except RecursionError as exc:
+        # Hundreds of brackets, one inside the other, in the value of a style.
+        raise HtmlRefused(CONTENT_UNREADABLE) from exc
     return _force_noopener_on_blank_targets(cleaned)

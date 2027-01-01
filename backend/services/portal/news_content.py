@@ -14,11 +14,13 @@ from bleach.css_sanitizer import CSSSanitizer
 from constants.portal_content import (
     CONTENT_REQUIRED,
     CONTENT_TOO_LONG,
+    NEWS_HTML_MAX_CHARS,
     NEWS_TEXT_MAX_CHARS,
 )
 from core.errors import CodedError
 from services.portal import strip_tags_and_trim
 from services.portal._html_sanitize import allow_attribute, sanitize_html
+from services.portal._html_tidy import HtmlRefused
 
 
 class NewsInputError(CodedError, ValueError):
@@ -118,7 +120,8 @@ def clean_content(raw: str) -> str:
         kept = words = strip_tags_and_trim(raw, len(raw))
     if not words.strip():
         raise NewsInputError(CONTENT_REQUIRED)
-    if len(words) > NEWS_TEXT_MAX_CHARS:
+    # The form takes back what it is given: a text the filter made heavier could not be saved again.
+    if len(words) > NEWS_TEXT_MAX_CHARS or len(kept) > NEWS_HTML_MAX_CHARS:
         raise NewsInputError(CONTENT_TOO_LONG)
     # A version from before the editor shows the tags: a blank line keeps its paragraphs apart.
     return _BETWEEN_BLOCKS.sub(r"\1\n\n", kept)
@@ -131,4 +134,10 @@ def content_html(stored: str) -> str:
     Filtered here too: what took the tags out of the plain texts could leave some, from tags
     nested on purpose, and a restored backup was filtered by nobody.
     """
-    return _filter(stored) if _is_formatted(stored) else _paragraphs(stored)
+    if not _is_formatted(stored):
+        return _paragraphs(stored)
+    try:
+        return _filter(stored)
+    except HtmlRefused:
+        # Nobody filtered it on its way in: its words, rather than a page that fails for everyone.
+        return _paragraphs(html.unescape(strip_tags_and_trim(stored, len(stored))))

@@ -5,6 +5,7 @@ from typing import Final
 
 CONTENT_REQUIRED: Final[str] = "content_required"
 CONTENT_TOO_LONG: Final[str] = "content_too_long"
+CONTENT_UNREADABLE: Final[str] = "content_unreadable"
 INVALID_CATEGORY: Final[str] = "invalid_category"
 INVALID_IMAGE_URL: Final[str] = "invalid_image_url"
 INVALID_LANG: Final[str] = "invalid_lang"
