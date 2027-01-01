@@ -243,6 +243,33 @@ describe('duplicates page — deletions', () => {
     expect(listed()).toEqual([])
   })
 
+  it.each([
+    ['en', 'ignore this title'],
+    ['fr', 'ignorez ce titre'],
+  ])('a file seen by two paths: the refusal leads to "Keep" (%s)', async (lang, otherwise) => {
+    i18n.global.locale.value = lang
+    library = [
+      title(1, source('a.mkv', 3 * GB), source('disk/b.mkv', GB), source('pool/b.mkv', GB)),
+    ]
+    // The other way to the file was said to stay, and would go with it.
+    answer = ({ kept }) => (kept.length > 1 ? { error: 'same_file' } : { success: true })
+    await openPage()
+
+    await click(document.querySelectorAll('.doub-delete-btn')[1])
+    await accept()
+    expect(listed()).toHaveLength(3)
+    // The word of the button, and what is left to a title of this file alone.
+    for (const told of [i18n.global.t('duplicates.keep'), otherwise])
+      expect(toasts()[0]).toContain(told)
+
+    await click(find('.doub-keep-btn'))
+    await accept()
+    expect(sentPaths()[1]).toEqual([
+      ['/media/disk/b.mkv', ['/media/a.mkv']],
+      ['/media/pool/b.mkv', ['/media/a.mkv']],
+    ])
+  })
+
   it('files of different programmes: no rule, and a warning by hand', async () => {
     const episode = (name, episodes, version) => ({ ...source(name, GB), episodes, version })
     library = [
