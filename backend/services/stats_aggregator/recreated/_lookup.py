@@ -70,13 +70,15 @@ class Found:
     year: int | None = None
     tmdb_id: int | None = None
     original_name: str = ""
+    # Not when its catalogue announces it, and no file holds it.
+    is_there: bool = True
 
     @classmethod
     def of(cls, item: dict) -> "Found":
         clues = Clues.of([item.get("Name")], [item.get("RunTimeTicks")], [item_file_name(item)])
         return cls(
             str(item.get("Id")), item.get("Name") or "", clues, item.get("ProductionYear"), _tmdb_id(item),
-            item.get("OriginalTitle") or "",
+            item.get("OriginalTitle") or "", item.get("LocationType") != "Virtual",
         )
 
 
@@ -131,7 +133,7 @@ async def _episode_ids(client, url: str, api_key: str, series_id: str) -> Episod
     """The series' episodes, by number and by file name: all of them, however many."""
     res = await client.get(
         f"{url}/Shows/{series_id}/Episodes",
-        params={"Fields": "ParentIndexNumber,IndexNumber,RunTimeTicks,Path,MediaSources"},
+        params={"Fields": "ParentIndexNumber,IndexNumber,RunTimeTicks,Path,MediaSources,LocationType"},
         headers={"X-Emby-Token": api_key},
     )
     if res.status_code != 200:

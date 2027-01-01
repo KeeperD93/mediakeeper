@@ -271,7 +271,8 @@ def _verdicts(pasts: Collection[Past], listed: Mapping[str, list[Found]], proof:
 
 
 def _found(series_id: str, name: str, group: Group, episodes: Episodes, verdicts: Mapping[str, Verdict], by: str) -> SeriesFound:
-    return SeriesFound(series_id, name, group, episodes.ids, _back(verdicts), by, set(episodes.by_number))
+    numbers = {number for number, one in episodes.by_number.items() if one.is_there}
+    return SeriesFound(series_id, name, group, episodes.ids, _back(verdicts), by, numbers)
 
 
 def _all_left(group: Group, reason: str) -> dict[str, Verdict]:

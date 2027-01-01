@@ -190,6 +190,22 @@ async def test_a_play_of_a_namesake_that_comes_meanwhile_keeps_its_name(db_sessi
     assert (await _names(db_session, "late"), await _names(db_session, "lost")) == ({"Test Series"}, {TRANSLATED})
 
 
+async def test_those_the_server_announces_without_a_file_are_deleted_as_well(db_session):
+    """A library can show the episodes it lacks: the server lists them, and no file holds them."""
+    await shelve(db_session, _today())
+    await read(db_session)
+    announced = held("new", range(1, 13), name=TRANSLATED, title=histoire, seconds=of_a_file)
+    for episode in announced["episodes"][:2]:
+        episode |= {"LocationType": "Virtual", "RunTimeTicks": 24 * 60 * 10_000_000}
+    db_session.add_all(_ten())
+    await db_session.commit()
+    server = server_of(announced)
+    await _run(db_session, server, apply=True)
+    assert {(name, series_id) for _, name, series_id in (await history(db_session)).values()} == {(TRANSLATED, "new")}
+    # Asked for, as when the libraries are read.
+    assert all("LocationType" in call.kwargs["params"]["Fields"] for call in server.get.await_args_list if "/Episodes" in call.args[0])
+
+
 async def test_they_follow_the_name_put_right_since_as_well(db_session):
     await next_pass(db_session, _today(FOLDER), plays=_ten())
     assert await _names(db_session) == {FOLDER}
