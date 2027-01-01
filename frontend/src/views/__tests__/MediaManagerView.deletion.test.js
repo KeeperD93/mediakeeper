@@ -212,7 +212,7 @@ describe('MediaManagerView — after a deletion', () => {
 
     await accept()
 
-    expect(messages()).toEqual([TEXTS.errors.failed])
+    expect(messages()).toEqual([TEXTS.errors.no_answer])
     expect(listed()).toEqual(['B.mkv'])
   })
 })

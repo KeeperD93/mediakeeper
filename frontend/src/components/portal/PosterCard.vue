@@ -58,6 +58,7 @@
             class="mk-btn"
             :class="`mk-btn--${action.tone}`"
             :aria-disabled="action.tone === 'muted' ? 'true' : null"
+            :aria-label="named(action.label)"
             @click="handlePrimaryAction"
           >
             <img
@@ -79,7 +80,7 @@
             class="mk-iconbtn"
             :class="{ 'mk-iconbtn--gold': bookmarked }"
             :title="$t('portal.posterCard.btnBookmark')"
-            :aria-label="$t('portal.posterCard.btnBookmark')"
+            :aria-label="named($t('portal.posterCard.btnBookmark'))"
             @click="emit('toggle-bookmark')"
           >
             <Bookmark v-if="!bookmarked" :size="14" :stroke-width="2" />
@@ -92,7 +93,7 @@
             class="mk-iconbtn"
             :class="{ 'mk-iconbtn--red': blacklisted || status === POSTER_STATUS.BLACKLISTED }"
             :title="$t('portal.posterCard.btnBlacklist')"
-            :aria-label="$t('portal.posterCard.btnBlacklist')"
+            :aria-label="named($t('portal.posterCard.btnBlacklist'))"
             @click="emit('toggle-blacklist')"
           >
             <EyeOff :size="14" :stroke-width="2" />
@@ -169,6 +170,9 @@ const props = defineProps({
 const emit = defineEmits(['play', 'request', 'toggle-bookmark', 'toggle-blacklist'])
 
 const { t } = useI18n()
+
+// Read out of its poster, a button says which title it acts on.
+const named = label => t('portal.posterCard.named', { action: label, title: props.title })
 
 // TMDB 0-10 score → 0-100 percentage, same transform as the detail hero.
 const ratingPct = computed(() => Math.round((props.rating || 0) * 10))

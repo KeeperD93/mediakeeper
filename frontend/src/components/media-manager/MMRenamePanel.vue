@@ -69,6 +69,9 @@
           <span class="mm-new-name" :title="n.name">
             {{ n.ext ? n.name.slice(0, -(n.ext.length + 1)) : n.name }}
           </span>
+          <span v-if="isElsewhere(i)" class="mm-new-from" :title="paired[i].oldName">
+            ← {{ paired[i].oldName }}
+          </span>
           <span v-if="n.ext" class="mm-fext">{{ n.ext }}</span>
           <span v-if="n.category" class="mm-cat-badge" :style="{ background: n.category.color }">
             {{ n.category.label }}
@@ -166,12 +169,13 @@ import { useCopy } from '@/composables/useCopy'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { rootZoom } from '@/utils/zoom'
 import { useMMRenamePanelUI } from '@/composables/useMMRenamePanelUI'
-import { episodeOf } from '@/composables/mediaManagerEpisodes'
+import { episodeOf, seasonOfFolder } from '@/composables/mediaManagerEpisodes'
 import { numbersInName } from '@/composables/mediaManagerHelpers'
+import { pairedNames } from '@/composables/mediaManagerRename'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { ArrowLeftRight, Check, ChevronRight, Copy, Trash2, X } from 'lucide-vue-next'
-import { DIFF_TYPE, FILE_TYPE } from '@/constants/mediaManager'
+import { DIFF_TYPE } from '@/constants/mediaManager'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 
 const { t } = useI18n()
@@ -251,12 +255,13 @@ function onScroll(e) {
 defineExpose({ rightListRef })
 
 // Live episode coherence check
+const paired = computed(pairedNames)
+// The file a name is for can be on another row of the other column: then it is said.
+const isElsewhere = i => paired.value[i].path && paired.value[i].path !== filtered.value[i]?.path
 const liveEpCheck = computed(() => {
-  return newNames.value.map((n, i) => {
-    // Its own file, which another row can show once a name was taken out.
-    const row = filtered.value[i]
-    const source = n.oldName || (row?.type === FILE_TYPE.FILE ? row.name : null)
-    const { season: srcSeason, episode: srcEp } = episodeOf(source)
+  return paired.value.map(n => {
+    const { season, episode: srcEp } = episodeOf(n.oldName)
+    const srcSeason = season ?? seasonOfFolder(n.path)
     const { season: propSeason, episode: propEp } = numbersInName(n.name)
     if (srcEp === null || propEp === null) return null
     return {
@@ -279,5 +284,18 @@ const liveEpCheck = computed(() => {
 }
 .mm-file-list:focus {
   outline: none;
+}
+/* The new name first: the file it comes from takes what is left of the row. */
+.mm-new-name {
+  flex-basis: auto;
+}
+.mm-new-from {
+  flex: 0 1000 auto;
+  min-width: 3ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
 }
 </style>

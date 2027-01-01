@@ -103,18 +103,18 @@ const ImgStub = {
 }
 
 describe('LoginView', () => {
-  it('renders exactly one github link, pointing to the canonical KeeperD93/mediakeeper repo', async () => {
+  it('leads out of the application to the Discord, the repository and its wiki alone', async () => {
     routeQuery.value = {}
     const w = mount(LoginView, {
       global: { stubs: { img: ImgStub } },
     })
     for (let i = 0; i < 10; i++) await flushPromises()
-    const link = w.find('[data-test="login-github-link"]')
-    expect(link.exists()).toBe(true)
-    expect(link.attributes('href')).toBe('https://github.com/KeeperD93/mediakeeper')
-    expect(link.attributes('rel')).toContain('noopener')
-    const allGithubLinks = w.findAll('a[href*="github.com"]')
-    expect(allGithubLinks).toHaveLength(1)
+    const outside = w.findAll('a').filter(link => !link.attributes('href').startsWith('#'))
+    expect(outside.map(link => link.attributes('href'))).toEqual([
+      'https://discord.gg/A2hyNUUn6a',
+      'https://github.com/KeeperD93/mediakeeper',
+      'https://github.com/KeeperD93/mediakeeper/wiki',
+    ])
   })
 
   it('uses generic login.* keys without a portal redirect', async () => {

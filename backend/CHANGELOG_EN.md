@@ -10,10 +10,21 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Changed
+- Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
+- Sign-in — the wiki icon now opens the GitHub wiki.
+
 ### Fixed
 - Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
 - Statistics — a series or a film created again under a translated name stayed "not found". MediaKeeper now finds it by the length of its files, if enough episodes of the series were watched.
 - Statistics — the list of recreated titles repeated the name of a series for each of its episodes. They are now grouped, with their number and the reason.
+- Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
+- Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
+- Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.
+- Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
+- Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+- Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
+- Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

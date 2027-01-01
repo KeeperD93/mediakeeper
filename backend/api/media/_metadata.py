@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends
 
-from api.auth import get_current_user
+from api.auth import admin_at_the_files
 from models.user import User
 from services.media_manager import _ensure_within_media_roots
 
@@ -118,7 +118,7 @@ async def _run_ffprobe(path: str) -> tuple[dict | None, str | None]:
             logger.error("[metadata] ffprobe empty output. stderr: %s", stderr_out.decode()[:500])
             return None, "ffprobe_empty_output"
         return json.loads(stdout), None
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.error("[metadata] ffprobe timeout for %r", path)
         return None, "ffprobe_timeout"
     except json.JSONDecodeError:
@@ -214,7 +214,7 @@ def _parse_streams(streams: list[dict]) -> tuple[list[dict], list[dict], list[di
 
 
 @router.get("/metadata")
-async def get_file_metadata(path: str, _: User = Depends(get_current_user)):
+async def get_file_metadata(path: str, _: User = Depends(admin_at_the_files)):
     """Analyze a media file with ffprobe — video, audio, subtitles."""
     logger.info("[metadata] Requested path: %r", path)
 
