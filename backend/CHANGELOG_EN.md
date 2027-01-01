@@ -26,6 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides, then the best version stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
 - Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
 - Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.

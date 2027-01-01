@@ -14,10 +14,10 @@ logger = logging.getLogger("mediakeeper.backup_api")
 MAX_BACKUP_UPLOAD_BYTES = int(os.getenv("BACKUP_UPLOAD_MAX_BYTES", str(512 * 1024 * 1024)))
 UPLOAD_CHUNK_SIZE = 1024 * 1024
 
-# Total uncompressed size cap for a backup archive — set to 2x the upload
-# cap to leave headroom for legitimately compressible payloads (notably
-# pg_dump.sql) while still rejecting obvious zip-bombs. Per-entry ratio
-# is enforced separately by the validator (default 100x).
+# Cap on what a restore reads of an archive, once uncompressed: 2x the upload
+# cap leaves headroom for payloads that compress well while still rejecting
+# obvious zip-bombs. Per-entry ratio is enforced separately by the validator
+# (default 100x).
 MAX_BACKUP_UNCOMPRESSED_BYTES = MAX_BACKUP_UPLOAD_BYTES * 2
 
 # Whitelist of entries a legitimate backup archive may contain. Combined
@@ -35,6 +35,9 @@ BACKUP_ARCHIVE_ALLOWED_NAMES = frozenset(
     }
 )
 BACKUP_ARCHIVE_ALLOWED_PREFIXES = ("logs/",)
+# No restore from the screen reads these. Both can be far over the limits in a backup the
+# application made itself: a log file that repeats one line, the database of a large library.
+BACKUP_ARCHIVE_NEVER_READ = ("logs/", "pg_dump.sql")
 
 
 def _parse_components_payload(components: str) -> dict:
