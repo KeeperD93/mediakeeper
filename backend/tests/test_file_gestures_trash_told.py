@@ -2,9 +2,11 @@
 import pytest
 
 from constants.duplicate_errors import FOLDER_CLOSED
-from constants.file_gestures import DESTINATION_EXISTS, DONE
+from constants.file_gestures import DESTINATION_EXISTS, DONE, MOVE_FAILED, SAME
 from services.duplicate_trash import _gestures
-from services.file_gestures import _work
+from services.file_gestures import _runner, _trash, _work
+from services.file_gestures._line import Line
+from services.media_manager import _transfer
 from services.media_manager._io import MoveStopped
 from tests._gestures_bench import in_trash, tree, write
 from tests._media_helpers import needs_symlinks
@@ -51,6 +53,43 @@ async def test_what_was_replaced_is_told_when_the_new_file_is_in_both_places(aut
     [told] = await _lines(authed_client, await _ask(authed_client, "move", line))
     assert (told["result"], told["replaced"], told["lost"]) == ("source_kept", ["a.mkv"], [])
     assert in_trash(media) == [("a.mkv", "old")]
+
+
+async def test_an_old_subtitle_left_in_the_trash_comes_back_with_an_undo(authed_client, media, monkeypatch):  # noqa: F811
+    """The film took its place, and its subtitle could not: nor could the old one come back at once."""
+    for folder, content in (("films", "old"), ("new", "new")):
+        for name in ("a.mkv", "a.fr.srt"):
+            write(media / folder / name, content)
+    before = tree(media)
+    line = {"path": str(media / "new/a.mkv"), "folder": str(media / "films")}
+    line["replaces"] = {"size": 3, "mtime": (media / "films/a.mkv").stat().st_mtime}
+    [asked] = await _lines(authed_client, await _ask(authed_client, "move", line))
+    put = _transfer._put_in_place
+
+    def refuse(src, target, *, replace):
+        if src == media / "new/a.fr.srt":
+            raise PermissionError(target)
+        put(src, target, replace=replace)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(_transfer, "_put_in_place", refuse)
+        give_back = _trash.give_back
+        broken.setattr(_trash, "give_back", lambda *_: "restore_failed")
+        told = await _ask(authed_client, "move", line | {"replaces_beside": asked["existing_beside"]})
+        broken.setattr(_trash, "give_back", give_back)
+    [done] = await _lines(authed_client, told)
+    assert (done["result"], done["left"], sorted(done["replaced"])) == (DONE, ["a.fr.srt"], ["a.fr.srt", "a.mkv"])
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert (tree(media), in_trash(media)) == (before, [])
+
+
+async def test_a_line_is_taken_back_once_all_its_files_are():
+    """The film came back, and its subtitle did not: asked again, the undo still has something to do."""
+    lines = [
+        Line(0, of_rank=3, returns=True, result=DONE), Line(1, of_rank=3, returns=True, result=MOVE_FAILED),
+        Line(2, of_rank=4, returns=True, result=DONE), Line(3, of_rank=4, returns=True, result=SAME), Line(4, result=DONE),
+    ]
+    assert _runner._taken_back(lines) == [4]
 
 
 @needs_symlinks

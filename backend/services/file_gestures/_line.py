@@ -99,10 +99,11 @@ class Line:
         return [(name, mark) for name, mark in found if mark]
 
     def leave(self, one: Carried, at: Path) -> None:
-        """Tell that a file did not go with the others, and that nothing was replaced for it."""
+        """Tell that a file did not go with the others, and that nothing was replaced for it, unless the old one could
+        not have its place back: it is in the trash, and an undo takes it out."""
         self.files.remove(one)
         self.left.append(at.name)
-        self.replaced = [old for old in self.replaced if old.before != one.after]
+        self.replaced = [old for old in self.replaced if old.before != one.after or old.trashed and not is_there(old.before)]
 
     @property
     def is_back(self) -> bool:

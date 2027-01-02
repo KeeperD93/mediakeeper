@@ -125,10 +125,11 @@ async def _run(gesture_id: str, work: _Work) -> None:
 
 
 def _taken_back(lines: Sequence[Line]) -> list[int]:
-    """The lines of the first gesture these ones put back."""
+    """The lines of the first gesture these ones put back, each whole: several files may have left for one line."""
     # What is no longer in the trash never comes back: nothing is left to take back of it either.
     over = {DONE, SAME, NOT_IN_TRASH, OLD_NOT_BACK}
-    return [line.of_rank for line in lines if line.of_rank is not None and line.result in over]
+    waiting = {line.of_rank for line in lines if line.result not in over}
+    return [rank for rank in dict.fromkeys(line.of_rank for line in lines) if rank is not None and rank not in waiting]
 
 
 def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:
