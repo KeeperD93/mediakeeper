@@ -4,15 +4,21 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, delete, media_server_items, movie, titles
-from _media_helpers import single_media_root
+from _duplicates_bench import (
+    copy,
+    delete,
+    media_root,
+    media_server_items,
+    movie,
+    titles,
+)
 
 from services.duplicate_versions import read_parts, sort_versions, why_not_copies
 
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    return single_media_root(monkeypatch, tmp_path)
+    return media_root(monkeypatch, tmp_path)
 
 
 @pytest.mark.parametrize("known", [True, False], ids=["size known", "size unknown"])

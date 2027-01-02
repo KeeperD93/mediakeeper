@@ -19,6 +19,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 
 ### Fixed
+- Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
+- Doublons — la fenêtre de « Garder » écrivait « Garder ce fichier » au-dessus du nom du fichier supprimé. Elle nomme maintenant ce qui reste et ce qui part, avec le dossier, la définition et la taille, et prévient quand une langue disparaît.
+- Doublons — un film vu par deux chemins, son disque et le groupe de disques, passait pour deux copies : en supprimer une supprimait le film. MediaKeeper vérifie maintenant que l'autre version est toujours là avant de supprimer pour de bon.
+- Doublons — un fichier rangé sous deux titres pouvait être supprimé alors que l'autre titre n'avait que lui. Les règles le laissent maintenant en place.
+- Doublons — un fichier supprimé n'apparaissait dans l'historique qu'après un rechargement. Il y est tout de suite.
+- Doublons — une version longue et la version cinéma passaient pour des copies. Les règles n'y touchent plus quand le nom du fichier le dit.
+- Doublons — une règle modifiée n'était pas enregistrée, et l'ancienne revenait au rechargement. Chaque changement est maintenant gardé, et les règles sont les mêmes pour tous les administrateurs.
+- Doublons — entre deux versions qui suivaient la même règle, la première de la liste était gardée, même la moins bonne. Les règles suivantes départagent maintenant, puis la meilleure reste.
+- Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
+- Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit parmi les versions assez hautes, et si aucune ne l'est, la plus haute reste.
+- Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
 - Aide — dans l'éditeur d'un article, la même taille de texte ne pouvait pas être choisie deux fois de suite. Le menu suit maintenant le texte sélectionné.
 - Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.

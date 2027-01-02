@@ -83,7 +83,7 @@ _GENERAL_LIMIT = next(iter(limiter._default_limits[0]))
 # route with a number in its path takes ``shared_limit`` and a fixed scope instead.
 
 # For the admin routes a screen calls back to back, for each selected item or few of
-# them: a season to rename, or thousands of duplicates sent by twenties, passes the default.
+# them: a season to rename, or thousands of duplicates to delete, passes the default.
 PER_ITEM_LIMIT = "3600/minute"
 
 

@@ -1,13 +1,14 @@
-from typing import Annotated, List, Optional
-from fastapi import APIRouter, Depends, Query, Request
+from typing import Annotated, List, Literal, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func
 
-from constants.duplicate_errors import KEPT_ELSEWHERE
+from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED
 from core.database import get_db
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
-from services.duplicates import delete_copy, list_duplicates
+from services.duplicate_rules import get_rules, save_rules
+from services.duplicates import Told, delete_copy, list_duplicates
 from api.auth import admin_at_the_files, get_current_user
 from models.user import User
 from models.ignored_duplicate import IgnoredDoublon
@@ -31,6 +32,8 @@ class ShownCopy(BaseModel):
     path: str = Field(min_length=1, max_length=4096)
     size_bytes: int = Field(default=0, ge=0)
     duration_s: int = Field(default=0, ge=0)
+    # Required: a page opened before languages were shown could not have warned of any.
+    audio: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=200)
 
 
 class CopyToDelete(ShownCopy):
@@ -38,6 +41,10 @@ class CopyToDelete(ShownCopy):
     kept: list[ShownCopy] = Field(min_length=1, max_length=1000)
     # Set once the user was told that the version kept is another programme.
     despite_difference: bool = False
+    # The languages the user was told go with this copy.
+    despite_languages: list[Annotated[str, Field(max_length=64)]] = Field(default=[], max_length=200)
+    # Sent by the rules: a version that stays for its language alone does not stand for the one they chose.
+    every_kept: bool = False
 
 
 class DeleteCopiesRequest(BaseModel):
@@ -58,7 +65,8 @@ async def delete_copies(req: DeleteCopiesRequest, request: Request, _: User = De
             results.append({"error": KEPT_ELSEWHERE})
             continue
         kept = [other.model_dump() for other in copy.kept]
-        results.append(await delete_copy(copy.model_dump(), kept, copy.despite_difference))
+        told = Told(copy.despite_difference, copy.despite_languages, copy.every_kept)
+        results.append(await delete_copy(copy.model_dump(), kept, told))
     return {"results": results}
 
 
@@ -82,6 +90,32 @@ async def count_duplicates(
         if key not in ignored_keys:
             active += 1
     return {"count": active, "total": len(all_duplicates), "ignored": len(ignored_keys)}
+
+
+class Rule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field: Literal["resolution", "codec", "keep_largest", "keep_smallest"]
+    value: str = Field(default="", max_length=32)
+
+
+class RulesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rules: list[Rule] = Field(max_length=50)
+    # The rules the page showed before the change, null when nobody had saved any.
+    replaces: list[Rule] | None = Field(max_length=50)
+
+
+@router.get("/rules")
+async def read_rules(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    return {"rules": await get_rules(db)}
+
+
+@router.put("/rules")
+async def write_rules(req: RulesRequest, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    sent = req.model_dump()
+    if not await save_rules(db, **sent):
+        raise HTTPException(status_code=409, detail=RULES_CHANGED)
+    return {"rules": sent["rules"]}
 
 
 # ── Ignored ──

@@ -1,5 +1,7 @@
 """Emby/Jellyfin library: scan, latest additions, duplicates, series search."""
 import logging
+import unicodedata
+from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,6 +9,13 @@ from core.database import release_connection
 from core.http_client import get_internal_client
 
 from .config import _get_emby_config
+from .streams import (
+    language_of_track,
+    languages_spoken,
+    lines_of,
+    resolution_of,
+    tracks_of,
+)
 
 logger = logging.getLogger("mediakeeper.emby")
 
@@ -164,23 +173,17 @@ def _add_sources(sources: dict[str, dict], item: dict) -> None:
             (s for s in src.get("MediaStreams", []) if s.get("Type") == "Video"),
             {},
         )
-        height = video_stream.get("Height", 0)
-        resolution = (
-            "4K" if height >= 2100
-            else "1080p" if height >= 1000
-            else "720p" if height >= 700
-            else "SD" if height > 0 else "N/A"
-        )
-
         sources[path] = {
             "path": path,
             "name": path.replace("\\", "/").split("/")[-1],
-            "resolution": resolution,
+            "resolution": resolution_of(video_stream) or "N/A",
             "codec": video_stream.get("Codec", "N/A").upper(),
             "size_bytes": src.get("Size", 0) or 0,
-            "height": height,
+            "height": lines_of(video_stream),
             "bitrate": video_stream.get("BitRate", 0) or src.get("Bitrate", 0) or 0,
             "duration_s": (src.get("RunTimeTicks") or 0) // _TICKS_PER_SECOND,
+            "audio": languages_spoken(src),
+            "subtitles": [language_of_track(track) for track in tracks_of(src, "Subtitle")],
             "listed_episodes": _listed_episodes(item),
             "loose_id": _loose_id(item),
         }
@@ -208,6 +211,20 @@ def _build_duplicate_entry(key: str, main_item: dict, all_sources: dict) -> dict
         "poster": f"/api/emby/image/{thumb_id}" if thumb_id else "",
         "sources": list(all_sources.values()),
     }
+
+
+def _with_copies(titles: dict[str, tuple[dict, dict[str, dict]]]) -> list[dict]:
+    """The titles of several files. ``shared``: a file that another title lists too, and may have no other. Known by
+    its name and its size, or its length when the media server gives none: a pool of disks gives it another path."""
+    def mark(source: dict) -> tuple:
+        return source["name"], source["size_bytes"] or source["duration_s"] or source["path"]
+
+    holders = Counter(one for _, sources in titles.values() for one in {mark(source) for source in sources.values()})
+    entries = [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
+    for entry in entries:
+        for source in entry["sources"]:
+            source["shared"] = holders[mark(source)] > 1
+    return entries
 
 
 async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
@@ -247,6 +264,8 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
             page = res.json()
             items, total = page.get("Items") or [], page.get("TotalRecordCount") or 0
             for item in items:
+                # What groups a title nobody identified: some disks keep an accent apart from its letter.
+                item.update({name: unicodedata.normalize("NFC", item[name]) for name in ("Name", "SeriesName") if item.get(name)})
                 shown = {field: item[field] for field in _SHOWN if field in item}
                 _, sources = titles.setdefault(_item_group_key(item), (shown, {}))
                 _add_sources(sources, item)
@@ -260,7 +279,7 @@ async def scan_duplicates(db: AsyncSession, progress_cb=None) -> list | None:
         return None
     if not titles:
         return None
-    return [_build_duplicate_entry(key, shown, sources) for key, (shown, sources) in titles.items() if len(sources) > 1]
+    return _with_copies(titles)
 
 
 async def search_series_id(db: AsyncSession, series_name: str) -> str | None:

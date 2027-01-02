@@ -5,6 +5,7 @@ import asyncio
 import os
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,11 +16,12 @@ from _duplicates_bench import (
     delete,
     link_folder,
     listed,
+    media_root,
     media_server_items,
     movie,
+    shown,
     titles,
 )
-from _media_helpers import single_media_root
 
 from services import duplicates
 from services.duplicate_versions import read_episodes
@@ -27,7 +29,7 @@ from services.duplicate_versions import read_episodes
 
 @pytest.fixture
 def media(monkeypatch, tmp_path) -> Path:
-    return single_media_root(monkeypatch, tmp_path)
+    return media_root(monkeypatch, tmp_path)
 
 
 def _episode(*paths, first=1, last=None, minutes=0) -> dict:
@@ -102,7 +104,7 @@ async def test_another_length_is_another_version(authed_client, media, monkeypat
     assert await _versions(authed_client) == ([2, 0, 0, 1], "duration")
 
     response = await authed_client.post("/api/duplicates/delete", json={"copies": [{
-        "path": str(paths[3]), "duration_s": 7800, "kept": [{"path": str(paths[1]), "duration_s": 6000}],
+        **shown(paths[3], duration_s=7800), "kept": [shown(paths[1], duration_s=6000)],
     }]})
     assert response.json() == {"results": [{"error": "different_version"}]}
     assert paths[3].exists()
@@ -121,6 +123,30 @@ async def test_two_films_known_by_name_alone(authed_client, media, monkeypatch):
     assert await _versions(authed_client) == ([0, 0], None)
 
 
+@pytest.mark.parametrize("listed_as", [
+    {"Name": "Été"},
+    {"Type": "Episode", "SeriesName": "Été", "ProductionYear": 2000, "ParentIndexNumber": 1, "IndexNumber": 1},
+], ids=["film", "episode"])
+async def test_a_title_known_by_its_name_is_one_however_its_accents_are_written(authed_client, media, monkeypatch, listed_as):
+    """A Mac keeps an accent apart from its letter."""
+    paths = [copy(media, folder) for folder in "AB"]
+
+    def spelt(minutes):
+        return [
+            movie(form, path, minutes=minutes) | {"ProviderIds": {}} | {
+                field: unicodedata.normalize(form, value) if isinstance(value, str) else value
+                for field, value in listed_as.items()
+            }
+            for form, path in zip(("NFC", "NFD"), paths, strict=True)
+        ]
+
+    media_server_items(monkeypatch, spelt(90))
+    assert await _versions(authed_client) == ([0, 0], None)
+    # A film of a bare name still needs its length.
+    media_server_items(monkeypatch, spelt(0))
+    assert await _versions(authed_client) == (([0, 1], "identity") if "Name" in listed_as else ([0, 0], None))
+
+
 async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, monkeypatch):
     first, both, last = (copy(media, folder, folder * n) for folder, n in (("A", 1), ("B", 2), ("C", 3)))
     link_folder(media / "Link", both.parent)  # the second title reaches it by another path
@@ -131,10 +157,49 @@ async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, mon
     assert marks == [{"A": False, "B": True}, {"Link": True, "C": False}]
 
     response = await authed_client.post("/api/duplicates/delete", json={"copies": [
-        {"path": str(first), "kept": [{"path": str(both)}]}, {"path": str(both), "kept": [{"path": str(last)}]},
+        {**shown(first), "kept": [shown(both)]}, {**shown(both), "kept": [shown(last)]},
     ]})
     assert response.json() == {"results": [{"success": True}, {"error": "kept_elsewhere"}]}
     assert both.exists()
+
+
+async def test_the_only_file_of_another_title_is_marked_too(authed_client, media, monkeypatch):
+    """That title has no copies and is not listed: nothing else would say that it loses its film."""
+    first, both = copy(media, "A"), copy(media, "B")
+    media_server_items(monkeypatch, [movie(1, first, both), movie(2, both, tmdb="678")])
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, True]
+
+
+async def test_two_exact_copies_of_one_title_are_not_the_file_of_two(authed_client, media, monkeypatch):
+    item = movie(1, copy(media, "A"), copy(media, "B"), minutes=90)
+    for source in item["MediaSources"]:
+        source["Size"] = 7_000
+    media_server_items(monkeypatch, [item])
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, False]
+
+
+@pytest.mark.parametrize("sizes", [(9_000, 7_000), (0, 0)], ids=["sizes", "lengths alone"])
+async def test_the_only_file_of_another_title_is_marked_by_another_way_too(authed_client, media, monkeypatch, sizes):
+    """One title lists it on its disk, the other through the pool of disks."""
+    first, both = copy(media, "A"), copy(media, "B")
+    (media / "Pool").mkdir()
+    link_folder(media / "Pool" / "B", media / "B")
+    items = [movie(1, first, media / "Pool" / "B" / both.name), movie(2, both, tmdb="678")]
+    for item in items:
+        for source in item["MediaSources"]:
+            is_both = "B" in source["Path"].removeprefix(str(media))
+            source.update(Size=sizes[is_both], RunTimeTicks=(90 + is_both) * 60 * 10**7)
+    media_server_items(monkeypatch, items)
+
+    [title] = await titles(authed_client)
+
+    assert [source["shared"] for source in title["sources"]] == [False, True]
 
 
 async def test_the_version_that_stays_has_the_size_shown(authed_client, media):

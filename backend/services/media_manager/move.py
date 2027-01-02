@@ -1,22 +1,42 @@
 """Move, delete and create folders."""
+import asyncio
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from ._claims import claim, in_use, is_claimed
-from ._io import MoveStopped, _force_delete, _is_link, _name_taken
+from ._io import MoveStopped, _force_delete, _is_link, _name_taken, _sync_delete
 from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
     _must_stay,
     _validate_name,
 )
+from ._scratch import out_of_sight
 from ._transfer import _fast_move
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
 
-async def delete_file(path: str) -> dict:
-    """Delete a file, a folder with all it holds, or a link and nothing else."""
+def _sync_delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+    with out_of_sight(target) as aside:
+        refusal = refuses(aside.hidden)
+        if refusal is None:
+            _sync_delete(aside.hidden)
+            aside.deleted = True
+        return refusal
+
+
+async def _delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+    """In one thread from end to end: a request given up half way leaves nothing out of sight."""
+    return await asyncio.to_thread(_sync_delete_unless, target, refuses)
+
+
+async def delete_file(path: str, refuses: Callable[[Path], str | None] | None = None) -> dict:
+    """Delete a file, a folder with all it holds, or a link and nothing else.
+
+    ``refuses``: asked last, once the file is out of sight under the path it is given. The code it
+    answers gives the file its name back."""
     target = _entry_within_media_roots(path)
     if target is None or _must_stay(target):
         return {"error": "path_not_allowed"}
@@ -28,7 +48,10 @@ async def delete_file(path: str) -> dict:
 
     try:
         with claim(target):
-            await _force_delete(target)
+            if refuses is None:
+                await _force_delete(target)
+            elif refusal := await _delete_unless(target, refuses):
+                return {"error": refusal}
         return {"success": True}
     except Exception:
         logger.exception("[DELETE] failed")
