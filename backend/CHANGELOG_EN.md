@@ -17,7 +17,7 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
 - Statistics — a series or a film created again under a translated name stayed "not found". MediaKeeper now finds it by the length of its files, if enough episodes of the series were watched.
-- Statistics — a series created again, then renamed by Emby, kept its former name in the history. Those MediaKeeper relinks from this version on now follow the name Emby gives them.
+- Statistics — a series created again, then renamed by Emby, kept its former name in the history. Those MediaKeeper renames while relinking them, from this version on, now follow the name Emby gives them.
 - Statistics — the list of recreated titles repeated the name of a series for each of its episodes. They are now grouped, with their number and the reason.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
 - Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.

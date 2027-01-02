@@ -17,7 +17,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Fixed
 - Statistiques — une série recréée par Emby pouvait recevoir les lectures d'une autre du même nom, et un seul épisode celles de tout un import. MediaKeeper compare maintenant leurs numéros quand il les connaît, et laisse un tel import de côté.
 - Statistiques — une série ou un film recréé sous un nom traduit restait « introuvable ». MediaKeeper le retrouve maintenant par la durée de ses fichiers, si assez d'épisodes de la série ont été vus.
-- Statistiques — une série recréée puis renommée par Emby gardait l'ancien nom dans l'historique. Celles que MediaKeeper rattache à partir de cette version suivent maintenant le nom d'Emby.
+- Statistiques — une série recréée puis renommée par Emby gardait l'ancien nom dans l'historique. Celles dont MediaKeeper change le nom en les rattachant, à partir de cette version, suivent maintenant le nom d'Emby.
 - Statistiques — la liste des titres recréés répétait le nom d'une série pour chacun de ses épisodes. Ils sont maintenant réunis, avec leur nombre et la raison.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
