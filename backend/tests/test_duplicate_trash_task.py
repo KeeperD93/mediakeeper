@@ -308,7 +308,7 @@ async def test_an_older_backup_given_back_shortens_nothing(media, db_session, tm
 
 
 @pytest.mark.parametrize("here, archived, then", [
-    (None, "365", 365), (None, "5", 30), (None, "soon", 30), (None, 365, 365), (None, None, 30), ("60", "90", 90),
+    (None, "365", 365), (None, "5", 30), (None, "soon", 30), (None, 365, 30), (None, None, 30), ("60", "90", 90),
     ("60", "59", 60),
 ])
 async def test_a_backup_given_back_brings_a_longer_delay_back(db_session, here, archived, then):

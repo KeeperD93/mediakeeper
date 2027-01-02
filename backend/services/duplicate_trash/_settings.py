@@ -38,8 +38,10 @@ def _as_days(told: str) -> int | None:
 
 
 async def would_keep_longer(db: AsyncSession, archived: object) -> bool:
-    """Whether the days a backup holds are more than those that hold here."""
-    return (_as_days(str(archived)) or 0) > (await get_trash_settings(db)).days
+    """Whether the days a backup holds are more than those that hold here. Anything but a text was written by hand,
+    and PostgreSQL would refuse the whole backup for it."""
+    days = _as_days(archived) if isinstance(archived, str) else None
+    return days is not None and days > (await get_trash_settings(db)).days
 
 
 async def save_trash_settings(db: AsyncSession, new: TrashSettings, replaces: TrashSettings) -> bool:
