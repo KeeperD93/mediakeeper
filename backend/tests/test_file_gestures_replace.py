@@ -8,6 +8,7 @@ from constants.file_gestures import DESTINATION_EXISTS, DONE, TARGET_CHANGED
 from services.file_gestures import _work
 from services.file_gestures._line import Mark, mark_of
 from services.file_gestures._wanted import Wanted
+from services.media_manager._io import MoveStopped
 from tests._gestures_bench import Part, back, rename, results, run, tree, write
 from tests._media_helpers import single_media_root
 
@@ -182,3 +183,29 @@ async def test_an_exchange_replaces_the_subtitle_that_was_agreed_to(media, is_ch
         assert [held[name] for name in lines["A.mkv"].left] == ["A.fr.srt"]
     else:
         assert (held["B.fr.srt"], len(held)) == ("A.fr.srt", 4)
+
+
+async def test_a_folder_that_has_the_name_of_a_picture_stops_nothing(media):
+    """It cannot be replaced: the page would compare the two for ever."""
+    for name in ("new/Movie.mkv", "new/Movie-poster.jpg", "films/Movie-poster.jpg/inside.txt"):
+        write(media / name)
+    lines = await run([Wanted(str(media / "new/Movie.mkv"), folder=str(media / "films"))])
+    assert (results(lines), lines["Movie.mkv"].left) == ({"Movie.mkv": DONE}, ["Movie-poster.jpg"])
+    assert tree(media).keys() == {"films/Movie.mkv", "films/Movie-poster.jpg/inside.txt", "new/Movie-poster.jpg"}
+
+
+async def test_a_subtitle_whose_original_cannot_go_took_its_place_all_the_same(media, monkeypatch):
+    """Copied to another disk: what it replaced is gone, and is told so."""
+    old, source = _old_and_new(media)
+    move = _work._sync_move
+
+    def and_stays(src, target, **how):
+        move(src, target, **how)
+        if src.suffix == ".srt":
+            write(src, "its own")
+            raise MoveStopped("source_kept")
+
+    monkeypatch.setattr(_work, "_sync_move", and_stays)
+    line = (await run([_replacing(old, source)]))["Movie.mkv"]
+    assert (line.result, line.left) == (DONE, ["Movie.fr.srt"])
+    assert ([one.before.name for one in line.replaced], len(line.files)) == (["Movie.mkv", "Movie.fr.srt"], 2)

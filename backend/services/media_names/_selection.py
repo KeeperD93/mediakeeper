@@ -1,11 +1,12 @@
 """Sort a selection of files by title, as far as their names and those of their folders tell."""
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
 from constants.video_files import AMBIENCE_FOLDERS, BONUS_ENDING, BONUS_FOLDERS
 
+from ._extras import extra_of
 from ._read import (
     Title,
     Told,
@@ -46,17 +47,13 @@ class Place(NamedTuple):
         )
 
     def _is_title(self, depth: int) -> bool:
-        """Whether a folder is that of a show of this very name, as "Extras": it has seasons, or its files say so. Or
-        that of short films, in no folder of a title, when they tell their year."""
-        folder, above, below = simple_title(self.folders[depth]), self.folders[:depth], self.folders[depth + 1:]
+        """Whether a folder is that of a film or of a show of this very name, as "Extras": this file says so, with its
+        episode or its year, and no folder around is that of a title."""
         told = read_title(self.name, ())
-        titles = set(map(simple_title, told.titles))
-        if folder in titles or any(season_of_folder(one) is not None for one in below):
-            return True
-        outer = [read_title(one, ()) for one in above]
-        return folder == "shorts" and told.year is not None and not any(
-            one.year or titles & set(map(simple_title, one.titles)) for one in outer
-        )
+        if told.year is None and read_name(self.name).first is None:
+            return False
+        is_named_so = simple_title(self.folders[depth]) in map(simple_title, told.titles)
+        return is_named_so and not any(read_title(one, ()).year for one in self.folders[:depth])
 
 
 class Clue(NamedTuple):
@@ -123,8 +120,17 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
     return found
 
 
-def read_places(places: Sequence[Place], ignored: Sequence[str], is_series: bool | None) -> tuple[list[Clue], list[Group]]:
-    """What each file tells, and the files sorted by title. ``is_series`` is what the page says of them, if anything."""
+def read_places(
+    places: Sequence[Place], ignored: Sequence[str], is_series: bool | None,
+    neighbours: Mapping[tuple[str, ...], Collection[str]] | None = None,
+) -> tuple[list[Clue], list[Group]]:
+    """What each file tells, and the files sorted by title. ``is_series`` is what the page says of them, if anything,
+    ``neighbours`` the names of the files beside them, by folder."""
+    beside = defaultdict(set)
+    for folder, names in (neighbours or {}).items():
+        beside[folder].update(map(stem_of, names))
+    for place in places:
+        beside[place.folder].add(stem_of(place.name))
     folders = {folder: _read_folders(folder, ignored) for folder in dict.fromkeys(place.folders for place in places)}
     clues = []
     for place in places:
@@ -136,7 +142,7 @@ def read_places(places: Sequence[Place], ignored: Sequence[str], is_series: bool
     groups: dict[tuple, Group] = {}
     for i, (place, clue) in enumerate(zip(places, clues, strict=True)):
         above = folders[place.folders]
-        if place.is_bonus:
+        if place.is_bonus or extra_of(stem_of(place.name), beside[place.folder]):
             groups.setdefault(("bonus",), Group(False, [], [], is_bonus=True)).members.append(i)
             continue
         if i in bare:

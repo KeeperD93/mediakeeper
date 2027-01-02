@@ -36,7 +36,7 @@ async def propose(
 ) -> Proposal:
     """Name these files. ``neighbours`` holds the names already there, by ``Place.folder``, ``today`` the day here."""
     chosen = [file.title or asked.title for file in asked.files]
-    clues, groups = read_places(places, ignored, asked.is_series)
+    clues, groups = read_places(places, ignored, asked.is_series, neighbours)
     selection = Selection(asked, places, clues, language, today)
     titled = [*_by_hand(chosen), *((group, None) for group in _without(groups, chosen))]
     told = await asyncio.gather(*(_name_group(selection, catalogue, group, title) for group, title in titled))

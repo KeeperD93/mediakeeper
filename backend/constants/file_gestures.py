@@ -53,6 +53,8 @@ DELETE_FAILED: Final[str] = "delete_failed"
 CONTENTS_CHANGED: Final[str] = "contents_changed"
 INTO_ITSELF: Final[str] = "folder_into_itself"
 NAME_TOO_LONG: Final[str] = "name_too_long"
+# A folder that was to go once empty, and holds what could not leave it.
+NOT_EMPTIED: Final[str] = "folder_not_emptied"
 # The two names are those of one file.
 SAME_FILE: Final[str] = "same_file"
 # The line that was to free its place was not done.

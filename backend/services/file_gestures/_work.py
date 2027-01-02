@@ -10,6 +10,7 @@ from constants.file_gestures import (
     DONE,
     FILE_REPLACED,
     MOVE_FAILED,
+    NOT_EMPTIED,
     SAME,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
@@ -32,7 +33,7 @@ def do(part: Part, line: Line) -> str:
     if line.is_husk:
         remove_empty(line.leaves)
         # Nothing of it is to be taken back.
-        return SAME
+        return NOT_EMPTIED if is_there(main.before) else SAME
     if part in {Part.WHOLE, Part.ASIDE} and (refusal := _what_changed(line)):
         return refusal
     if main.after is None:
@@ -106,9 +107,13 @@ def _take_place(part: Part, line: Line) -> None:
         src, place = _from_to(part, one)
         try:
             _sync_move(src, place, replace=line.may_replace(place))
-        except OSError:
+        except OSError as exc:
             logger.warning("[FILES] Left behind its video: %r", str(src), exc_info=True)
-            line.leave(one, src)
+            if isinstance(exc, MoveStopped) and exc.code in _IN_PLACE:
+                # It took its place, and is at both.
+                line.left.append(src.name)
+            else:
+                line.leave(one, src)
 
 
 def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:

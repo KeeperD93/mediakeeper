@@ -308,7 +308,11 @@ async def test_the_title_meant_among_those_tmdb_gives(words, year, titles, best,
 async def test_the_only_title_of_a_year_is_not_taken_for_a_film_dated_by_another_country(db_session, fake_tmdb):  # noqa: F811
     fake_tmdb.films[14] = ("Le making of de Test Movie", "Le making of de Test Movie", "2020-02-01")
     told = await proposed(db_session, ["Test.Movie.2020.1080p.mkv"])
-    assert _lines(told) == [("Test Movie (2019).mkv", State.SURE, None)]
+    # The likeliest, and to be checked: it could be the other one.
+    assert _lines(told) == [("Test Movie (2019).mkv", State.CHECK, Why.TITLE_UNSURE)]
+    del fake_tmdb.films[14]
+    _catalogue._ANSWERS.clear()
+    assert _lines(await proposed(db_session, ["Test.Movie.2020.1080p.mkv"])) == [("Test Movie (2019).mkv", State.SURE, None)]
     # Of a title TMDB has under another name, the only answer of that year still is the one.
     fake_tmdb.films = {12: fake_tmdb.films[12]}
     told = await proposed(db_session, ["Voyage.2001.mkv"])
@@ -363,6 +367,8 @@ async def test_a_page_with_too_many_titles_is_answered_in_several_times(db_sessi
     "Test.Movie.2019-trailer.mkv", "Test.Movie.2019/sample.mkv", "Test.Movie.2019.sample.mkv",
     "Test Show/Extras/Test Show S01E01 Making of.mkv", "Test Movie (2019)/Shorts/Test.Movie.2019.mkv",
     "Test Movie/Shorts/Test.Movie.2019.mkv", "Films/Trailers/Test Movie (2019).mkv",
+    # Of the very name of their folder, or kept by season.
+    "Test Movie (2019)/Deleted Scenes/Deleted Scenes.mkv", "Test Movie/Bonus/Bonus 1080p.mkv", "Test Show (2005)/Extras/Season 1/S01E01 - Set.mkv",
 ])
 async def test_an_extra_keeps_its_name(db_session, fake_tmdb, path):  # noqa: F811
     told = await proposed(db_session, [path, "Test.Movie.2019.1080p.mkv"])
@@ -376,11 +382,45 @@ async def test_an_extra_keeps_its_name(db_session, fake_tmdb, path):  # noqa: F8
 @pytest.mark.parametrize("path", [
     "The.Interview.2019.mkv", "Shorts/Test.Movie.2019.mkv", "Test.Movie.2019.Short.mkv", "Test.Movie.2019.x264-SCENE.mkv",
     "crime-scene.mkv", "the-interview.mkv", "Test Show/Season 1/test.show.s01e02-short.mkv", "Test Show-S01E03-Deleted.mkv",
-    # All in one place: a show, or films, of a name that extras bear too.
-    "Series/Extras/Season 1/Extras - S01E01.mkv", "Series/Extras/Extras.S01E01.mkv", "Films/Shorts/Test Movie (2019).mkv",
+    # All in one place: a show, or a film, of a name that extras bear too.
+    "Series/Extras/Season 1/Extras - S01E01.mkv", "Series/Extras/Extras.S01E01.mkv", "Films/Bonus/Bonus (2015).mkv",
 ])
 async def test_a_film_or_an_episode_is_not_taken_for_an_extra(db_session, fake_tmdb, path):  # noqa: F811
     assert (await proposed(db_session, [path])).files[0].why is not Why.BONUS
+
+
+async def test_tmdb_silent_at_the_second_question_makes_nothing_certain(db_session, fake_tmdb, monkeypatch):  # noqa: F811
+    fake_tmdb.films = {14: ("Le making of de Test Movie", "Le making of de Test Movie", "2020-02-01")}
+    asked = fake_tmdb.get
+
+    async def then_silent(url, **more):
+        fake_tmdb.status_code = 500 if fake_tmdb.asked else 200
+        return await asked(url, **more)
+
+    monkeypatch.setattr(fake_tmdb, "get", then_silent)
+    told = await proposed(db_session, ["Test.Movie.2020.mkv"])
+    assert (told.files[0].state, told.files[0].why) == (State.CHECK, Why.TMDB_SILENT)
+
+
+@pytest.mark.parametrize("ending", ["interview", "scene", "short", "deleted", "other", "trailer"])
+async def test_beside_its_film_an_extra_is_told_by_the_end_of_its_name(db_session, ending):
+    """Taken for another copy of the film, it would get its name, and be ticked."""
+    film, extra = "Test Movie (2019)/Test Movie (2019).mkv", f"Test Movie (2019)/Test Movie (2019)-{ending}.mp4"
+    told = await proposed(db_session, [film, extra])
+    assert [(one.state, one.why) for one in told.files] == [(State.DONE, None), (State.UNKNOWN, Why.BONUS)]
+    # The film may not be in the selection.
+    there = {"Test Movie (2019)": ["Test Movie (2019).mkv", f"Test Movie (2019)-{ending}.mp4"]}
+    assert (await proposed(db_session, [extra], there=there)).files[0].why is Why.BONUS
+
+
+async def test_the_only_number_of_a_name_is_that_of_its_episode(db_session):
+    """Read as their season too, these would be S01E01, S02E02 and S03E03, and ticked."""
+    chosen = {"id": 1, "is_series": True, "title": "Test Show", "year": 2005}
+    names = [f"Test Show Second Season - 0{n}.mkv" for n in (1, 2, 3)]
+    told = await proposed(db_session, names, title=chosen)
+    assert [(one.name, one.state) for one in told.files] == [
+        (f"Test Show - S01E0{n} - Part 1.{n}.mkv", State.CHECK) for n in (1, 2, 3)
+    ]
 
 
 async def test_the_folder_that_says_more_of_the_title_comes_first(db_session, fake_tmdb):  # noqa: F811

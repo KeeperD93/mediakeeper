@@ -5,7 +5,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from constants.video_files import BONUS_ENDING, VIDEO_SUFFIXES
+from constants.video_files import VIDEO_SUFFIXES
+from services.media_names import extra_of
 from services.opensubtitles._external import is_subtitle_of
 
 _PICTURES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".tbn", ".gif", ".bmp"})
@@ -27,9 +28,7 @@ def _goes_with(video: str, file: Path) -> bool:
     if suffix == _ABOUT:
         return file.stem == video
     if _is_video(file):
-        # "Movie-trailer.mkv".
-        ending = BONUS_ENDING.search(file.stem)
-        return ending is not None and file.stem[: ending.start()] == video
+        return extra_of(file.stem, {video}) is not None
     if suffix in _PICTURES:
         # "Movie-poster.jpg", "Movie-thumb.png": what follows the dash is up to whoever wrote it.
         return file.stem == video or file.stem.startswith(video + "-")
@@ -77,10 +76,13 @@ def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
         files = sorted(Path(entry.path) for entry in entries if entry.is_file(follow_symlinks=False))
     there = {file.stem for file in files if _is_video(file)}
     stems = defaultdict(list)
-    for file in files:
-        ending = BONUS_ENDING.search(file.stem)
+    extras = {}
+    for file in filter(_is_video, files):
         # "Movie-trailer.mkv" is an extra of "Movie.mkv", and a video like any other when there is none.
-        if _is_video(file) and not (ending and file.stem[: ending.start()] in there):
+        video = extra_of(file.stem, there)
+        if video:
+            extras[file.stem] = video
+        else:
             stems[file.stem].append(file)
     # The longest first: it is the one a file goes with.
     names = sorted(stems, key=len, reverse=True)
@@ -90,6 +92,9 @@ def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
         # A name that is no text cannot be written down, nor put back.
         some = names if is_text(file.name) else ()
         owner = next((name for name in some if file.name.startswith(name) and _goes_with(name, file)), None)
+        if owner is None and some:
+            # The subtitle of an extra goes where the extra does.
+            owner = next((video for extra, video in extras.items() if is_subtitle_of(extra, file)), None)
         if owner is not None:
             versions = frozenset(stems[owner])
             for video in versions & found.keys():

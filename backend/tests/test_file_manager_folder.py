@@ -81,6 +81,13 @@ async def test_extras_ticked_among_other_folders_are_not_taken_out_either(authed
     assert ([one["name"] for one in told["items"]], [one["name"] for one in told["others"]]) == (["a.mkv"], ["backdrops", "extras"])
 
 
+async def test_extras_kept_by_season_are_not_taken_out(authed_client, media):
+    for name in ("Show/Season 1/a.mkv", "Show/Extras/Season 1/b.mkv", "Another (2005)/Extras/Season 1/c.mkv", "Another (2005)/d.mkv"):
+        write_file(media / name, "")
+    told = await _open(authed_client, "", "Show", "Another (2005)")
+    assert sorted(one["name"] for one in told["items"]) == ["a.mkv", "d.mkv"]
+
+
 async def test_a_show_named_as_extras_are_is_a_show(authed_client, media):
     for name in ("Extras/Season 1/a.mkv", "Show/Season 1/b.mkv"):
         write_file(media / name, "")

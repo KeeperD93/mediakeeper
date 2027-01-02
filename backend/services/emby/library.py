@@ -2,9 +2,12 @@
 import logging
 import unicodedata
 from collections import Counter
+from typing import NamedTuple
 
+from cachetools import TTLCache
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.libraries import LISTED_COLLECTION_TYPES, MIXED_COLLECTION_TYPES
 from core.database import release_connection
 from core.http_client import get_internal_client
 
@@ -26,6 +29,45 @@ DUPLICATES_PAGE = 500
 _SHOWN = (
     "Id", "Name", "Type", "ProductionYear", "PremiereDate", "SeriesId", "SeriesName", "ParentIndexNumber", "IndexNumber",
 )
+
+
+class LibraryFolder(NamedTuple):
+    """A folder of a library, as the media server names it."""
+    path: str
+    # Whether it holds shows, and not films; ``None`` when it holds both.
+    is_series: bool | None
+
+
+# A page may ask several times in a row, and a server that is off is slow to say so.
+_FOLDERS: TTLCache[str, list[LibraryFolder]] = TTLCache(maxsize=4, ttl=60)
+
+
+async def get_library_folders(db: AsyncSession) -> list[LibraryFolder]:
+    """The folders of the libraries of films and of shows, none when the media server does not say."""
+    cfg = await _get_emby_config(db)
+    await release_connection(db)
+    if not cfg:
+        return []
+    url, api_key = cfg
+    if url not in _FOLDERS:
+        _FOLDERS[url] = await _read_folders(url, api_key)
+    return _FOLDERS[url]
+
+
+async def _read_folders(url: str, api_key: str) -> list[LibraryFolder]:
+    try:
+        res = await get_internal_client().get(
+            f"{url}/Library/VirtualFolders", headers={"X-Emby-Token": api_key}, timeout=5.0,
+        )
+        res.raise_for_status()
+        return [
+            LibraryFolder(path, None if kind in MIXED_COLLECTION_TYPES else kind == "tvshows")
+            for one in res.json() if (kind := one.get("CollectionType")) in LISTED_COLLECTION_TYPES
+            for path in one.get("Locations") or ()
+        ]
+    except Exception:
+        logger.exception("[EMBY] Folders of the libraries not read")
+        return []
 
 
 async def refresh_library(db: AsyncSession) -> dict:

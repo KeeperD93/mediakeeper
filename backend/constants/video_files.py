@@ -29,8 +29,12 @@ BONUS_FOLDERS: Final[frozenset[str]] = AMBIENCE_FOLDERS | {
     "behind the scenes", "bonus", "deleted scenes", "extras", "featurettes", "interviews", "sample", "samples",
     "scenes", "shorts", "trailers",
 }
-# The same by the end of a name: "Test Movie-trailer". Of those media servers know, "scene", "short" and "interview" are
-# left out: they end the names of films, and of releases.
+# The same by the end of a name, beside the video it is of: "Test Movie-interview".
+EXTRA_ENDING: Final[re.Pattern[str]] = re.compile(
+    r"(?:-(?:trailer|sample|featurette|behindthescenes|deleted|deletedscene|interview|scene|short|other)|\.sample)\d{0,2}$",
+    re.IGNORECASE,
+)
+# Alone, those that no film nor release ends with: "crime-scene.mkv", "x264-SCENE.mkv" are no extras.
 BONUS_ENDING: Final[re.Pattern[str]] = re.compile(
     r"(?:-(?:trailer|sample|featurette|behindthescenes|deletedscene)|\.sample|^sample|^trailer)\d{0,2}$", re.IGNORECASE,
 )

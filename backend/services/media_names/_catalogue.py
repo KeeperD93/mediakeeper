@@ -140,14 +140,25 @@ class Catalogue:
             results = await self._search(words, title.year, is_series)
             if results is not None and title.year and not any(_bears(one, words) for one in results):
                 # Dated by another country, perhaps: the only title of that year can be another one, as its "making of".
-                results = await self._search(words, None, is_series) or results
-            if results is None:
+                found = self._by_another_year(results, await self._search(words, None, is_series), words, title.year)
+            else:
+                found = choose(results or [], words, title.year)
+            if found is None or results is None:
                 return guess._replace(is_silent=True)
-            found = choose(results, words, title.year)
             if found.is_sure:
                 return found
             guess = guess if guess.best else found
         return guess
+
+    @staticmethod
+    def _by_another_year(of_that_year: list[dict], of_any: list[dict] | None, words: str, year: int) -> Found | None:
+        """Choose when no title of that year bears this name, ``None`` when TMDB fell silent. Beside one that is of that
+        year, under a name of its own, a namesake of the year before or after is only a guess."""
+        if of_any is None:
+            return None
+        found = choose(of_any or of_that_year, words, year)
+        is_dated_so = bool(found.best) and _year_of(found.best or {}) == year
+        return found if is_dated_so or not of_that_year else found._replace(is_sure=False)
 
     async def _search(self, words: str, year: int | None, is_series: bool) -> list[dict] | None:
         return await self._ask(_series if is_series else _films, words.casefold(), year)

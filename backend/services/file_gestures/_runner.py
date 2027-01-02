@@ -28,7 +28,7 @@ from services.media_manager.files import count_files
 
 from . import _store as store
 from ._afterwards import look_again_soon
-from ._judge import judge
+from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
 from ._order import Part, same_name
 from ._plan import plan_deletions, plan_moves
@@ -218,6 +218,10 @@ async def _judge_all(lines: Sequence[Line]) -> None:
                 other.result = NOT_KNOWN
             return
         line.result = judging.result()
+    paths = [path for line in lines if line.files for path in line.paths()]
+    if any(map(is_waiting, lines)) and not in_use(*paths):
+        with claim(*paths):
+            await asyncio.to_thread(finish_exchanges, lines)
 
 
 async def _write(gesture_id: str, lines: Sequence[Line]) -> None:

@@ -48,11 +48,12 @@ def _files_of(one: Wanted) -> Iterator[Wanted]:
         left = [str(folder) for folder in (*reversed(place.parents), place) if folder.is_relative_to(src)]
         # A link goes as it is: what it leads to stays where it is. So does a disc.
         whole = [name for name in folders if _is_link(place / name) or name.upper() in DISC_FOLDERS]
-        if not (folders or set(names) - _REBUILT_BY_THE_SYSTEM):
+        is_told = all(map(is_text, (*folders, *names)))
+        if not (folders or set(names) - _REBUILT_BY_THE_SYSTEM) or not is_told:
+            # An empty folder goes. One that holds a name that is no text stays, and says so: that name cannot be written.
             yield Wanted(str(place), is_husk=True, made=tuple(left))
-        folders[:] = [name for name in folders if name not in whole]
+        folders[:] = [name for name in folders if name not in whole and is_text(name)]
         for name in sorted([*names, *whole]):
-            # One that is no text cannot be written down: it stays, and so does its folder.
             if name not in _REBUILT_BY_THE_SYSTEM and is_text(name):
                 file = place / name
                 yield Wanted(
