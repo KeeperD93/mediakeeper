@@ -19,6 +19,7 @@ import {
   checkingDuplicates,
 } from './mediaManagerState'
 import { NAMING_PATTERNS } from './mediaManagerState'
+import { checksToKeep } from './file-manager/browserNaming'
 import { applyFilter } from './mediaManagerNavigation'
 import { fetchListing } from './mediaManagerListing'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -28,7 +29,7 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 export function saveAnomalyRules(rules) {
   anomalyRules.value = { ...rules }
   try {
-    localStorage.setItem('mk_anomaly_rules', JSON.stringify(rules))
+    localStorage.setItem('mk_anomaly_rules', checksToKeep(rules))
   } catch {
     /* silent: localStorage quota/privacy mode */
   }

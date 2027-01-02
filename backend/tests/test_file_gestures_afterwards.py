@@ -5,6 +5,7 @@ import pytest
 
 from constants import env_vars
 from core.instance_role import unattended_work
+from services import file_gestures
 from services.file_gestures import _afterwards
 from tests._gestures_bench import write
 from tests.test_file_gestures_routes import _ask, _undo, media  # noqa: F401
@@ -33,11 +34,20 @@ async def _over() -> None:
         await asyncio.wait([_afterwards._Look.task], timeout=30)
 
 
-async def test_one_look_for_all_the_gestures_in_a_row(authed_client, media, looks):  # noqa: F811
+async def test_one_look_for_all_the_gestures_in_a_row(authed_client, media, looks, monkeypatch):  # noqa: F811
+    # However slow this machine is, the calm is not over between two of them.
+    monkeypatch.setattr(_afterwards, "_CALM_S", 60)
     for name in "ab":
         write(media / f"{name}.mkv")
     told = [await _ask(authed_client, "rename", {"path": str(media / f"{name}.mkv"), "name": f"{name}2.mkv"}) for name in "ab"]
     await _undo(authed_client, told[0])
+    assert looks == []
+    await _afterwards.look_before_leaving()
+    assert looks == [1]
+
+
+async def test_the_look_comes_by_itself_after_a_while(looks):
+    _afterwards.look_again_soon()
     assert looks == []
     await _over()
     assert looks == [1]
@@ -50,6 +60,27 @@ async def test_nothing_is_asked_when_nothing_moved(authed_client, media, looks):
     assert _afterwards._Look.task is None or _afterwards._Look.task.done()
     await _over()
     assert looks == []
+
+
+async def test_stopped_before_the_look_mediakeeper_asks_for_it_first(authed_client, media, looks, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(_afterwards, "_CALM_S", 60)
+    await file_gestures.stop_all()
+    assert looks == []
+    write(media / "a.mkv")
+    await _ask(authed_client, "rename", {"path": str(media / "a.mkv"), "name": "b.mkv"})
+    await file_gestures.stop_all()
+    assert (looks, _afterwards._Look.task) == ([1], None)
+
+
+@pytest.mark.parametrize(("error", "is_told"), [("no_active_media_source", False), ("emby_http_500", True)])
+async def test_only_a_look_that_failed_is_noted(monkeypatch, caplog, looks, error, is_told):
+    async def refuse(_):
+        return {"error": error}
+
+    monkeypatch.setattr(_afterwards, "refresh_library", refuse)
+    _afterwards.look_again_soon()
+    await _over()
+    assert ("was not asked" in caplog.text) is is_told
 
 
 @pytest.mark.parametrize(("role", "unattended", "expected"), [("production", True, [1]), ("test", False, [1]), ("test", True, [])])

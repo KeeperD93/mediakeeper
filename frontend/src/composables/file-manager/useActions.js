@@ -220,7 +220,10 @@ export function useActions(folder, lines, names, shared) {
     const kind = await askFirst({
       inTrash: saying('left'),
       forGood: saying('leftForGood'),
-      items: some.map(({ path, left }) => [path.split('/').at(-1), ...left].join(' · ')),
+      // With the folder it is in: "Season 1" alone says nothing.
+      items: some.map(({ path, left }) =>
+        [path.split('/').slice(-2).join(' › '), ...left].join(' · '),
+      ),
     })
     if (!kind) return null
     const lines = some.map(({ path, left }) => ({ path, left }))

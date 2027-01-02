@@ -34,15 +34,42 @@ export function useNaming(naming = ref(null)) {
   const save = changes =>
     apiPut(ROUTE, { settings: { ...naming.value, ...changes }, replaces: naming.value })
 
-  async function takeOver() {
+  /** Save what a browser gives. Of its expressions, those the server refuses are left out, and told. */
+  async function give(given) {
     try {
-      const given = givenByBrowser(naming.value)
-      if (given) {
-        naming.value = await save(given).catch(e => {
-          if (e.message !== NOT_SAFE) throw e
-          return save({ ...given, rules: given.rules.filter(rule => !rule.is_expression) })
-        })
-        showToast(i18n.global.t('fileManager.model.takenOver'), TOAST_TYPE.INFO, 8000)
+      naming.value = await save(given)
+      return []
+    } catch (e) {
+      if (e.message !== NOT_SAFE) throw e
+    }
+    const isNew = rule => !naming.value.rules.some(one => one.find === rule.find)
+    const expressions = given.rules.filter(rule => rule.is_expression && isNew(rule))
+    const refused = []
+    naming.value = await save({
+      ...given,
+      rules: given.rules.filter(rule => !expressions.includes(rule)),
+    })
+    for (const rule of expressions) {
+      try {
+        naming.value = await save({ rules: [...naming.value.rules, rule] })
+      } catch (e) {
+        if (e.message !== NOT_SAFE) throw e
+        refused.push(rule.find)
+      }
+    }
+    return refused
+  }
+
+  async function takeOver() {
+    const { t } = i18n.global
+    try {
+      const found = givenByBrowser(naming.value, t('fileManager.model.fromBrowser'))
+      if (found) {
+        const refused = await give(found.given)
+        const said = [t(`fileManager.model.${found.isAside ? 'takenAside' : 'takenOver'}`)]
+        if (refused.length)
+          said.push(t('fileManager.model.notTaken', { found: refused.join(' · ') }, refused.length))
+        showToast(said.join(' '), refused.length ? TOAST_TYPE.WARN : TOAST_TYPE.INFO, 12000)
       }
       forgetInBrowser()
     } catch (e) {

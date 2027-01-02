@@ -45,6 +45,9 @@ def _take(folder: Path, size: int, share: float) -> int | None:
     except OSError as exc:
         logger.warning("[MOVE] Room not read, copied all the same: %r (%s)", str(folder), exc)
         return None
+    if not usage.total:
+        # Some shares answer, and say nothing.
+        return None
     # The others have written a part of theirs, which is no longer free.
     promised = sum(max(0, whole - _written_in(other)) for other, (where, whole) in _going.items() if where == volume)
     left = min(_LEFT_BYTES, int(usage.total * share))

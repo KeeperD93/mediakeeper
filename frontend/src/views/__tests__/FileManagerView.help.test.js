@@ -85,6 +85,14 @@ describe('new media manager — details of a file', () => {
     expect(button('Next').disabled).toBe(true)
   })
 
+  it('does not deny several languages when the tracks do not say theirs', async () => {
+    const files = { 'A.MULTi.mkv': 'A.mkv' }
+    await open(files, { [METADATA]: holds(track(''), track('')) })
+    await press('i', {}, line('A.MULTi.mkv'))
+    expect(sheet().textContent).toContain('A.MULTi.mkv')
+    expect(sheet().textContent).not.toContain('The name announces several languages')
+  })
+
   it('shows nothing of a file left for another one meanwhile', async () => {
     const [late, release] = held(holds(track('ja')))
     await open({ 'a.mkv': 'A.mkv', 'b.mkv': 'B.mkv' }, { [METADATA]: late })

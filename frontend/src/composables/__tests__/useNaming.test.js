@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { useNaming } from '@/composables/file-manager/useNaming'
+import { saveAnomalyRules } from '@/composables/mediaManagerRules'
 import { useToast } from '@/composables/useToast'
 import i18n from '@/i18n'
 import fr from '@/locales/fr.json'
@@ -99,22 +100,51 @@ describe('what the previous page kept in the browser', () => {
     expect(sent).toHaveLength(1)
   })
 
-  it('never takes the place of what an administrator chose for all', async () => {
+  it('never takes the place of what an administrator chose for all, and loses nothing', async () => {
     keepAll()
     const rules = [{ find: 'a', replace: 'b', is_expression: false, is_on: true }]
     shared = { ...NAMING, language: 'en-US', movie: '{year} {title}', rules }
 
     const naming = await load()
 
-    expect(naming).toMatchObject({ language: 'en-US', movie: '{year} {title}', rules })
-    expect(naming.saved.map(one => one.name)).toEqual(['Mine'])
+    expect(naming).toMatchObject({ language: 'en-US', movie: '{year} {title}' })
+    expect(naming.rules.map(one => [one.find, one.is_on])).toEqual([
+      ['a', true],
+      ['MULTI', false],
+      ['(\\d+)p', false],
+    ])
+    const { fromBrowser, takenAside } = fr.fileManager.model
+    expect(naming.saved).toMatchObject([
+      { name: 'Mine' },
+      { name: fromBrowser, language: 'it-IT', movie: '{title} [{year}]' },
+    ])
+    expect(toasts.value.map(toast => toast.message)).toEqual([takenAside])
+    await load()
+    expect(sent).toHaveLength(1)
   })
 
-  it('gives its texts to replace without the expressions the server refuses', async () => {
-    keepAll()
-    refusals = ['naming_rule_not_safe']
+  it('gives what it still had when the page lost some of it', async () => {
+    keep('mk_rename_profiles', [null, PROFILE])
+    expect((await load()).saved.map(one => one.name)).toEqual(['Mine'])
+  })
 
-    expect((await load()).rules.map(rule => rule.find)).toEqual(['MULTI'])
+  it('does not write again in the browser what was given, when the checks are saved', async () => {
+    keepAll()
+    const checks = JSON.parse(localStorage.getItem('mk_anomaly_rules'))
+    // Not given yet, as the server is away: still there.
+    saveAnomalyRules({ ...checks, maxDots: 6 })
+    expect((await load()).language).toBe('it-IT')
+    saveAnomalyRules({ ...checks, maxDots: 7 })
+    expect(JSON.parse(localStorage.getItem('mk_anomaly_rules'))).toEqual({ maxDots: 7 })
+  })
+
+  it('leaves out the expressions the server refuses, and those alone', async () => {
+    keepAll()
+    keep('mk_custom_rules', [...RULES, { from: '(a+)+', to: '', type: 'regex', enabled: true }])
+    refusals = ['naming_rule_not_safe', null, null, 'naming_rule_not_safe']
+
+    expect((await load()).rules.map(rule => rule.find)).toEqual(['MULTI', '(\\d+)p'])
+    expect(toasts.value[0].message).toContain("n'a pas pu être reprise : (a+)+.")
   })
 
   it('stays there when the server cannot take it, for the next visit', async () => {

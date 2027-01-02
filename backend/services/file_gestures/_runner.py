@@ -29,7 +29,7 @@ from services.media_manager._claims import claim, in_use
 from services.media_manager.files import count_files
 
 from . import _store as store
-from ._afterwards import look_again_soon
+from ._afterwards import look_again_soon, look_before_leaving
 from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
 from ._order import Part, Step, same_name
@@ -101,6 +101,7 @@ async def stop_all() -> None:
         work.is_stopped = True
     if tasks:
         await asyncio.wait(tasks, timeout=_STOP_S)
+    await look_before_leaving()
 
 
 async def _run(gesture_id: str, work: _Work) -> None:

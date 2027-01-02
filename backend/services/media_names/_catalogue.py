@@ -105,7 +105,10 @@ class Catalogue:
         """Give the connection to the database back: TMDB may be long to answer."""
         self.is_silent = not await release_before_tmdb(self._db)
 
-    async def _ask(self, ask: Callable[..., Awaitable[list[dict] | dict]], *about: str | int | None) -> list[dict] | None:
+    async def _ask(
+        self, ask: Callable[..., Awaitable[list[dict] | dict]], *about: str | int | None, is_extra: bool = False,
+    ) -> list[dict] | None:
+        """``is_extra``: left without an answer, it says nothing of TMDB, which answers the rest."""
         question = (ask, *about, self._language)
         known = _ANSWERS.get(question)
         if known is not None or self.is_silent:
@@ -117,7 +120,7 @@ class Catalogue:
             # One that failed meanwhile: each of the others would wait as long.
             answer = {} if self.is_silent else await ask(*about, language=self._language)
         if isinstance(answer, dict):
-            self.is_silent = True
+            self.is_silent = self.is_silent or not is_extra
             return None
         _ANSWERS[question] = answer
         return answer
@@ -169,8 +172,8 @@ class Catalogue:
     async def elsewhere(self, series: int, season: int, last: int) -> list[dict] | None:
         """The episodes of a season TMDB does not have under this number, from the first of its other orders where this
         season goes at least as far as ``last``."""
-        for order in (await self._ask(get_episode_orders, series) or ())[:_ORDERS_MAX]:
-            for one in await self._ask(get_episode_order, order["id"]) or ():
+        for order in (await self._ask(get_episode_orders, series, is_extra=True) or ())[:_ORDERS_MAX]:
+            for one in await self._ask(get_episode_order, order["id"], is_extra=True) or ():
                 if one["number"] == season and len(one["episodes"]) >= last:
                     return one["episodes"]
         return None

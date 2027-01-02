@@ -52,7 +52,10 @@ const warning = computed(() => {
   const spoken = tracks.filter(one => !one.is_commentary)
   const languages = new Set(spoken.map(one => one.language_code))
   const isSaid = /\bmulti\b/i.test(file.value.name.replaceAll('_', ' '))
-  return isSaid && languages.size < 2 ? t('fileManager.sheet.notMulti') : ''
+  // Two tracks that do not say their language may well be two languages.
+  const isTold =
+    spoken.length < 2 || spoken.every(one => one.language_code && one.language_code !== 'und')
+  return isSaid && isTold && languages.size < 2 ? t('fileManager.sheet.notMulti') : ''
 })
 </script>
 

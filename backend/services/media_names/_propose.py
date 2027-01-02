@@ -193,6 +193,9 @@ async def _other_orders(
     return found
 
 
+_NO_TITLE_RE = re.compile(rf"(?:{'|'.join({words.episode for words in NAME_WORDS.values()})}) \d+", re.IGNORECASE)
+
+
 def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mapping[int, dict] | None, why: Why | None) -> NamedFile:
     """``told``: the episodes TMDB gives this season, none when it does not have it, ``None`` when it did not say."""
     known = told or {}
@@ -202,6 +205,9 @@ def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mappi
     span = range(seat.first, seat.last + 1)
     names = [known[number]["name"] for number in span if number in known]
     why, kept = why or seat.why, read_episode_title(selection.places[i].name)
+    if kept and all(_NO_TITLE_RE.fullmatch(name) for name in names):
+        # "Episode 5": TMDB waits for a title, and the file has one.
+        names = names and [kept]
     if told is not None and len(names) < len(span):
         why = why or (Why.NOT_ON_TMDB if known else Why.SEASON_NOT_ON_TMDB)
         # Never the title of another episode.

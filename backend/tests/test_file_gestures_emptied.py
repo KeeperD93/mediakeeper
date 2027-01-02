@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from services.media_manager import categories
 from tests._gestures_bench import tree, write
 from tests._media_helpers import link_folder
 from tests.test_file_gestures_routes import ROUTE, _ask, _undo, media  # noqa: F401
@@ -69,8 +70,33 @@ async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_
     told = await _take_out(authed_client, media, *(f"downloads/{name}" for name in names))
     # The folder of a show goes with its only season. The one the downloads arrive in stays, were it empty for now.
     assert [Path(one["path"]).relative_to(media).as_posix() for one in await _emptied(authed_client, told)] == [
-        "downloads/Show/Season 1", "downloads/Other", "downloads/complete/Release-TEAM",
+        *sorted(["downloads/Other", "downloads/Show/Season 1", "downloads/complete/Release-TEAM"], key=lambda one: media / one),
     ]
+
+
+@pytest.mark.parametrize(("moved", "beside", "told"), [
+    # A show whose two seasons went at once, were they named after it or not, and a film in two discs.
+    (("Show/Season 1/a.mkv", "Show/Season 2/b.mkv"), (), ["Show"]),
+    (("Show.COMPLETE-TEAM/Show.S01-TEAM/a.mkv", "Show.COMPLETE-TEAM/Show.S02-TEAM/b.mkv"), (), ["Show.COMPLETE-TEAM"]),
+    (("Film (2019)/CD1/a.avi", "Film (2019)/CD2/b.avi"), (), ["Film (2019)"]),
+    # Something is kept beside them, or the folder is one where films are sorted.
+    (("Show/Season 1/a.mkv",), ("Show/notes/read me.txt",), ["Show/Season 1"]),
+    (("Westerns/Release-TEAM/a.mkv",), (), ["Westerns/Release-TEAM"]),
+])
+async def test_the_folder_above_goes_when_it_was_for_these_alone(authed_client, media, moved, beside, told):  # noqa: F811
+    for name in (*moved, *beside, "other.mkv"):
+        write(media / "downloads" / name)
+    gesture = await _take_out(authed_client, media, *(f"downloads/{name}" for name in moved))
+    assert [Path(one["path"]).relative_to(media / "downloads").as_posix() for one in await _emptied(authed_client, gesture)] == told
+
+
+async def test_a_place_of_the_media_inside_keeps_the_folder(authed_client, media, monkeypatch):  # noqa: F811
+    write(media / "downloads/Pack/a.mkv")
+    write(media / "downloads/Pack/Kids/read me.txt")
+    monkeypatch.setattr(categories, "_categories_cache", [
+        {"key": "media", "label": "Media", "path": str(media)}, {"key": "kids", "label": "Kids", "path": str(media / "downloads/Pack/Kids")},
+    ])
+    assert await _emptied(authed_client, await _take_out(authed_client, media, "downloads/Pack/a.mkv")) == []
 
 
 async def test_nothing_is_told_of_what_came_back_nor_of_a_new_name(authed_client, media):  # noqa: F811

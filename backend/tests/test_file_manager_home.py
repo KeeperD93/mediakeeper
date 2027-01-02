@@ -157,7 +157,10 @@ async def test_only_an_administrator_asks(client, media):
     ("S01 [VFF VO]", "MULTI", "S02 [MULTI]"),
     # Where no season is marked, this one is not either.
     ("Season 01", "MULTI", "Season 02"),
-    ("Season 1 (Uncut)", "MULTI", "Season 2 (Uncut)"),
+    # What the other one says of itself is its own.
+    ("Season 1 (Uncut)", "MULTI", "Season 2"),
+    ("Season 1 - The House", "MULTI", "Season 2"),
+    ("1. Staffel", "MULTI", "2. Staffel"),
 ])
 async def test_the_folder_of_a_season_is_marked_with_its_own_language(authed_client, media, there, audio, season):
     _fill(media, f"series/Test Show/{there}/a.mkv", "series/Test Show/backdrops/theme.mp4")
