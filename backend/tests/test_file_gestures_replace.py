@@ -209,3 +209,19 @@ async def test_a_subtitle_whose_original_cannot_go_took_its_place_all_the_same(m
     line = (await run([_replacing(old, source)]))["Movie.mkv"]
     assert (line.result, line.left) == (DONE, ["Movie.fr.srt"])
     assert ([one.before.name for one in line.replaced], len(line.files)) == (["Movie.mkv", "Movie.fr.srt"], 2)
+
+
+@pytest.mark.parametrize("names", [("movie.mkv", "Movie.mkv"), ("caf\u0065\u0301.mkv", "caf\u00e9.mkv")])
+async def test_two_files_that_a_disk_keeps_apart_are_compared(media, names):
+    """One letter in capitals, or an accent written otherwise: the second is another file, and not the first one."""
+    for name in names:
+        write(media / name)
+        write(media / name.replace(".mkv", ".fr.srt"))
+    if len(tree(media)) < 4:
+        pytest.skip("this disk takes them for one")
+    source, name = str(media / names[0]), names[1]
+    refused = (await run([Wanted(source, name=name)]))[names[0]]
+    assert (refused.result, refused.blocker) == (DESTINATION_EXISTS, name)
+    agreed = Wanted(source, name=name, replaces=mark_of(media / name), replaces_beside=tuple(refused.in_the_way()))
+    assert results(await run([agreed])) == {names[0]: DONE}
+    assert tree(media) == {name: names[0], name.replace(".mkv", ".fr.srt"): names[0].replace(".mkv", ".fr.srt")}

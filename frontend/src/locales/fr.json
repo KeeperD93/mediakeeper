@@ -2003,7 +2003,7 @@
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
       "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
-      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}.",
+      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. Si vous gardez l'ancien, la vidéo reste où elle est. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}. Si vous gardez les anciens, la vidéo reste où elle est.",
       "forAll": "Pour tous :",
       "new": "Remplacer",
       "old": "Garder l'ancien",

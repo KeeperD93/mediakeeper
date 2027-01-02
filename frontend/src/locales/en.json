@@ -2003,7 +2003,7 @@
       "title": "This file is already there | {n} files are already there",
       "hint": "Compare, then choose. A replaced file is deleted for good. Its subtitles and pictures stay, except those the new one brings.",
       "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
-      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. | The place of the video is free, but that of the files that go with it is taken: {names}.",
+      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. If you keep the old one, the video stays where it is. | The place of the video is free, but that of the files that go with it is taken: {names}. If you keep the old ones, the video stays where it is.",
       "forAll": "For all:",
       "new": "Replace",
       "old": "Keep the old one",

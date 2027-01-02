@@ -72,8 +72,11 @@ def files_beside(videos: Iterable[Path]) -> dict[Path, Beside]:
 def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
     found = {video: Beside([], [], []) for video in videos}
     with os.scandir(folder) as entries:
-        # A link stands for a file of another folder.
-        files = sorted(Path(entry.path) for entry in entries if entry.is_file(follow_symlinks=False))
+        entries = [entry for entry in entries if entry.is_file()]
+    # A link stands for a file of another folder: it goes with a video that is one itself, and is told beside another.
+    is_linked = {Path(entry.path) for entry in entries if entry.is_symlink()}
+    takes_links = any(video in is_linked for video in videos)
+    files = sorted(Path(entry.path) for entry in entries)
     there = {file.stem for file in files if _is_video(file)}
     stems = defaultdict(list)
     extras = {}
@@ -95,7 +98,7 @@ def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
         if owner is None and some:
             # The subtitle of an extra goes where the extra does.
             owner = next((video for extra, video in extras.items() if is_subtitle_of(extra, file)), None)
-        if owner is not None:
+        if owner is not None and (takes_links or file not in is_linked):
             versions = frozenset(stems[owner])
             for video in versions & found.keys():
                 if len(versions) == 1:

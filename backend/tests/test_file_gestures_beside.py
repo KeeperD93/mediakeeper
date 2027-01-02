@@ -53,7 +53,18 @@ def test_a_folder_of_this_name_is_not_a_file(tmp_path):
 def test_a_link_belongs_to_another_folder(tmp_path):
     (tmp_path / "elsewhere.srt").write_text("")
     os.symlink(tmp_path / "elsewhere.srt", tmp_path / "Movie.srt")
-    assert _told(tmp_path, "Movie.mkv")[0] == set()
+    assert _told(tmp_path, "Movie.mkv") == (set(), set(), {"Movie.srt"})
+
+
+@needs_symlinks
+def test_in_a_library_of_links_the_subtitle_of_a_video_is_one_too(tmp_path):
+    (tmp_path / "store").mkdir()
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        (tmp_path / "store" / name).write_text("")
+        os.symlink(tmp_path / "store" / name, tmp_path / name)
+    (tmp_path / "Movie.nfo").write_text("")
+    own, _, left = files_beside([tmp_path / "Movie.mkv"])[tmp_path / "Movie.mkv"]
+    assert ({path.name for path in own}, left) == ({"Movie.fr.srt", "Movie.nfo"}, [])
 
 
 def test_an_extra_of_no_video_is_a_video_like_any_other(tmp_path):

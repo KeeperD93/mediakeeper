@@ -4,7 +4,8 @@ A line is done whole or not at all: a video never leaves without its subtitles b
 A place is free when nothing has it, or when what has it leaves in another line that is itself done.
 """
 import os
-from collections.abc import Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from constants.file_gestures import (
@@ -224,7 +225,7 @@ def _why_not(line: Line, one: Wanted) -> tuple[str | None, str | None]:
     for carried in line.files:
         if carried.after and len(os.fsencode(carried.after.name)) > longest:
             return NAME_TOO_LONG, carried.after.name
-    is_taken = is_there(main.after) and same_name(main.after) != same_name(main.before)
+    is_taken = is_there(main.after) and not _is_its_own(main.after, main.before)
     if is_taken and not line.is_folder and _is_one_file(main.before, main.after):
         return SAME_FILE, main.after.name
     return _take_agreed(line, one, is_taken=is_taken)
@@ -253,6 +254,11 @@ def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None
     return None, None
 
 
+def _is_its_own(place: Path, path: Path) -> bool:
+    """Whether what has a name is this very file, that would only change its capitals: some disks keep both apart."""
+    return same_name(place) == same_name(path) and (str(place) == str(path) or _is_one_file(place, path))
+
+
 def _is_one_file(one: Path, other: Path) -> bool:
     """Whether two names lead to one file, as a download kept beside its copy by a hard link: to put one in place of
     the other does nothing, or loses both."""
@@ -262,23 +268,36 @@ def _is_one_file(one: Path, other: Path) -> bool:
         return False
 
 
+def _by_name(lines: Sequence[Line]) -> dict[str, list[Path]]:
+    found = defaultdict(list)
+    for line in lines:
+        for one in line.files:
+            found[same_name(one.before)].append(one.before)
+    return found
+
+
+def _leaves(place: Path, leaving: Mapping[str, Sequence[Path]]) -> bool:
+    """Whether what has this name is one of these files. Some disks keep two apart by their capitals alone."""
+    return any(str(one) == str(place) or _is_one_file(one, place) for one in leaving.get(same_name(place), ()))
+
+
 def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
     """Refuse the lines whose place is taken for good, then those that waited for the place of one of these."""
     moving = [line for line in lines if line.result is None]
-    sources = {same_name(one.before) for line in moving for one in line.files}
+    sources = _by_name(moving)
     for line in moving:
         # One that has a line of its own is never replaced: that line frees its name, or this one is refused.
-        line.replaced = [one for one in line.replaced if same_name(one.before) not in sources]
+        line.replaced = [one for one in line.replaced if not _leaves(one.before, sources)]
     while True:
         kept = [line for line in lines if line.result is None]
-        leaving = {same_name(one.before) for line in kept for one in line.files}
+        leaving = _by_name(kept)
         taken: dict[str, int] = {}
         refused = []
         for line in kept:
             given = {same_name(one.before) for one in line.replaced}
             for place in (one.after for one in line.files if one.after):
                 spot = same_name(place)
-                is_taken = is_there(place) and spot not in leaving and spot not in given
+                is_taken = is_there(place) and not _leaves(place, leaving) and spot not in given
                 # Put back, two files were side by side already, were it by their capitals alone.
                 claimed = str(place) if wanted[line.rank].is_exact else spot
                 if is_taken or taken.setdefault(claimed, line.rank) != line.rank:

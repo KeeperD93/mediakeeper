@@ -22,6 +22,8 @@ def looks(monkeypatch) -> list:
 
     monkeypatch.setattr(_afterwards, "refresh_library", refresh)
     monkeypatch.setattr(_afterwards, "_CALM_S", 0.2)
+    # That of another test, whose loop is over, never ends.
+    monkeypatch.setattr(_afterwards._Look, "task", None)
     return asked
 
 

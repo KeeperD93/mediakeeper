@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from constants.video_files import BONUS_FOLDERS, DISC_FOLDERS
+from constants.video_files import AMBIENCE_FOLDERS, BONUS_FOLDERS, DISC_FOLDERS
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _ensure_within_media_roots
@@ -74,7 +74,9 @@ def _is_one_thing(folder: Path) -> bool:
     if folder.name.upper() in DISC_FOLDERS:
         return True
     try:
-        return folder.name.lower() in BONUS_FOLDERS and not _is_a_show(folder)
+        # Straight in a place of the media, "Shorts" can be the folder of short films.
+        known = AMBIENCE_FOLDERS if folder.parent in map(Path, MEDIA_FOLDERS.values()) else BONUS_FOLDERS
+        return folder.name.lower() in known and not _is_a_show(folder)
     except OSError:
         return True
 

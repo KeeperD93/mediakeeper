@@ -88,6 +88,13 @@ async def test_extras_kept_by_season_are_not_taken_out(authed_client, media):
     assert sorted(one["name"] for one in told["items"]) == ["a.mkv", "d.mkv"]
 
 
+async def test_short_films_kept_in_a_place_are_films(authed_client, media):
+    for name in ("Shorts/Test Movie (2019).mkv", "Show/a.mkv", "Show/Shorts/b.mkv"):
+        write_file(media / name, "")
+    told = await _open(authed_client, "", "Shorts", "Show")
+    assert sorted(one["name"] for one in told["items"]) == ["Test Movie (2019).mkv", "a.mkv"]
+
+
 async def test_a_show_named_as_extras_are_is_a_show(authed_client, media):
     for name in ("Extras/Season 1/a.mkv", "Show/Season 1/b.mkv"):
         write_file(media / name, "")
