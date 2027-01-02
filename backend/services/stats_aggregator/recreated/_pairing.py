@@ -27,14 +27,10 @@ from constants.stats_repair import (
 )
 from core.database import release_connection
 from services.stats_aggregator.libraries._listing import series_key
+from services.stats_aggregator.recreated._departures import Told
 from services.stats_aggregator.recreated._films import judge_films
 from services.stats_aggregator.recreated._known import Known
-from services.stats_aggregator.recreated._library import (
-    Library,
-    Told,
-    pairs_of,
-    read_library,
-)
+from services.stats_aggregator.recreated._library import Library, pairs_of, read_library
 from services.stats_aggregator.recreated._lookup import (
     SERIES,
     Episodes,

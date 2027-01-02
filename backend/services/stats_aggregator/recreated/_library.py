@@ -6,17 +6,23 @@ still bear the name of its folder: only its names and its files are looked at, a
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from enum import Enum, auto
+from datetime import datetime
 from itertools import batched
 from typing import cast
 
-from sqlalchemy import Row, and_, func, select
+from sqlalchemy import Row, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from models.library_title import LibraryTitle
-from models.playback_stats import LibraryCache, PlaybackSession
+from models.playback_stats import LibraryCache
+from services.stats_aggregator.recreated._departures import (
+    Departures,
+    Shelves,
+    Told,
+    read_departures,
+    was_beside,
+)
 from services.stats_aggregator.recreated._journal import CHUNK
 from services.stats_aggregator.recreated._known import IS_THERE
 from services.stats_aggregator.recreated._lookup import MOVIE, Episodes, Found, Number
@@ -31,10 +37,6 @@ from services.title_evidence import (
 )
 
 _NONE = Episodes()
-# The media server can show a title under its new id a little before it drops the former.
-_ALONG = timedelta(hours=2)
-# The libraries a title is in, and when each saw it first.
-type Shelves = Mapping[str, datetime]
 
 
 def pairs_of(group: Group, episodes: Episodes) -> list[tuple[Clues, Clues]]:
@@ -48,52 +50,6 @@ def _pairs_with_any(group: Group, files: Iterable[File]) -> list[tuple[Clues, Cl
     for place, length in files:
         lengths[place].add(length)
     return [(clues, Clues.of(runtimes=lengths[place])) for place, clues in group.places if place in lengths]
-
-
-def _days_that_tell(left: Shelves, shelves: Shelves) -> Collection[datetime]:
-    """When what holds the file played came to the libraries the title did not leave. In those it left, the day proves
-    nothing: made again, a film keeps that of the one before. Unless it lacks one of them: made again, it would be in each."""
-    elsewhere = [day for library_id, day in shelves.items() if library_id not in left]
-    return elsewhere or ([] if left.keys() <= shelves.keys() else shelves.values())
-
-
-class Told(Enum):
-    """What the days say of a series that holds the files played."""
-
-    # It was there beside the one played, that can still come back.
-    COPY = auto()
-    # It may have been: the libraries forgot when what it holds left. Or it is the one played, put away little by little.
-    DOUBT = auto()
-    # Nothing says that it was.
-    NO_COPY = auto()
-
-
-@dataclass(frozen=True)
-class Departures:
-    """From which libraries the titles played left, and when, as long as these remember them: a week."""
-
-    left: Mapping[str, Shelves] = field(default_factory=dict)
-    # The last series of each name played, watched or not: made again since, it has another id.
-    of_name: Mapping[str | None, Shelves] = field(default_factory=dict)
-
-    def last_of(self, group: Group) -> Shelves:
-        """When the last of its series left each library: what they no longer remember left by then."""
-        last = dict(self.of_name.get(group.key, {}))
-        for item_id in group.items:
-            _keep_last(last, self.left.get(item_id, {}))
-        return last
-
-
-def _keep_last(last: dict[str, datetime], days: Shelves) -> None:
-    for library_id, day in days.items():
-        last[library_id] = max(day, last.get(library_id, day))
-
-
-def _was_beside(left: Shelves, shelves: Shelves) -> bool:
-    """Whether what holds the file played was there with it: the title played can still come back, or be on its way
-    under another id."""
-    days = _days_that_tell(left, shelves)
-    return bool(left and days) and min(days) < max(left.values())
 
 
 @dataclass(frozen=True)
@@ -139,20 +95,10 @@ class Library:
         ]
 
     def told_of(self, group: Group, series_id: str) -> Told:
-        """Told by each file: an episode deleted long before, or left in the library of the copy, says nothing of the others."""
         since = {library_id: self._since(group, library_id, days) for library_id, days in self.shelves[series_id].items()}
-        held = [
-            (self.departures.left.get(item_id, {}), {library_id: days[file] for library_id, days in since.items() if file in days})
-            for item_id, file in group.files
-        ]
-        known = [(left, shelves) for left, shelves in held if left]
-        if any(_was_beside(left, shelves) for left, shelves in known):
-            return Told.COPY
-        last = self.departures.last_of(group)
-        # What left last came there since: the rest had been put away before.
-        if any(max(left.values()) >= max(last.values()) - _ALONG and _days_that_tell(left, shelves) for left, shelves in known):
-            return Told.NO_COPY
-        return Told.DOUBT if any(_was_beside(last, shelves) for left, shelves in held if not left) else Told.NO_COPY
+        return self.departures.told_of(group, [
+            (item_id, {library_id: days[file] for library_id, days in since.items() if file in days}) for item_id, file in group.files
+        ])
 
     def _since(self, group: Group, library_id: str, days: Mapping[File, datetime]) -> Mapping[File, datetime]:
         """When the library first held the files that came on those ``days``: made again, a copy is still one, and what it
@@ -194,7 +140,7 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
                 (listed if row.library_id in libraries else growing)[row.series_id].append(_episode(row))
     series = {series_id: Episodes.of(some) for series_id, some in listed.items()}
     grown = {series_id: Episodes.of(some) for series_id, some in growing.items() if series_id not in series}
-    return Library(series, grown, named, files, shelves, former, await _departures(db, episodes) if near else Departures())
+    return Library(series, grown, named, files, shelves, former, await read_departures(db, episodes) if near else Departures())
 
 
 def _file(row: Row) -> File:
@@ -207,46 +153,6 @@ def _episode(row: Row) -> tuple[Number, Found]:
 
 def _came(row: Row) -> datetime:
     return cast(datetime, assume_utc(row.arrived_at))
-
-
-async def _departures(db: AsyncSession, pasts: Collection[Past]) -> Departures:
-    """``pasts``: those the server no longer knows. A library that could not be read whole since goes on holding them."""
-    read = {lib_id: assume_utc(at) for lib_id, at in await db.execute(select(LibraryCache.lib_id, LibraryCache.listed_at))}
-    last = max(at for at in read.values() if at)
-    left: dict[str, dict[str, datetime]] = defaultdict(dict)
-    watched: dict[str, datetime] = {}
-    title, play = LibraryTitle, PlaybackSession
-
-    def left_since(library_id: str, missed: int) -> datetime:
-        """One reading an hour, of a library that is no more as well. Never read whole, it tells no day: the title can
-        have just left."""
-        return (read.get(library_id) or last) - timedelta(hours=missed) - _ALONG
-
-    # Of a series, once nothing of it is there.
-    of_name: dict[str | None, dict[str, datetime]] = defaultdict(dict)
-    for some in batched({past.key for past in pasts} - {None}, CHUNK, strict=False):
-        for key, library_id, missed in await db.execute(
-            select(title.series_key, title.library_id, func.min(title.missed_readings))
-            .where(title.series_key.in_(some)).group_by(title.series_key, title.series_id, title.library_id).having(func.min(title.missed_readings) > 0)
-        ):
-            _keep_last(of_name[key], {library_id: left_since(library_id, missed)})
-    for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
-        for item_id, library_id, missed in await db.execute(
-            select(title.item_id, title.library_id, title.missed_readings).where(title.item_id.in_(some))
-        ):
-            left[item_id][library_id] = left_since(library_id, missed)
-        for item_id, library_id, at in await db.execute(
-            select(play.item_id, play.library_id, func.max(play.started_at)).where(play.item_id.in_(some)).group_by(play.item_id, play.library_id)
-        ):
-            if library_id in read and not read[library_id]:
-                left[item_id].setdefault(library_id, last - _ALONG)
-            if at:
-                day = cast(datetime, assume_utc(at)) - _ALONG
-                watched[item_id] = max(day, watched.get(item_id, day))
-    # Whatever its library says, it was there when it was last watched.
-    return Departures({
-        item_id: {library_id: max(day, watched.get(item_id, day)) for library_id, day in days.items()} for item_id, days in left.items()
-    }, of_name)
 
 
 async def _read_files(db: AsyncSession, lengths: Collection[int]) -> tuple[dict[File, set[str]], list[str]]:
@@ -273,7 +179,7 @@ class Films:
     departures: Departures = field(default_factory=Departures)
 
     def is_copy(self, past: Past, film_id: str) -> bool:
-        return _was_beside(self.departures.left.get(past.item_id, {}), self.shelves.get(film_id, {}))
+        return was_beside(self.departures.left.get(past.item_id, {}), self.shelves.get(film_id, {}))
 
 
 async def films_as_long(db: AsyncSession, films: Collection[Past]) -> Films:
@@ -288,7 +194,7 @@ async def films_as_long(db: AsyncSession, films: Collection[Past]) -> Films:
         ):
             shelves[row.item_id][row.library_id] = _came(row)
     settled = {film_id for film_id, some in shelves.items() if not libraries.isdisjoint(some)}
-    return Films(shelves, settled, await _departures(db, films) if settled else Departures())
+    return Films(shelves, settled, await read_departures(db, films) if settled else Departures())
 
 
 async def at_rest(db: AsyncSession) -> set[str]:
