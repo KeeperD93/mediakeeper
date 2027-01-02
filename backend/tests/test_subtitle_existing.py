@@ -86,7 +86,8 @@ async def test_get_existing_subtitles_resolves_path_from_media_categories(monkey
 
 
 @pytest.mark.asyncio
-async def test_get_existing_subtitles_falls_back_to_emby_streams_when_ffprobe_fails(monkeypatch):
+@pytest.mark.parametrize("is_missing", [True, False])
+async def test_get_existing_subtitles_falls_back_to_emby_streams_when_ffprobe_fails(monkeypatch, is_missing):
     root = _make_workspace_tmp()
     try:
         db = AsyncMock()
@@ -137,7 +138,9 @@ async def test_get_existing_subtitles_falls_back_to_emby_streams_when_ffprobe_fa
                 )
 
         async def fake_create_subprocess_exec(*cmd, **kwargs):
-            raise FileNotFoundError("ffprobe missing")
+            if is_missing:
+                raise FileNotFoundError("ffprobe missing")
+            return _FakeProc(stdout=b"{}", returncode=1)
 
         monkeypatch.setattr("services.emby._get_emby_config", fake_cfg)
         monkeypatch.setattr("services.media_manager.get_categories", fake_get_categories)

@@ -4,7 +4,6 @@ The response uses machine codes (snake_case EN keys, ISO language codes,
 raw byte/second/bps numbers, booleans, HDR slugs). The frontend formats
 and localizes them per viewer (i18n) — see MMFileMetaModal.vue.
 """
-import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -14,6 +13,7 @@ from fastapi import APIRouter, Depends
 from api.auth import admin_at_the_files
 from models.user import User
 from services.media_manager import _ensure_within_media_roots
+from services.opensubtitles._ffmpeg import _FFPROBE_TIMEOUT_S, _run_subprocess
 
 logger = logging.getLogger("mediakeeper.api.media")
 router = APIRouter()
@@ -108,12 +108,11 @@ async def _run_ffprobe(path: str) -> tuple[dict | None, str | None]:
         path,
     ]
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr_out = await asyncio.wait_for(proc.communicate(), timeout=30)
+        code, stdout, stderr_out = await _run_subprocess(cmd, _FFPROBE_TIMEOUT_S)
+        if code:
+            # Of a file it cannot read, it still prints an empty answer.
+            logger.error("[metadata] ffprobe refused %r (%s)", path, code)
+            return None, "ffprobe_failed"
         if not stdout.strip():
             logger.error("[metadata] ffprobe empty output. stderr: %s", stderr_out.decode()[:500])
             return None, "ffprobe_empty_output"
@@ -172,6 +171,9 @@ def _parse_streams(streams: list[dict]) -> tuple[list[dict], list[dict], list[di
         is_forced = disposition.get("forced", 0) == 1
         is_hearing_impaired = disposition.get("hearing_impaired", 0) == 1
         is_commentary = disposition.get("comment", 0) == 1
+
+        if disposition.get("attached_pic"):
+            continue  # the poster kept in the file is no picture of the film
 
         if codec_type == "video":
             v_bitrate = _coerce_number(s.get("bit_rate"), int, "bit_rate")
