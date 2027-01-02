@@ -970,6 +970,7 @@
       "saved": "Réglage de la corbeille enregistré",
       "notSaved": "Le réglage n'a pas été enregistré : réessayez dans un instant.",
       "folderReading": "Lecture de la corbeille de ce dossier…",
+      "folderUnread": "La corbeille de ce dossier n'a pas pu être lue. Elle contient peut-être encore des fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés.",
       "folderRemoved": "Sa corbeille contient encore {count} fichier supprimé depuis Doublons : il y restera sans être affiché ni supprimé. | Sa corbeille contient encore {count} fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés."
     },
     "historyActions": {

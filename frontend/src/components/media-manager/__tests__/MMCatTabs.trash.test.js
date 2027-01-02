@@ -53,28 +53,34 @@ async function askToRemove(label) {
 }
 
 it.each([
-  ['films', 'Its trash still holds 2 files deleted from Duplicates'],
-  ['series', ''],
-])('the question about %s says what its trash holds', async (label, said) => {
+  ['films', [], 'Its trash still holds 2 files deleted from Duplicates'],
+  ['series', [], ''],
+  ['series', ['other'], ''],
+  ['series', ['other', 'series'], 'The trash of this folder could not be read'],
+])('the question about %s says what its trash holds', async (label, silent, said) => {
   trash = () => ({
     items: ['films', 'films', 'other'].map(key => ({ media_folder: `/media/${key}` })),
+    silent: silent.map(key => ({ name: key, media_folder: `/media/${key}` })),
   })
 
   await askToRemove(label)
 
-  expect(find('.mk-confirm-detail')?.textContent ?? '').toContain(said)
+  const detail = find('.mk-confirm-detail')?.textContent ?? ''
+  if (said) expect(detail).toContain(said)
+  else expect(detail.trim()).toBe('')
   find('.mk-confirm-btn-confirm').click()
   await flushPromises()
   expect(removed).toEqual([label])
 })
 
-it('a trash that cannot be read holds nothing back', async () => {
+it('a trash that cannot be read is told of, and holds nothing back', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   trash = () => {
     throw new TypeError('Failed to fetch')
   }
 
   await askToRemove('films')
+  expect(find('.mk-confirm-detail').textContent).toContain('could not be read')
   find('.mk-confirm-btn-confirm').click()
   await flushPromises()
 

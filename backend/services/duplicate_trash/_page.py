@@ -42,7 +42,10 @@ async def list_trash(db: AsyncSession) -> dict:
             }
             for entry in sorted(found.values(), key=lambda entry: entry["at"], reverse=True)
         ],
-        "silent": [labels.get(folder) or Path(folder).name for folder, listed in answers.items() if listed is None],
+        "silent": [
+            {"name": labels.get(folder) or Path(folder).name, "media_folder": folder}
+            for folder, listed in answers.items() if listed is None
+        ],
     }
 
 

@@ -6,15 +6,17 @@ export function useFolderTrash() {
   const { t } = useI18n()
   const { apiGet } = useApi()
 
-  // Never fails: a trash that cannot be read says nothing.
+  // Never fails: of a trash that cannot be read, that is what is said.
   return async function saidOfTrash(path) {
+    const isHere = ({ media_folder }) => media_folder === path
     try {
-      const { items } = await apiGet('/api/duplicates/trash')
-      const count = items.filter(entry => entry.media_folder === path).length
+      const { items, silent } = await apiGet('/api/duplicates/trash')
+      if (silent.some(isHere)) return t('duplicates.trash.folderUnread')
+      const count = items.filter(isHere).length
       return count ? t('duplicates.trash.folderRemoved', { count }, count) : ''
     } catch (e) {
       console.error('[useFolderTrash.saidOfTrash]', e)
-      return ''
+      return t('duplicates.trash.folderUnread')
     }
   }
 }

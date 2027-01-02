@@ -222,7 +222,7 @@ describe('duplicates page — in the trash', () => {
 
   it.each([
     [
-      { silent: ['Films', 'Series'] },
+      { silent: ['Films', 'Series'].map(name => ({ name, media_folder: `/media/${name}` })) },
       'These media folders do not answer, their files are not shown: Films, Series.',
     ],
     [{ task: 'off' }, 'its task is off in the Scheduler'],

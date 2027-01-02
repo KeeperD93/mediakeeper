@@ -50,7 +50,7 @@ export function useDuplicateTrash({ afterGesture }) {
       ])
       if (asked !== lastAsked) return
       trashItems.value = told.items
-      trashSilent.value = told.silent
+      trashSilent.value = told.silent.map(({ name }) => name)
       trashTask.value = told.task
       trashRead.value = !!settings
     } catch (e) {

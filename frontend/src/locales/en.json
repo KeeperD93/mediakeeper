@@ -970,6 +970,7 @@
       "saved": "Trash setting saved",
       "notSaved": "The setting was not saved: try again in a moment.",
       "folderReading": "Reading the trash of this folder…",
+      "folderUnread": "The trash of this folder could not be read. It may still hold files deleted from Duplicates: they will stay there, neither shown nor deleted.",
       "folderRemoved": "Its trash still holds {count} file deleted from Duplicates: it will stay there, neither shown nor deleted. | Its trash still holds {count} files deleted from Duplicates: they will stay there, neither shown nor deleted."
     },
     "historyActions": {
