@@ -21,6 +21,11 @@
             ? $t('fileManager.failures.left', { names: line.left.join(', ') }, line.left.length)
             : ''
         }}
+        {{
+          line.replaced.length && isOver(line)
+            ? $t('fileManager.failures.replaced', { names: line.replaced.join(', ') })
+            : ''
+        }}
         {{ line.is_undone ? $t('fileManager.failures.undone') : '' }}
       </small>
     </li>

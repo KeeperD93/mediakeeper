@@ -147,7 +147,17 @@ describe('new media manager — where files go', () => {
     await click(button('Tick all'))
     await click(button('Rename and put away…'))
     expect(asked[0]).toEqual({
-      titles: [{ title: 'Show', original: 'Show', year: 2005, is_series: true, season: 1 }],
+      // One season, one folder: the language is said once, by the first file that tells it.
+      titles: [
+        {
+          title: 'Show',
+          original: 'Show',
+          year: 2005,
+          is_series: true,
+          season: 1,
+          audio: 'MULTI',
+        },
+      ],
       here: 'downloads',
       new_series: null,
       new_films: null,

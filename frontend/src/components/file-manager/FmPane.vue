@@ -59,7 +59,7 @@ const emit = defineEmits(['move'])
 const pane = useFileManager()
 const { active, isDuo, around, openSibling, climb, reload, tickedLines, named } = pane
 const { listing, heldFiles, letFilesGo, over, overFolder, dropIn } = pane
-const { cut, cutThese, uncut, paste, deleteThese, renameFolder, createFolder } = pane
+const { cut, cutThese, uncut, paste, deleteTicked, renameFolder, createFolder } = pane
 const bar = ref(null)
 const list = ref(null)
 
@@ -93,7 +93,7 @@ function onKeydown(event) {
     (is('ArrowUp', { alt: true }) && climb) ||
     (is('Backspace') && climb) ||
     (is('F5') && reload) ||
-    (is('Delete') && !event.repeat && (() => deleteThese())) ||
+    (is('Delete') && !event.repeat && deleteTicked) ||
     (is('x', { ctrl: true }) && tickedLines.value.length && (() => cutThese(tickedLines.value))) ||
     (is('v', { ctrl: true }) && cut.value.length && (() => paste())) ||
     (is('Escape') && cut.value.length && uncut) ||

@@ -48,11 +48,15 @@ SURE_TAGS: Final[tuple[str, ...]] = (
 SERIES_MODEL: Final[str] = "{title} - S{season}E{episode} - {name}"
 MOVIE_MODEL: Final[str] = "{title} ({year})"
 
-# The language of a release, as its name tells it.
-AUDIO_TAGS: Final[tuple[str, ...]] = (
-    "multi", "true-?french", "sub-?french", "french", "vostfr", "vosta", "vost", "vff", "vfq", "vfi", "vf2?", "vo",
-    "english", "german", "italian", "spanish", "castellano", "latino", "dubbed", "dual[ .-]?audio",
+# The language of a release, as its name tells it: the marks no title holds, then the words one may hold.
+SURE_AUDIO_TAGS: Final[tuple[str, ...]] = (
+    "multi", "true-?french", "sub-?french", "vostfr", "vosta", "vost", "vff", "vfq", "vfi", "vf2", "vof", "dual[ .-]?audio",
 )
+AUDIO_TAGS: Final[tuple[str, ...]] = (
+    *SURE_AUDIO_TAGS, "french", "vf", "vo", "english", "german", "italian", "spanish", "castellano", "latino", "dubbed",
+)
+# The same said shorter, as the folder of a season is marked: "Saison 01 (VF)".
+SHORT_AUDIO: Final[dict[str, str]] = {"FRENCH": "VF", "TRUEFRENCH": "VFF", "SUBFRENCH": "VOSTFR", "VF2": "VF"}
 
 
 class State(StrEnum):
@@ -79,7 +83,10 @@ class Why(StrEnum):
     COUNTED_ON = "counted_on"
     NO_NUMBER = "no_number"
     NOT_ON_TMDB = "not_on_tmdb"
+    SEASON_NOT_ON_TMDB = "season_not_on_tmdb"
     # Another file would bear this name, of the selection or already there.
     SAME_NAME = "same_name"
     NAME_TAKEN = "name_taken"
     NOTHING_LEFT = "nothing_left"
+    # An extra, which media servers read by its folder or by the end of its name.
+    BONUS = "bonus"

@@ -26,6 +26,15 @@
         <span v-else class="fm-cmp-sides">
           <span>{{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}</span>
           <span>{{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}</span>
+          <span v-if="alsoReplaced(line).length">
+            {{
+              $t(
+                'fileManager.compare.alsoReplaced',
+                { names: alsoReplaced(line).join(', ') },
+                alsoReplaced(line).length,
+              )
+            }}
+          </span>
         </span>
         <span class="fm-cmp-choices" role="radiogroup" :aria-label="nameOf(line.after)">
           <button
@@ -84,6 +93,8 @@ const chooseForAll = one =>
   (chosen.value = lines.map((line, i) => (choicesOf(line).includes(one) ? one : chosen.value[i])))
 
 const nameOf = path => path.split('/').at(-1)
+/** What goes with the other one and has a name this one needs. */
+const alsoReplaced = ({ replaced, after }) => replaced.filter(name => name !== nameOf(after))
 function about(one, other) {
   const marks = [
     one.size > other.size && t('fileManager.compare.heavier'),

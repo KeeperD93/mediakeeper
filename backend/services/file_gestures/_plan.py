@@ -15,6 +15,7 @@ from constants.file_gestures import (
     NOT_A_FOLDER,
     PATH_NOT_ALLOWED,
     SAME,
+    SAME_FILE,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
     VOLUME_AWAY,
@@ -26,10 +27,10 @@ from services.media_manager._paths import (
     _entry_within_media_roots,
     _media_roots,
     _must_stay,
-    _sanitize_name,
     _validate_name,
 )
 from services.media_manager._scratch import _longest_name
+from services.media_manager.naming import sanitize_filename
 
 from ._beside import files_beside
 from ._line import Carried, Line, is_there, mark_of
@@ -86,10 +87,13 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     if src is None or line.result:
         return line
     line.is_folder = src.is_dir() and not _is_link(src)
+    if one.is_husk:
+        line.is_husk, line.files = True, [Carried(src, None, None)]
+        return line
     folder = src.parent if one.folder is None else _folder(line, one, roots)
     if folder is None:
         return line
-    name = src.name if one.name is None else _name(line, one)
+    name = src.name if one.name is None else _name(line, one, src.name)
     if name is None:
         return line
     target = _entry_within_media_roots(str(folder / name), roots)
@@ -139,11 +143,13 @@ def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
         return False
 
 
-def _name(line: Line, one: Wanted) -> str | None:
+def _name(line: Line, one: Wanted, own: str) -> str | None:
+    """The name asked for, without the signs a disk may refuse, unless it is a name that is already on one: its own,
+    or that of the file it replaces."""
     name = one.name or ""
     line.result = _validate_name(name)
-    if line.result is None and not one.is_exact:
-        name = _sanitize_name(name)
+    if line.result is None and not (one.is_exact or one.replaces or name == own):
+        name = sanitize_filename(name, kept=own)
         # Of signs that are not allowed alone, nothing is left.
         line.result = _validate_name(name)
     return None if line.result else name
@@ -188,11 +194,13 @@ def _add_companions(lines: list[Line], wanted: Sequence[Wanted]) -> None:
     for line in lines:
         main = line.files[0]
         # Those that went with it, and no other, as long as they are still what they were.
-        line.files += [
-            Carried(Path(path), main.after and main.after.with_name(name), mark)
-            for path, name, mark in wanted[line.rank].files
-            if (found := mark_of(Path(path))) is not None and (mark is None or mark.fits(found))
-        ]
+        for path, name, mark in wanted[line.rank].files:
+            found = mark_of(Path(path))
+            if found and (mark is None or mark.fits(found)):
+                line.files.append(Carried(Path(path), main.after and main.after.with_name(name), mark))
+            elif found:
+                # Written again since, by a media server: nobody asked to lose that.
+                line.left.append(Path(path).name)
     for line, own in _companions([line for line in lines if not wanted[line.rank].is_exact]):
         main = line.files[0]
         if main.after:
@@ -211,13 +219,28 @@ def _why_not(line: Line, one: Wanted) -> tuple[str | None, str | None]:
     for carried in line.files:
         if carried.after and len(os.fsencode(carried.after.name)) > longest:
             return NAME_TOO_LONG, carried.after.name
-    if one.replaces and is_there(main.after) and same_name(main.after) != same_name(main.before):
+    is_taken = is_there(main.after) and same_name(main.after) != same_name(main.before)
+    if is_taken and not line.is_folder and _is_one_file(main.before, main.after):
+        return SAME_FILE, main.after.name
+    if one.replaces and is_taken:
         if line.is_folder or main.after.is_dir():
             return DESTINATION_EXISTS, main.after.name
         if not one.replaces.fits(mark_of(main.after)):
             return TARGET_CHANGED, main.after.name
-        line.replaced = [main.after, *files_beside([main.after])[main.after].own]
+        # What goes with it stays, but for the names that are needed.
+        needed = {same_name(carried.after) for carried in line.files[1:] if carried.after}
+        own = [path for path in files_beside([main.after])[main.after].own if same_name(path) in needed]
+        line.replaced = [Carried(path, None, mark_of(path)) for path in (main.after, *own)]
     return None, None
+
+
+def _is_one_file(one: Path, other: Path) -> bool:
+    """Whether two names lead to one file, as a download kept beside its copy by a hard link: to put one in place of
+    the other does nothing, or loses both."""
+    try:
+        return one.samefile(other)
+    except OSError:
+        return False
 
 
 def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
@@ -226,15 +249,15 @@ def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
     sources = {same_name(one.before) for line in moving for one in line.files}
     for line in moving:
         # Never in place of a file that has a line of its own.
-        if any(same_name(path) in sources for path in line.replaced):
-            line.result, line.blocker = DESTINATION_EXISTS, line.replaced[0].name
+        if any(same_name(one.before) in sources for one in line.replaced):
+            line.result, line.blocker = DESTINATION_EXISTS, line.replaced[0].before.name
     while True:
         kept = [line for line in lines if line.result is None]
         leaving = {same_name(one.before) for line in kept for one in line.files}
         taken: dict[str, int] = {}
         refused = []
         for line in kept:
-            given = {same_name(path) for path in line.replaced}
+            given = {same_name(one.before) for one in line.replaced}
             for one in line.files:
                 spot = same_name(one.after) if one.after else ""
                 is_taken = one.after is not None and is_there(one.after) and spot not in leaving and spot not in given

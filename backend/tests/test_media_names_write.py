@@ -74,7 +74,8 @@ def test_the_folder_of_a_season_is_named_in_the_language_of_the_titles(language,
     ("the l'école du test-show s01e02", Changes(case=Case.TITLE), "The L'École Du Test-Show S01E02"),
     # The same signs as when a file is renamed by hand.
     ("Test: The Movie?", Changes(), "Test - The Movie"),
-    ("One, Two / Three", Changes(), "One Two Three"),
+    ("One, Two / Three", Changes(), "One, Two Three"),
+    ("One/Two", Changes(), "One Two"),
 ])
 def test_the_changes_asked_of_every_name(name, changes, written):
     assert write_name(name, ".mkv", changes) == f"{written}.mkv"

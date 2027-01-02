@@ -1660,6 +1660,7 @@
       "file_replaced": "Ce fichier a été remplacé ou modifié depuis : il n'a pas été touché.",
       "merge_not_agreed": "Un dossier porte déjà ce nom à cet endroit : les deux n'ont pas été réunis.",
       "already_in_folder": "Cet élément est déjà dans ce dossier.",
+      "same_file": "Ces deux noms sont ceux d'un seul et même fichier : il n'y a rien à déplacer ni à remplacer.",
       "item_busy": "Une autre opération est en cours sur cet élément ou son dossier : réessayez quand elle sera finie.",
       "folder_not_replaced": "Un dossier porte déjà ce nom à cet endroit : un dossier entier n'est jamais remplacé.",
       "link_over_file": "Un raccourci ne prend jamais la place d'un vrai fichier : rien n'a été remplacé.",
@@ -1908,9 +1909,11 @@
       "counted_on": "Numéro recalculé",
       "no_number": "Sans numéro",
       "not_on_tmdb": "Absent de TMDB",
+      "season_not_on_tmdb": "Saison absente",
       "same_name": "Nom en double",
       "name_taken": "Existe déjà",
       "nothing_left": "Nom vide",
+      "bonus": "Bonus",
       "moved": "Nom déplacé"
     },
     "whyLong": {
@@ -1924,9 +1927,11 @@
       "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
       "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
       "same_name": "Un autre fichier de la liste porterait le même nom.",
       "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
       "nothing_left": "Il ne reste rien du nom après les remplacements.",
+      "bonus": "Un bonus (bande-annonce, extrait, vidéo d'ambiance) : Emby le reconnaît à son dossier ou à la fin de son nom, qui reste le sien.",
       "moved": "Ce nom a été pris sur une autre ligne."
     },
     "actions": {
@@ -1945,6 +1950,7 @@
       "nothing": "Aucune vidéo dans ces dossiers."
     },
     "delete": {
+      "tickFirst": "Ces fichiers ont été cochés par la page. Cochez vous-même ceux à supprimer.",
       "title": "Supprimer {n} élément ? | Supprimer {n} éléments ?",
       "message": "C'est définitif : rien ne pourra être rendu.",
       "counting": "Compte des fichiers…",
@@ -1960,7 +1966,8 @@
       "title": "Annuler ce geste ?",
       "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
       "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
-      "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers."
+      "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers.",
+      "replaced": "{n} fichier remplacé ne reviendra pas : il a été supprimé pour de bon. | {n} fichiers remplacés ne reviendront pas : ils ont été supprimés pour de bon."
     },
     "gesture": {
       "busy": "Un geste est en cours : attendez qu'il finisse.",
@@ -2005,7 +2012,8 @@
     },
     "compare": {
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
-      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon.",
+      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
+      "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
       "forAll": "Pour tous :",
       "new": "Remplacer",
       "old": "Garder l'ancien",
@@ -2024,6 +2032,7 @@
       "blocker": "En cause : {name}.",
       "beside": "Avec {n} fichier qui l'accompagne. | Avec {n} fichiers qui l'accompagnent.",
       "left": "Resté sur place : {names}. | Restés sur place : {names}.",
+      "replaced": "A pris la place de : {names}.",
       "undone": "Annulé depuis."
     },
     "history": {

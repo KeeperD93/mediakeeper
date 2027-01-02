@@ -8,7 +8,7 @@ import {
   mediaManagerErrorMessage,
   mediaManagerFailureMessage,
 } from '@/composables/mediaManagerErrors'
-import { GESTURE, GESTURE_STATUS } from '@/constants/fileManager'
+import { GESTURE, GESTURE_STATUS, LINE_OVER } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 
@@ -132,6 +132,13 @@ export function useActions(folder, lines, names, shared) {
   }
 
   /** Delete for good, once the person has read how many files go. */
+  /** The key: only what somebody ticked, never what the page did by itself as the folder opened. */
+  function deleteTicked() {
+    if (lines.wasTicked.value || !lines.tickedLines.value.length) return deleteThese()
+    if (!shared.isRefused()) showToast(t('fileManager.delete.tickFirst'), TOAST_TYPE.INFO)
+    return null
+  }
+
   async function deleteThese(some = lines.tickedLines.value) {
     if (!some.length || shared.isRefused()) return null
     const paths = some.map(line => line.path)
@@ -175,9 +182,16 @@ export function useActions(folder, lines, names, shared) {
   }
 
   async function undoGesture(one) {
+    const done = (await shared.readLines(one)).filter(
+      line => LINE_OVER.includes(line.result) && !line.is_undone,
+    )
+    const lost = done.flatMap(line => line.replaced).length
+    const comesBack = t(`fileManager.undo.${one.kind}`, { n: one.undoable }, one.undoable)
     const isAgreed = await confirm({
       title: t('fileManager.undo.title'),
-      message: t(`fileManager.undo.${one.kind}`, { n: one.undoable }, one.undoable),
+      message: lost
+        ? `${comesBack} ${t('fileManager.undo.replaced', { n: lost }, lost)}`
+        : comesBack,
       confirmLabel: t('fileManager.undo.do'),
       variant: 'warn',
     })
@@ -199,6 +213,7 @@ export function useActions(folder, lines, names, shared) {
     putAwayAt,
     extract,
     deleteThese,
+    deleteTicked,
     undoGesture,
     tickedFolders,
     toPutAway,

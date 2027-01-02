@@ -101,6 +101,7 @@ export function useLines(folder) {
     showMore,
     showsOthers,
     ticked,
+    wasTicked,
     tickedLines,
     tick,
     tickAll,

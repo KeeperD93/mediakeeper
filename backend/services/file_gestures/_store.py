@@ -198,7 +198,6 @@ async def undoes_of(db: AsyncSession, gesture_id: str) -> str | None:
     return await db.scalar(select(FileGesture.undoes).where(FileGesture.id == gesture_id))
 
 
-async def open_gestures(db: AsyncSession) -> list[tuple[str, str]]:
-    """Those a stop left behind, with their status."""
-    rows = await db.execute(select(FileGesture.id, FileGesture.status).where(FileGesture.status.in_(OPEN_STATUSES)))
-    return [(gesture_id, status) for gesture_id, status in rows]
+async def open_gestures(db: AsyncSession) -> list[str]:
+    """Those a stop left behind."""
+    return list(await db.scalars(select(FileGesture.id).where(FileGesture.status.in_(OPEN_STATUSES))))

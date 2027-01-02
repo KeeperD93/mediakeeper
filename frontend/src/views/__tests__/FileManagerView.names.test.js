@@ -102,7 +102,7 @@ afterEach(() => {
 })
 
 describe('new media manager — names', () => {
-  it('shows the names proposed, and ticks only what is certain or harmless', async () => {
+  it('shows the names proposed, and ticks only what is certain', async () => {
     await open(
       proposal({
         'sure.mkv': ['Show - S01E01.mkv'],
@@ -123,7 +123,7 @@ describe('new media manager — names', () => {
         'none.mkv',
       ],
     )
-    expect(tickedNames()).toEqual(['sure.mkv', 'lacks.mkv'])
+    expect(tickedNames()).toEqual(['sure.mkv'])
     expect(state('order.mkv')).toBe('Number guessed')
     expect(state('Show - S01E06.mkv')).toBe('Already right')
     expect(field('none.mkv').value).toBe('')

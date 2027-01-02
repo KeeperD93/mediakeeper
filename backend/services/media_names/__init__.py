@@ -1,4 +1,5 @@
 """The names of media files: read what one tells, and write the one it should bear."""
+from ._audio import mark_with
 from ._catalogue import Catalogue, same_title
 from ._proposal import Asked, Proposal
 from ._propose import propose
@@ -46,6 +47,7 @@ __all__ = [
     "get_naming",
     "is_safe_expression",
     "is_season_folder",
+    "mark_with",
     "propose",
     "read_name",
     "read_title",

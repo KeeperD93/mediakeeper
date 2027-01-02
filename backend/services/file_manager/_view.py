@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from constants.video_files import DISC_FOLDERS
+from constants.video_files import BONUS_FOLDERS, DISC_FOLDERS
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _ensure_within_media_roots
@@ -54,16 +54,18 @@ def _told(entries: Sequence[Path]) -> dict:
     return {"items": items, "others": others, "unnamed": unnamed}
 
 
-def _files_inside(folder: Path, unreadable: list[OSError]) -> Iterator[Path]:
-    """Every file under a folder, in the order of the list. What a link leads to belongs to another one."""
+def _files_inside(folder: Path, unreadable: list[OSError], whole: list[Path]) -> Iterator[Path]:
+    """Every file under a folder, in the order of the list. What a link leads to belongs to another one. ``whole``
+    receives the folders that are one thing: their files are not to be named, nor taken out of them."""
     for root, folders, names in os.walk(folder, onerror=unreadable.append):
         place = Path(root)
-        folders[:] = [
-            one.name for one in sorted((place / name for name in folders), key=by_name)
+        inside = [
+            one for one in sorted((place / name for name in folders), key=by_name)
             if _has_listable_name(one.name) and not _is_link(one) and not is_path_within_backup_dir(one)
-            # A disc kept as a folder is one thing: its files are not to be named, nor taken out of it.
-            and one.name.upper() not in DISC_FOLDERS
         ]
+        kept = [one for one in inside if one.name.upper() in DISC_FOLDERS or one.name.lower() in BONUS_FOLDERS]
+        whole += kept
+        folders[:] = [one.name for one in inside if one not in kept]
         yield from sorted((place / name for name in names if name not in _REBUILT_BY_THE_SYSTEM), key=by_name)
 
 
@@ -71,18 +73,20 @@ def _together(folder: Path, opened: Sequence[str]) -> dict:
     """The files of several folders at once, each with the one it is in."""
     unreadable: list[OSError] = []
     files: list[Path] = []
+    whole: list[Path] = []
     for name in opened:
         inside = _ensure_within_media_roots(str(folder / name))
         if inside is None or not inside.is_dir():
             unreadable.append(NotADirectoryError(name))
         else:
-            files.extend(_files_inside(inside, unreadable))
+            files.extend(_files_inside(inside, unreadable, whole))
     for reason in unreadable:
         logger.warning("[FOLDER] Not read: %s", reason)
     told = _told(files)
     for line in told["items"]:
         place = Path(line["path"]).parent
         line["folder"] = place.relative_to(folder).as_posix() if place.is_relative_to(folder) else place.name
+    told["others"] += filter(None, map(_leave_out, whole))
     return told | {"unreadable": len(unreadable)}
 
 

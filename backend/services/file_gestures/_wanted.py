@@ -18,6 +18,8 @@ class Wanted:
     merges: bool = False
     # The very name it says, and no other file with it than those said: for what is taken back, or put together.
     is_exact: bool = False
+    # A folder that holds nothing, left by one that joined another: it goes, as long as it is still empty.
+    is_husk: bool = False
     # To take a gesture back: what went with it, and the disk they came from.
     files: tuple[tuple[str, str, Mark | None], ...] = ()
     around: tuple[int, ...] = ()
@@ -28,7 +30,7 @@ class Wanted:
     def to_json(self) -> dict:
         return {
             "path": self.path, "folder": self.folder, "name": self.name, "seen": _told(self.seen),
-            "replaces": _told(self.replaces), "merges": self.merges, "is_exact": self.is_exact,
+            "replaces": _told(self.replaces), "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
             "made": list(self.made), "of_rank": self.of_rank,
         }
@@ -37,7 +39,7 @@ class Wanted:
     def from_json(cls, told: dict) -> Self:
         return cls(
             told["path"], told["folder"], told["name"], _mark(told["seen"]), _mark(told["replaces"]), told["merges"],
-            told["is_exact"],
+            told["is_exact"], told["is_husk"],
             tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), tuple(told["around"]),
             tuple(told["made"]), told["of_rank"],
         )

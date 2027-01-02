@@ -14,6 +14,7 @@ from constants.file_gestures import (
     PATH_NOT_ALLOWED,
     PLACE_NOT_FREED,
     SAME,
+    SAME_FILE,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
     VOLUME_AWAY,
@@ -255,18 +256,59 @@ async def test_nothing_is_put_back_on_a_disk_that_is_away(media, monkeypatch):
     assert "Films/Movie.mkv" in tree(media)
 
 
-async def test_a_file_is_replaced_only_as_it_was_seen(media):
+def _old_and_new(media: Path) -> tuple[Path, str]:
     write(media / "new" / "Movie.mkv", "better")
     write(media / "new" / "Movie.fr.srt", "its own")
     old = write(media / "Movie.mkv", "old")
-    write(media / "Movie.fr.srt", "of the old one")
-    write(media / "Movie.en.srt", "of the old one")
-    seen, source = mark_of(old), str(media / "new" / "Movie.mkv")
+    for name in ("Movie.fr.srt", "Movie.en.srt", "Movie.nfo", "Movie-poster.jpg"):
+        write(media / name, "of the old one")
+    return old, str(media / "new" / "Movie.mkv")
 
-    assert results(await run([Wanted(source, folder=str(media))])) == {"Movie.mkv": DESTINATION_EXISTS}
+
+async def test_a_file_is_replaced_only_as_it_was_seen(media):
+    old, source = _old_and_new(media)
+    seen = mark_of(old)
+
+    refused = await run([Wanted(source, folder=str(media))])
+    assert results(refused) == {"Movie.mkv": DESTINATION_EXISTS}
+    assert refused["Movie.mkv"].would_replace() == ["Movie.mkv", "Movie.fr.srt"]
     assert results(await run([Wanted(source, folder=str(media), replaces=Mark(1, 1))])) == {"Movie.mkv": TARGET_CHANGED}
-    assert results(await run([Wanted(source, folder=str(media), replaces=seen)])) == {"Movie.mkv": DONE}
-    assert tree(media) == {"Movie.mkv": "better", "Movie.fr.srt": "its own"}
+    done = await run([Wanted(source, folder=str(media), replaces=seen)])
+
+    assert results(done) == {"Movie.mkv": DONE}
+    # What went with the old one stays, unless the new one brings its own.
+    assert tree(media) == {
+        "Movie.mkv": "better", "Movie.fr.srt": "its own",
+        "Movie.en.srt": "of the old one", "Movie.nfo": "of the old one", "Movie-poster.jpg": "of the old one",
+    }
+    assert [one.before.name for one in done["Movie.mkv"].replaced] == ["Movie.mkv", "Movie.fr.srt"]
+
+
+async def test_a_file_that_came_since_is_not_the_one_to_replace(media):
+    """The lines before it can take hours: meanwhile, a download puts a better one there."""
+    old, source = _old_and_new(media)
+    wanted = [Wanted(source, folder=str(media), replaces=mark_of(old))]
+
+    lines = await run(wanted, before=lambda i, step: write(old, "better than both") and None)
+
+    assert (lines["Movie.mkv"].result, lines["Movie.mkv"].blocker) == (TARGET_CHANGED, "Movie.mkv")
+    assert tree(media)["Movie.mkv"] == "better than both"
+    assert tree(media)["new/Movie.mkv"] == "better"
+
+
+async def test_a_subtitle_that_came_since_is_kept_beside_the_new_file(media):
+    old, source = _old_and_new(media)
+    wanted = [Wanted(source, folder=str(media), replaces=mark_of(old))]
+
+    lines = await run(wanted, before=lambda i, step: write(media / "Movie.fr.srt", "put right since") and None)
+
+    assert lines["Movie.mkv"].result == DONE
+    assert (tree(media)["Movie.mkv"], tree(media)["Movie.fr.srt"]) == ("better", "put right since")
+    # The one that could not follow is told, and an undo does not take the other for it.
+    assert tree(media)["new/Movie.fr.srt"] == "its own"
+    assert lines["Movie.mkv"].left == ["Movie.fr.srt"]
+    await run([back(lines["Movie.mkv"])])
+    assert (tree(media)["new/Movie.mkv"], tree(media)["Movie.fr.srt"]) == ("better", "put right since")
 
 
 async def test_a_file_that_has_a_line_of_its_own_is_never_replaced(media):
@@ -349,3 +391,40 @@ async def test_what_two_versions_have_in_common_goes_where_its_own_line_says(med
     ])
     assert set(results(lines).values()) == {DONE}
     assert tree(media).keys() == {"Films/Movie.avi", "Films/Movie.mkv", "Other.srt"}
+
+
+async def test_a_name_that_is_on_a_disk_is_kept_to_the_letter(media):
+    """Linux takes signs that Windows refuses: such a file is replaced, or kept beside, under its very name."""
+    if os.name == "nt":
+        pytest.skip("this disk has no such name")
+    old = write(media / "Who: is it?.mkv", "old")
+    write(media / "new/Who: is it?.mkv", "new")
+    source = str(media / "new/Who: is it?.mkv")
+    await run([Wanted(source, folder=str(media), name="Who: is it? (2).mkv")])
+    assert "Who: is it? (2).mkv" in tree(media)
+    write(media / "new/Who: is it?.mkv", "newer")
+    await run([Wanted(source, folder=str(media), name=old.name, replaces=mark_of(old))])
+    assert tree(media)["Who: is it?.mkv"] == "newer"
+
+
+@pytest.mark.parametrize("replaces", [True, False])
+async def test_one_file_under_two_names_is_left_alone(media, replaces):
+    """A download kept beside its copy by a hard link: to put one in place of the other would do nothing, or worse."""
+    kept = write(media / "films/Movie.mkv")
+    write(media / "films/Movie.fr.srt")
+    (media / "downloads").mkdir()
+    os.link(kept, media / "downloads/Movie.mkv")
+    before = tree(media)
+    wanted = Wanted(str(media / "downloads/Movie.mkv"), folder=str(media / "films"), replaces=mark_of(kept) if replaces else None)
+    assert results(await run([wanted])) == {"Movie.mkv": SAME_FILE}
+    assert tree(media) == before
+
+
+async def test_what_was_written_again_since_is_told_when_its_video_goes_back(media):
+    write(media / "Movie.mkv")
+    write(media / "Movie.nfo")
+    [line] = (await run(rename(media, ("Movie.mkv", "Film.mkv")))).values()
+    write(media / "Film.nfo", "written again by the media server")
+    [undone] = (await run([back(line)])).values()
+    assert (undone.result, undone.left) == (DONE, ["Film.nfo"])
+    assert tree(media).keys() == {"Movie.mkv", "Film.nfo"}

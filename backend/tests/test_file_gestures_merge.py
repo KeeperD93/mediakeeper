@@ -88,3 +88,19 @@ async def test_nothing_to_join_is_an_ordinary_move(authed_client, media):  # noq
     assert (told["status"], told["total"], told["done"]) == ("partial", 1, 0)
     assert tree(media).keys() >= {"series/Show/a.mkv", "series/Show/b.mkv"}
     assert list((media / "elsewhere").iterdir()) == []
+
+
+async def test_folders_that_hold_nothing_join_too(authed_client, media):  # noqa: F811
+    write(media / "series/Show/a.mkv")
+    (media / "new/Show/Season 1").mkdir(parents=True)
+    line = {"path": str(media / "new/Show"), "folder": str(media / "series"), "merges": True}
+    assert (await _ask(authed_client, "move", line))["status"] == "done"
+    assert list((media / "new").iterdir()) == []
+
+    write(media / "new/Show/Season 2/b.mkv")
+    (media / "new/Show/Season 1").mkdir()
+    told = await _ask(authed_client, "move", line)
+    assert told["status"] == "done"
+    assert list((media / "new").iterdir()) == []
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert tree(media).keys() == {"series/Show/a.mkv", "new/Show/Season 2/b.mkv"}

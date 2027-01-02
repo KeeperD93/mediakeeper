@@ -36,6 +36,8 @@ def _files_of(one: Wanted) -> Iterator[Wanted]:
         left = [str(folder) for folder in (*reversed(place.parents), place) if folder.is_relative_to(src)]
         # A link goes as it is: what it leads to stays where it is.
         links = [name for name in folders if _is_link(place / name)]
+        if not (folders or set(names) - _REBUILT_BY_THE_SYSTEM):
+            yield Wanted(str(place), is_husk=True, made=tuple(left))
         for name in sorted([*names, *links]):
             if name not in _REBUILT_BY_THE_SYSTEM:
                 file = place / name

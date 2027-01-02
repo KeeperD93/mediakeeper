@@ -223,3 +223,43 @@ async def test_what_the_page_cannot_send_is_refused(authed_client, body):
 async def test_only_an_administrator_touches_the_files(client, method, path):
     answer = await client.request(method, ROUTE + path.format(id=uuid4()), json={})
     assert answer.status_code == 401
+
+
+@pytest.mark.parametrize("breaks", ["plan", "writing"])
+async def test_a_gesture_an_error_cut_short_is_over_all_the_same(authed_client, media, monkeypatch, breaks):
+    """Said to be under way for ever, it would keep every administrator from any other."""
+    for name in "ab":
+        write(media / f"{name}.mkv")
+    wanted = [{"path": str(media / f"{name}.mkv"), "name": f"{name}2.mkv"} for name in "ab"]
+    with monkeypatch.context() as patch:
+        if breaks == "plan":
+            def went(_):
+                raise FileNotFoundError("a folder went meanwhile")
+            patch.setattr(_runner, "plan_moves", went)
+        else:
+            real, calls = _runner._write, []
+
+            async def write_lines(*args):
+                calls.append(args)
+                if len(calls) == 2:
+                    raise RuntimeError("the database refused it")
+                await real(*args)
+            patch.setattr(_runner, "_write", write_lines)
+        told = await _ask(authed_client, "rename", *wanted)
+
+    assert told["status"] not in OPEN_STATUSES
+    done = {"a.mkv", "b.mkv"} if breaks == "plan" else {"a2.mkv", "b2.mkv"}
+    assert tree(media).keys() == done
+    # What the disk tells is what is told, and what can be taken back.
+    assert told["done"] == told["undoable"] == (0 if breaks == "plan" else 2)
+
+
+async def test_a_gesture_nothing_does_any_more_is_settled_by_whoever_looks(authed_client, media, db_session, monkeypatch):
+    write(media / "a.mkv")
+    db_session.add(FileGesture(id="left", kind="rename", status=Status.RUNNING, asked_at=datetime.now(UTC), total=0, done=0))
+    await db_session.commit()
+    # Not before the start is over: a copy it cut short may still be put in its place.
+    monkeypatch.setattr(_runner._start, "is_over", False, raising=False)
+    assert (await authed_client.get(ROUTE)).json()[0]["status"] == Status.RUNNING
+    monkeypatch.setattr(_runner._start, "is_over", True, raising=False)
+    assert [(await authed_client.get(address)).json() for address in (ROUTE,)][0][0]["status"] == Status.INTERRUPTED

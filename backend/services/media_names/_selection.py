@@ -4,6 +4,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
+from constants.video_files import AMBIENCE_FOLDERS, BONUS_ENDING, BONUS_FOLDERS
+
 from ._read import (
     Title,
     Told,
@@ -29,6 +31,17 @@ class Place(NamedTuple):
     def folder(self) -> tuple[str, ...]:
         return self.root, *self.folders
 
+    @property
+    def is_bonus(self) -> bool:
+        """Whether the file is an extra of a film or of a show, and none itself."""
+        # Straight in a place of the media, "Shorts" can be the folder of short films.
+        outer, inner = self.folders[:1], self.folders[1:]
+        return (
+            any(folder.lower() in AMBIENCE_FOLDERS for folder in outer)
+            or any(folder.lower() in BONUS_FOLDERS for folder in inner)
+            or bool(BONUS_ENDING.search(stem_of(self.name)))
+        )
+
 
 class Clue(NamedTuple):
     """What the name of a file and its folders tell."""
@@ -47,6 +60,7 @@ class Group(NamedTuple):
     # What to look up, the likeliest first.
     titles: list[Title]
     members: list[int]
+    is_bonus: bool = False
 
 
 class _Folders(NamedTuple):
@@ -106,6 +120,9 @@ def read_places(places: Sequence[Place], ignored: Sequence[str], is_series: bool
     groups: dict[tuple, Group] = {}
     for i, (place, clue) in enumerate(zip(places, clues, strict=True)):
         above = folders[place.folders]
+        if place.is_bonus:
+            groups.setdefault(("bonus",), Group(False, [], [], is_bonus=True)).members.append(i)
+            continue
         if i in bare:
             own = read_title(bare[i], ignored)
         elif clue.is_series and clue.date:
@@ -129,5 +146,7 @@ def _in_order(own: Title, above: _Folders, is_series: bool) -> list[Title]:
     """What to look up, the likeliest first. A folder can be for anything: "Action" is no title beside that of the file."""
     if not own.titles or not above.title.titles:
         return [title for title in (own, above.title) if title.titles]
-    is_precise = is_series and above.has_seasons or above.title.year is not None and own.year is None
+    # "Show - 01" in "Show the Long Name": the folder says the same, and more of it.
+    says_more = above.title.titles[0].casefold().startswith(f"{own.titles[0].casefold()} ")
+    is_precise = is_series and (above.has_seasons or says_more) or above.title.year is not None and own.year is None
     return [above.title, own] if is_precise else [own]

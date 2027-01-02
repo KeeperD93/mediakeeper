@@ -2,17 +2,15 @@
 import re
 
 
-def sanitize_filename(name: str) -> str:
-    """Linear-time rewrite of the previous polynomial-degree regexes
-    (CodeQL py/polynomial-redos #146). ``\\s*X\\s*`` greedy on input
-    made of unmatched whitespace was O(n²); ``split``/``join`` is O(n)
-    with the same effective output for well-formed inputs. Isolated
-    tabs/newlines in filenames — which are anomalous and break shell
-    scripts / display — are now normalised to single spaces.
+def sanitize_filename(name: str, kept: str = "") -> str:
+    """The name without the signs a disk refuses, for a file as for a folder: a colon becomes a dash, a slash a space.
+    ``kept``: the name it has now, whose signs its disk takes.
+
+    Split and joined, in linear time: ``\\s*:\\s*`` was quadratic on a long run of spaces.
     """
-    name = name.replace(',', '')
-    name = re.sub(r'[<>"/\\|?*]', '', name)
-    if ':' in name:
+    name = re.sub(r'[/\\]', ' ', name)
+    name = ''.join(sign for sign in name if sign not in '<>"|?*' or sign in kept)
+    if ':' in name and ':' not in kept:
         name = ' - '.join(part.strip() for part in name.split(':'))
     return ' '.join(name.split())
 

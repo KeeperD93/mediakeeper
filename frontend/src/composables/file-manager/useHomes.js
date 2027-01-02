@@ -11,11 +11,15 @@ export function useHomes(lines) {
   const { apiPost } = useApi()
 
   // What the server must know of each file. Nothing can be said of one whose title was not found.
+  const audios = new Map()
   const titled = lines.flatMap(line => {
     const one = named.value.get(line.path)
     const title = one && proposal.value?.titles[one.title]
     if (!title?.found) return []
     const { is_series: isSeries, found } = title
+    // One folder for a season, even when one of its files does not say the same.
+    const season = `${one.title}/${one.season}`
+    if (!audios.get(season)) audios.set(season, one.audio ?? '')
     return [
       {
         line,
@@ -26,9 +30,11 @@ export function useHomes(lines) {
           is_series: isSeries,
           season: isSeries ? (one.season ?? null) : null,
         },
+        season,
       },
     ]
   })
+  titled.forEach(one => (one.title.audio = audios.get(one.season)))
   const kindOf = title => (title.is_series ? KIND.SERIES : KIND.FILMS)
 
   /** Where new titles of this kind went last time. At first, the server looks for the likeliest place. */

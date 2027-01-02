@@ -160,7 +160,7 @@ async def test_merge_rejects_absolute_path_outside_roots(monkeypatch):
 @pytest.mark.asyncio
 async def test_rename_rejects_name_that_sanitises_to_empty(monkeypatch):
     """A new_name made only of strippable characters passes the pre-sanitise
-    validator but collapses to "" (or "..," to "..") afterwards — which would
+    validator but collapses to "" (or "..?" to "..") afterwards — which would
     make dest == src.parent and silently merge+delete the folder into its
     parent. ``apply_rename`` must re-validate after sanitisation and refuse,
     leaving the source folder, its contents and the homonym sibling intact."""
@@ -175,7 +175,7 @@ async def test_rename_rejects_name_that_sanitises_to_empty(monkeypatch):
         sibling.write_bytes(b"sibling")
         monkeypatch.setenv("MEDIAKEEPER_PATH_ROOTS", str(media_root))
 
-        for payload in ("<>", "***", "???", "|||", ",", "..,", "...", ". ."):
+        for payload in ("<>", "***", "???", "|||", "?", "..?", "...", ". ."):
             result = await apply_rename(str(collection), payload)
             assert result.get("error") in {"empty_name", "name_not_allowed"}, payload
 

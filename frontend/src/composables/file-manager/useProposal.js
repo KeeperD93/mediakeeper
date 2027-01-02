@@ -93,6 +93,12 @@ export function useProposal(folder, naming, isOff) {
     all.set(path, { ...all.get(path), ...changes })
     wishes.value = all
   }
+  /** Files left: what was decided for them is not for another that takes their name, nor is the name they were given. */
+  const forgetFiles = paths => {
+    if (!paths.length) return
+    wishes.value = new Map([...wishes.value].filter(([path]) => !paths.includes(path)))
+    proposal.value = null
+  }
   const nameAll = () => {
     isAskedFor.value = true
     propose()
@@ -123,6 +129,7 @@ export function useProposal(folder, naming, isOff) {
     nameAll,
     propose,
     startOver,
+    forgetFiles,
     isChanged,
     stopNaming: forget,
   }

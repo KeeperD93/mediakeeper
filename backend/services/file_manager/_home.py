@@ -2,6 +2,7 @@
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from itertools import islice
 from pathlib import Path
 from typing import NamedTuple
 
@@ -13,6 +14,7 @@ from services.media_manager.files import _has_listable_name, by_name
 from services.media_manager.naming import build_movie_name, build_series_folder_name
 from services.media_names import (
     is_season_folder,
+    mark_with,
     read_title,
     same_title,
     season_folder_name,
@@ -27,6 +29,7 @@ _NEIGHBOURS = 12
 # "[tmdbid-1]", "{imdb-tt1}": what media servers read there.
 _WITH_ITS_YEAR_RE = re.compile(r"\((?:19|20)\d{2}\)$")
 _IDENTIFIERS_RE = re.compile(r"\[[^\[\]]*\]|\{[^{}]*\}")
+_WITH_NUMBERS_RE = re.compile(r"\s*(?:\([^()]*\d[^()]*\)|\[[^\[\]]*\d[^\[\]]*\])")
 
 
 class Title(NamedTuple):
@@ -35,6 +38,8 @@ class Title(NamedTuple):
     year: int | None
     is_series: bool
     season: int | None
+    # The languages of its files, as far as their names tell.
+    audio: str = ""
 
     def is_named(self, words: str) -> bool:
         return same_title(words, self.title) or same_title(words, self.original)
@@ -70,6 +75,8 @@ class _Place:
         found = [
             (folder, told.year) for folder, told, number in self._read
             if number == season and any(map(title.is_named, told.titles))
+            # A film and a show can bear one title: the folder that holds seasons is not that of the film.
+            and (title.is_series or not _habit_in(folder, self.ignored))
         ]
         exact = [folder for folder, year in found if year == title.year]
         unsaid = [folder for folder, year in found if year is None or title.year is None]
@@ -86,23 +93,28 @@ class _Place:
         return own is not None and title.is_alone_in(own.name)
 
     def signs_of(self, *, series: bool) -> int:
-        """How many of its first folders hold a show with its seasons, or a film under its title and its year."""
+        """How many of its first folders hold a show with its seasons, or of its first films bear their title and their
+        year, each in a folder or all in one: less than nothing when it rather holds the other kind."""
         some = self.folders[:_NEIGHBOURS]
+        shows = sum(1 for one in some if _habit_in(one, self.ignored))
         if series:
-            return sum(1 for one in some if _habit_in(one, self.ignored))
-        return sum(1 for one in some if _WITH_ITS_YEAR_RE.search(one.name) and not _habit_in(one, self.ignored))
+            return shows
+        films = (one.stem for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and _has_listable_name(one.name))
+        loose = sum(1 for stem in islice(films, _NEIGHBOURS) if _WITH_ITS_YEAR_RE.search(stem))
+        return loose + sum(1 for one in some if _WITH_ITS_YEAR_RE.search(one.name) and _holds_a_video(one)) - shows
 
     def keeps_films_apart(self) -> bool:
         """Whether each film has a folder of its own here, as most of its neighbours do."""
         loose = sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
         return len(self.folders) >= loose
 
-    def season_name(self, season: int, show: Path | None) -> str:
-        """That of the other seasons of the show, else of the shows beside it, else of the language of the titles."""
+    def season_name(self, season: int, show: Path | None, audio: str) -> str:
+        """That of the other seasons of the show, else of the shows beside it, else of the language of the titles.
+        Where seasons bear a mark for theirs, as "Season 1 (MULTI)", this one bears its own."""
         for folder in (show, *self.folders[:_NEIGHBOURS]):
             habit = _habit_in(folder, self.ignored) if folder else None
             if habit:
-                return _as_habit(habit, season)
+                return mark_with(_as_habit(habit, season), audio)
         return season_folder_name(season, self.language)
 
     def home_of(self, title: Title) -> tuple[Path, bool]:
@@ -122,7 +134,7 @@ class _Place:
             return show, show.is_dir()
         seasons = _folders_in(show) if own else []
         there = next((one for one in seasons if season_of_folder(one.name) == title.season), None)
-        target = there or show / self.season_name(title.season, own)
+        target = there or show / self.season_name(title.season, own, title.audio)
         return target, target.is_dir()
 
 
@@ -131,6 +143,13 @@ def _folders_in(folder: Path) -> list[Path]:
         (one for one in folder.iterdir() if _has_listable_name(one.name) and one.is_dir() and not is_path_within_backup_dir(one)),
         key=by_name,
     )
+
+
+def _holds_a_video(folder: Path) -> bool:
+    try:
+        return any(one.suffix.lower() in VIDEO_EXTENSIONS for one in folder.iterdir())
+    except OSError:
+        return False
 
 
 def _habit_in(show: Path, ignored: Sequence[str]) -> str | None:
@@ -142,8 +161,10 @@ def _habit_in(show: Path, ignored: Sequence[str]) -> str | None:
 
 
 def _as_habit(name: str, season: int) -> str:
-    """The same name for another season: "Season 1" gives "Season 12", and "S01" gives "S12"."""
-    return re.sub(r"\d+", lambda number: f"{season:0{len(number[0])}d}", name)
+    """The same name for another season: "Season 1" gives "Season 12", and "S01" gives "S12". A year or a definition
+    beside it is that of the first one only."""
+    bare = _WITH_NUMBERS_RE.sub("", name).strip() or name
+    return re.sub(r"\d+", lambda number: f"{season:0{len(number[0])}d}", bare, count=1)
 
 
 def find_homes(
@@ -168,6 +189,14 @@ def find_homes(
     return [_home(places, title, here, usual[title.is_series]) for title in titles]
 
 
+def _holds(place: _Place, title: Title) -> bool:
+    """Whether titles of this kind are kept there."""
+    try:
+        return place.signs_of(series=title.is_series) > 0
+    except OSError:
+        return False
+
+
 def _usual(places: Mapping[str, _Place], here: str, *, series: bool) -> str:
     """The place where titles of a kind are kept, as far as its folders tell: rather another one than ``here``."""
     def likeness(key: str) -> tuple[int, bool]:
@@ -181,9 +210,10 @@ def _usual(places: Mapping[str, _Place], here: str, *, series: bool) -> str:
 
 def _home(places: Mapping[str, _Place], title: Title, here: str, new: str) -> Home | None:
     arrival = places.get(here)
-    known = arrival if arrival and arrival.has_its_own(title) else next(
-        (one for key, one in places.items() if key != here and one.has(title)), None,
-    )
+    others = [one for key, one in places.items() if key != here and one.has(title)]
+    # Where files arrive, a folder may bear the very name of a title: it is still to be put away.
+    is_kept_here = arrival is not None and arrival.has_its_own(title) and (here == new or _holds(arrival, title))
+    known = arrival if is_kept_here else next(iter(others), None)
     place = known or places.get(new)
     if place is None:
         return None

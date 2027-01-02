@@ -15,6 +15,8 @@ logger = logging.getLogger("mediakeeper.file_gestures")
 def judge(line: Line) -> str:
     """How a line cut short ended. Whatever was half way is first put where it belongs."""
     main = line.files[0]
+    if line.is_husk:
+        return NOT_DONE if is_there(main.before) else DONE
     if main.after is None:
         return NOT_DONE if _is_it(main.before, main, line) else DONE
     for one in line.files:

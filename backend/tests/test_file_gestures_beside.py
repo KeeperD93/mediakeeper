@@ -16,7 +16,7 @@ def _told(folder, video: str, *others: str) -> tuple[set[str], set[str], set[str
 
 @pytest.mark.parametrize("name", [
     "Movie.srt", "Movie.fr.srt", "Movie.pt-BR.forced.ass", "Movie.idx", "Movie.sub", "Movie.nfo", "Movie.jpg",
-    "Movie-poster.jpg", "Movie-fanart1.webp", "Movie-thumb.PNG",
+    "Movie-poster.jpg", "Movie-fanart1.webp", "Movie-thumb.PNG", "Movie-trailer.mp4", "Movie-deletedscene2.mkv", "Movie.sample.mkv",
 ])
 def test_what_is_its_own(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == ({name}, set(), set())
@@ -27,7 +27,7 @@ def test_what_starts_with_its_name_and_says_no_more_is_named(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), {name})
 
 
-@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg"])
+@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg", "Movieland-trailer.mkv", "Movie.trailer.mkv"])
 def test_what_is_of_something_else_is_not_told(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), set())
 

@@ -176,6 +176,7 @@ function gestureServer(outcome) {
         ].join('/'),
         beside: 0,
         left: [],
+        replaced: [],
         result: 'done',
         blocker: null,
         is_undone: false,
@@ -199,6 +200,7 @@ function gestureServer(outcome) {
         links: 0,
         complete: true,
         left: [],
+        replaced: [],
       }
     if (!id) return request.method() === 'POST' ? write(body, outcome?.(body)) : all
     const one = all.find(gesture => gesture.id === id)

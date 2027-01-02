@@ -9,13 +9,13 @@ from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
     _must_stay,
-    _sanitize_name,
     _validate_name,
     _validate_path,
 )
 from ._scratch import _visible_names
 from ._transfer import _fast_move
 from .categories import MEDIA_FOLDERS
+from .naming import sanitize_filename
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
@@ -155,7 +155,7 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     name_err = _validate_name(new_name)
     if name_err:
         return {"error": name_err}
-    new_name = _sanitize_name(new_name)
+    new_name = sanitize_filename(new_name)
     # Re-validate after sanitisation: a name of only strippable chars ("<>",
     # "***", ",") collapses to "" (or "..," to ".."), making dest == src.parent
     # and silently merging+deleting the folder into its parent. Fail closed.
@@ -170,7 +170,7 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
 
     # ``dest`` is built from ``src`` (already sanitised by the helper) and
     # ``new_name`` (validated by ``_validate_name`` + sanitised by
-    # ``_sanitize_name``). Fed back through the realpath+prefix barrier all the
+    # ``sanitize_filename``). Fed back through the realpath+prefix barrier all the
     # same: something of that name may lead out of the roots or to the backups.
     dest = _entry_within_media_roots(str(src.parent / new_name))
     if dest is None:
@@ -273,7 +273,7 @@ async def apply_rename_batch(items: list[dict], cat: str = "") -> list[dict]:
             results.append({"old_path": item["old_path"], "error": name_err})
             continue
 
-        clean_name = _sanitize_name(item["new_name"])
+        clean_name = sanitize_filename(item["new_name"])
         r = await apply_rename(abs_path, clean_name, merge=item.get("merge", False))
         r["old_path"] = item["old_path"]
         results.append(r)
@@ -286,7 +286,7 @@ def preview_rename(old_path: str, new_name: str) -> dict:
 
     INTENTIONALLY performs no path/name validation: this is a pure display
     helper that never touches the filesystem. ``apply_rename`` revalidates
-    (``_validate_name`` + ``_sanitize_name`` + containment) before any real
+    (``_validate_name`` + ``sanitize_filename`` + containment) before any real
     operation, so a preview may legitimately show a target the rename would
     later reject.
     """

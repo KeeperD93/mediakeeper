@@ -45,10 +45,12 @@ class Line:
     # The video, or the folder, first; then what goes with it.
     files: list[Carried] = field(default_factory=list)
     is_folder: bool = False
+    # An empty folder, which goes as long as nothing was put in it.
+    is_husk: bool = False
     # Files that start with its name and stay, as nothing says that they are its own.
     left: list[str] = field(default_factory=list)
-    # Files it takes the place of, as was agreed, with what went with them.
-    replaced: list[Path] = field(default_factory=list)
+    # Files it takes the place of, as was agreed: the video, then those whose name what goes with it needs.
+    replaced: list[Carried] = field(default_factory=list)
     # The folders made for it, the outermost first.
     made: list[Path] = field(default_factory=list)
     # The numbers of the folders around its first place: whether that disk is still there.
@@ -68,7 +70,11 @@ class Line:
 
     def paths(self) -> list[Path]:
         """Everything it touches."""
-        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + self.replaced
+        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [one.before for one in self.replaced]
+
+    def would_replace(self) -> list[str]:
+        """What has the names it asks for: to say it before anybody agrees to lose it."""
+        return [one.after.name for one in self.files if one.after and is_there(one.after)]
 
     def to_json(self) -> dict:
         def told(mark: Mark | None) -> list | None:
@@ -79,7 +85,7 @@ class Line:
                 {"before": str(one.before), "after": one.after and str(one.after), "via": one.via and str(one.via), "was": told(one.was), "now": told(one.now)}
                 for one in self.files
             ],
-            "is_folder": self.is_folder, "left": self.left, "replaced": [str(path) for path in self.replaced],
+            "is_folder": self.is_folder, "is_husk": self.is_husk, "left": self.left, "replaced": [[str(one.before), told(one.was)] for one in self.replaced],
             "made": [str(path) for path in self.made], "around": self.around, "blocker": self.blocker, "asked": self.asked, "of_rank": self.of_rank,
             "leaves": [str(path) for path in self.leaves],
         }
@@ -93,13 +99,13 @@ class Line:
             return Mark(*one) if one else None
 
         return cls(
-            rank=rank, result=result, is_folder=told["is_folder"], left=told["left"], blocker=told["blocker"], asked=told["asked"],
+            rank=rank, result=result, is_folder=told["is_folder"], is_husk=told["is_husk"], left=told["left"], blocker=told["blocker"], asked=told["asked"],
             of_rank=told["of_rank"], leaves=[Path(one) for one in told["leaves"]],
             files=[
                 Carried(Path(one["before"]), path(one["after"]), mark(one["was"]), path(one["via"]), mark(one["now"]))
                 for one in told["files"]
             ],
-            replaced=[Path(one) for one in told["replaced"]], made=[Path(one) for one in told["made"]], around=told["around"],
+            replaced=[Carried(Path(one), None, mark(was)) for one, was in told["replaced"]], made=[Path(one) for one in told["made"]], around=told["around"],
         )
 
 

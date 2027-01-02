@@ -11,6 +11,7 @@ import {
   gestures,
   open,
   POST,
+  proposing,
   ROUTE,
   seconds,
   server,
@@ -232,6 +233,7 @@ describe('new media manager — gestures', () => {
     await open({ 'a.mkv': 'A.mkv' })
     await click(button('Rename here (1)'))
     const { id } = gestures()[0][2]
+    server()[`${ROUTE}/${id}/lines`] = [ended(`${FOLDER}/a.mkv`, { after: `${FOLDER}/A.mkv` })]
     server()[`POST ${ROUTE}/${id}/undo`] = (_, body) =>
       told({ ...body, kind: 'undo', lines: [1] }, { undoes: id, undoable: 0 })
     await press('z', { ctrlKey: true }, document.body)
@@ -239,6 +241,87 @@ describe('new media manager — gestures', () => {
     await answerYes()
     expect(bar()).toContain('1 item put back.')
     expect(button('Undo this action')).toBeUndefined()
+  })
+
+  it('says before a replacement what goes, then that it does not come back', async () => {
+    const taken = {
+      after: '/media/series/A.mkv',
+      was: { size: 2, mtime: 2 },
+      existing: { size: 1, mtime: 1 },
+      replaced: ['A.mkv', 'A.fr.srt'],
+    }
+    await open(
+      { 'a.mkv': 'A.mkv' },
+      {
+        [`POST ${ROUTE}`]: (_, body) => {
+          const isAgreed = Boolean(body.lines[0].replaces)
+          const result = isAgreed ? 'done' : 'destination_exists'
+          server()[`${ROUTE}/${body.id}/lines`] = [ended(`${FOLDER}/a.mkv`, { ...taken, result })]
+          return told(body, isAgreed ? {} : { status: 'partial', done: 0, undoable: 0 })
+        },
+      },
+    )
+    await click(button('Rename here (1)'))
+    expect(document.querySelector('.fm-window').textContent).toContain(
+      'Replaced with it: A.fr.srt.',
+    )
+    await click(button('Replace'))
+    await click(button('Replace 1 file'))
+    const replacing = gestures().at(-1)[2]
+    expect(replacing.lines[0].replaces).toEqual(taken.existing)
+    await press('z', { ctrlKey: true }, document.body)
+    expect(dialog().textContent).toContain('2 replaced files will not come back')
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
+    expect(gestures().at(-1)[2]).toBe(replacing)
+  })
+
+  it('deletes by the key only what somebody ticked', async () => {
+    await open(
+      { 'a.mkv': 'A.mkv', 'b.mkv': 'B.mkv' },
+      { [`POST ${ROUTE}/count`]: new TypeError('Failed to fetch') },
+    )
+    expect(tickedNames()).toEqual(['a.mkv', 'b.mkv'])
+    await press('Delete')
+    expect(dialog()).toBeNull()
+    expect(messages().at(-1)).toContain('The page ticked these files.')
+    await click(line('b.mkv'), { ctrlKey: true })
+    await press('Delete')
+    expect([...dialog().querySelectorAll('li')].map(one => one.textContent)).toEqual(['a.mkv'])
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
+  })
+
+  it('leaves nothing of a file to the one that takes its name', async () => {
+    const asked = []
+    let slow = null
+    await open(
+      { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Show - 02.mkv' },
+      {
+        '/api/media/naming/propose': async (_, body) => {
+          asked.push(body.files)
+          await slow
+          return proposing({ 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Show - 02.mkv' })
+        },
+      },
+    )
+    await click(line('a.mkv').querySelector('.fm-line-more'))
+    await click(
+      [...document.querySelectorAll('[role="menuitem"]')].find(one =>
+        one.textContent.includes('Two episodes'),
+      ),
+    )
+    await seconds(0.3)
+    expect(asked.at(-1)[0]).toEqual({ path: `${FOLDER}/a.mkv`, holds_two: true })
+    let answer
+    slow = new Promise(resolve => (answer = resolve))
+    await click(button('Rename here (2)'))
+    await seconds(0.3)
+    // The same names, other files: what was said of the former ones is not shown, nor asked again.
+    expect(asked.at(-1)).toEqual([{ path: `${FOLDER}/a.mkv` }, { path: `${FOLDER}/b.mkv` }])
+    expect(line('a.mkv').querySelector('.fm-state').textContent).toContain('Looking')
+    expect(button('Rename here (2)')).toBeUndefined()
+    answer()
+    await seconds(0.3)
+    expect(line('a.mkv').querySelector('.fm-state').textContent).toContain('Recognized')
   })
 
   it('lists the last gestures, with what became of each file', async () => {

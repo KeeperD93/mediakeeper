@@ -1660,6 +1660,7 @@
       "file_replaced": "This file was replaced or changed since: it was left as it is.",
       "merge_not_agreed": "A folder already has this name there: the two were not merged.",
       "already_in_folder": "This item is already in this folder.",
+      "same_file": "These two names are those of one and the same file: there is nothing to move nor to replace.",
       "item_busy": "Another operation is under way on this item or its folder: try again once it is over.",
       "folder_not_replaced": "A folder already has this name in this place: a whole folder is never replaced.",
       "link_over_file": "A shortcut never takes the place of a real file: nothing was replaced.",
@@ -1908,9 +1909,11 @@
       "counted_on": "Number worked out",
       "no_number": "No number",
       "not_on_tmdb": "Not on TMDB",
+      "season_not_on_tmdb": "Season not found",
       "same_name": "Same name twice",
       "name_taken": "Already there",
       "nothing_left": "Empty name",
+      "bonus": "Extra",
       "moved": "Name moved"
     },
     "whyLong": {
@@ -1924,9 +1927,11 @@
       "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
       "no_number": "No number was found, and no episode is left.",
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
+      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, without an episode title.",
       "same_name": "Another file of the list would have the same name.",
       "name_taken": "A file of this name is already in the folder.",
       "nothing_left": "Nothing is left of the name once the replacements are made.",
+      "bonus": "An extra (trailer, clip, ambient video): Emby knows it by its folder or by the end of its name, which it keeps.",
       "moved": "This name was taken from another line."
     },
     "actions": {
@@ -1945,6 +1950,7 @@
       "nothing": "No video in these folders."
     },
     "delete": {
+      "tickFirst": "The page ticked these files. Tick those to delete yourself.",
       "title": "Delete {n} item? | Delete {n} items?",
       "message": "This is for good: nothing can be given back.",
       "counting": "Counting the files…",
@@ -1960,7 +1966,8 @@
       "title": "Undo this action?",
       "rename": "{n} file takes its former name back. | {n} files take their former names back.",
       "move": "{n} item goes back to where it was. | {n} items go back to where they were.",
-      "extract": "{n} file goes back to its folder. | {n} files go back to their folders."
+      "extract": "{n} file goes back to its folder. | {n} files go back to their folders.",
+      "replaced": "{n} replaced file will not come back: it was deleted for good. | {n} replaced files will not come back: they were deleted for good."
     },
     "gesture": {
       "busy": "An action is under way: wait for its end.",
@@ -2005,7 +2012,8 @@
     },
     "compare": {
       "title": "This file is already there | {n} files are already there",
-      "hint": "Compare, then choose. A file that is replaced is deleted for good.",
+      "hint": "Compare, then choose. A replaced file is deleted for good. Its subtitles and pictures stay, except those the new one brings.",
+      "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
       "forAll": "For all:",
       "new": "Replace",
       "old": "Keep the old one",
@@ -2024,6 +2032,7 @@
       "blocker": "In the way: {name}.",
       "beside": "With {n} file that goes with it. | With {n} files that go with it.",
       "left": "Left in place: {names}. | Left in place: {names}.",
+      "replaced": "Took the place of: {names}.",
       "undone": "Undone since."
     },
     "history": {

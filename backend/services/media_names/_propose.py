@@ -7,9 +7,10 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
-from constants.media_names import AUDIO_TAGS, CUT_LABELS, NAME_WORDS, State, Why
+from constants.media_names import CUT_LABELS, NAME_WORDS, State, Why
 from services.duplicate_versions import cuts_in, read_parts
 
+from ._audio import audio_in
 from ._catalogue import AskLater, Catalogue, Found
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
@@ -18,7 +19,6 @@ from ._selection import Clue, Group, Place, read_places
 from ._write import Values, fill_model, write_name
 
 _QUALITY_RE = re.compile(r"(?<![a-z0-9])(?:(?P<lines>\d{3,4})[pi]|4k|uhd)(?![a-z0-9])", re.IGNORECASE)
-_AUDIO_RE = re.compile(rf"(?<![a-z0-9])(?:{'|'.join(AUDIO_TAGS)})(?![a-z0-9])", re.IGNORECASE)
 
 
 class Selection(NamedTuple):
@@ -72,6 +72,8 @@ async def _name_group(
     """Name the files of one title."""
     searched = next((words for title in group.titles for words in title.titles), "")
     title = NamedTitle(is_series=group.is_series, searched=searched, found=None, others=[], is_sure=False)
+    if group.is_bonus and not chosen:
+        return title, _unnamed(selection, group, State.UNKNOWN, Why.BONUS)
     try:
         if chosen:
             found, why = Found(chosen.model_dump(), is_sure=True), None
@@ -101,15 +103,20 @@ def _named(
     selection: Selection, i: int, model: str, values: Values, why: Why | None, seat: Seat | None = None, cut: str = "",
 ) -> NamedFile:
     """The line of this file, its name written. ``cut`` comes after all that the model says."""
-    asked, current = selection.asked, selection.places[i].name
+    asked, place = selection.asked, selection.places[i]
+    current = place.name
     stem = stem_of(current)
-    values = values._replace(quality=_quality_in(stem), audio=_audio_in(stem))
+    # The files of a release may say less than its folder.
+    audio = next(filter(None, map(audio_in, (stem, *reversed(place.folders)))), "")
+    values = values._replace(quality=_quality_in(stem), audio=audio)
     filled = " - ".join(filter(None, (fill_model(model, values, asked.naming.digits), cut)))
     name = write_name(filled, current[len(stem):], asked.changes())
     if name is None:
         why = Why.NOTHING_LEFT
     numbers = {"season": seat.season, "first": seat.first, "last": seat.last} if seat else {}
-    return NamedFile(path=asked.files[i].path, name=name, state=_state(name, current, why), why=why, title=0, **numbers)
+    return NamedFile(
+        path=asked.files[i].path, name=name, state=_state(name, current, why), why=why, title=0, audio=audio, **numbers,
+    )
 
 
 def _state(name: str | None, current: str, why: Why | None) -> State:
@@ -160,19 +167,21 @@ async def _name_episodes(
         and not any(seat.season == season and seat.first is not None and seat.first <= number <= (seat.last or 0) for seat in seats)
     ]
     return title.model_copy(update={"seasons": seasons or [], "missing": missing}), {
-        i: _episode(selection, i, series, seat, episodes.get(seat.season) or {}, why) for i, seat in zip(members, seats, strict=True)
+        i: _episode(selection, i, series, seat, episodes.get(seat.season), why) for i, seat in zip(members, seats, strict=True)
     }
 
 
-def _episode(selection: Selection, i: int, series: dict, seat: Seat, known: Mapping[int, dict], why: Why | None) -> NamedFile:
+def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mapping[int, dict] | None, why: Why | None) -> NamedFile:
+    """``told``: the episodes TMDB gives this season, none when it does not have it, ``None`` when it did not say."""
+    known = told or {}
     if seat.first is None or seat.last is None:
         line = NamedFile(path=selection.asked.files[i].path, name=None, state=State.UNKNOWN, why=seat.why, title=0)
         return line.model_copy(update={"season": seat.season})
     span = range(seat.first, seat.last + 1)
     names = [known[number]["name"] for number in span if number in known]
     why = why or seat.why
-    if known and len(names) < len(span):
-        why = why or Why.NOT_ON_TMDB
+    if told is not None and len(names) < len(span):
+        why = why or (Why.NOT_ON_TMDB if known else Why.SEASON_NOT_ON_TMDB)
         # Never the title of another episode.
         names = names or [f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]
     values = Values(
@@ -191,10 +200,6 @@ def _quality_in(stem: str) -> str:
     if not match:
         return ""
     return f"{match['lines']}p" if match["lines"] not in {None, "2160"} else "4K"
-
-
-def _audio_in(stem: str) -> str:
-    return " ".join(dict.fromkeys(match.upper() for match in _AUDIO_RE.findall(stem)))
 
 
 def _same(name: str) -> str:

@@ -48,9 +48,11 @@ export const NAME_WHY = Object.freeze({
   COUNTED_ON: 'counted_on',
   NO_NUMBER: 'no_number',
   NOT_ON_TMDB: 'not_on_tmdb',
+  SEASON_NOT_ON_TMDB: 'season_not_on_tmdb',
   SAME_NAME: 'same_name',
   NAME_TAKEN: 'name_taken',
   NOTHING_LEFT: 'nothing_left',
+  BONUS: 'bonus',
   MOVED: 'moved',
 } as const)
 

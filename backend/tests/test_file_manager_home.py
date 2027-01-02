@@ -53,6 +53,8 @@ async def _homes(client, media: Path, *titles: dict, **more) -> list[tuple[str, 
     ("series/Another/Staffel 01/a.mkv", ("series/Test Show (2005)/Staffel 02", False, False)),
     ("series/Another/Another S01/a.mkv", ("series/Test Show (2005)/Saison 02", False, False)),
     ("series/a.mkv", ("series/Test Show (2005)/Saison 02", False, False)),
+    # A mark of another language is not that of these files, which tell none.
+    ("series/Test Show/Season 1 (MULTI)/a.mkv", ("series/Test Show/Season 2", False, True)),
     # One folder by season, side by side.
     ("series/Test Show S02/a.mkv", ("series/Test Show S02", True, True)),
     ("series/Test Show S01/a.mkv", ("series/Test Show (2005)/Saison 02", False, False)),
@@ -146,3 +148,46 @@ async def test_a_place_that_is_not_in_the_list_is_refused(authed_client, media, 
 
 async def test_only_an_administrator_asks(client, media):
     assert (await client.post(ROUTE, json=_asked(FILM))).status_code == 401
+
+
+@pytest.mark.parametrize(("there", "audio", "season"), [
+    ("Season 01 (MULTI)", "MULTI VFF", "Season 02 (MULTI)"),
+    ("Season 01 (MULTI)", "VOSTFR", "Season 02 (VOSTFR)"),
+    ("Season 01 (MULTI)", "FRENCH", "Season 02 (VF)"),
+    ("S01 [VFF VO]", "MULTI", "S02 [MULTI]"),
+    # Where no season is marked, this one is not either.
+    ("Season 01", "MULTI", "Season 02"),
+    ("Season 1 (Uncut)", "MULTI", "Season 2 (Uncut)"),
+])
+async def test_the_folder_of_a_season_is_marked_with_its_own_language(authed_client, media, there, audio, season):
+    _fill(media, f"series/Test Show/{there}/a.mkv", "series/Test Show/backdrops/theme.mp4")
+    [home] = await _homes(authed_client, media, SHOW | {"audio": audio})
+    assert home == (f"series/Test Show/{season}", False, True)
+
+
+@pytest.mark.parametrize(("there", "season"), [
+    ("Season 01 (2019)", "Season 02"), ("Season 1 (1080p)", "Season 2"), ("Season 01 [2019] (MULTI)", "Season 02 (MULTI)"),
+])
+async def test_only_the_number_of_the_season_changes(authed_client, media, there, season):
+    _fill(media, f"series/Test Show/{there}/a.mkv")
+    [home] = await _homes(authed_client, media, SHOW | {"audio": "MULTI"})
+    assert home == (f"series/Test Show/{season}", False, True)
+
+
+async def test_a_film_does_not_go_in_the_show_of_its_title(authed_client, media):
+    _fill(media, "series/Test Movie/Season 1/a.mkv", "films/Another (2001)/a.mkv")
+    assert await _homes(authed_client, media, FILM) == [("films/Test Movie (2019)", False, False)]
+
+
+async def test_a_folder_that_arrives_under_the_very_title_is_put_away_all_the_same(authed_client, media):
+    _fill(media, "downloads/Test Show/a.mkv", "series/Another/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, False)]
+    _fill(media, "series/Test Show (2005)/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, True)]
+
+
+async def test_films_side_by_side_tell_their_place_whatever_the_order_of_the_places(authed_client, media):
+    _fill(media, *(f"films/Movie {n} (200{n}).mkv" for n in range(5)))
+    # Shows whose seasons are not read as such look like films in their folders.
+    _fill(media, *(f"series/Show {n} (200{n})/backdrops/theme.mp4" for n in range(8)), "series/Show 9 (2009)/Season 1/a.mkv")
+    assert await _homes(authed_client, media, FILM, new_films=None) == [("films", True, False)]

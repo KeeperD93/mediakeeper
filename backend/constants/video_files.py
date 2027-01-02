@@ -1,7 +1,15 @@
 """What tells a video from the other files of a media folder."""
+import re
 from typing import Final
 
-__all__ = ["DISC_FOLDERS", "LISTED_SUFFIXES", "VIDEO_SUFFIXES"]
+__all__ = [
+    "AMBIENCE_FOLDERS",
+    "BONUS_ENDING",
+    "BONUS_FOLDERS",
+    "DISC_FOLDERS",
+    "LISTED_SUFFIXES",
+    "VIDEO_SUFFIXES",
+]
 
 VIDEO_SUFFIXES: Final[frozenset[str]] = frozenset({
     ".3gp", ".asf", ".avi", ".divx", ".flv", ".img", ".iso", ".m2ts", ".m4v", ".mk3d", ".mkv", ".mov",
@@ -13,3 +21,16 @@ LISTED_SUFFIXES: Final[frozenset[str]] = VIDEO_SUFFIXES - {".img", ".iso"}
 
 # A disc kept as a folder, in capitals: what it holds is only read as a whole, and never moved file by file.
 DISC_FOLDERS: Final[frozenset[str]] = frozenset({"BDMV", "VIDEO_TS"})
+
+# In the folder of a film or of a show, in small letters: media servers take what these hold for extras, by the name
+# of the folder. None of it is an episode or a film to name. The first two also stand beside the shows.
+AMBIENCE_FOLDERS: Final[frozenset[str]] = frozenset({"backdrops", "theme-music"})
+BONUS_FOLDERS: Final[frozenset[str]] = AMBIENCE_FOLDERS | {
+    "behind the scenes", "bonus", "deleted scenes", "extras", "featurettes", "interviews", "sample", "samples",
+    "scenes", "shorts", "trailers",
+}
+# The same by the end of a name: "Test Movie-trailer". With a dash: "The.Interview" is a film.
+BONUS_ENDING: Final[re.Pattern[str]] = re.compile(
+    r"(?:-(?:trailer|sample|featurette|behindthescenes|deleted|deletedscene|interview|scene|short)|\.sample|^sample|^trailer)\d{0,2}$",
+    re.IGNORECASE,
+)

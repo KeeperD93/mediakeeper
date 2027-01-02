@@ -12,6 +12,7 @@ from constants.file_gestures import (
     DONE,
     ITEM_BUSY,
     NOT_DONE,
+    OPEN_STATUSES,
     PLACE_NOT_FREED,
     SAME,
     Kind,
@@ -48,6 +49,15 @@ class _Work:
 
 
 _works: dict[str, _Work] = {}
+
+
+class _Start:
+    """Whether what the last stop left was settled, and whose turn it is to settle."""
+    is_over = False
+    turn = asyncio.Lock()
+
+
+_start = _Start()
 
 
 def start(gesture_id: str) -> asyncio.Task:
@@ -87,8 +97,10 @@ async def _run(gesture_id: str, work: _Work) -> None:
                 await store.mark_undone(db, taken.undoes, _taken_back(work.lines))
             await store.finish(db, gesture_id, status)
     except Exception:
-        # Left as it is, it is judged at the next start.
         logger.exception("[FILES] Gesture %s cut short", gesture_id)
+        # Should the database be away, the next one to look at it settles it.
+        with suppress(Exception):
+            await _settle(gesture_id)
 
 
 def _taken_back(lines: Sequence[Line]) -> list[int]:
@@ -98,7 +110,12 @@ def _taken_back(lines: Sequence[Line]) -> list[int]:
 
 async def _do_all(gesture_id: str, work: _Work, taken: store.Taken) -> Status:
     plan = plan_deletions if taken.kind is Kind.DELETE else plan_moves
-    lines, steps = await asyncio.to_thread(plan, taken.wanted)
+    try:
+        lines, steps = await asyncio.to_thread(plan, taken.wanted)
+    except OSError:
+        # A folder went while it was read: nothing was touched yet.
+        logger.exception("[FILES] Gesture %s not planned", gesture_id)
+        lines, steps = [Line(rank, asked=one.path, result=NOT_DONE) for rank, one in enumerate(taken.wanted)], []
     work.lines = lines
     if taken.expected_files is not None and (await _files_of(lines))["files"] != taken.expected_files:
         # Not what was agreed to: nothing goes.
@@ -182,6 +199,13 @@ async def count_going(wanted: Sequence[Wanted]) -> dict:
     return await _files_of(lines) | {"left": [name for line in lines for name in line.left]}
 
 
+async def settle_left(gesture_id: str) -> None:
+    """Settle a gesture that is said to be under way and that nothing does any more, once the start is over: before,
+    a copy it cut short may still be put in its place."""
+    if _start.is_over and gesture_id not in _works:
+        await _settle(gesture_id)
+
+
 async def settle_interrupted(copies: Sequence[Thread] = ()) -> None:
     """Judge what a brutal stop left half way, once the ``copies`` it cut short are settled: they are part of it.
     A share that no longer answers may hold one of these for ever: its gesture is then judged as the disks are."""
@@ -189,14 +213,24 @@ async def settle_interrupted(copies: Sequence[Thread] = ()) -> None:
         await asyncio.to_thread(copy.join, _SETTLE_S)
     async with database.AsyncSessionLocal() as db:
         left = await store.open_gestures(db)
-    for gesture_id, status in left:
+    for gesture_id in left:
         with suppress(Exception):
-            await _settle(gesture_id, Status(status))
+            await _settle(gesture_id)
+    _start.is_over = True
 
 
-async def _settle(gesture_id: str, status: Status) -> None:
+async def _settle(gesture_id: str) -> None:
+    # One at a time: two pages may find it at once, and each judgement moves what is half way.
+    async with _start.turn:
+        await _settle_alone(gesture_id)
+
+
+async def _settle_alone(gesture_id: str) -> None:
     async with database.AsyncSessionLocal() as db:
-        told = [line for line, _ in await store.read_lines(db, gesture_id)] if status is Status.RUNNING else []
+        found = await store.read_gesture(db, gesture_id)
+        if found is None or found.status not in OPEN_STATUSES:
+            return
+        told = [line for line, _ in await store.read_lines(db, gesture_id)] if found.status == Status.RUNNING else []
     lines = [line for line in told if line.result is None]
     try:
         # From the last one: each finds its place as it left it.

@@ -62,6 +62,8 @@ class NamedFile(BaseModel):
     season: int | None = None
     first: int | None = None
     last: int | None = None
+    # The languages its name announces, or that of its folder.
+    audio: str = ""
 
 
 class NamedTitle(BaseModel):

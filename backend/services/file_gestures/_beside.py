@@ -1,11 +1,11 @@
-"""The files that go with a video: its subtitles, its pictures and its description."""
+"""The files that go with a video: its subtitles, its pictures, its description and its trailers."""
 import os
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from constants.video_files import VIDEO_SUFFIXES
+from constants.video_files import BONUS_ENDING, VIDEO_SUFFIXES
 from services.opensubtitles._external import is_subtitle_of
 
 _PICTURES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".tbn", ".gif", ".bmp"})
@@ -26,6 +26,10 @@ def _goes_with(video: str, file: Path) -> bool:
     suffix = file.suffix.lower()
     if suffix == _ABOUT:
         return file.stem == video
+    if _is_video(file):
+        # "Movie-trailer.mkv".
+        ending = BONUS_ENDING.search(file.stem)
+        return ending is not None and file.stem[: ending.start()] == video
     if suffix in _PICTURES:
         # "Movie-poster.jpg", "Movie-thumb.png": what follows the dash is up to whoever wrote it.
         return file.stem == video or file.stem.startswith(video + "-")
@@ -58,12 +62,13 @@ def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
         # A link stands for a file of another folder.
         files = sorted(Path(entry.path) for entry in entries if entry.is_file(follow_symlinks=False))
     stems = defaultdict(list)
-    for file in filter(_is_video, files):
-        stems[file.stem].append(file)
+    for file in files:
+        if _is_video(file) and not BONUS_ENDING.search(file.stem):
+            stems[file.stem].append(file)
     # The longest first: it is the one a file goes with.
     names = sorted(stems, key=len, reverse=True)
     for file in files:
-        if _is_video(file):
+        if file.stem in stems and _is_video(file):
             continue
         owner = next((name for name in names if file.name.startswith(name) and _goes_with(name, file)), None)
         if owner is not None:

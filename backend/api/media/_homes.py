@@ -30,6 +30,8 @@ class TitleToPutAway(_Strict):
     year: int | None = Field(None, ge=1800, le=2200)
     is_series: bool
     season: int | None = Field(None, ge=0, le=_LAST_SEASON)
+    # The languages its files announce: some mark the folder of a season with them.
+    audio: str = Field("", max_length=100)
 
 
 class AskedHomes(_Strict):

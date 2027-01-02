@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from tests._media_helpers import link_folder, needs_symlinks, single_media_root, write_file
+from tests._media_helpers import (
+    link_folder,
+    needs_symlinks,
+    single_media_root,
+    write_file,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -45,15 +50,28 @@ async def test_the_folders_beside_it_are_told_in_the_order_of_their_numbers(auth
 
 
 async def test_several_folders_opened_together_give_all_their_files(authed_client, media):
-    for name in ("Season 1/b.mkv", "Season 1/a.mkv", "Season 1/Extras/c.mkv", "Season 1/a.srt", "Season 2/a.mkv", "Season 3/z.mkv"):
+    for name in ("Season 1/b.mkv", "Season 1/a.mkv", "Season 1/Part 2/c.mkv", "Season 1/a.srt", "Season 2/a.mkv", "Season 3/z.mkv"):
         write_file(media / "Show" / name, "")
 
     told = await _open(authed_client, "Show", "Season 1", "Season 2")
 
     assert [(one["folder"], one["name"]) for one in told["items"]] == [
-        ("Season 1", "a.mkv"), ("Season 1", "b.mkv"), ("Season 1/Extras", "c.mkv"), ("Season 2", "a.mkv"),
+        ("Season 1", "a.mkv"), ("Season 1", "b.mkv"), ("Season 1/Part 2", "c.mkv"), ("Season 2", "a.mkv"),
     ]
     assert [one["name"] for one in told["others"]] == ["a.srt"]
+
+
+async def test_the_extras_of_a_show_are_neither_its_episodes_nor_taken_out(authed_client, media):
+    for name in ("Show/Season 1/a.mkv", "Show/backdrops/theme.mp4", "Show/Season 1/Behind the Scenes/b.mkv", "Show/extras/BDMV/c.m2ts"):
+        write_file(media / name, "")
+
+    told = await _open(authed_client, "", "Show")
+
+    assert [one["name"] for one in told["items"]] == ["a.mkv"]
+    # They are told: nothing is left out without a word.
+    assert {one["name"] for one in told["others"]} == {"backdrops", "Behind the Scenes", "extras"}
+    # Opened on purpose, one of them shows what it holds.
+    assert [one["name"] for one in (await _open(authed_client, "Show", "backdrops"))["items"]] == ["theme.mp4"]
 
 
 async def test_a_folder_gone_since_is_counted_as_not_read(authed_client, media):

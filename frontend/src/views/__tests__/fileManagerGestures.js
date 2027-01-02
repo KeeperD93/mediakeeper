@@ -9,7 +9,7 @@ export const ROUTE = '/api/media/gestures'
 export const POST = `POST ${ROUTE}`
 const found = id => ({ id, title: 'Show', original: 'Show', year: '2005', poster: '' })
 /** The names proposed for these files, all sure. */
-const proposing = lines => ({
+export const proposing = lines => ({
   files: Object.entries(lines).map(([name, proposed], i) => ({
     path: `${FOLDER}/${name}`,
     name: proposed,
@@ -19,6 +19,8 @@ const proposing = lines => ({
     season: 1,
     first: i + 1,
     last: i + 1,
+    // Only the second one says it.
+    audio: i === 1 ? 'MULTI' : '',
   })),
   titles: [
     {
@@ -53,6 +55,7 @@ export const ended = (path, more) => ({
   after: null,
   beside: 0,
   left: [],
+  replaced: [],
   result: 'done',
   blocker: null,
   is_undone: false,

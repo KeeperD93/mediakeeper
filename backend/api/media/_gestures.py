@@ -84,9 +84,10 @@ class AskedPaths(_Strict):
 class ToldLine(BaseModel):
     path: str
     after: str | None
-    # How many files went with it, and the names of those that stayed.
+    # How many files went with it, the names of those that stayed, and of those it takes the place of.
     beside: int
     left: list[str]
+    replaced: list[str]
     result: str | None
     blocker: str | None
     is_undone: bool
@@ -103,6 +104,7 @@ class ToldLine(BaseModel):
         is_taken = line.result == DESTINATION_EXISTS
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
+            replaced=line.would_replace() if is_taken else [one.before.name for one in line.replaced],
             result=line.result, blocker=line.blocker, is_undone=is_undone, was=SeenFile.of(main and main.was),
             # A whole folder is never replaced.
             existing=SeenFile.of(gestures.mark_of(after)) if after and is_taken and not line.is_folder else None,
@@ -145,9 +147,19 @@ async def _begin(db: AsyncSession, gesture_id: str) -> None:
 
 async def _told(db: AsyncSession, gesture_id: str) -> ToldGesture:
     found = await gestures.read_gesture(db, gesture_id)
+    if found and found.status in OPEN_STATUSES:
+        await _settle_left(db, [gesture_id])
+        found = await gestures.read_gesture(db, gesture_id)
     if found is None:
         raise HTTPException(status_code=404, detail="gesture_not_found")
     return (await _all_told(db, [found]))[0]
+
+
+async def _settle_left(db: AsyncSession, ids: list[str]) -> None:
+    """One that an error stopped half way would else be under way for ever, and no other could begin."""
+    await release_connection(db)
+    for gesture_id in ids:
+        await gestures.settle_left(gesture_id)
 
 
 async def _all_told(db: AsyncSession, found: list) -> list[ToldGesture]:
@@ -159,7 +171,12 @@ async def _all_told(db: AsyncSession, found: list) -> list[ToldGesture]:
 
 @router.get("")
 async def last(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)) -> list[ToldGesture]:
-    return await _all_told(db, await gestures.list_gestures(db, _SHOWN))
+    found = await gestures.list_gestures(db, _SHOWN)
+    left = [one.id for one in found if one.status in OPEN_STATUSES]
+    if left:
+        await _settle_left(db, left)
+        found = await gestures.list_gestures(db, _SHOWN)
+    return await _all_told(db, found)
 
 
 @router.delete("")

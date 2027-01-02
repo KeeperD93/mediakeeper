@@ -2,15 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { NAME_STATE, NAME_WHY, SCOPE } from '@/constants/fileManager'
 
-/** Checked by somebody, or harmless: the others are not ticked by themselves. */
-const TICKED_ANYWAY = new Set([
-  NAME_WHY.NOT_ON_TMDB,
-  NAME_WHY.NUMBER_ALONE,
-  NAME_WHY.COUNTED_ON,
-  NAME_WHY.SEASON_GUESSED,
-  NAME_WHY.SEASON_DIFFERS,
-])
-
 export const extensionOf = name => /\.[^.\s]{1,5}$/.exec(name)?.[0] ?? ''
 const stemOf = name => name.slice(0, name.length - extensionOf(name).length)
 const same = name => name.normalize('NFC').toLowerCase()
@@ -110,8 +101,10 @@ export function useNames(folder, lines, proposing) {
   const typeName = (path, stem) => changed(typed, all => all.set(path, stem))
   const forgetTyped = path => changed(typed, all => all.delete(path))
   /** What was decided by hand for these files: another one may come under the name they leave. */
-  const forgetNames = paths =>
-    [typed, kept].forEach(source => changed(source, all => paths.forEach(one => all.delete(one))))
+  const forgetNames = paths => {
+    ;[typed, kept].forEach(source => changed(source, all => paths.forEach(one => all.delete(one))))
+    proposing.forgetFiles(paths)
+  }
   const keepName = (path, isKept = true) =>
     changed(kept, all => (isKept ? all.add(path) : all.delete(path)))
 
@@ -137,17 +130,14 @@ export function useNames(folder, lines, proposing) {
     proposing.startOver()
   }
 
-  // What is certain is ticked by itself.
+  // What is certain is ticked by itself, and nothing else ever is.
   const tickSure = () => {
     if (folder.spot.value.scope === SCOPE.ALL) return
     lines.tickThese(
       proposing.files.value
         .filter(({ path }) => {
-          const { name, state, why } = named.value.get(path)
-          return (
-            name &&
-            (state === NAME_STATE.SURE || (state === NAME_STATE.CHECK && TICKED_ANYWAY.has(why)))
-          )
+          const { name, state } = named.value.get(path)
+          return name && state === NAME_STATE.SURE
         })
         .map(one => one.path),
     )
