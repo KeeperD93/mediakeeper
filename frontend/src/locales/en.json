@@ -1857,8 +1857,10 @@
     },
     "model": {
       "window": "Models and replacements",
-      "takenOver": "Your models, replacements and language, kept in this browser until now, are now used by every administrator.",
-      "takenAside": "Your models, replacements and language, kept in this browser until now, are added to those of every administrator without changing them: the replacements are turned off, the rest is among the saved models.",
+      "takenOver": "Your settings of names, kept until now in this browser, were taken over.",
+      "forAll": "What nobody had chosen yet now serves every administrator.",
+      "rulesOff": "Your replacements are added to those of all, but turned off.",
+      "kept": "The rest is in the saved models.",
       "fromBrowser": "Settings of a browser",
       "notTaken": "This expression could not be taken over: {found}. | These expressions could not be taken over: {found}.",
       "series": "Series",

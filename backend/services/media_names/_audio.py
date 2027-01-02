@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from constants.media_names import (
     AUDIO_TAGS,
+    RELEASE_WORDS,
     SHORT_AUDIO,
     SURE_AUDIO_TAGS,
     SURE_TAGS,
@@ -19,7 +20,11 @@ _AUDIO_RE, _SURE_AUDIO_RE = _words(AUDIO_TAGS), _words(SURE_AUDIO_TAGS)
 # Where a title is over: "The.Italian.Job.2003.ITALIAN" tells its language once.
 _AFTER_TITLE_RE = _words((r"(?:19|20)\d{2}", r"s\d{1,4}(?:[ ._-]?e\d{1,4})?", r"\d{1,2}x\d{2,3}", *SURE_TAGS, *SURE_AUDIO_TAGS))
 # "S06E15.The.French.Mistake.1080p": a word of the title of the episode, which goes on after it.
-_MORE_TITLE_RE = re.compile(rf"[ ._]+(?!(?:{'|'.join((*AUDIO_TAGS, *SURE_TAGS, *SURE_AUDIO_TAGS))})(?![a-z0-9]))[^\W\d_]{{3,}}", re.IGNORECASE)
+_RELEASE = "|".join((*AUDIO_TAGS, *SURE_TAGS, *RELEASE_WORDS))
+_MORE_TITLE_RE = re.compile(rf"[ ._]+(?!(?:{_RELEASE})(?![a-z]))[^\W\d_]{{3,}}", re.IGNORECASE)
+# "VOSTFR", "MULTI VFF", "v2": nothing of a title. "Speaks French" ends with a word of its own.
+_RELEASE_ALONE_RE = re.compile(rf"(?:(?:{_RELEASE})(?![a-z])[ .+_\d-]*)+", re.IGNORECASE)
+_SURE_ENDING_RE = re.compile(rf"(?:[ .+_-]+(?:{'|'.join((*SURE_AUDIO_TAGS, 'proper', 'repack', r'v[0-9]'))})(?![a-z]))+$", re.IGNORECASE)
 # "(MULTI)", "[VOSTFR]": a mark made of languages alone.
 _MARK_RE = re.compile(rf"(?P<open>[(\[])\s*(?:(?:{'|'.join(AUDIO_TAGS)})[ .+-]*)+(?P<close>[)\]])", re.IGNORECASE)
 
@@ -34,6 +39,11 @@ def audio_in(text: str) -> str:
         one[0].upper() for one in _AUDIO_RE.finditer(rest)
         if one[0].isupper() or _SURE_AUDIO_RE.fullmatch(one[0]) or not _MORE_TITLE_RE.match(rest, one.end())
     ))
+
+
+def without_release_words(title: str) -> str:
+    """What is left of a title once the languages and the marks of a release are taken off."""
+    return "" if _RELEASE_ALONE_RE.fullmatch(title) else _SURE_ENDING_RE.sub("", title)
 
 
 def common_audio(names: Sequence[str]) -> str:

@@ -401,9 +401,28 @@ async def test_a_title_written_by_hand_is_not_given_up_for_none(db_session, fake
     monkeypatch.setattr(_catalogue.Catalogue, "episodes", season)
     names = ("Test Show - S01E01 - The Beginning.mkv", "Test Show - S01E02 - Storm.mkv", "Test.Show.S01E03.1080p.mkv")
     told = await proposed(db_session, list(names))
+    assert [one.state for one in told.files] == ["done", "sure", "sure"]
     assert [one.name for one in told.files] == [
         "Test Show - S01E01 - The Beginning.mkv", "Test Show - S01E02 - The Storm.mkv", "Test Show - S01E03 - Episode 3.mkv",
     ]
+
+
+@pytest.mark.parametrize(("written", "title"), [
+    ("VOSTFR 1080p", ""), ("MULTI VFF 1080p", ""), ("VOSTFR", ""), ("v2", ""), ("French Proper", ""),
+    ("The Beginning VOSTFR", "The Beginning"), ("He Speaks French", "He Speaks French"), ("Multiverse", "Multiverse"),
+])
+async def test_what_a_release_says_is_no_title_of_an_episode(db_session, fake_tmdb, monkeypatch, written, title):  # noqa: F811
+    async def season(self, *_):
+        return [{"number": n, "name": f"Episode {n}", "date": ""} for n in (1, 2)]
+
+    monkeypatch.setattr(_catalogue.Catalogue, "episodes", season)
+    names = [f"Test Show - S01E01 - {written}.mkv", f"Test Show - S01E01-E02 - {written}.mkv"]
+    told = [(await proposed(db_session, [name])).files[0] for name in names]
+    assert [one.name for one in told] == [
+        f"Test Show - S01E01 - {title or 'Episode 1'}.mkv", f"Test Show - S01E01-E02 - {title or 'Episode 1 + Episode 2'}.mkv",
+    ]
+    # TMDB has both halves, were there one title for the two.
+    assert all(one.why is None for one in told)
 
 
 async def test_another_order_that_does_not_answer_says_nothing_of_the_rest(db_session, fake_tmdb, monkeypatch):  # noqa: F811

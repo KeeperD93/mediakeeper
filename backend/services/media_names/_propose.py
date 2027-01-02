@@ -10,7 +10,7 @@ from typing import NamedTuple
 from constants.media_names import CUT_LABELS, NAME_WORDS, State, Why
 from services.duplicate_versions import cuts_in, read_parts
 
-from ._audio import audio_in
+from ._audio import audio_in, without_release_words
 from ._catalogue import AskLater, Catalogue, Found
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
@@ -138,18 +138,24 @@ def _film(selection: Selection, i: int, film: dict, why: Why | None) -> NamedFil
 
 
 def cut_in(stem: str, film: dict, language: str) -> str:
-    """The cut this name announces, unless it is the very title: "The Final Cut". Two films would else bear one name."""
+    """The cut this name announces, in words. Two films would else bear one name."""
+    labels = CUT_LABELS.get(language, CUT_LABELS["en-US"])
+    found = cuts_beside((film["title"], film.get("original") or ""), stem)
+    return " ".join(dict.fromkeys(labels.get(cut) or string.capwords(re.sub(r"[\s._-]+", " ", words)) for cut, words in found))
+
+
+def cuts_beside(titles: Sequence[str], stem: str) -> list[tuple[str, str]]:
+    """The cuts a name announces, those of the very title left out: "The Final Cut"."""
     told = read_title(stem, ())
     # Without a year, nothing says where the title ends.
-    titles = (film["title"], film.get("original") or "", *(told.titles if told.year else ()))
-    own = max((Counter(cut for cut, _ in cuts_in(title)) for title in titles), key=Counter.total)
-    labels, found = CUT_LABELS.get(language, CUT_LABELS["en-US"]), []
+    known = (*titles, *(told.titles if told.year else ()))
+    own, found = max((Counter(cut for cut, _ in cuts_in(title)) for title in known), key=Counter.total), []
     for cut, words in cuts_in(stem):
         if own[cut]:
             own[cut] -= 1
         else:
-            found.append(labels.get(cut) or string.capwords(re.sub(r"[\s._-]+", " ", words)))
-    return " ".join(dict.fromkeys(found))
+            found.append((cut, words))
+    return found
 
 
 async def _name_episodes(
@@ -204,11 +210,12 @@ def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mappi
         return line.model_copy(update={"season": seat.season})
     span = range(seat.first, seat.last + 1)
     names = [known[number]["name"] for number in span if number in known]
-    why, kept = why or seat.why, read_episode_title(selection.places[i].name)
+    why, kept = why or seat.why, without_release_words(read_episode_title(selection.places[i].name))
+    is_missing = len(names) < len(span)
     if kept and all(_NO_TITLE_RE.fullmatch(name) for name in names):
         # "Episode 5": TMDB waits for a title, and the file has one.
         names = names and [kept]
-    if told is not None and len(names) < len(span):
+    if told is not None and is_missing:
         why = why or (Why.NOT_ON_TMDB if known else Why.SEASON_NOT_ON_TMDB)
         # Never the title of another episode.
         names = names or [kept or f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]

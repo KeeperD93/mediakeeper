@@ -10,7 +10,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from constants.duplicate_trash import TRASH_FOLDER
-from constants.file_gestures import DONE
+from constants.file_gestures import DONE, LINES_MAX
 from constants.video_files import BONUS_ENDING, BONUS_FOLDERS, VIDEO_SUFFIXES
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _entry_within_media_roots, _must_stay
@@ -95,7 +95,8 @@ def left_in(folder: Path) -> list[str] | None:
             if not _may_go(place / name, inside):
                 return None
             left.append(name)
-    return None if unreadable else sorted(left)
+    # More than a gesture takes: it would be offered, then refused.
+    return None if unreadable or len(left) > LINES_MAX else sorted(left)
 
 
 def _may_go(file: Path, folder: Path) -> bool:

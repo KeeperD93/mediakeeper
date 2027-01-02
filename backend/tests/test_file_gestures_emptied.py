@@ -43,6 +43,17 @@ async def test_a_folder_with_something_to_keep_is_not_told(authed_client, media,
     assert await _emptied(authed_client, await _take_out(authed_client, media, "downloads/Release/a.mkv")) == []
 
 
+async def test_nor_one_with_more_files_than_a_gesture_takes(authed_client, media, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("services.file_gestures._emptied.LINES_MAX", 2)
+    for name in ("a.mkv", "1.txt", "2.txt", "3.txt"):
+        write(media / "downloads/Release" / name)
+    write(media / "downloads/other.mkv")
+    told = await _take_out(authed_client, media, "downloads/Release/a.mkv")
+    assert await _emptied(authed_client, told) == []
+    (media / "downloads/Release/3.txt").unlink()
+    assert len(await _emptied(authed_client, told)) == 1
+
+
 async def test_nor_one_with_a_heavy_file_or_a_link(authed_client, media, monkeypatch):  # noqa: F811
     monkeypatch.setattr("services.file_gestures._emptied._LIGHT_BYTES", 10)
     for name in ("Heavy/a.mkv", "Linked/b.mkv", "elsewhere/x.txt"):

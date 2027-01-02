@@ -8,11 +8,18 @@ from typing import NamedTuple
 from pydantic import BaseModel
 
 from constants.video_files import BONUS_ENDING
-from services.duplicate_versions import read_cuts, read_parts
+from services.duplicate_versions import key_of_cut, read_parts
 from services.media_manager._paths import _ensure_within_media_roots, _media_roots
 from services.media_manager.files import _describe, by_name
 from services.media_names import Title as TitleRead
-from services.media_names import Told, fill_bare_numbers, read_name, read_title, stem_of
+from services.media_names import (
+    Told,
+    cuts_beside,
+    fill_bare_numbers,
+    read_name,
+    read_title,
+    stem_of,
+)
 
 from ._home import Title
 
@@ -108,13 +115,14 @@ def _is_same(one: Arriving, video: _Video, around: TitleRead, *, is_home: bool) 
             return False
         # The folder of a season says nothing of its show: it was found for it.
         return is_home or told.season is not None and _bears(title, video.title, around)
-    return told.first is None and _bears(title, video.title, around) and _is_one_cut(Path(one.path).name, video.there.name)
+    return told.first is None and _bears(title, video.title, around) and _is_one_cut(title, Path(one.path).name, video.there.name)
 
 
-def _is_one_cut(one: str, other: str) -> bool:
+def _is_one_cut(title: Title, one: str, other: str) -> bool:
     """Neither another part of the film, nor another cut of it, as far as the names tell."""
     parts = [read_parts(stem_of(name)) for name in (one, other)]
-    return read_cuts(stem_of(one)) == read_cuts(stem_of(other)) and (not all(parts) or parts[0] == parts[1])
+    cuts = [{key_of_cut(*cut) for cut in cuts_beside((title.title, title.original), stem_of(name))} for name in (one, other)]
+    return cuts[0] == cuts[1] and (not all(parts) or parts[0] == parts[1])
 
 
 def _bears(title: Title, *read: TitleRead) -> bool:

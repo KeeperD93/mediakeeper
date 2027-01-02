@@ -72,11 +72,21 @@ async def test_a_film_that_is_there_under_another_name(authed_client, media, fol
     ("Test.Movie.2019.CD2.avi", "Test Movie (2019) - CD1.avi", False), ("Test.Movie.2019.CD1.avi", "Test Movie (2019) - CD1.mkv", True),
     ("Test.Movie.2019.EXTENDED.mkv", "Test Movie (2019).mkv", False), ("Test.Movie.2019.mkv", "Test Movie (2019) Extended.mkv", False),
     ("Test.Movie.2019.EXTENDED.2160p.mkv", "Test Movie (2019) Extended.mkv", True),
+    # Said twice by one, and once by the other.
+    ("Test.Movie.2019.3D.HSBS.1080p.mkv", "Test Movie (2019) - 3D.avi", True), ("Test.Movie.2019.3D.mkv", "Test Movie (2019).mkv", False),
 ])
 async def test_another_part_or_another_cut_is_not_the_same_film(authed_client, media, arrives, there, is_it):  # noqa: F811
     _fill(media, f"films/Test Movie (2019)/{there}")
     told = await _already(authed_client, media, "films/Test Movie (2019)", FILM, path=str(media / "downloads" / arrives))
     assert told == ([there] if is_it else [])
+
+
+async def test_a_title_that_says_a_cut_is_none(authed_client, media):  # noqa: F811
+    """Its first title does, and the file that is there bears the translated one."""
+    _fill(media, "films/Le Dernier Montage (2019).avi")
+    film = FILM | {"title": "Le Dernier Montage", "original": "The Final Cut"}
+    path = str(media / "downloads/The.Final.Cut.2019.1080p.mkv")
+    assert await _already(authed_client, media, "films", film, path=path) == ["Le Dernier Montage (2019).avi"]
 
 
 async def test_half_of_a_double_episode_is_not_the_whole(authed_client, media):  # noqa: F811

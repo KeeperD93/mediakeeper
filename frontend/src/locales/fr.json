@@ -1857,8 +1857,10 @@
     },
     "model": {
       "window": "Modèles et remplacements",
-      "takenOver": "Vos modèles, remplacements et langue, gardés jusqu'ici dans ce navigateur, servent maintenant à tous les administrateurs.",
-      "takenAside": "Vos modèles, remplacements et langue, gardés jusqu'ici dans ce navigateur, sont ajoutés à ceux de tous les administrateurs sans rien y changer : les remplacements sont éteints, le reste est dans les modèles enregistrés.",
+      "takenOver": "Vos réglages des noms, gardés jusqu'ici dans ce navigateur, ont été repris.",
+      "forAll": "Ce que personne n'avait encore choisi sert maintenant à tous les administrateurs.",
+      "rulesOff": "Vos remplacements sont ajoutés à ceux de tous, mais éteints.",
+      "kept": "Le reste est dans les modèles enregistrés.",
       "fromBrowser": "Réglages d'un navigateur",
       "notTaken": "Cette expression n'a pas pu être reprise : {found}. | Ces expressions n'ont pas pu être reprises : {found}.",
       "series": "Séries",
