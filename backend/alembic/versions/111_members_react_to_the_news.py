@@ -16,7 +16,7 @@ Create Date: 2027-01-02
 import hashlib
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 revision = "111_members_react_to_the_news"
 down_revision = "110_the_lists_know_adult_titles"
@@ -93,6 +93,9 @@ def upgrade() -> None:
             "INSERT INTO news_activity (news_id, user_id, seen_at, opens) "
             "SELECT news_id, user_id, COALESCE(read_at, CURRENT_TIMESTAMP), 0 FROM news_reads"
         )
+    if context.is_offline_mode():
+        op.execute("-- Offline SQL mode: the privacy text is only read, and completed, online.")
+        return
     for key, fingerprint, line, added in _PRIVACY_TEXTS:
         text = _privacy_text(key)
         if _is_the_first(text, fingerprint):
@@ -100,10 +103,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for key, fingerprint, _line, added in _PRIVACY_TEXTS:
-        first = _privacy_text(key).replace(added, "")
-        if _is_the_first(first, fingerprint):
-            _store(key, first)
+    if not context.is_offline_mode():
+        for key, fingerprint, _line, added in _PRIVACY_TEXTS:
+            first = _privacy_text(key).replace(added, "")
+            if _is_the_first(first, fingerprint):
+                _store(key, first)
     if _has_activity():
         op.drop_table(_ACTIVITY)
     for name in (_COUNTED, _ENABLED):

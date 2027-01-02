@@ -15,9 +15,9 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 PG_URL = "postgresql://user:pass@localhost:5432/db"
 
 
-def _render(revisions: str) -> str:
+def _render(revisions: str, *, way: str = "upgrade") -> str:
     result = subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", revisions, "--sql"],
+        [sys.executable, "-m", "alembic", way, revisions, "--sql"],
         cwd=BACKEND_ROOT,
         env={**os.environ, "DATABASE_URL": PG_URL, "PYTHONIOENCODING": "utf-8"},
         capture_output=True,
@@ -199,3 +199,24 @@ def test_offline_sql_renders_the_polls_and_their_answers():
     assert "CONSTRAINT uq_poll_answer_member UNIQUE (poll_id, user_id)" in sql
     assert "FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE" in sql
     assert "FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL" in sql
+
+
+def test_offline_sql_renders_what_members_do_with_the_news():
+    sql = _render("110_the_lists_know_adult_titles:111_members_react_to_the_news")
+    for column in ("reactions_enabled", "counted_from_start"):
+        assert f"ALTER TABLE news ADD COLUMN {column} BOOLEAN DEFAULT true NOT NULL;" in sql
+    assert "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP;" in sql
+    assert "CREATE TABLE news_activity" in sql
+    assert "CONSTRAINT uq_news_activity_member UNIQUE (news_id, user_id)" in sql
+    for owner in ("news", "users"):
+        assert f"REFERENCES {owner} (id) ON DELETE CASCADE" in sql
+    assert "CREATE INDEX ix_news_activity_user_id ON news_activity (user_id)" in sql
+    assert "FROM news_reads" in sql
+    assert "-- Offline SQL mode: the privacy text is only read, and completed, online." in sql
+    assert "settings" not in sql
+
+
+def test_offline_sql_renders_the_way_back_from_what_members_do_with_the_news():
+    sql = _render("111_members_react_to_the_news:110_the_lists_know_adult_titles", way="downgrade")
+    assert "SET version_num='110_the_lists_know_adult_titles'" in sql
+    assert "settings" not in sql
