@@ -220,6 +220,15 @@ describe('AdminNewsForm.vue — the reactions', () => {
     expect(wrapper.emitted('submit')[0][0].reactions_enabled).toBe(!on)
   })
 
+  it('says that a news item over is still read, and what takes it away', () => {
+    open({})
+    const hint = wrapper.get('[id$="-end-hint"]')
+    expect(wrapper.get(`[aria-describedby="${hint.element.id}"]`).element.id).toMatch(/-end$/)
+    expect(hint.text()).toBe(
+      'Une actualité terminée reste lisible dans « Actualités et sondages ». Pour que les membres ne la voient plus du tout, supprimez-la.',
+    )
+  })
+
   it('previews the smileys, which answer and send nothing', async () => {
     open({})
     await press('Aperçu')

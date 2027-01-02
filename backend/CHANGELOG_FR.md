@@ -16,7 +16,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Added
 - Actualités — rien ne disait si une actualité était lue. Chaque ligne montre maintenant combien de membres l'ont vue et ouverte, et leurs réactions ; un clic donne les noms et les dates.
 - Actualités — les membres peuvent réagir à une actualité avec un smiley. Un réglage permet de couper les réactions, actualité par actualité.
-- Actualités — les actualités terminées étaient mêlées aux autres. Elles ont maintenant leur historique, sous celles en cours, avec leurs chiffres.
+- Actualités — les actualités terminées étaient mêlées aux autres. Elles ont maintenant leur historique, sous celles en cours, avec leurs chiffres ; les membres peuvent aussi les relire, tant qu'elles ne sont pas supprimées.
 - Sondages — un résultat montré aux membres disparaissait après quelques jours. Il reste maintenant dans leur page « Actualités et sondages », sans les noms ; un résultat jamais montré n'y est pas.
 - Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
 - Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.

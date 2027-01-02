@@ -5738,6 +5738,7 @@
         "imagePreviewFailed": "This image does not load: check the address.",
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
+        "endAtHint": "A news item that is over can still be read in “News and polls”. To take it away from the members for good, delete it.",
         "pinnedLabel": "Pin this news item",
         "pinnedBadge": "Pinned",
         "scheduledBadge": "Scheduled",
@@ -5799,7 +5800,7 @@
             "opened": "Nobody opened it.",
             "reacted": "Nobody reacted."
           },
-          "hint": "“Opened” counts each “Read more”. Two clicks less than ten seconds apart are one."
+          "hint": "“Opened” counts each “Read more” and each row unfolded. Two clicks less than ten seconds apart are one."
         },
         "currentTitle": "Current and upcoming",
         "currentEmpty": "No current news",
@@ -6527,7 +6528,7 @@
     },
     "newsHistory": {
       "title": "News and polls",
-      "subtitle": "Everything that was announced, even once over.",
+      "subtitle": "The news that came out, and the results of the finished polls.",
       "news": {
         "title": "News",
         "empty": "No news yet.",

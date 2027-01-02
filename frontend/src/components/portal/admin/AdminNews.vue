@@ -146,9 +146,4 @@ onMounted(reload)
   justify-content: flex-end;
   margin-bottom: 1rem;
 }
-.pt-empty {
-  color: var(--text-muted);
-  text-align: center;
-  padding: 1.5rem 0;
-}
 </style>

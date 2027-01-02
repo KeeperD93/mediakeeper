@@ -16,7 +16,7 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - News — nothing said whether a news item was read. Each row now shows how many members saw and opened it, and their reactions; a click gives the names and the dates.
 - News — members can react to a news item with a smiley. A setting turns the reactions off, one news item at a time.
-- News — the news items that are over were mixed with the others. They now have their own history, below the current ones, with their numbers.
+- News — the news items that are over were mixed with the others. They now have their own history, below the current ones, with their numbers; the members can read them again too, as long as they are not deleted.
 - Polls — a result shown to the members went away after a few days. It now stays in their "News and polls" page, without the names; a result never shown is not there.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.

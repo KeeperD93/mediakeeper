@@ -5738,6 +5738,7 @@
         "imagePreviewFailed": "Cette image ne s'affiche pas : vérifiez l'adresse.",
         "startAtLabel": "Date de début (optionnelle)",
         "endAtLabel": "Date de fin (optionnelle)",
+        "endAtHint": "Une actualité terminée reste lisible dans « Actualités et sondages ». Pour que les membres ne la voient plus du tout, supprimez-la.",
         "pinnedLabel": "Épingler cette actualité",
         "pinnedBadge": "Épinglée",
         "scheduledBadge": "Planifiée",
@@ -5799,7 +5800,7 @@
             "opened": "Personne ne l'a ouverte.",
             "reacted": "Personne n'a réagi."
           },
-          "hint": "« Ouverte » compte chaque « Lire la suite ». Deux clics à moins de dix secondes n'en font qu'un."
+          "hint": "« Ouverte » compte chaque « Lire la suite » et chaque ligne dépliée. Deux clics à moins de dix secondes n'en font qu'un."
         },
         "currentTitle": "En cours et à venir",
         "currentEmpty": "Aucune actualité en cours",
@@ -6527,7 +6528,7 @@
     },
     "newsHistory": {
       "title": "Actualités et sondages",
-      "subtitle": "Tout ce qui a été annoncé, même terminé.",
+      "subtitle": "Les actualités déjà parues et les résultats des sondages terminés.",
       "news": {
         "title": "Actualités",
         "empty": "Aucune actualité pour l'instant.",
