@@ -17,7 +17,7 @@ utilisateurs.
 ## [Unreleased]
 
 ### Added
-- Quoi de neuf aujourd'hui ? — six smileys permettent maintenant de réagir à une actualité : un par membre, à changer ou à retirer. Les membres voient les nombres, les administrateurs voient aussi les noms.
+- Quoi de neuf aujourd'hui ? — un pouce permet maintenant de réagir à une actualité, et la flèche à sa gauche ouvre cinq autres smileys : un par membre, à changer ou à retirer. Les membres voient les nombres, les administrateurs voient aussi les noms.
 - Actualités et sondages — une actualité terminée ne pouvait plus être relue. Une nouvelle page du menu de l'avatar les garde toutes, avec les résultats des sondages terminés, sans les noms.
 
 ### Changed

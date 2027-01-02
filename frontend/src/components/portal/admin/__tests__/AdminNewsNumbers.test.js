@@ -225,14 +225,12 @@ describe('AdminNewsForm.vue — the reactions', () => {
     await press('Aperçu')
     const bars = () => wrapper.findAll('.nre')
     expect(bars()).toHaveLength(2)
-    await bars()[0].findAll('button')[1].trigger('click')
+    await wrapper.get('[aria-label="Plus de réactions"]').trigger('click')
+    await wrapper.get('[aria-label="J\'adore : aucune réaction"]').trigger('click')
     for (const bar of bars()) {
-      expect(bar.findAll('button')[1].attributes()).toMatchObject({
-        'aria-pressed': 'true',
-        'aria-label': "J'adore : 1 réaction",
-      })
+      expect(bar.get('[aria-pressed="true"]').attributes('aria-label')).toBe("J'adore : 1 réaction")
     }
-    await bars()[1].findAll('button')[1].trigger('click')
+    await bars()[1].get('[aria-pressed="true"]').trigger('click')
     expect(wrapper.findAll('.nre [aria-pressed="true"]')).toHaveLength(0)
     expect(apiGet).not.toHaveBeenCalled()
 

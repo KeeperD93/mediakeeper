@@ -1,127 +1,246 @@
 <template>
-  <!-- Over: what is left to read is how many there were. -->
-  <ul v-if="over" class="nre" :aria-label="$t('portal.news.reactions.title')">
-    <li v-for="one in left" :key="one" class="nre-pill" :class="{ 'nre-pill--mine': isMine(one) }">
-      <span aria-hidden="true">{{ NEWS_REACTION_SMILEY[one] }}</span>
-      <span class="nre-count" aria-hidden="true">{{ localizedNumber(countOf(one)) }}</span>
-      <span class="sr-only">{{ labelOf(one) }}</span>
-    </li>
-  </ul>
-  <div v-else class="nre" role="group" :aria-label="$t('portal.news.reactions.react')">
-    <button
-      v-for="one in SMILEYS"
-      :key="one"
-      type="button"
-      class="nre-pill nre-pill--button"
-      :class="{ 'nre-pill--mine': isMine(one) }"
-      :aria-pressed="isMine(one) ? 'true' : 'false'"
-      :aria-disabled="reactions.busy ? 'true' : null"
-      :aria-label="labelOf(one)"
-      :title="$t(`portal.news.reactions.names.${one}`)"
-      @click="$emit('react', isMine(one) ? null : one)"
-    >
-      <span aria-hidden="true">{{ NEWS_REACTION_SMILEY[one] }}</span>
-      <span v-if="countOf(one)" class="nre-count" aria-hidden="true">
-        {{ localizedNumber(countOf(one)) }}
-      </span>
-    </button>
-    <!-- Always there: a region that appears with its text is not read out. -->
-    <span class="sr-only" role="status">{{ told }}</span>
+  <!-- The last line of a news item: « Read more » on the left, the thumb in the corner. -->
+  <div ref="footRef" class="nre-foot">
+    <div v-if="$slots.default" class="nre-lead"><slot /></div>
+    <!-- Over: what is left to read is how many there were. -->
+    <ul v-if="over && left.length" class="nre-over" :aria-label="$t('portal.news.reactions.title')">
+      <li v-for="one in left" :key="one">
+        <NewsSmiley :smiley="one" :reactions="reactions" over />
+      </li>
+    </ul>
+    <!-- From the corner to the left, as the smileys unfold: the keyboard goes the same way. -->
+    <template v-if="reactions && !over">
+      <div class="nre" role="group" :aria-label="$t('portal.news.reactions.react')">
+        <NewsSmiley
+          v-for="one in inCorner"
+          :key="one"
+          :smiley="one"
+          :reactions="reactions"
+          @click="press(one)"
+        />
+        <button
+          ref="arrowRef"
+          type="button"
+          class="nre-arrow"
+          :class="{ 'nre-arrow--open': isOpen }"
+          :aria-expanded="isOpen ? 'true' : 'false'"
+          :aria-label="$t(arrowKey)"
+          :title="$t(arrowKey)"
+          @click="toggle"
+        >
+          <ChevronLeft class="nre-chevron" :size="18" aria-hidden="true" />
+        </button>
+        <!-- The colour of a button says it to the others. Always there: a region that appears
+             with its text is not read out. -->
+        <span class="sr-only" role="status">
+          <template v-if="hasChanged">
+            {{
+              mine
+                ? $t('portal.news.reactions.saved', {
+                    name: $t(`portal.news.reactions.names.${mine}`),
+                  })
+                : $t('portal.news.reactions.removed')
+            }}
+          </template>
+        </span>
+      </div>
+      <div
+        v-if="isOpen"
+        ref="moreRef"
+        class="nre-more"
+        role="group"
+        :aria-label="$t('portal.news.reactions.more')"
+      >
+        <NewsSmiley
+          v-for="one in others"
+          :key="one"
+          :smiley="one"
+          :reactions="reactions"
+          @click="press(one)"
+        />
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { computed, nextTick, ref, watch } from 'vue'
+import { ChevronLeft } from 'lucide-vue-next'
 import { NEWS_REACTION_SMILEY } from '@/constants/newsActivity'
-import { localizedNumber } from '@/utils/localizedNumber'
+import NewsSmiley from './NewsSmiley.vue'
 
-const SMILEYS = Object.keys(NEWS_REACTION_SMILEY)
+const [THUMB, ...OTHERS] = Object.keys(NEWS_REACTION_SMILEY)
 
 const props = defineProps({
-  /** How many of each (`counts`), the one of the reader (`mine`), and whether theirs is on its way (`busy`). */
-  reactions: { type: Object, required: true },
+  /**
+   * How many of each (`counts`), the one of the reader (`mine`), and whether theirs is on its
+   * way (`busy`). None where an administrator cut them.
+   */
+  reactions: { type: Object, default: null },
   over: { type: Boolean, default: false },
 })
 // The smiley to leave, or null to take it back.
-defineEmits(['react'])
+const emit = defineEmits(['react'])
 
-const { t } = useI18n()
-const told = ref('')
+const isOpen = ref(false)
+const footRef = ref(null)
+const arrowRef = ref(null)
+const moreRef = ref(null)
+const hasChanged = ref(false)
 
-const countOf = one => props.reactions.counts[one] ?? 0
-const isMine = one => props.reactions.mine === one
-const left = computed(() => SMILEYS.filter(countOf))
+const mine = computed(() => props.reactions?.mine ?? null)
+const left = computed(() =>
+  Object.keys(NEWS_REACTION_SMILEY).filter(one => props.reactions?.counts[one]),
+)
+// The choice of the reader never goes behind the arrow.
+const inCorner = computed(() => [THUMB, ...OTHERS.filter(one => one === mine.value)])
+const others = computed(() => OTHERS.filter(one => one !== mine.value))
+const arrowKey = computed(() =>
+  isOpen.value ? 'portal.news.reactions.less' : 'portal.news.reactions.more',
+)
 
-function labelOf(one) {
-  const n = countOf(one)
-  const name = t(`portal.news.reactions.names.${one}`)
-  return t('portal.news.reactions.count', { name, n: localizedNumber(n) }, n)
+async function toggle() {
+  isOpen.value = !isOpen.value
+  await nextTick()
+  // On a phone, their line may open past the edge of the window.
+  moreRef.value?.scrollIntoView?.({ block: 'nearest' })
 }
 
-// The colour of a button says it to the others.
-watch(
-  () => props.reactions.mine,
-  mine => {
-    told.value = mine
-      ? t('portal.news.reactions.saved', { name: t(`portal.news.reactions.names.${mine}`) })
-      : t('portal.news.reactions.removed')
-  },
-)
+const press = one => emit('react', one === mine.value ? null : one)
+
+watch(mine, async chosen => {
+  hasChanged.value = true
+  const { activeElement } = document
+  const held = footRef.value?.contains(activeElement) ? activeElement.dataset.smiley : null
+  if (chosen) isOpen.value = false
+  if (!held) return
+  // The smiley under the keyboard changed place, or went behind the arrow: the keyboard follows.
+  await nextTick()
+  const button = footRef.value?.querySelector(`[data-smiley="${held}"]`) ?? arrowRef.value
+  button?.focus()
+})
 </script>
 
 <style scoped>
+.nre-foot {
+  container: nre / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+/* What the left starts after, `--nre-indent`, gives way before the corner goes down a line. */
+.nre-lead {
+  display: flex;
+  flex: 1;
+  min-width: min-content;
+  white-space: nowrap;
+}
+.nre-lead::before {
+  flex: 0 1 var(--nre-indent, 0);
+  content: '';
+}
 .nre {
   position: relative; /* holds its sr-only text */
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row-reverse;
   gap: var(--portal-space-1);
+  margin-left: auto;
 }
-.nre-pill {
+/* As close to the bubble on its right as two bubbles are: what a thumb needs reaches out on the
+ * left, over nothing. */
+.nre-arrow {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--portal-space-1);
+  justify-content: flex-end;
   box-sizing: border-box;
-  padding: var(--portal-space-0-5) var(--portal-space-1-5);
-  border: var(--portal-border-width) solid var(--portal-border-subtle);
-  border-radius: var(--portal-radius-pill);
-  background: var(--portal-surface-2);
-  color: var(--portal-text-secondary-solid);
-  font: inherit;
-  font-size: var(--portal-text-md);
-  line-height: 1;
-}
-.nre-pill--button {
   min-width: var(--portal-touch-target);
   min-height: var(--portal-touch-target);
+  margin-right: calc(-1 * var(--portal-space-1));
+  padding: 0 var(--portal-space-1);
+  border: none;
+  border-radius: var(--portal-radius-sm);
+  background: none;
+  color: var(--portal-text-secondary-solid);
   cursor: pointer;
-  transition:
-    background var(--portal-dur-fast) var(--portal-ease-default),
-    border-color var(--portal-dur-fast) var(--portal-ease-default);
+  -webkit-tap-highlight-color: transparent;
 }
-.nre-pill--button:focus-visible {
+.nre-arrow:focus-visible {
   outline: var(--portal-focus-ring);
-  outline-offset: var(--portal-focus-ring-offset);
+  outline-offset: calc(-1 * var(--portal-focus-ring-offset));
 }
-.nre-pill--mine {
-  border-color: rgb(var(--portal-accent-500-rgb), 0.6);
-  background: rgb(var(--portal-accent-500-rgb), 0.24);
-  color: var(--portal-accent-200);
+/* Its empty sides hang out of the button, and take no click from what is there. */
+.nre-chevron {
+  flex: none;
+  margin-inline: calc(-1 * var(--portal-space-1-5));
+  pointer-events: none;
+  transition: transform var(--portal-dur-base) var(--portal-ease-emphasis);
 }
-.nre-count {
-  font-size: var(--portal-text-sm);
-  font-weight: var(--portal-font-bold);
-  font-variant-numeric: tabular-nums;
+.nre-arrow--open .nre-chevron {
+  transform: rotate(180deg);
+}
+/* On a line of their own where the first one is too short: the thumb stays where it was. */
+.nre-more {
+  display: flex;
+  flex: 0 0 100%;
+  flex-flow: row-reverse wrap;
+  gap: 0 var(--portal-space-1);
+  animation: nre-unfold var(--portal-dur-base) var(--portal-ease-emphasis);
+}
+.nre-over {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--portal-space-1);
+  margin: 0;
+  padding: var(--portal-space-1) 0;
+  list-style: none;
+}
+.nre-over > li {
+  display: flex;
+}
+.nre-lead + .nre-over {
+  align-self: center;
+  margin-left: var(--portal-space-3);
+}
+/* On the line of the thumb where it is long enough, the arrow between two bubbles: a finger would
+ * miss it there, so a touch screen keeps the two lines. */
+@media not (pointer: coarse) {
+  @container nre (min-width: 480px) {
+    .nre-lead {
+      flex: none;
+    }
+    .nre-lead::before {
+      flex: none;
+      width: var(--nre-indent, 0);
+    }
+    .nre {
+      order: 1;
+    }
+    .nre-more {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .nre-arrow--open {
+      min-width: 0;
+    }
+  }
 }
 @media (hover: hover) {
-  .nre-pill--button:hover {
-    border-color: rgb(var(--portal-accent-500-rgb), 0.6);
+  .nre-arrow:hover {
+    color: var(--portal-text-primary-solid);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nre-pill--button {
+  .nre-chevron {
     transition: none;
+  }
+  .nre-more {
+    animation: none;
+  }
+}
+@keyframes nre-unfold {
+  from {
+    opacity: 0;
+    transform: translateX(var(--portal-space-4));
   }
 }
 </style>

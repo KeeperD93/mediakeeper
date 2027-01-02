@@ -30,25 +30,25 @@
           <NewsText :html="main.lead" />
         </div>
         <NewsText v-if="mainOpen && main.rest" class="ddc-text" :html="main.rest" />
-        <div v-if="hasMore" class="ddc-links">
-          <button
-            type="button"
-            class="ddc-link-button"
-            :aria-expanded="mainOpen ? 'true' : 'false'"
-            @click="toggleMain"
-          >
-            {{
-              $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
-            }}
-          </button>
-        </div>
       </div>
       <NewsReactions
-        v-if="main.reactions"
+        v-if="hasMore || main.reactions"
         :reactions="main.reactions"
         :over="main.over"
         @react="$emit('react', main.id, $event)"
-      />
+      >
+        <button
+          v-if="hasMore"
+          type="button"
+          class="ddc-link-button"
+          :aria-expanded="mainOpen ? 'true' : 'false'"
+          @click="toggleMain"
+        >
+          {{
+            $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
+          }}
+        </button>
+      </NewsReactions>
     </article>
 
     <div v-if="rows.length" class="ddc-box ddc-morelist">

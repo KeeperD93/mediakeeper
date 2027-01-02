@@ -2,10 +2,12 @@
  * stops at two lines; unread items stay in view, read ones wait behind « +N ». */
 
 .ddc-news {
+  --thumb-size: 56px;
+
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--portal-space-1) var(--portal-space-3);
+  gap: 0 var(--portal-space-3);
   padding: var(--portal-space-3);
   border: var(--portal-border-width) solid rgb(var(--portal-accent-500-rgb), 0.32);
   border-radius: var(--portal-radius-lg);
@@ -15,18 +17,14 @@
     rgb(var(--portal-accent-500-rgb), 0.04)
   );
 }
-/* Under the picture too: six targets do not fit beside it on a phone. */
-.ddc-news > .nre {
-  flex: 0 0 100%;
-}
-@container dd (min-width: 480px) {
+/* Under the picture too: on a phone the smileys need the whole width. The space around their
+ * pill, there for the thumb, goes over the padding of the card. */
+.ddc-news > .nre-foot {
   /* In line with the text, past the picture. */
-  .ddc-news > .nre {
-    --past-picture: calc(56px + var(--portal-space-3));
+  --nre-indent: calc(var(--thumb-size) + var(--portal-space-3));
 
-    flex-basis: calc(100% - var(--past-picture));
-    margin-left: var(--past-picture);
-  }
+  flex: 0 0 100%;
+  margin-bottom: calc(-1 * var(--portal-space-1-5));
 }
 .ddc-thumb {
   position: relative;
@@ -34,8 +32,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
   overflow: hidden;
   border-radius: var(--portal-radius-md);
   color: var(--portal-accent-200);
@@ -84,11 +82,6 @@
 /* The space under a quote or some code would show the top of a third line. */
 .ddc-text--cut .news-text :is(blockquote, pre) {
   padding-bottom: 0;
-}
-.ddc-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--portal-space-4);
 }
 .ddc-link-button {
   display: inline-flex;
@@ -139,6 +132,6 @@
 .ddc-rowbody > p + p {
   margin-top: var(--portal-space-2);
 }
-.ddc-rowbody > .nre {
-  margin-top: var(--portal-space-2);
+.ddc-rowbody > .nre-foot {
+  margin-bottom: calc(-1 * var(--portal-space-1));
 }

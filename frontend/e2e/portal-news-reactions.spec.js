@@ -1,5 +1,6 @@
-// The smileys under the news of « What's new today? »: reachable by a thumb and by the keyboard
-// in both views, kept only once the server kept them, and gone when they are cut meanwhile.
+// The smileys of the news of « What's new today? »: the thumb in the corner of the card, which
+// grows no taller for it, the others behind an arrow; reachable by a thumb and by the keyboard in
+// both views, kept only once the server kept them, and gone when they are cut meanwhile.
 // Fictional news, every API call mocked.
 
 import { test, expect } from '@playwright/test'
@@ -12,7 +13,50 @@ const NEWS = [
   { ...DIGEST.news[1], reactions: { counts: {}, mine: null } },
   { ...DIGEST.news[2], reactions: null },
 ]
-const smileys = scope => scope.getByRole('group', { name: 'Réagir à cette actualité' })
+const corner = scope => scope.getByRole('group', { name: 'Réagir à cette actualité' })
+const smileys = scope => scope.getByRole('button', { name: / : .*réactions?$/ })
+const arrow = scope => scope.getByRole('button', { name: /^(Plus|Moins) de réactions$/ })
+const thumbOf = scope => scope.getByRole('button', { name: "J'aime" })
+const boxesOf = buttons =>
+  buttons.evaluateAll(all => all.map(one => one.getBoundingClientRect().toJSON()))
+
+/** What the arrow draws, without the empty space of its icon, and what stands on either side. */
+const aroundArrow = scope =>
+  arrow(scope).evaluate(button => {
+    const icon = button.querySelector('svg')
+    const { left, width, top } = icon.getBoundingClientRect()
+    const scale = width / icon.viewBox.baseVal.width
+    const drawn = icon.querySelector('path').getBBox()
+    const stroke = parseFloat(getComputedStyle(icon).strokeWidth) / 2
+    const from = left + (drawn.x - stroke) * scale
+    const to = left + (drawn.x + drawn.width + stroke) * scale
+    const foot = button.closest('.nre-foot')
+    const smileys = [...foot.querySelectorAll('.nsm-pill')]
+    const pills = smileys.map(one => one.getBoundingClientRect())
+    const inLine = pills.filter(one => one.top < top && one.bottom > top)
+    const keepsItsClicks = (pill, at) => {
+      const { left, right, top, height } = at
+      const y = top + height / 2
+      return [left + 1, right - 1].every(x => pill.contains(document.elementFromPoint(x, y)))
+    }
+    const zone = button.getBoundingClientRect()
+    const others = [...foot.querySelectorAll('button')].filter(one => one !== button)
+    return {
+      toTheRight: Math.min(...inLine.map(one => one.left - to).filter(gap => gap > -1)),
+      toTheLeft: Math.min(...inLine.map(one => from - one.right).filter(gap => gap > -1)),
+      zone: [Math.round(zone.width), Math.round(zone.height)],
+      takesClicksOf: smileys.filter((one, index) => !keepsItsClicks(one, pills[index])).length,
+      covers: others
+        .map(one => one.getBoundingClientRect())
+        .filter(
+          one =>
+            one.right > zone.left + 0.5 &&
+            one.left < zone.right - 0.5 &&
+            one.bottom > zone.top + 0.5 &&
+            one.top < zone.bottom - 0.5,
+        ).length,
+    }
+  })
 
 /** Answers the next reactions, and returns what was sent. */
 async function serve(page, answer) {
@@ -34,34 +78,103 @@ for (const compact of [false, true]) {
     ? ['.ddc-news', '.ddc-row-item', '.ddc-rowbody']
     : ['.dd-news', '.dd-more-row', '.dd-more-body']
 
-  for (const [width, height, lines] of [
-    [320, 568, 2],
-    [390, 844, 1],
-    [1366, 768, 1],
-    [2560, 1325, 1],
+  for (const [width, height] of [
+    [320, 568],
+    [360, 780],
+    [390, 844],
+    [1366, 768],
+    [2560, 1325],
   ]) {
-    test(`a thumb reaches each of the six at ${width} by ${height}, ${view} view`, async ({
+    test(`the thumb in the corner, the others one tap away at ${width} by ${height}, ${view} view`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })
       const tracker = await openDigest(page, compact, { news: NEWS })
       await page.locator(row).first().click()
-      for (const place of [card, body]) {
-        const buttons = smileys(page.locator(place)).getByRole('button')
-        await expect(buttons).toHaveCount(6)
-        const boxes = await buttons.evaluateAll(all =>
-          all.map(one => {
-            const { x, y, width, height } = one.getBoundingClientRect()
-            return { x, y, width, height }
-          }),
-        )
-        for (const box of boxes) {
+      // The choice of the reader shows, folded or not; on the second item there is none yet.
+      for (const [place, folded] of [
+        [card, 2],
+        [body, 1],
+      ]) {
+        const scope = page.locator(place)
+        await expect(smileys(scope)).toHaveCount(folded)
+        // In the middle of the window: what opens below is in sight, nothing has to scroll.
+        await scope.evaluate(one => one.scrollIntoView({ block: 'center' }))
+        const edge = await scope.boundingBox()
+        const before = await thumbOf(scope).boundingBox()
+        expect(edge.x + edge.width - before.x - before.width).toBeLessThanOrEqual(24)
+        expect(edge.y + edge.height - before.y - before.height).toBeLessThanOrEqual(12)
+
+        await arrow(scope).click()
+        await expect(smileys(scope)).toHaveCount(6)
+        expect(await thumbOf(scope).boundingBox()).toEqual(before)
+        for (const box of await boxesOf(smileys(scope))) {
           expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
-          expect(box.x + box.width).toBeLessThanOrEqual(width)
+          expect(box.left).toBeGreaterThanOrEqual(edge.x)
+          expect(box.right).toBeLessThanOrEqual(edge.x + edge.width)
         }
-        expect(new Set(boxes.map(box => box.y)).size).toBeLessThanOrEqual(lines)
+        // Two lines at most, and a single one where it is long enough.
+        const lines = new Set((await boxesOf(smileys(scope))).map(box => Math.round(box.y)))
+        expect(lines.size).toBeLessThanOrEqual(width < 768 ? 2 : 1)
+
+        await arrow(scope).click()
+        await expect(smileys(scope)).toHaveCount(folded)
       }
       expect(tracker.unexpected).toEqual([])
+    })
+  }
+
+  for (const width of [360, 390, 1366, 2560]) {
+    test(`the arrow stays against the bubble beside it at ${width}, ${view} view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 })
+      await openDigest(page, compact, { news: NEWS })
+      await page.locator(row).first().click()
+      // Beside the other smiley the reader chose, then beside the thumb.
+      for (const place of [card, body]) {
+        const scope = page.locator(place)
+        await arrow(scope).click()
+        const [first, second] = await boxesOf(scope.locator('.nre-more .nsm-pill'))
+        const between = first.left - second.right + 0.5
+        const open = await aroundArrow(scope)
+        expect(open.toTheRight).toBeLessThanOrEqual(between)
+        expect(open).toMatchObject({ covers: 0, takesClicksOf: 0 })
+        // Between two bubbles there is no room for more; elsewhere a thumb has all it needs.
+        const isBetween = width >= 768
+        if (isBetween) expect(open.toTheLeft).toBeLessThanOrEqual(between)
+        expect(open.zone[0] >= 44).toBe(!isBetween)
+        expect(open.zone[1]).toBe(44)
+
+        await arrow(scope).click()
+        const folded = await aroundArrow(scope)
+        expect(folded.toTheRight).toBeLessThanOrEqual(between)
+        expect(folded).toMatchObject({ covers: 0, takesClicksOf: 0, zone: [44, 44] })
+      }
+    })
+  }
+
+  for (const width of [360, 390, 1366]) {
+    test(`the smileys add nothing to the height of the card at ${width}, ${view} view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await openDigest(page, compact, { news: NEWS })
+      const scope = page.locator(card)
+      const placeOf = async one => {
+        const { x, y, height } = await one.boundingBox()
+        return { left: Math.round(x), top: Math.round(y), height: Math.round(height) }
+      }
+      const { height } = await placeOf(scope)
+      const { left, ...line } = await placeOf(scope.getByRole('button', { name: 'Lire la suite' }))
+      expect(await placeOf(thumbOf(scope))).toMatchObject(line)
+      // In line with the title, past the picture, unless a narrow phone needs that room.
+      const title = await placeOf(scope.getByRole('heading', { name: 'Test news 1' }))
+      if (width >= 390) expect(left).toBe(title.left)
+      await serve(page, jsonResponse({ detail: 'news_reactions_off' }, 409))
+      await thumbOf(scope).click()
+      await expect(corner(scope)).toBeHidden()
+      expect((await placeOf(scope)).height).toBe(height)
     })
   }
 
@@ -75,22 +188,34 @@ for (const compact of [false, true]) {
       const now = reaction ? { ...counts, [reaction]: (counts[reaction] ?? 0) + 1 } : counts
       return jsonResponse({ reactions: { counts: now, mine: reaction } })(route)
     })
-    const bar = smileys(page.locator(card))
-    await expect(bar.getByRole('button', { pressed: true })).toHaveAccessibleName(
-      'Bravo : 3 réactions',
-    )
+    const scope = page.locator(card)
+    const chosen = scope.getByRole('button', { pressed: true })
+    await expect(chosen).toHaveAccessibleName('Bravo : 3 réactions')
 
-    await bar.getByRole('button', { name: "J'adore" }).focus()
+    await scope.getByRole('button', { name: 'Lire la suite' }).focus()
+    for (const name of ["J'aime : 12 réactions", 'Bravo : 3 réactions', 'Plus de réactions']) {
+      await page.keyboard.press('Tab')
+      await expect(scope.getByRole('button', { name })).toBeFocused()
+    }
     await page.keyboard.press('Enter')
-    const love = bar.getByRole('button', { name: "J'adore : 1 réaction" })
-    await expect(love).toHaveAttribute('aria-pressed', 'true')
-    await expect(love).toBeFocused()
-    await expect(bar.getByRole('status')).toHaveText("Votre réaction est enregistrée : J'adore.")
-    await expect(bar.getByRole('button', { pressed: true })).toHaveCount(1)
+    await expect(scope.getByRole('button', { name: 'Moins de réactions' })).toBeFocused()
+    await expect(arrow(scope)).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Tab')
+    await expect(scope.getByRole('button', { name: "J'adore : aucune réaction" })).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    // Kept, it folds: the keyboard is still on the same smiley, now beside the thumb.
+    await expect(arrow(scope)).toHaveAttribute('aria-expanded', 'false')
+    await expect(chosen).toHaveCount(1)
+    await expect(chosen).toHaveAccessibleName("J'adore : 1 réaction")
+    await expect(chosen).toBeFocused()
+    await expect(scope.getByRole('status')).toHaveText("Votre réaction est enregistrée : J'adore.")
 
     await page.keyboard.press('Space')
-    await expect(bar.getByRole('button', { pressed: true })).toHaveCount(0)
-    await expect(bar.getByRole('status')).toHaveText('Votre réaction est retirée.')
+    await expect(chosen).toHaveCount(0)
+    await expect(arrow(scope)).toBeFocused()
+    await expect(scope.getByRole('status')).toHaveText('Votre réaction est retirée.')
+    await page.keyboard.press('Enter')
     expect(sent).toEqual([
       ['/api/portal/news/1/reaction', { reaction: 'love' }],
       ['/api/portal/news/1/reaction', { reaction: null }],
@@ -103,7 +228,7 @@ for (const compact of [false, true]) {
     page,
   }) => {
     await openDigest(page, compact, { news: NEWS })
-    const bar = smileys(page.locator(card))
+    const bar = corner(page.locator(card))
     await serve(page, jsonResponse({ detail: 'boom' }, 500))
     await bar.getByRole('button', { name: "J'aime" }).click()
     await expect(page.getByText("Votre réaction n'est pas partie. Réessayez.")).toBeVisible()
@@ -120,6 +245,54 @@ for (const compact of [false, true]) {
     await expect(page.getByRole('dialog', { name: "Quoi de neuf aujourd'hui ?" })).toBeVisible()
   })
 }
+
+test.describe('on a wide touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } })
+
+  test('the others open below, and a finger still has all it needs on the arrow', async ({
+    page,
+  }) => {
+    await openDigest(page, false, { news: NEWS })
+    const scope = page.locator('.dd-news')
+    await arrow(scope).tap()
+    await expect(smileys(scope)).toHaveCount(6)
+    expect(await aroundArrow(scope)).toMatchObject({ zone: [44, 44], covers: 0 })
+  })
+})
+
+test('the line that opens under the edge of a phone comes in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDigest(page, false, { news: NEWS })
+  const scope = page.locator('.dd-news')
+  const { y, height } = await thumbOf(scope).boundingBox()
+  const edge = Math.ceil(y + height)
+  await page.setViewportSize({ width: 390, height: edge })
+  await arrow(scope).click()
+  await expect(smileys(scope)).toHaveCount(6)
+  for (const { bottom } of await boxesOf(smileys(scope)))
+    expect(Math.floor(bottom)).toBeLessThanOrEqual(edge)
+})
+
+test('the smileys slide in, unless less motion is asked for', async ({ page }) => {
+  await openDigest(page, false, { news: NEWS })
+  const motion = () =>
+    page.locator('.dd-news .nre-more').evaluate(one =>
+      [one, one.previousElementSibling.querySelector('svg')].map(el => {
+        const { animationName, transitionProperty } = getComputedStyle(el)
+        return [animationName, transitionProperty]
+      }),
+    )
+  await arrow(page.locator('.dd-news')).click()
+  expect(await motion()).toEqual([
+    ['none', 'all'],
+    ['none', 'none'],
+  ])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await motion()).toEqual([
+    [expect.stringMatching('nre-unfold'), 'all'],
+    ['none', 'transform'],
+  ])
+})
 
 test('the window says what was seen and opened, and nothing of what was not', async ({ page }) => {
   const noted = []

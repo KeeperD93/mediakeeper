@@ -87,11 +87,11 @@ describe('the news', () => {
     await press('Test news 3')
     await press('Test news 2')
     expect(page.text()).toContain('Cette actualité est terminée.')
-    expect(page.findAll('.nre button')).toHaveLength(0)
-    expect(page.get('.nre .sr-only').text()).toBe("J'aime : 2 réactions")
+    expect(page.findAll('.nre-foot button')).toHaveLength(0)
+    expect(page.get('.nre-foot .sr-only').text()).toBe("J'aime : 2 réactions")
 
     await press('Test news 1')
-    expect(page.findAll('.nre')).toHaveLength(1)
+    expect(page.findAll('.nre-foot')).toHaveLength(1)
   })
 
   it('reads on a page at a time, and again the one that failed', async () => {

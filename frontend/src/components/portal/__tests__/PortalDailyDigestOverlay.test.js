@@ -292,7 +292,8 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await wrapper.find('.dd-more-row').trigger('click')
     apiPut.mockResolvedValueOnce({ reactions: { counts: { love: 1 }, mine: 'love' } })
 
-    await wrapper.get('.dd-more-body').findAll('.nre button')[1].trigger('click')
+    await wrapper.get('.dd-more-body [aria-label="portal.news.reactions.more"]').trigger('click')
+    await wrapper.get('.dd-more-body [data-smiley="love"]').trigger('click')
     await flushPromises()
 
     expect(apiPut).toHaveBeenLastCalledWith('/api/portal/news/8/reaction', { reaction: 'love' })

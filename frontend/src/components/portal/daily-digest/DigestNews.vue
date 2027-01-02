@@ -29,23 +29,24 @@
         <h3 class="dd-news-title">{{ main.title }}</h3>
         <NewsText v-if="main.lead" class="dd-news-text" :html="main.lead" />
         <NewsText v-if="mainOpen && main.rest" class="dd-news-more" :html="main.rest" />
-        <button
-          v-if="main.rest"
-          type="button"
-          class="dd-link-button"
-          :aria-expanded="mainOpen ? 'true' : 'false'"
-          @click="toggleMain"
-        >
-          {{
-            $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
-          }}
-        </button>
         <NewsReactions
-          v-if="main.reactions"
+          v-if="main.rest || main.reactions"
           :reactions="main.reactions"
           :over="main.over"
           @react="$emit('react', main.id, $event)"
-        />
+        >
+          <button
+            v-if="main.rest"
+            type="button"
+            class="dd-link-button"
+            :aria-expanded="mainOpen ? 'true' : 'false'"
+            @click="toggleMain"
+          >
+            {{
+              $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
+            }}
+          </button>
+        </NewsReactions>
       </div>
     </article>
 

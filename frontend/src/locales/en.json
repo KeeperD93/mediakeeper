@@ -4570,6 +4570,8 @@
       "reactions": {
         "title": "Reactions",
         "react": "React to this news item",
+        "more": "More reactions",
+        "less": "Fewer reactions",
         "names": {
           "like": "Like",
           "love": "Love",
