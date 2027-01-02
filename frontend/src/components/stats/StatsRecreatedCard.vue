@@ -10,9 +10,16 @@
       <div v-if="status" class="tool-status" :class="status.type">{{ status.text }}</div>
     </div>
 
-    <ul v-if="report && paired" class="rc-list">
-      <li v-for="row in report.details" :key="row.item_id" class="rc-row">
+    <ul v-if="paired" class="rc-list">
+      <li v-for="row in found" :key="`${row.kind} ${row.title} ${row.to}`" class="rc-row">
         {{ row.title }}
+        <template v-if="row.to !== row.title">→ {{ row.to }}</template>
+        <span class="rc-count">
+          ({{ $t(`stats.recreated.kinds.${row.kind}`, { n: row.count }, row.count) }})
+        </span>
+      </li>
+      <li v-if="unnamed > 0" class="rc-row">
+        {{ $t('stats.recreated.more', { n: unnamed }, unnamed) }}
       </li>
     </ul>
 
@@ -22,11 +29,16 @@
         {{ $t('stats.recreated.skipped', { n: skippedCount }, skippedCount) }}
       </summary>
       <ul class="rc-list">
-        <li v-for="row in skipped" :key="row.item_id" class="rc-row">
-          {{ row.title }} — {{ $t(`stats.recreated.reasons.${row.reason}`) }}
+        <li v-for="row in skipped" :key="`${row.kind} ${row.title} ${row.reason}`" class="rc-row">
+          {{ row.title }}
+          <span class="rc-count">
+            ({{ $t(`stats.recreated.kinds.${row.kind}`, { n: row.count }, row.count) }})
+          </span>
+          —
+          {{ $t(`stats.recreated.reasons.${row.reason}`, row.count) }}
         </li>
-        <li v-if="unnamed > 0" class="rc-row">
-          {{ $t('stats.recreated.more', { n: unnamed }, unnamed) }}
+        <li v-if="skippedUnnamed > 0" class="rc-row">
+          {{ $t('stats.recreated.more', { n: skippedUnnamed }, skippedUnnamed) }}
         </li>
       </ul>
     </details>
@@ -56,13 +68,22 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { ChevronRight, Link2 } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import { useStatsRecreated } from '@/composables/useStatsRecreated'
 
-const { running, report, status, paired, skipped, skippedCount, look, relink } = useStatsRecreated()
-const unnamed = computed(() => skippedCount.value - skipped.value.length)
+const {
+  running,
+  status,
+  paired,
+  found,
+  unnamed,
+  skipped,
+  skippedCount,
+  skippedUnnamed,
+  look,
+  relink,
+} = useStatsRecreated()
 </script>
 
 <style scoped>
@@ -76,6 +97,10 @@ const unnamed = computed(() => skippedCount.value - skipped.value.length)
 }
 .rc-row {
   list-style: disc;
+  overflow-wrap: anywhere;
+}
+.rc-count {
+  white-space: nowrap;
 }
 .rc-skipped {
   margin-bottom: var(--space-2-5);

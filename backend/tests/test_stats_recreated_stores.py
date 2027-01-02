@@ -109,6 +109,18 @@ async def test_the_health_scan_and_the_series_it_hangs_under_follow(db_session):
     assert (row.item_id, row.series_id) == ("new-1", "series-new")
 
 
+async def test_the_scans_of_its_other_episodes_follow_the_id_its_own_had(db_session):
+    """Nobody watched the second one, and the play of the first says nothing of its series: its scan does."""
+    db_session.add_all([HealthCheckResult(
+        item_id=item, item_name=item, item_type="Episode", series_id=series_id, series_name=name, severity="info",
+    ) for item, series_id, name in (("old-1", "series-old", "Test Series"), ("old-2", "series-old", "Test Series"), ("x", "series-old", "Another Series"))])
+    out = await _relink(db_session)
+
+    assert out["rewritten"]["healthcheck_series"] == 2
+    scans = await db_session.execute(select(HealthCheckResult.item_id, HealthCheckResult.series_id))
+    assert dict(scans.all()) == {"new-1": "series-new", "old-2": "series-new", "x": "series-old"}
+
+
 async def test_a_duplicate_set_aside_keeps_its_place(db_session):
     db_session.add(IgnoredDoublon(doublon_key="old-1_2", title="Episode 1"))
     db_session.add(IgnoredDoublon(doublon_key="test movie", title="Test Movie"))

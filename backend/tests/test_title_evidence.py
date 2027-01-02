@@ -1,7 +1,13 @@
 """What proves that what was played and a title of the library are the same work."""
 import pytest
 
-from services.title_evidence import Clues, compare_series, plain, same_film
+from services.title_evidence import (
+    Clues,
+    are_same_files,
+    compare_series,
+    plain,
+    same_film,
+)
 
 SECOND = 10_000_000
 MINUTE = 60 * SECOND
@@ -96,6 +102,43 @@ def test_an_episode_retitled_is_known_by_its_runtime_once_the_files_are():
     past, now = _clues("Histoire 9", 24 * MINUTE), _clues("Geschichte 9", 24 * MINUTE)
 
     assert compare_series(_timed([0] * 3, titles=("Histoire", "Geschichte"))).covers(past, now)
+
+
+def _files(*gaps, lengths=24, whole=False) -> list[tuple[Clues, Clues]]:
+    """Episodes listed ``gaps`` seconds away from what was played, that hold to so many ``lengths``."""
+    return [
+        (_clues(f"Histoire {n}", MINUTE * 24 + 3 * (n % lengths) * SECOND + (0 if whole else 45)), _clues(
+            f"Geschichte {n}", round(MINUTE * 24 + (3 * (n % lengths) + gap) * SECOND) + (0 if whole else 45),
+        )) for n, gap in enumerate(gaps)
+    ]
+
+
+@pytest.mark.parametrize(("episodes", "is_akin", "same"), [
+    (_files(*[0] * 4), True, True),
+    (_files(*[0] * 3), True, False),
+    (_files(*[0] * 6, lengths=3), True, True),  # three lengths, among as many episodes
+    (_files(*[0] * 5, lengths=3), True, False),
+    (_files(*[0] * 24, lengths=2), True, False),
+    # Any series at all: two of one format share a few lengths.
+    (_files(*[0] * 6), False, True),
+    (_files(*[0] * 5), False, False),
+    (_files(*[0] * 24, lengths=5), False, False),
+    # To the tick: to the second, another series is never far.
+    (_files(*[0.4] * 24), True, False),
+    (_files(*[0] * 8, 60, 60), True, True),
+    (_files(*[0] * 7, 60, 60, 60), True, False),
+    # What a catalogue says is no length of a file.
+    (_files(*[0] * 24, whole=True), True, False),
+    # One episode played under two ids is one.
+    (_files(*[0] * 3) * 2, True, False),
+])
+def test_the_files_tell_a_series_whatever_its_name(episodes, is_akin, same):
+    assert are_same_files(episodes, len(episodes), is_akin=is_akin) is same
+
+
+def test_half_of_the_episodes_played_have_to_be_there():
+    assert are_same_files(_files(*[0] * 6), 12, is_akin=False)
+    assert not are_same_files(_files(*[0] * 6), 13, is_akin=False)
 
 
 @pytest.mark.parametrize("series", [[OTHER], []])

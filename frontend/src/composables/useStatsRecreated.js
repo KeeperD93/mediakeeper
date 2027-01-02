@@ -16,6 +16,8 @@ const START_ERROR_KEYS = {
   recalculation_running: 'common.apiError.recalculation_running',
 }
 
+const named = lines => lines.reduce((sum, line) => sum + line.count, 0)
+
 /**
  * Statistics → Tools: relink the history of titles the media server recreated.
  *
@@ -31,10 +33,14 @@ export function useStatsRecreated() {
   const report = ref(null)
   const status = ref(null)
 
-  const paired = computed(() => report.value?.paired || 0)
+  // One line for each title, that stands for so many episodes. The server only names the first
+  // ones: the counts tell of all, episodes and films.
+  const found = computed(() => report.value?.details || [])
   const skipped = computed(() => report.value?.skipped_titles || [])
-  // The server only names the first ones.
+  const paired = computed(() => report.value?.paired || 0)
   const skippedCount = computed(() => report.value?.skipped || 0)
+  const unnamed = computed(() => paired.value - named(found.value))
+  const skippedUnnamed = computed(() => skippedCount.value - named(skipped.value))
 
   function failure(where, e) {
     console.error(`[useStatsRecreated.${where}]`, e)
@@ -95,5 +101,17 @@ export function useStatsRecreated() {
     status.value = { type: TOAST_TYPE.OK, text: t('stats.recreated.done', { rows }) }
   }
 
-  return { running, report, status, paired, skipped, skippedCount, look, relink }
+  return {
+    running,
+    report,
+    status,
+    paired,
+    found,
+    unnamed,
+    skipped,
+    skippedCount,
+    skippedUnnamed,
+    look,
+    relink,
+  }
 }
