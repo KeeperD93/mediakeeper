@@ -19,6 +19,19 @@ NAME_WORDS: Final[dict[str, NameWords]] = {
     "ja-JP": NameWords("Season", "Episode"),
 }
 
+# How the cut of a film is written at the end of its name, by the names ``cuts_in`` gives them. Media servers show
+# what follows the last dash as the version. Another cut keeps the words it came with.
+CUT_LABELS: Final[dict[str, dict[str, str]]] = {
+    "fr-FR": {
+        "theatrical": "Version cinéma", "extended": "Version longue", "director": "Version du réalisateur",
+        "final": "Final Cut", "uncut": "Version non censurée", "special": "Édition spéciale", "stereo": "3D",
+    },
+    "en-US": {
+        "theatrical": "Theatrical Cut", "extended": "Extended Cut", "director": "Director's Cut",
+        "final": "Final Cut", "uncut": "Uncut", "special": "Special Edition", "stereo": "3D",
+    },
+}
+
 # The folder of what belongs to no season, whole: a title may hold the word.
 SPECIALS_FOLDERS: Final[frozenset[str]] = frozenset({
     "specials", "special", "spéciaux", "episodes speciaux", "épisodes spéciaux", "hors-série", "hors série",

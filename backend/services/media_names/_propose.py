@@ -1,18 +1,19 @@
 """The name each file of a selection should bear, where it comes from, and what is to be checked."""
 import asyncio
 import re
+import string
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
-from constants.media_names import AUDIO_TAGS, NAME_WORDS, State, Why
-from services.duplicate_versions import read_parts
+from constants.media_names import AUDIO_TAGS, CUT_LABELS, NAME_WORDS, State, Why
+from services.duplicate_versions import cuts_in, read_parts
 
 from ._catalogue import AskLater, Catalogue, Found
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
-from ._read import stem_of
+from ._read import read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
 from ._write import Values, fill_model, write_name
 
@@ -96,12 +97,15 @@ def _unnamed(selection: Selection, group: Group, state: State, why: Why | None =
     return {i: NamedFile(path=selection.asked.files[i].path, name=None, state=state, why=why, title=0) for i in group.members}
 
 
-def _named(selection: Selection, i: int, model: str, values: Values, why: Why | None, seat: Seat | None = None) -> NamedFile:
-    """The line of this file, its name written."""
+def _named(
+    selection: Selection, i: int, model: str, values: Values, why: Why | None, seat: Seat | None = None, cut: str = "",
+) -> NamedFile:
+    """The line of this file, its name written. ``cut`` comes after all that the model says."""
     asked, current = selection.asked, selection.places[i].name
     stem = stem_of(current)
     values = values._replace(quality=_quality_in(stem), audio=_audio_in(stem))
-    name = write_name(fill_model(model, values, asked.naming.digits), current[len(stem):], asked.changes())
+    filled = " - ".join(filter(None, (fill_model(model, values, asked.naming.digits), cut)))
+    name = write_name(filled, current[len(stem):], asked.changes())
     if name is None:
         why = Why.NOTHING_LEFT
     numbers = {"season": seat.season, "first": seat.first, "last": seat.last} if seat else {}
@@ -117,7 +121,23 @@ def _state(name: str | None, current: str, why: Why | None) -> State:
 
 
 def _film(selection: Selection, i: int, film: dict, why: Why | None) -> NamedFile:
-    return _named(selection, i, selection.asked.naming.movie, Values(film["title"], _year_of(film)), why)
+    cut = _cut_in(stem_of(selection.places[i].name), film, selection.language)
+    return _named(selection, i, selection.asked.naming.movie, Values(film["title"], _year_of(film)), why, cut=cut)
+
+
+def _cut_in(stem: str, film: dict, language: str) -> str:
+    """The cut this name announces, unless it is the very title: "The Final Cut". Two films would else bear one name."""
+    told = read_title(stem, ())
+    # Without a year, nothing says where the title ends.
+    titles = (film["title"], film.get("original") or "", *(told.titles if told.year else ()))
+    own = max((Counter(cut for cut, _ in cuts_in(title)) for title in titles), key=Counter.total)
+    labels, found = CUT_LABELS.get(language, CUT_LABELS["en-US"]), []
+    for cut, words in cuts_in(stem):
+        if own[cut]:
+            own[cut] -= 1
+        else:
+            found.append(labels.get(cut) or string.capwords(re.sub(r"[\s._-]+", " ", words)))
+    return " ".join(dict.fromkeys(found))
 
 
 async def _name_episodes(

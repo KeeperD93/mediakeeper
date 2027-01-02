@@ -2,6 +2,7 @@
 import pytest
 
 from constants.media_names import State, Why
+from services.duplicate_versions import BY_CUT, read_cuts, why_not_copies
 from services.media_names._catalogue import choose
 from tests._names_bench import FakeTmdb, fake_tmdb, proposed  # noqa: F401 -- a fixture
 
@@ -232,6 +233,33 @@ async def test_the_parts_of_a_film_say_which(db_session):
     told = await proposed(db_session, ["Test.Movie.2019.Part.1.avi", "Test.Show.S01E01.CD1.avi", "Test.Show.S01E01.CD2.avi"])
     assert [one.why for one in told.files] == [None, Why.SAME_NAME, Why.SAME_NAME]
     assert told.files[0].name == "Test Movie (2019).avi"
+
+
+@pytest.mark.parametrize(("name", "language", "named"), [
+    ("Test.Movie.2019.Extended.1080p.mkv", "fr-FR", "Test Movie (2019) - Version longue.mkv"),
+    ("Test.Movie.2019.Extended.1080p.mkv", "de-DE", "Test Movie (2019) - Extended Cut.mkv"),
+    ("Test.Movie.2019.Directors.Cut.mkv", "en-US", "Test Movie (2019) - Director's Cut.mkv"),
+    # Several of them, and one that has no name of its own.
+    ("Test.Movie.2019.Unrated.3D.HSBS.mkv", "fr-FR", "Test Movie (2019) - Version non censurée 3D.mkv"),
+    ("Test.Movie.2019.PRODUCER'S.CUT.mkv", "fr-FR", "Test Movie (2019) - Producer's Cut.mkv"),
+    # Said by the title, and not by the release.
+    ("Test.Movie.3D.2019.1080p.mkv", "fr-FR", "Test Movie (2019).mkv"),
+    ("Test.Movie.2019.1080p.mkv", "fr-FR", "Test Movie (2019).mkv"),
+])
+async def test_the_cut_of_a_film_stays_at_the_end_of_its_name(db_session, name, language, named):
+    film = {"id": 10, "is_series": False, "title": "Test Movie", "year": 2019}
+    told = await proposed(db_session, [name], language=language, title=film)
+    assert told.files[0].name == named
+    # Its name given, the same is read again and nothing is added.
+    again = await proposed(db_session, [named], language=language, title=film)
+    assert _lines(again) == [(named, State.DONE, None)]
+    assert read_cuts(named) == [] or why_not_copies({"name": named}, {"name": "Test Movie (2019).mkv"}) == BY_CUT
+
+
+async def test_two_cuts_of_a_film_do_not_bear_one_name(db_session):
+    film = {"id": 10, "is_series": False, "title": "Test Movie 3D", "year": 2019}
+    told = await proposed(db_session, ["Test.Movie.3D.2019.mkv", "Test.Movie.3D.2019.3D.mkv"], title=film)
+    assert [(one.name, one.why) for one in told.files] == [("Test Movie 3D (2019).mkv", None), ("Test Movie 3D (2019) - 3D.mkv", None)]
 
 
 @pytest.mark.parametrize("status_code", [401, 429, 500])

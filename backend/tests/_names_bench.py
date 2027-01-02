@@ -94,10 +94,13 @@ def place(path: str) -> Place:
     return Place("media", PurePosixPath(path).parts[:-1], PurePosixPath(path).name)
 
 
-async def proposed(db, paths: list[str], *, files: dict[int, dict] | None = None, there: dict | None = None, questions: int = 60, **asked) -> Proposal:
+async def proposed(
+    db, paths: list[str], *, files: dict[int, dict] | None = None, there: dict | None = None, questions: int = 60,
+    language: str = "fr-FR", **asked,
+) -> Proposal:
     """The proposal for these files: ``files`` is what was decided by hand for some, ``there`` the names already in folders."""
-    catalogue = Catalogue(db, "fr-FR", questions)
+    catalogue = Catalogue(db, language, questions)
     await catalogue.open()
     request = Asked(files=[{"path": path, **(files or {}).get(i, {})} for i, path in enumerate(paths)], **asked)
     neighbours = {("media", *PurePosixPath(folder).parts): names for folder, names in (there or {}).items()}
-    return await propose(request, [place(path) for path in paths], neighbours, catalogue, DEFAULT_TAGS, "fr-FR", "2027-01-01")
+    return await propose(request, [place(path) for path in paths], neighbours, catalogue, DEFAULT_TAGS, language, "2027-01-01")
