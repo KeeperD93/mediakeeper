@@ -16,7 +16,7 @@ import HelpEditView from '@/components/portal/help/HelpEditView.vue'
 import HelpTrashView from '@/components/portal/help/HelpTrashView.vue'
 
 const ARTICLE = { id: 4, title: 'Test article', body_html: '', category: 'lists', deleted_at: null }
-const global = { plugins: [i18n], stubs: { HelpEditor: true } }
+const global = { plugins: [i18n], stubs: { RichTextEditor: true } }
 
 beforeEach(() => {
   vi.clearAllMocks()

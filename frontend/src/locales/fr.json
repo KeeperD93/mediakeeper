@@ -283,6 +283,41 @@
       "moD": "{mo} mois {d}j"
     }
   },
+  "richText": {
+    "h2": "Titre niveau 2",
+    "h3": "Titre niveau 3",
+    "bold": "Gras",
+    "italic": "Italique",
+    "underline": "Souligné",
+    "strike": "Barré",
+    "highlight": "Surlignage",
+    "color": "Couleur du texte",
+    "size": "Taille du texte",
+    "sizeDefault": "Taille",
+    "sizeS": "Petit",
+    "sizeM": "Grand",
+    "sizeL": "Très grand",
+    "sizeXL": "Géant",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "alignLeft": "Aligner à gauche",
+    "alignCenter": "Centrer",
+    "alignRight": "Aligner à droite",
+    "link": "Insérer un lien",
+    "quote": "Citation",
+    "table": "Insérer un tableau",
+    "colors": {
+      "white": "Blanc",
+      "grey": "Gris",
+      "red": "Rouge",
+      "orange": "Orange",
+      "yellow": "Jaune",
+      "green": "Vert",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "none": "Enlever la couleur"
+    }
+  },
   "attribution": {
     "githubLink": "code source sur GitHub",
     "credits": {
@@ -1029,11 +1064,13 @@
       "duration": "Attention : ces fichiers n'ont pas la même durée.",
       "identity": "Attention : ces fichiers portent le même nom, rien ne dit que c'est le même film."
     },
+    "gone": "{count} fichier n'était plus à sa place : sa ligne est retirée. | {count} fichiers n'étaient plus à leur place : leurs lignes sont retirées.",
     "notDeleted": "{count} fichier non supprimé. {reason} | {count} fichiers non supprimés. {reason}",
     "errors": {
       "failed": "Réessayez dans un instant.",
       "no_other_copy": "Aucune autre version n'existe sur le disque : relancez la détection.",
       "copy_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque qu'une autre version existe.",
+      "kept_not_verified": "MediaKeeper n'a pas pu vérifier sur le disque toutes les versions gardées. Relancez la détection ; si rien ne change, utilisez « Supprimer » sur ce fichier.",
       "copy_changed": "La version à garder n'a plus la taille affichée : relancez la détection une fois la bibliothèque analysée.",
       "copy_recent": "La version à garder vient d'être modifiée, elle est peut-être encore en cours de copie : réessayez dans quelques minutes.",
       "different_version": "Ce n'est pas une copie de la version à garder.",
@@ -1041,8 +1078,8 @@
       "kept_elsewhere": "Ce fichier est gardé pour un autre titre.",
       "language_lost": "Cette version est la seule à parler une de ses langues : relancez la détection.",
       "rules_changed": "Un autre administrateur a changé les règles entre-temps : voici les siennes.",
-      "same_file": "Ces deux versions sont le même fichier, vu par deux chemins : supprimer l'une supprimerait le film. Ignorez ce titre pour ne plus le voir ici.",
-      "not_found": "Plus présent sur le disque : relancez la détection.",
+      "same_file": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Ignorez ce titre pour ne plus le voir ici.",
+      "same_file_unwanted": "Ce fichier est affiché deux fois, par deux chemins : le supprimer enlèverait les deux. Ignorez ce titre ; pour enlever quand même ce fichier, utilisez « Garder » sur une autre version.",
       "path_not_allowed": "Emby voit ce fichier dans un dossier que MediaKeeper ne connaît pas : montez les médias au même chemin que dans Emby.",
       "delete_failed": "Vérifiez les droits d'accès.",
       "trash_off": "La corbeille vient d'être désactivée par un autre administrateur : rien n'a été supprimé. Recommencez.",
@@ -4511,30 +4548,6 @@
         "fieldCategory": "Catégorie",
         "fieldIcon": "Icône",
         "fieldOrder": "Ordre"
-      },
-      "editor": {
-        "h2": "Titre niveau 2",
-        "h3": "Titre niveau 3",
-        "bold": "Gras",
-        "italic": "Italique",
-        "underline": "Souligné",
-        "strike": "Barré",
-        "highlight": "Surlignage",
-        "color": "Couleur du texte",
-        "size": "Taille du texte",
-        "sizeDefault": "Taille",
-        "sizeS": "Petit",
-        "sizeM": "Grand",
-        "sizeL": "Très grand",
-        "sizeXL": "Géant",
-        "bulletList": "Liste à puces",
-        "orderedList": "Liste numérotée",
-        "alignLeft": "Aligner à gauche",
-        "alignCenter": "Centrer",
-        "alignRight": "Aligner à droite",
-        "link": "Insérer un lien",
-        "quote": "Citation",
-        "table": "Insérer un tableau"
       }
     },
     "wizardHelp": {
@@ -5789,10 +5802,33 @@
         "confirmDelete": "Supprimer définitivement cette actualité ?",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
+        "count": "{n} / {max} caractères",
+        "tooHeavy": "Trop de mise en forme : enlever des couleurs ou des tailles.",
+        "preview": {
+          "open": "Aperçu",
+          "back": "Retour",
+          "full": "Ce que verront les membres",
+          "compact": "En vue compacte",
+          "failed": "L'aperçu n'a pas pu être préparé."
+        },
+        "draft": {
+          "found": "Brouillon du {date} retrouvé.",
+          "outdated": "L'actualité a été enregistrée de nouveau depuis : ce brouillon part d'une version plus ancienne.",
+          "restart": "Repartir de zéro",
+          "restartEdit": "Reprendre la version enregistrée",
+          "eraseTitle": "Effacer ce brouillon ?",
+          "eraseMessage": "Ce qui y est écrit sera perdu.",
+          "erase": "Effacer le brouillon",
+          "keep": "Garder le brouillon",
+          "saved": "Brouillon enregistré à {time}",
+          "refused": "Ce navigateur ne peut pas garder de brouillon : fermer la fenêtre effacera le texte."
+        },
         "errors": {
           "start_at_must_precede_end_at": "La date de fin doit être après la date de début.",
           "invalid_image_url": "Adresse d'image refusée : seules TMDB et Imgur s'affichent dans le portail.",
           "validation_failed": "Le titre et le contenu sont obligatoires.",
+          "content_required": "Le contenu est obligatoire.",
+          "content_too_long": "Le contenu est trop long : 10 000 caractères au plus, sans compter la mise en forme.",
           "not_found": "Cette actualité n'existe plus."
         }
       },

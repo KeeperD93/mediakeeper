@@ -7,7 +7,6 @@
         role="dialog"
         aria-modal="true"
         :aria-label="$t('portal.admin.req.rejectReasonTitle')"
-        @click.self="cancel"
       >
         <div ref="panelRef" class="rrm-panel" tabindex="-1">
           <header class="rrm-header">

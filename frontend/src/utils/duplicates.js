@@ -22,28 +22,32 @@ export function copySets(item) {
   return [...sets.values()]
 }
 
-// The fewest lines of each definition the cards name, the sharpest first.
-const LINES = { '4K': 2100, '1080p': 1000, '720p': 700 }
+// The fewest lines of each definition, the sharpest first: a few are lost when a film is encoded.
+const LINES = { '8K': 4200, '5K': 2800, '4K': 2100, '1440p': 1400, '1080p': 1000, '720p': 700 }
 
-// One name for each codec, as typed in a rule or told by the media server: "H.265" and "x265" are HEVC.
-const codecOf = text =>
-  (text || '')
-    .toUpperCase()
-    .replace(/[^A-Z\d]/g, '')
-    .replace(/[HX]265/, 'HEVC')
-    .replace(/[HX]264/, 'AVC')
+const lettersOf = text => (text || '').toUpperCase().replace(/[^A-Z\d]/g, '')
+const firstSaid = (names, text) => names.find(([said]) => said.test(lettersOf(text)))?.[1]
 
-// A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080".
+// One name for each codec, as typed in a rule or told by the media server: "265", "x265 10bit", "hvc1".
+const CODECS = [
+  [/HEVC|HVC1|HEV1|265/, 'HEVC'],
+  [/AVC|264/, 'AVC'],
+  [/AV1/, 'AV1'],
+]
+const codecOf = text => firstSaid(CODECS, text) ?? lettersOf(text)
+
+// A definition as people type it: "4k", "Ultra HD", "2160p", "Full HD", "1080". "2K" is 1080 lines
+// in a cinema and 1440 on a screen: the higher, never to keep less than was meant.
 const TYPED = [
-  [/4K|8K|U(LTRA)?HD|2160|4320/, '4K'],
-  [/1080|1440|2K|QHD|F(ULL)?HD/, '1080p'],
+  [/8K|4320/, '8K'],
+  [/5K|2880/, '5K'],
+  [/4K|U(LTRA)?HD|2160/, '4K'],
+  [/1440|2K|Q(UAD)?HD/, '1440p'],
+  [/1080|F(ULL)?HD/, '1080p'],
   // Alone: "HDR" tells of the colours, "HDTV" of where the file comes from.
   [/720|^HD(READY)?$/, '720p'],
 ]
-const linesAsked = text => {
-  const typed = text.toUpperCase().replace(/[^A-Z\d]/g, '')
-  return LINES[TYPED.find(([name]) => name.test(typed))?.[1]]
-}
+const linesAsked = text => LINES[firstSaid(TYPED, text)]
 
 const linesOf = src => src.height || 0
 const sizeOf = src => src.size_bytes || 0
@@ -125,10 +129,11 @@ const withMost = (sources, of) => {
 const RULES = {
   keep_largest: sources => withMost(sources, sizeOf),
   keep_smallest: sources => withMost(sources.filter(sizeOf), src => -sizeOf(src)),
-  // "At least": the next rule decides between those that reach it. Not understood, the sharpest.
+  // "At least": the next rule decides between those that reach it. When none does, or what was typed
+  // is no definition, the sharpest stays.
   resolution: (sources, value) => {
-    const lines = linesAsked(value)
-    return lines ? sources.filter(src => linesOf(src) >= lines) : withMost(sources, definitionOf)
+    const enough = sources.filter(src => linesOf(src) >= linesAsked(value))
+    return enough.length ? enough : withMost(sources, definitionOf)
   },
   codec: (sources, value) => sources.filter(src => codecOf(src.codec).includes(codecOf(value))),
 }

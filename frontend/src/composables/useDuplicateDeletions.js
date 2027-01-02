@@ -15,6 +15,13 @@ import {
 
 // Files per request, so that each one is answered before a proxy gives up on it.
 const DELETE_CHUNK = 10
+const NOT_FOUND = 'not_found'
+// What a refusal says once known who asked: to keep another version only helps whoever wants the file gone.
+const SAID_FOR = {
+  unwanted: { same_file: 'same_file_unwanted' },
+  // A rule asks for every version it keeps, a deletion by hand for one.
+  rules: { no_other_copy: 'kept_not_verified', copy_not_verified: 'kept_not_verified' },
+}
 
 /** What deletes files on the Duplicates page: the rules, and the buttons of a title. */
 export function useDuplicateDeletions({
@@ -91,7 +98,7 @@ export function useDuplicateDeletions({
       },
     })
     if (!agreed) return
-    const done = await deleteCopies(targets, { ...agreed, byRules: true })
+    const done = await deleteCopies(targets, { ...agreed, by: 'rules' })
     const said = agreed.forGood ? 'filesDeletedByRules' : 'trash.byRulesDone'
     if (done) showToast(t(`duplicates.${said}`, { count: done }, done), TOAST_TYPE.OK)
   }
@@ -109,6 +116,7 @@ export function useDuplicateDeletions({
    */
   async function deleteCopies(targets, told) {
     let deleted = 0
+    let gone = 0
     const failures = new Map()
     deleting.value = true
     for (let i = 0; i < targets.length; i += DELETE_CHUNK) {
@@ -122,14 +130,21 @@ export function useDuplicateDeletions({
             kept: kept.map(shown),
             despite_difference: !!told.differs,
             despite_languages: told.lost ?? [],
-            every_kept: !!told.byRules,
+            every_kept: told.by === 'rules',
           })),
         })
         const done = chunk.filter((_, n) => !results[n].error)
-        for (const { error } of results)
-          if (error) failures.set(error, (failures.get(error) || 0) + 1)
         deleted += done.length
-        forgetCopies(done)
+        chunk.forEach((copy, n) => {
+          const { error } = results[n]
+          // It went with another path to the same film, or it was moved or unplugged since: only its
+          // absence is sure.
+          if (error === NOT_FOUND) {
+            unlist(copy)
+            gone++
+          } else if (error) failures.set(error, (failures.get(error) || 0) + 1)
+        })
+        done.forEach(unlist)
       } catch (e) {
         await afterNoAnswer(e)
         break
@@ -142,9 +157,11 @@ export function useDuplicateDeletions({
       await Promise.all([loadHistory(), loadHistoryStats()])
     }
     for (const [code, count] of failures) {
-      const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
+      const said = SAID_FOR[told.by]?.[code] ?? code
+      const reason = resolveScopedError('duplicates.errors', said, 'duplicates.errors.failed')
       showToast(t('duplicates.notDeleted', { count, reason }, count), TOAST_TYPE.ERR)
     }
+    if (gone) showToast(t('duplicates.gone', { count: gone }, gone), TOAST_TYPE.INFO)
     return deleted
   }
   // The server may have deleted some, and go on: only the list can tell.
@@ -159,14 +176,12 @@ export function useDuplicateDeletions({
       console.error('[useDuplicateDeletions.afterNoAnswer]', e)
     }
   }
-  function forgetCopies(copies) {
-    for (const { src } of copies) {
-      // A file may be listed under several titles.
-      for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
-        item.sources = item.sources.filter(s => s.path !== src.path)
-        if (item.copies) item.copies--
-        if (copySets(item).length < 2) item.differs_by = null
-      }
+  function unlist({ src }) {
+    // A file may be listed under several titles.
+    for (const item of duplicates.value.filter(d => d.sources.some(s => s.path === src.path))) {
+      item.sources = item.sources.filter(s => s.path !== src.path)
+      if (item.copies) item.copies--
+      if (copySets(item).length < 2) item.differs_by = null
     }
     duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
   }
@@ -209,8 +224,9 @@ export function useDuplicateDeletions({
       warning,
     })
     if (!agreed) return
+    const by = others.length > 1 ? 'unwanted' : undefined
     const said = agreed.forGood ? 'fileDeleted' : 'trash.fileDone'
-    if (await deleteCopies(targets, { ...told, ...agreed }))
+    if (await deleteCopies(targets, { ...told, ...agreed, by }))
       showToast(t(`duplicates.${said}`), TOAST_TYPE.OK)
   }
   async function keepSource(item, keepSrc) {

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay pt-admin-popup" @click.self="close">
+    <div class="pt-popup-overlay pt-admin-popup">
       <div
         ref="panelRef"
         class="pt-popup"

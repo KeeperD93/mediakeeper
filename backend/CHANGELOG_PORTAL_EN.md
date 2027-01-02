@@ -15,12 +15,15 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Changed
+- What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.
 - Sign-in — the wiki icon now opens the GitHub wiki.
 
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.
+- What's new today? — in the compact view, a long news item could be cut without "Read more" in some browsers. The button is now always there.
 - Posters — with a keyboard, the page of a title did not open and the buttons stayed invisible. Enter now opens the page, and a white outline shows which poster is selected.
+- Notifications — with a keyboard, after "Load more", the Tab key left the window. It now goes to the first notification added.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

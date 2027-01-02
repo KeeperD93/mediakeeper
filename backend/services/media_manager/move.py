@@ -22,10 +22,11 @@ type _Asked = Callable[[Path], str | None]
 
 
 def _sync_delete_unless(target: Path, refuses: _Asked, put_away: _Asked | None = None) -> str | None:
-    with out_of_sight(target) as hidden:
-        refusal = refuses(hidden)
+    with out_of_sight(target) as aside:
+        refusal = refuses(aside.hidden)
         if refusal is None:
-            refusal = put_away(hidden) if put_away else _sync_delete(hidden)
+            refusal = put_away(aside.hidden) if put_away else _sync_delete(aside.hidden)
+            aside.deleted = refusal is None
         return refusal
 
 

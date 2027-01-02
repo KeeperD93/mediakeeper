@@ -6,6 +6,7 @@ other when nothing says otherwise: the episodes, the parts and the cut in their 
 then their length.
 """
 import re
+import unicodedata
 from collections.abc import Iterable
 from typing import NamedTuple
 
@@ -76,8 +77,14 @@ class Episodes(NamedTuple):
         return f"{season}E{self.first:02d}{last}"
 
 
+def _composed(name: str) -> str:
+    """Some disks keep an accent apart from its letter, where "Épisode" or "Intégrale" would not be read."""
+    return unicodedata.normalize("NFC", name)
+
+
 def read_episodes(name: str) -> Episodes | None:
     """The episodes a file name announces, ``None`` when it says nothing."""
+    name = _composed(name)
     for pattern in (_SEASON_EPISODE_RE, _CROSS_RE, _EPISODE_RE):
         match = pattern.search(name)
         if match:
@@ -100,7 +107,7 @@ def read_parts(name: str) -> tuple[int, ...]:
 def read_cuts(name: str) -> list[str]:
     """The cuts a file name announces, each as often as it does: "Test 3D" is a title, and its version
     in 3D says it once more."""
-    found = ((match.lastgroup, match[0].lower()) for match in _CUT_RE.finditer(name))
+    found = ((match.lastgroup, match[0].lower()) for match in _CUT_RE.finditer(_composed(name)))
     # Any other by its own name: a "Producer's Cut" is no "Rogue Cut".
     return sorted("".join(filter(str.isalpha, words)) if cut == "other" else cut for cut, words in found if cut)
 

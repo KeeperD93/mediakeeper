@@ -42,21 +42,23 @@ async def test_a_page_left_open_does_not_write_over_newer_rules(authed_client):
 
 
 @needs_postgres
-async def test_of_two_administrators_at_the_same_instant_the_second_is_told(db_session, monkeypatch):
-    assert await save_rules(db_session, [LARGEST], None)
+@pytest.mark.parametrize("before", [[LARGEST], None], ids=["rules already there", "the very first ones"])
+async def test_of_two_administrators_at_the_same_instant_the_second_is_told(db_session, monkeypatch, before):
+    if before:
+        assert await save_rules(db_session, before, None)
     write = duplicate_rules.set_setting
     second = None
 
     async def slow_write(db, key, value):
         nonlocal second
         if second is None:
-            second = asyncio.create_task(save_rules(db_session, [HEVC], [LARGEST]))
+            second = asyncio.create_task(save_rules(db_session, [HEVC], before))
             await somebody_waits(db_session.bind)
         await write(db, key, value)
 
     monkeypatch.setattr(duplicate_rules, "set_setting", slow_write)
     async with asyncio.timeout(20), AsyncSession(db_session.bind, expire_on_commit=False) as first:
-        assert await save_rules(first, [], [LARGEST]) is True
+        assert await save_rules(first, [], before) is True
         assert await second is False
 
         assert await get_rules(first) == []

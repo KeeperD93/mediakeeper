@@ -139,7 +139,6 @@ describe('XpEventForm, the window', () => {
     const { wrapper } = openForm({ busy: true })
     await flushPromises()
     press('Escape')
-    await wrapper.get('.pt-popup-overlay').trigger('click')
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(wrapper.get('.pt-btn--primary').element.disabled).toBe(true)
     wrapper.unmount()

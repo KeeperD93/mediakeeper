@@ -7,11 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.portal_content import NEWS_HTML_MAX_CHARS
 from core.database import get_db
 from models.user import User
 from models.portal.profile import UserProfile
 from api.portal.deps import get_current_profile, require_admin
 from services.portal import news as news_svc
+from services.portal import news_content
 
 logger = logging.getLogger("mediakeeper.portal.news")
 
@@ -22,7 +24,7 @@ class CreateNews(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(..., min_length=1, max_length=300)
-    content: str = Field(..., min_length=1, max_length=10000)
+    content: str = Field(..., min_length=1, max_length=NEWS_HTML_MAX_CHARS)
     image_url: Optional[str] = Field(None, max_length=500)
     type: str = Field("announcement", pattern="^(announcement|additions|maintenance|event|other)$")
     pinned: bool = False
@@ -35,12 +37,18 @@ class UpdateNews(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: Optional[str] = Field(None, min_length=1, max_length=300)
-    content: Optional[str] = Field(None, min_length=1, max_length=10000)
+    content: Optional[str] = Field(None, min_length=1, max_length=NEWS_HTML_MAX_CHARS)
     image_url: Optional[str] = Field(None, max_length=500)
     type: Optional[str] = Field(None, pattern="^(announcement|additions|maintenance|event|other)$")
     pinned: Optional[bool] = None
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
+
+
+class PreviewNews(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = Field(..., max_length=NEWS_HTML_MAX_CHARS)
 
 
 @router.get("")
@@ -100,6 +108,19 @@ async def create_news(
         return await news_svc.create_news(db, user.id, data.model_dump())
     except news_svc.NewsInputError as exc:
         logger.warning("[NEWS] create rejected: %s", exc)
+        raise HTTPException(status_code=400, detail=exc.code) from exc
+
+
+@router.post("/preview")
+async def preview_news(
+    data: PreviewNews,
+    admin: tuple[User, UserProfile] = Depends(require_admin),
+):
+    """The text as the members would get it. Nothing is stored."""
+    try:
+        return {"content": news_content.content_html(news_content.clean_content(data.content))}
+    except news_svc.NewsInputError as exc:
+        logger.info("[NEWS] preview rejected: %s", exc)
         raise HTTPException(status_code=400, detail=exc.code) from exc
 
 

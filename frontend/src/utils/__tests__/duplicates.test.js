@@ -94,7 +94,7 @@ describe('getDeleteTargets', () => {
     ['FHD', '/2'],
     ['Full HD', '/2'],
     ['1 080p', '/2'],
-    ['1440p', '/2'],
+    ['1440p', '/1'],
     ['HD', '/4'],
     ['HD Ready', '/4'],
     ['720', '/4'],
@@ -117,6 +117,53 @@ describe('getDeleteTargets', () => {
     ])
     expect(sources.filter(src => !gone.includes(src)).map(src => src.path)).toEqual([path])
   })
+  it.each(['4K', '1440p', '8K'])(
+    'keeps the sharpest when none reaches "%s": the next rule does not choose a lesser one',
+    value => {
+      const small = { ...lo, height: 720, path: '/4', size_bytes: 1e9 }
+      const rules = [{ field: 'resolution', value }, { field: 'keep_smallest' }]
+      expect(getDeleteTargets({ sources: [lo, small] }, rules)).toEqual([small])
+    },
+  )
+  it.each([
+    ['8K', 4320],
+    ['4320p', 4320],
+    ['7680x4320', 4320],
+    ['5K', 2880],
+    ['4K', 2160],
+    ['3840x2160', 2160],
+    ['1440p', 1440],
+    ['2560x1440', 1440],
+    ['QHD', 1440],
+    ['WQHD', 1440],
+    ['Quad HD', 1440],
+    // 1080 lines in a cinema, 1440 on a screen: never below what was meant.
+    ['2K', 1440],
+    ['1080i', 1080],
+    ['HD', 720],
+    // No name of these is known: the sharpest stays.
+    ['576p', 4320],
+    ['540p', 4320],
+    ['480p', 4320],
+    ['SD', 4320],
+  ])('"%s", then the smallest, keeps the version of %i lines', (value, height) => {
+    const sources = [4320, 2880, 2160, 1440, 1080, 720, 480].map(lines => ({
+      path: `/${lines}`,
+      height: lines,
+      codec: 'HEVC',
+      size_bytes: lines * 1e6,
+    }))
+    const rules = [{ field: 'resolution', value }, { field: 'keep_smallest' }]
+    const gone = getDeleteTargets({ sources }, rules)
+    expect(sources.filter(src => !gone.includes(src)).map(src => src.height)).toEqual([height])
+  })
+  it('keeps the sharpest of those that reach the minimum, whatever their codec', () => {
+    const qhd = { ...lo, height: 1440, path: '/3' }
+    const sources = [qhd, { ...lo, codec: 'HEVC' }]
+    expect(getDeleteTargets({ sources }, [{ field: 'resolution', value: '1080p' }])).toEqual([
+      sources[1],
+    ])
+  })
   it('keeps the matching codec', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'H264' }])).toEqual([hi])
   })
@@ -124,13 +171,40 @@ describe('getDeleteTargets', () => {
     expect(getDeleteTargets(item, [{ field: 'codec', value: 'AV1' }])).toEqual([lo])
   })
 
-  it.each(['H264', 'x264', 'h.264', 'AVC', ' avc '])('knows the codec typed as "%s"', value => {
+  it.each(
+    [
+      ['H264', 'x264', 'h.264', 'AVC', ' avc '],
+      ['264', 'avc1', 'H264/AVC', 'AVC (H.264)', 'x264 10bit'],
+    ].flat(),
+  )('knows the codec typed as "%s"', value => {
     expect(getDeleteTargets(item, [{ field: 'codec', value }])).toEqual([hi])
   })
 
-  it.each(['H265', 'x265', 'hevc '])('knows the codec typed as "%s"', value => {
+  it.each(
+    [
+      ['H265', 'x265', 'hevc '],
+      ['265', 'x265 10bit', 'HEVC 10 bits', 'H265/HEVC', 'hvc1', 'hev1'],
+    ].flat(),
+  )('knows the codec typed as "%s"', value => {
     const newer = { ...hi, codec: 'AV1', path: '/3' }
     expect(getDeleteTargets({ sources: [hi, newer] }, [{ field: 'codec', value }])).toEqual([newer])
+  })
+  it.each(['AV1', 'av1 ', 'AV1 10-bit'])('knows the codec typed as "%s"', value => {
+    const newer = { ...lo, codec: 'AV1', path: '/3' }
+    expect(getDeleteTargets({ sources: [hi, newer] }, [{ field: 'codec', value }])).toEqual([hi])
+  })
+  it.each([
+    ['MPEG-4', 'MPEG4'],
+    ['vc-1', 'VC1'],
+    ['mpeg2', 'MPEG2VIDEO'],
+  ])('still looks for "%s" in what the media server says', (value, codec) => {
+    // Beside one the table does not know either.
+    const [better, old] = [
+      { ...hi, codec: 'VP9' },
+      { ...lo, codec, path: '/3' },
+    ]
+    const gone = getDeleteTargets({ sources: [better, old] }, [{ field: 'codec', value }])
+    expect(gone).toEqual([better])
   })
   it('returns nothing without rules or with a single source', () => {
     expect(getDeleteTargets(item, [])).toEqual([])

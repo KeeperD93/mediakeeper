@@ -1,9 +1,9 @@
 <template>
   <Teleport to="body">
-    <div class="pt-popup-overlay pt-admin-popup" @click.self="close">
+    <div class="pt-popup-overlay pt-admin-popup">
       <div
         ref="panelRef"
-        class="pt-popup pt-popup--md"
+        class="pt-popup pt-news-form"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="`${uid}-form-title`"
@@ -21,21 +21,25 @@
             <X :size="14" />
           </button>
         </div>
-        <div class="pt-popup-body">
+        <NewsPreview v-if="preview.item.value" class="pt-popup-body" :item="preview.item.value" />
+        <!-- Hidden and not removed: the editor keeps its steps to undo. -->
+        <div v-show="!preview.item.value" class="pt-popup-body">
+          <NewsDraftNotice
+            v-if="found"
+            :saved-at="found.savedAt"
+            :outdated="outdated"
+            :editing="Boolean(editingId)"
+            @restart="onRestart"
+          />
           <label class="pt-field-label" :for="`${uid}-title`">
             {{ $t('portal.news.titleLabel') }}
           </label>
           <input :id="`${uid}-title`" v-model="form.title" class="pt-input" maxlength="300" />
-          <label class="pt-field-label" :for="`${uid}-content`">
+          <span :id="`${uid}-content`" class="pt-field-label">
             {{ $t('portal.news.content') }}
-          </label>
-          <textarea
-            :id="`${uid}-content`"
-            v-model="form.content"
-            class="pt-input"
-            rows="5"
-            maxlength="10000"
-          />
+          </span>
+          <RichTextEditor v-model="form.content" short :labelledby="`${uid}-content`" />
+          <p class="pt-field-count" :class="{ 'pt-field-count--over': tooLong }">{{ count }}</p>
           <label class="pt-field-label" :for="`${uid}-type`">
             {{ $t('portal.news.typeLabel') }}
           </label>
@@ -48,24 +52,7 @@
               {{ $t(`portal.news.types.${type}`) }}
             </option>
           </select>
-          <label class="pt-field-label" :for="`${uid}-image`">
-            {{ $t('portal.admin.news.imageUrlLabel') }}
-          </label>
-          <input
-            :id="`${uid}-image`"
-            v-model="form.image_url"
-            class="pt-input"
-            maxlength="500"
-            inputmode="url"
-            :aria-describedby="`${uid}-image-hint`"
-          />
-          <p :id="`${uid}-image-hint`" class="pt-field-hint">
-            {{ $t('portal.admin.news.imageUrlHint') }}
-          </p>
-          <div v-if="previewUrl" class="pt-image-preview">
-            <img v-if="!previewFailed" :src="previewUrl" alt="" @error="previewFailed = true" />
-            <span v-else>{{ $t('portal.admin.news.imagePreviewFailed') }}</span>
-          </div>
+          <NewsImageField v-model="form.image_url" />
           <label class="pt-field-label" :for="`${uid}-start`">
             {{ $t('portal.admin.news.startAtLabel') }}
           </label>
@@ -82,13 +69,27 @@
           <PopupSwitch v-model="form.pinned" :label="$t('portal.admin.news.pinnedLabel')" />
         </div>
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
-        <p v-if="errorMessage" class="pt-form-error" role="alert">{{ errorMessage }}</p>
+        <p v-if="refusal" class="pt-form-error" role="alert">{{ refusal }}</p>
         <div class="pt-popup-footer">
+          <p v-if="draftStatus" class="pt-draft-status">{{ draftStatus }}</p>
+          <button type="button" class="pt-btn mk-touch-mobile" :disabled="busy" @click="close">
+            {{ $t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="pt-btn mk-touch-mobile"
+            :disabled="tooLong"
+            :aria-disabled="preview.loading.value"
+            @click="togglePreview"
+          >
+            {{ $t(`portal.admin.news.preview.${preview.item.value ? 'back' : 'open'}`) }}
+          </button>
           <button
             type="button"
             class="pt-btn pt-btn--primary mk-touch-mobile"
-            :disabled="busy || !form.title.trim()"
-            @click="onSubmit"
+            :disabled="tooLong || !form.title.trim()"
+            :aria-disabled="busy"
+            @click="submit"
           >
             {{ submitLabel }}
           </button>
@@ -99,15 +100,26 @@
 </template>
 
 <script setup>
-import { reactive, computed, onUnmounted, ref, useId, watch } from 'vue'
+import { reactive, computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 
+import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'
+import NewsDraftNotice from '@/components/portal/admin/NewsDraftNotice.vue'
+import NewsImageField from '@/components/portal/admin/NewsImageField.vue'
+import NewsPreview from '@/components/portal/admin/NewsPreview.vue'
 import PopupSwitch from '@/components/portal/admin/PopupSwitch.vue'
+import { useNewsDraft } from '@/composables/portal/useNewsDraft'
+import { useNewsPreview } from '@/composables/portal/useNewsPreview'
 import { useFocusTrap } from '@/composables/useFocusTrap'
-import { NEWS_TYPE } from '@/constants/dailyDigest'
+import { NEWS_HTML_MAX, NEWS_TEXT_MAX, NEWS_TYPE } from '@/constants/dailyDigest'
+import { localizedTime } from '@/utils/datetime'
+import { localizedNumber } from '@/utils/localizedNumber'
+import { textLength } from '@/utils/portal/newsContent'
+import { formOf, payloadOf } from '@/utils/portal/newsForm'
 import '@/assets/styles/portal/admin-popup.css'
 
+// Mounted while open: what it opens on never changes underneath.
 const props = defineProps({
   initial: { type: Object, default: null },
   editingId: { type: [Number, null], default: null },
@@ -119,25 +131,16 @@ const emit = defineEmits(['close', 'submit'])
 
 const { t } = useI18n()
 
-// An address is typed or pasted character by character: a short wait keeps the
-// browser from fetching a dozen half-written URLs.
-const PREVIEW_DEBOUNCE_MS = 400
-
 const uid = useId()
 const panelRef = ref(null)
 const types = Object.values(NEWS_TYPE)
-const form = reactive({
-  title: '',
-  content: '',
-  type: NEWS_TYPE.ANNOUNCEMENT,
-  image_url: '',
-  pinned: false,
-  start_at: '',
-  end_at: '',
+const form = reactive(formOf(props.initial))
+const { found, outdated, savedAt, refused, forget, restart } = useNewsDraft({
+  form,
+  newsId: props.editingId,
+  version: props.initial?.updated_at ?? null,
 })
-const previewUrl = ref('')
-const previewFailed = ref(false)
-let previewTimer = null
+const preview = useNewsPreview(form, props.initial?.created_at)
 
 const formTitle = computed(() =>
   props.editingId ? t('portal.admin.news.editMode') : t('portal.admin.createNews'),
@@ -146,74 +149,60 @@ const submitLabel = computed(() =>
   props.editingId ? t('portal.admin.news.editSave') : t('common.save'),
 )
 
-function toLocalInput(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
+const draftStatus = computed(() => {
+  if (refused.value) return t('portal.admin.news.draft.refused')
+  if (!savedAt.value) return ''
+  const time = localizedTime(new Date(savedAt.value), { hour: '2-digit', minute: '2-digit' })
+  return t('portal.admin.news.draft.saved', { time })
+})
 
-function toIso(value) {
-  if (!value) return null
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? null : d.toISOString()
-}
-
-function hydrate(source) {
-  form.title = source?.title || ''
-  form.content = source?.content || ''
-  form.type = source?.type || NEWS_TYPE.ANNOUNCEMENT
-  form.image_url = source?.image_url || ''
-  form.pinned = Boolean(source?.pinned)
-  form.start_at = toLocalInput(source?.start_at)
-  form.end_at = toLocalInput(source?.end_at)
-}
-
-watch(() => props.initial, hydrate, { immediate: true })
-
-watch(
-  () => form.image_url,
-  value => {
-    clearTimeout(previewTimer)
-    previewFailed.value = false
-    const next = value.trim()
-    if (!next) {
-      previewUrl.value = ''
-      return
-    }
-    previewTimer = setTimeout(() => {
-      previewUrl.value = next
-    }, PREVIEW_DEBOUNCE_MS)
-  },
-  { immediate: true },
+const length = computed(() => textLength(form.content))
+const tooHeavy = computed(() => form.content.length > NEWS_HTML_MAX)
+const tooLong = computed(() => length.value > NEWS_TEXT_MAX || tooHeavy.value)
+const count = computed(() =>
+  tooHeavy.value
+    ? t('portal.admin.news.tooHeavy')
+    : t('portal.admin.news.count', {
+        n: localizedNumber(length.value),
+        max: localizedNumber(NEWS_TEXT_MAX),
+      }),
 )
+const refusal = computed(() => preview.error.value || props.errorMessage)
 
-onUnmounted(() => clearTimeout(previewTimer))
+function togglePreview() {
+  if (preview.item.value) preview.close()
+  else preview.open()
+}
+
+// Both buttons stay focusable while the server answers: greyed out, they would lose the keyboard.
+function submit() {
+  if (props.busy) return
+  preview.error.value = ''
+  emit('submit', payloadOf(form))
+}
 
 function close() {
   if (props.busy) return
   emit('close')
 }
 
-function onSubmit() {
-  emit('submit', {
-    title: form.title,
-    content: form.content,
-    type: form.type,
-    image_url: form.image_url.trim() || null,
-    pinned: form.pinned,
-    start_at: toIso(form.start_at),
-    end_at: toIso(form.end_at),
-  })
+async function onRestart() {
+  restart()
+  // The button that was pressed is gone: the keyboard stays in the window.
+  await nextTick()
+  panelRef.value.focus()
 }
+
+// The parent says when it is published: a refusal keeps the draft.
+defineExpose({ forgetDraft: forget })
 
 useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
 </script>
 
 <style scoped>
-.pt-popup--md {
-  max-width: 500px;
+/* Wide enough for the toolbar of the text on one line, and for the preview. */
+.pt-admin-popup .pt-news-form {
+  max-width: 820px;
 }
 /* With .mk-select-chevron, which owns the arrow and the right padding: longhands only. */
 .pt-news-type {
@@ -235,28 +224,27 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
   margin: var(--space-3) var(--space-6) 0;
   padding: var(--space-2) var(--space-3);
 }
-.pt-field-hint {
+.pt-popup-footer {
+  flex-wrap: wrap;
+}
+.pt-draft-status {
+  flex: 1 1 100%;
+  align-self: center;
   color: var(--text-muted);
   font-size: var(--text-xs);
+}
+@media (min-width: 640px) {
+  .pt-draft-status {
+    flex-basis: 0;
+  }
+}
+.pt-field-count {
   margin-top: var(--space-1);
-}
-.pt-image-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  aspect-ratio: var(--aspect-banner);
-  margin-top: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-tertiary);
   color: var(--text-muted);
   font-size: var(--text-xs);
-  text-align: center;
+  text-align: right;
 }
-.pt-image-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.pt-field-count--over {
+  color: var(--color-error);
 }
 </style>

@@ -2,10 +2,10 @@
 import json
 import logging
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.settings import Setting
+from constants.db_locks import LOCK_DUPLICATE_RULES
+from core.database import lock_until_commit
 from services.settings import get_setting, set_setting
 
 logger = logging.getLogger("mediakeeper.duplicates")
@@ -28,8 +28,9 @@ async def get_rules(db: AsyncSession) -> list[dict] | None:
 async def save_rules(db: AsyncSession, rules: list[dict], replaces: list[dict] | None) -> bool:
     """Save these rules in place of those the page showed, ``False`` when others were saved since."""
     # Held until saved: of two administrators at the same instant, the second is told.
-    await db.execute(select(Setting.id).where(Setting.key == RULES_SETTING).with_for_update())
+    await lock_until_commit(db, LOCK_DUPLICATE_RULES)
     if await get_rules(db) != replaces:
+        await db.rollback()
         return False
     await set_setting(db, RULES_SETTING, json.dumps(rules))
     return True

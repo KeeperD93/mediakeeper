@@ -82,8 +82,11 @@ async def test_the_same_film_by_another_way_was_told_to_stay(authed_client, medi
     assert (film.exists(), other.exists()) == (False, True)
 
 
-async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, media, monkeypatch):
+@pytest.mark.parametrize("by_a_rule", [False, True], ids=["by hand", "by a rule"])
+async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, media, monkeypatch, by_a_rule):
     film, other = copy(media, "A", "same"), copy(media, "B", "same")
+    # A rule keeps two versions, the one it chose and one that alone speaks a language: the second look asks for both.
+    kept = [other, copy(media, "C")] if by_a_rule else [other]
     look_up, slept = duplicates._look_up, []
 
     def from_memory(path: str):
@@ -93,7 +96,7 @@ async def test_a_pool_may_name_a_file_for_a_while_after_it_went(authed_client, m
     monkeypatch.setattr(duplicates, "_look_up", from_memory)
     monkeypatch.setattr(duplicates.time, "sleep", slept.append)
 
-    assert await delete(authed_client, film, other) == REFUSED
+    assert await delete(authed_client, film, *kept, every_kept=by_a_rule) == REFUSED
     assert slept == [duplicates.LATE_NAMES_S]
     assert film.exists()
 
@@ -117,6 +120,36 @@ async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client,
 
     assert await delete(authed_client, film, other) == {"error": "delete_failed"}
     assert files_left(media) == {"A/Test Movie.mkv": "A", "B/Test Movie.mkv": "B"}
+    assert list(notes.iterdir()) == []
+
+
+@pytest.mark.parametrize("then", ["its folder goes too", "the pool still names it", "its note cannot go"])
+async def test_a_deletion_that_is_over_is_never_told_as_failed(authed_client, media, monkeypatch, notes, then):
+    """Nothing that comes after may deny it: a cloud storage, for one, has no empty folders."""
+    film, other = copy(media, "A"), copy(media, "B")
+    delete_for_good, name_taken, unlink = duplicates._sync_delete, _scratch._name_taken, Path.unlink
+
+    def note_stays(path, **kwargs):
+        if path.parent == notes:
+            raise PermissionError
+        unlink(path, **kwargs)
+
+    with monkeypatch.context() as patch:
+        def deleted(hidden):
+            delete_for_good(hidden)
+            if then == "its folder goes too":
+                hidden.parent.rmdir()
+            elif then == "the pool still names it":
+                patch.setattr(_scratch, "_name_taken", lambda path: path == hidden or name_taken(path))
+            else:
+                patch.setattr(Path, "unlink", note_stays)
+
+        patch.setattr(duplicates, "_sync_delete", deleted)
+        assert await delete(authed_client, film, other) == {"success": True}
+
+    assert files_left(media) == {"B/Test Movie.mkv": "B"}
+    assert len(list(notes.iterdir())) == (then == "its note cannot go")
+    start_again()
     assert list(notes.iterdir()) == []
 
 

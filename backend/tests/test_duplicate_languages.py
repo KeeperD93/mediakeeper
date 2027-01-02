@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import os
+import unicodedata
 from pathlib import Path
 
 import pytest
 from _duplicates_bench import copy, media_root, media_server_items, movie, shown, titles
 
-from services.duplicate_versions import languages_of, read_cuts
+from services.duplicate_versions import languages_of, read_cuts, read_episodes
 
 
 @pytest.fixture
@@ -170,6 +171,30 @@ async def test_a_page_that_says_nothing_of_the_languages_deletes_nothing(authed_
 ])
 def test_the_cut_a_name_announces(name, cuts):
     assert read_cuts(name) == cuts
+
+
+@pytest.mark.parametrize("name", [
+    "Test Movie - Version intégrale.mkv", "Test.Movie.Version.Cinéma.mkv", "Test Movie - Version du réalisateur.mkv",
+    "Test Movie (Édition spéciale).mkv", "Test Show - Épisode 05.mkv",
+])
+def test_an_accent_kept_apart_from_its_letter_says_the_same(name):
+    """As a Mac, or an archive made on one, writes its names."""
+    apart = unicodedata.normalize("NFD", name)
+
+    assert apart != name
+    assert (read_cuts(apart), read_episodes(apart)) == (read_cuts(name), read_episodes(name)) != ([], None)
+
+
+async def test_a_longer_cut_named_on_a_mac_is_no_copy(authed_client, media, monkeypatch):
+    usual = copy(media, "A")
+    longer = copy(media, "B", name=unicodedata.normalize("NFD", "Test Movie - Version intégrale.mkv"))
+    media_server_items(monkeypatch, [movie(1, usual, minutes=120), movie(2, longer, minutes=125)])
+
+    [title] = await titles(authed_client)
+    assert title["differs_by"] == "cut"
+
+    assert await _delete(authed_client, shown(longer), shown(usual)) == {"error": "different_version"}
+    assert longer.exists()
 
 
 @pytest.mark.parametrize("other", ["Test Movie Theatrical.mkv", "Test Movie.mkv"])

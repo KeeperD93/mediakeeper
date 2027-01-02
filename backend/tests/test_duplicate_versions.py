@@ -5,6 +5,7 @@ import asyncio
 import os
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -121,6 +122,30 @@ async def test_two_films_known_by_name_alone(authed_client, media, monkeypatch):
     assert await _versions(authed_client) == ([0, 1], "identity")
     media_server_items(monkeypatch, unknown((90, 91)))
     assert await _versions(authed_client) == ([0, 0], None)
+
+
+@pytest.mark.parametrize("listed_as", [
+    {"Name": "Été"},
+    {"Type": "Episode", "SeriesName": "Été", "ProductionYear": 2000, "ParentIndexNumber": 1, "IndexNumber": 1},
+], ids=["film", "episode"])
+async def test_a_title_known_by_its_name_is_one_however_its_accents_are_written(authed_client, media, monkeypatch, listed_as):
+    """A Mac keeps an accent apart from its letter."""
+    paths = [copy(media, folder) for folder in "AB"]
+
+    def spelt(minutes):
+        return [
+            movie(form, path, minutes=minutes) | {"ProviderIds": {}} | {
+                field: unicodedata.normalize(form, value) if isinstance(value, str) else value
+                for field, value in listed_as.items()
+            }
+            for form, path in zip(("NFC", "NFD"), paths, strict=True)
+        ]
+
+    media_server_items(monkeypatch, spelt(90))
+    assert await _versions(authed_client) == ([0, 0], None)
+    # A film of a bare name still needs its length.
+    media_server_items(monkeypatch, spelt(0))
+    assert await _versions(authed_client) == (([0, 1], "identity") if "Name" in listed_as else ([0, 0], None))
 
 
 async def test_a_file_of_two_titles_is_marked_and_kept(authed_client, media, monkeypatch):
