@@ -122,7 +122,12 @@ def _settle_aside(note: Path, told: dict) -> None:
         logger.warning("[DELETE] Volume away, file out of sight left for another start: %r", hidden)
         return
     _give_back(hidden, told["name"])
-    note.unlink(missing_ok=True)
+    try:
+        # The note goes last, on the disk too: after a power cut, nothing else would find a file still out of sight.
+        _flush_folder(hidden.parent)
+        note.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("[DELETE] Note left for the next start: %r (%s)", note.name, exc)
 
 
 def clear_interrupted_copies() -> list[Thread]:
@@ -180,7 +185,12 @@ def _write_note(copy: _Copy) -> None:
 def _keep_note(note: Path, told: dict) -> None:
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
-        note.write_text(json.dumps(told), encoding="ascii")
+        with open(note, "w", encoding="ascii") as f:
+            f.write(json.dumps(told))
+            f.flush()
+            # Often on another disk than the file: what flushes that one would not bring the note along.
+            os.fsync(f.fileno())
+        _flush_folder(_NOTES_DIR)
     except OSError as exc:
         logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", note.name, exc)
 

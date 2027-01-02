@@ -77,6 +77,11 @@ def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, 
             full |= exc.errno in _DISK_FULL
             continue
         _bring_subtitles(place, entry)
+        try:
+            # Before the folder it left says so on the disk, and its note goes: only the trash knows of it from then on.
+            _flush_folder(entry / CONTENT)
+        except OSError as exc:
+            logger.warning("[DUPLICATES] In the trash, but not on the disk for sure: %r", exc)
         return None
     return errs.TRASH_FULL if full else errs.TRASH_REFUSED
 
