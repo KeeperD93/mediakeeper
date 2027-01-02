@@ -44,8 +44,17 @@ async def _told_to_the_client(db: AsyncSession) -> AsyncIterator[None]:
         raise HTTPException(404 if refusal.code == NEWS_NOT_FOUND else 409, refusal.code) from refusal
 
 
+@router.get("/history")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def list_history(
+    request: Request, up: Member, db: Db, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    return await news_activity.list_history(db, up[0].id, cursor, limit)
+
+
+# Room for who catches up on the history, one news after the other.
 @router.post("/{news_id}/seen")
-@limiter.shared_limit("30/minute", scope="news-read", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("60/minute", scope="news-read", key_func=portal_user_or_ip_key)
 async def note_seen(news_id: NewsId, request: Request, up: Member, db: Db):
     async with _told_to_the_client(db):
         await news_activity.note_seen(db, news_id, up[0].id)
@@ -53,7 +62,7 @@ async def note_seen(news_id: NewsId, request: Request, up: Member, db: Db):
 
 
 @router.post("/{news_id}/opened")
-@limiter.shared_limit("30/minute", scope="news-read", key_func=portal_user_or_ip_key)
+@limiter.shared_limit("60/minute", scope="news-read", key_func=portal_user_or_ip_key)
 async def note_opened(news_id: NewsId, request: Request, up: Member, db: Db):
     async with _told_to_the_client(db):
         await news_activity.note_opened(db, news_id, up[0].id)

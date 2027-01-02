@@ -55,6 +55,9 @@
 
     <footer class="dd-foot">
       <p class="dd-foot-text">{{ $t('portal.dailyDigest.footer') }}</p>
+      <router-link class="dd-link" :to="{ name: PORTAL_TAB.NEWS }" @click="$emit('leave')">
+        {{ $t('portal.newsHistory.title') }}
+      </router-link>
       <button type="button" class="dd-cta" @click="$emit('close')">
         {{ $t('common.close') }}
       </button>
@@ -66,6 +69,7 @@
 import { computed, toRef } from 'vue'
 import { useDailyDigestPresenters } from '@/composables/portal/useDailyDigestPresenters'
 import { usePolls } from '@/composables/portal/usePolls'
+import { PORTAL_TAB } from '@/constants/portal'
 import DigestBoosts from './DigestBoosts.vue'
 import DigestEvents from './DigestEvents.vue'
 import DigestExpiry from './DigestExpiry.vue'

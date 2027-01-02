@@ -64,7 +64,11 @@ async function openNews(page) {
       {
         name: 'news-list',
         match: url => url.pathname === '/api/portal/news/admin',
-        handler: jsonResponse({ items: ITEMS, next_cursor: null, has_more: false }),
+        handler: (route, request) => {
+          const isPast = new URL(request.url()).searchParams.get('past') === 'true'
+          const items = isPast ? [item(1, { end_at: '2026-12-09T10:00:00Z' })] : ITEMS
+          return jsonResponse({ items, next_cursor: null, has_more: false })(route)
+        },
       },
       {
         name: 'backoffice-shell',
@@ -90,17 +94,20 @@ for (const [width, height] of [
   test(`the names unfold inside the page at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await openNews(page)
-    await page.getByRole('button', { name: 'Voir qui' }).click()
+    const past = page.getByRole('region', { name: 'Historique' })
+    await expect(past.getByText('News 1')).toBeVisible()
+    await expect(past.getByText('Expirée')).toBeVisible()
+    await page.getByRole('button', { name: 'Voir qui' }).first().click()
     await expect(page.getByText('Member 1', { exact: true })).toBeVisible()
 
     const row = page.locator('.pt-news-row').first()
-    const past = await row.evaluate(one => {
+    const spill = await row.evaluate(one => {
       const edge = one.getBoundingClientRect().right
       return Math.max(
         ...[...one.querySelectorAll('*')].map(el => el.getBoundingClientRect().right - edge),
       )
     })
-    expect(past).toBeLessThanOrEqual(1)
+    expect(spill).toBeLessThanOrEqual(1)
     if (width < 768) {
       for (const box of await row
         .getByRole('button')
@@ -115,7 +122,7 @@ for (const [width, height] of [
 
 test('the keyboard alone goes from the numbers to the last name', async ({ page }) => {
   const asked = await openNews(page)
-  const unfold = page.getByRole('button', { name: 'Voir qui' })
+  const unfold = page.getByRole('button', { name: 'Voir qui' }).first()
   await unfold.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Masquer' })).toBeFocused()

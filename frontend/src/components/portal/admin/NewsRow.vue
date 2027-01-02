@@ -34,8 +34,8 @@
       </span>
     </div>
 
-    <!-- Nothing to count before it comes out. -->
-    <div v-if="stats && state !== NEWS_STATE.SCHEDULED" class="pt-news-numbers">
+    <!-- Nothing to count before it comes out, unless it was put off. -->
+    <div v-if="stats && (stats.seen || state !== NEWS_STATE.SCHEDULED)" class="pt-news-numbers">
       <span>{{ count('seen', stats.seen) }}</span>
       <!-- A short text has nothing to open. -->
       <span v-if="stats.opens || hasMore">{{ openings }}</span>

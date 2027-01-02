@@ -78,24 +78,29 @@ async def list_news(
     cursor: str | None = None,
     limit: int = 20,
     respect_schedule: bool = True,
+    past: bool | None = None,
 ) -> dict:
-    query = select(News).order_by(News.pinned.desc(), News.id.desc())
-    count_q = select(func.count(News.id))
+    """A page of the news, the pinned ones first. ``past``: those that are over alone, the latest first,
+    or all the others."""
+    now = datetime.now(UTC)
+    kept = [live_at(now)] if respect_schedule else []
+    if past is not None:
+        is_over = News.end_at.is_not(None) & (News.end_at <= now)
+        kept.append(is_over if past else ~is_over)
+    query = select(News).where(*kept)
+    # Once over, a pinned news goes back among the others.
+    query = query.order_by(News.id.desc()) if past else query.order_by(News.pinned.desc(), News.id.desc())
 
-    if respect_schedule:
-        now = datetime.now(UTC)
-        active = live_at(now)
-        query = query.where(active)
-        count_q = count_q.where(active)
+    after = decode_cursor(cursor, int_fields=("id", "pinned")) if cursor else None
+    if after and after.get("id"):
+        older = News.id < after["id"]
+        if not past:
+            # Where the last page ended in this very order: an old pinned news comes before a later one.
+            unpinned = not_(News.pinned)
+            older = or_(unpinned, older) if after.get("pinned") else and_(unpinned, older)
+        query = query.where(older)
 
-    cursor_data = decode_cursor(cursor, int_fields=("id", "pinned")) if cursor else None
-    if cursor_data and cursor_data.get("id"):
-        # Where the last page ended in this very order: an old pinned news comes before a later one.
-        older = News.id < cursor_data["id"]
-        unpinned = not_(News.pinned)
-        query = query.where(or_(unpinned, older) if cursor_data.get("pinned") else and_(unpinned, older))
-
-    total = (await db.execute(count_q)).scalar() or 0
+    total = await db.scalar(select(func.count(News.id)).where(*kept)) or 0
     items = [_serialize(n) for n in (await db.execute(query.limit(limit))).scalars().all()]
     page = build_cursor_response(items, total, limit)
     if page["next_cursor"]:
@@ -146,19 +151,19 @@ async def list_active_for_user(db: AsyncSession, user_id: int, *, limit: int) ->
         .order_by(News.pinned.desc(), News.id.desc())
         .limit(limit)
     )
-    return [
-        {
-            "id": n.id,
-            "title": n.title,
-            "content": content_html(n.content),
-            "image_url": n.image_url,
-            "type": n.type,
-            "pinned": n.pinned,
-            "created_at": to_local(n.created_at, UTC).isoformat() if n.created_at else None,
-            "is_new": read_id is None,
-        }
-        for n, read_id in rows.all()
-    ]
+    return [{**as_members_read(n), "is_new": read_id is None} for n, read_id in rows.all()]
+
+
+def as_members_read(n: News) -> dict:
+    return {
+        "id": n.id,
+        "title": n.title,
+        "content": content_html(n.content),
+        "image_url": n.image_url,
+        "type": n.type,
+        "pinned": n.pinned,
+        "created_at": to_local(n.created_at, UTC).isoformat() if n.created_at else None,
+    }
 
 
 async def _get_read(db: AsyncSession, news_id: int, user_id: int) -> NewsRead | None:

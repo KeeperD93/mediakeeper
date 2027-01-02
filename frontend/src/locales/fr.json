@@ -3116,7 +3116,8 @@
       "search": "Recherche",
       "calendar": "Calendrier",
       "parties": "Soirées ciné",
-      "wrapped": "Rétrospective"
+      "wrapped": "Rétrospective",
+      "news": "Actualités et sondages"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 message non lu | Chat, {n} messages non lus",
@@ -5797,7 +5798,10 @@
             "reacted": "Personne n'a réagi."
           },
           "hint": "« Ouverte » compte chaque « Lire la suite ». Deux clics à moins de dix secondes n'en font qu'un."
-        }
+        },
+        "currentTitle": "En cours et à venir",
+        "currentEmpty": "Aucune actualité en cours",
+        "pastTitle": "Historique"
       },
       "polls": {
         "title": "Sondages",
@@ -5876,7 +5880,8 @@
         "leaveTitle": "Fermer sans enregistrer ?",
         "leaveMessage": "Ce que vous avez écrit sera perdu.",
         "leave": "Fermer",
-        "stay": "Continuer"
+        "stay": "Continuer",
+        "resultKept": "Une fois ce délai passé, le résultat reste dans « Actualités et sondages », sans les noms."
       },
       "req": {
         "title": "Demandes",
@@ -6517,6 +6522,19 @@
     "type": {
       "tv": "Série",
       "movie": "Film"
+    },
+    "newsHistory": {
+      "title": "Actualités et sondages",
+      "subtitle": "Tout ce qui a été annoncé, même terminé.",
+      "news": {
+        "title": "Actualités",
+        "empty": "Aucune actualité pour l'instant.",
+        "over": "Cette actualité est terminée."
+      },
+      "polls": {
+        "title": "Sondages terminés",
+        "empty": "Aucun résultat de sondage pour l'instant."
+      }
     }
   }
 }

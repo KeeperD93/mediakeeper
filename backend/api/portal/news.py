@@ -66,13 +66,14 @@ async def list_news(
 
 @router.get("/admin")
 async def list_news_admin(
+    past: bool | None = None,
     cursor: Optional[str] = None,
     limit: int = Query(20, ge=1, le=50),
     admin: tuple[User, UserProfile] = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
     """Admin list — bypasses the schedule filter so future/expired posts stay visible."""
-    page = await news_svc.list_news(db, cursor, limit, respect_schedule=False)
+    page = await news_svc.list_news(db, cursor, limit, respect_schedule=False, past=past)
     return {**page, "items": await news_audience.with_stats(db, page["items"])}
 
 

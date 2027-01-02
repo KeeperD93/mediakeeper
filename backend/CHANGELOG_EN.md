@@ -16,6 +16,8 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - News — nothing said whether a news item was read. Each row now shows how many members saw and opened it, and their reactions; a click gives the names and the dates.
 - News — members can react to a news item with a smiley. A setting turns the reactions off, one news item at a time.
+- News — the news items that are over were mixed with the others. They now have their own history, below the current ones, with their numbers.
+- Polls — a result shown to the members went away after a few days. It now stays in their "News and polls" page, without the names; a result never shown is not there.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
 
@@ -35,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides between the versions that are high enough, and when none is, the highest stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- News — when the list could not be read, it showed as empty. It now says so, and offers to try again.
 - News — past twenty news items, an old pinned one came back a second time after "Load more". Each now shows once.
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.

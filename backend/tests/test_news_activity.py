@@ -136,8 +136,8 @@ async def test_openings_add_up_but_for_a_loop_of_clicks(client, db_session, memb
 async def test_reading_and_reacting_have_a_limit_each(client, db_session, members):
     news = await add_news(db_session)
     alice = signed_in(client, "alice")
-    reading = [(await alice.post(f"{NEWS}/{news}/opened")).status_code for _ in range(31)]
-    assert (reading.count(200), reading[-1]) == (30, 429)
+    reading = [(await alice.post(f"{NEWS}/{news}/opened")).status_code for _ in range(61)]
+    assert (reading.count(200), reading[-1]) == (60, 429)
     assert (await reacted(client, "alice", news, "like"))[0] == 200
     assert (await signed_in(client, "bob").post(f"{NEWS}/{news}/opened")).status_code == 200
 

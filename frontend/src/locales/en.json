@@ -3116,7 +3116,8 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Year in review"
+      "wrapped": "Year in review",
+      "news": "News and polls"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -5797,7 +5798,10 @@
             "reacted": "Nobody reacted."
           },
           "hint": "“Opened” counts each “Read more”. Two clicks less than ten seconds apart are one."
-        }
+        },
+        "currentTitle": "Current and upcoming",
+        "currentEmpty": "No current news",
+        "pastTitle": "History"
       },
       "polls": {
         "title": "Polls",
@@ -5876,7 +5880,8 @@
         "leaveTitle": "Close without saving?",
         "leaveMessage": "What you wrote will be lost.",
         "leave": "Close",
-        "stay": "Continue"
+        "stay": "Continue",
+        "resultKept": "Past that time, the result stays in “News and polls”, without the names."
       },
       "req": {
         "title": "Requests",
@@ -6517,6 +6522,19 @@
     "type": {
       "tv": "TV show",
       "movie": "Movie"
+    },
+    "newsHistory": {
+      "title": "News and polls",
+      "subtitle": "Everything that was announced, even once over.",
+      "news": {
+        "title": "News",
+        "empty": "No news yet.",
+        "over": "This news item is over."
+      },
+      "polls": {
+        "title": "Finished polls",
+        "empty": "No poll result yet."
+      }
     }
   }
 }

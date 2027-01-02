@@ -17,9 +17,10 @@ from constants.news_activity import (
 from core.database import insert_into
 from core.datetimes import assume_utc
 from core.errors import CodedError
+from core.pagination import build_cursor_response, decode_cursor
 from models.portal.news import News, NewsActivity
 from services.portal._gdpr_profile import iso
-from services.portal.news import started_at
+from services.portal.news import as_members_read, live_at, started_at
 
 
 class NewsRefused(CodedError):
@@ -124,6 +125,19 @@ async def with_reactions(db: AsyncSession, user_id: int, items: list[dict]) -> l
     takes_reactions = {news_id: on for news_id, on in rows}
     shown = await _reactions(db, user_id, [news_id for news_id, on in takes_reactions.items() if on])
     return [{**item, "reactions": shown.get(item["id"])} for item in items if item["id"] in takes_reactions]
+
+
+async def list_history(db: AsyncSession, user_id: int, cursor: str | None, limit: int) -> dict:
+    """Every news that came out, the latest first: what a member may read again. ``live``: still on show,
+    so that it still takes reactions."""
+    now = datetime.now(UTC)
+    out = started_at(now)
+    query = select(News, live_at(now)).where(out).order_by(News.id.desc()).limit(limit)
+    if cursor and (after := (decode_cursor(cursor) or {}).get("id")):
+        query = query.where(News.id < after)
+    total = await db.scalar(select(func.count(News.id)).where(out))
+    items = [{**as_members_read(news), "live": bool(is_live)} for news, is_live in await db.execute(query)]
+    return build_cursor_response(await with_reactions(db, user_id, items), total or 0, limit)
 
 
 async def export_activity(db: AsyncSession, user_id: int) -> list[dict]:

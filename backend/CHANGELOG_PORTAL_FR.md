@@ -18,6 +18,7 @@ utilisateurs.
 
 ### Added
 - Quoi de neuf aujourd'hui ? — six smileys permettent maintenant de réagir à une actualité : un par membre, à changer ou à retirer. Les membres voient les nombres, les administrateurs voient aussi les noms.
+- Actualités et sondages — une actualité terminée ne pouvait plus être relue. Une nouvelle page du menu de l'avatar les garde toutes, avec les résultats des sondages terminés, sans les noms.
 
 ### Changed
 - Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité ou d'un bonus d'XP pouvaient disparaître. Chaque texte s'affiche maintenant comme il a été écrit, et une actualité peut avoir des titres, des couleurs et des listes.

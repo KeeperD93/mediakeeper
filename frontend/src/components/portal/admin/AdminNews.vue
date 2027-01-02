@@ -7,19 +7,20 @@
       </button>
     </div>
 
-    <div class="pt-admin-table">
-      <NewsRow
-        v-for="n in news"
-        :key="n.id"
-        :item="n"
-        @edit="openEdit(n)"
-        @remove="remove(n.id)"
-        @counted="n.stats = $event"
-      />
-      <div v-if="!news.length" class="pt-empty">{{ $t('common.noResults') }}</div>
-    </div>
-
-    <PortalLoadMore :show="hasMore" :loading="loading" @load="fetchNews(false, { admin: true })" />
+    <NewsSection
+      :title="$t('portal.admin.news.currentTitle')"
+      :empty="$t('portal.admin.news.currentEmpty')"
+      :list="current"
+      @edit="openEdit"
+      @remove="remove($event.id)"
+    />
+    <NewsSection
+      v-if="past.news.length || past.failed"
+      :title="$t('portal.admin.news.pastTitle')"
+      :list="past"
+      @edit="openEdit"
+      @remove="remove($event.id)"
+    />
 
     <AdminNewsForm
       v-if="showForm"
@@ -35,7 +36,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useNewsDrafts } from '@/composables/portal/useNewsDrafts'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
 import { useToast } from '@/composables/useToast'
@@ -43,15 +44,18 @@ import { useConfirm } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useI18n } from 'vue-i18n'
 import AdminNewsForm from './AdminNewsForm.vue'
-import NewsRow from './NewsRow.vue'
-import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
+import NewsSection from './NewsSection.vue'
 import { newsRefusal } from '@/utils/portal/newsForm'
 
-const { news, hasMore, fetchNews, createNews, updateNews, deleteNews, loading } = usePortalNews()
+const current = reactive(usePortalNews({ past: false }))
+const past = reactive(usePortalNews({ past: true }))
+const { createNews, updateNews, deleteNews } = current
 const { showToast } = useToast()
 const confirm = useConfirm()
 const { t } = useI18n()
 const { drop: dropDraft } = useNewsDrafts()
+
+const reload = () => Promise.all([current, past].map(list => list.fetchNews(true, { admin: true })))
 
 const formRef = ref(null)
 const showForm = ref(false)
@@ -91,7 +95,7 @@ async function onSubmit(payload) {
     dropDraft(id)
     closeForm()
     showToast(t('common.saved'), TOAST_TYPE.OK)
-    await fetchNews(true, { admin: true })
+    await reload()
   } catch (e) {
     console.error('[AdminNews.onSubmit]', e)
     formError.value = newsRefusal(e, 'common.apiError.saveFailed')
@@ -111,14 +115,14 @@ async function remove(id) {
     await deleteNews(id)
     dropDraft(id)
     showToast(t('common.success'), TOAST_TYPE.OK)
-    await fetchNews(true, { admin: true })
+    await reload()
   } catch (e) {
     console.error('[AdminNews.remove]', e)
     showToast(newsRefusal(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
   }
 }
 
-onMounted(() => fetchNews(true, { admin: true }))
+onMounted(reload)
 </script>
 
 <style scoped>

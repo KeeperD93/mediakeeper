@@ -87,6 +87,11 @@ describe('NewsRow.vue — the numbers', () => {
       ['Vue par 2 membres', 'Réactions coupées', 'Voir qui'],
     ],
     ['it is still to come', { start_at: inDays(2), stats: NOTHING }, null],
+    [
+      'it was put off once seen',
+      { content: '<p>Short.</p>', start_at: inDays(2), stats: { ...NOTHING, seen: 2 } },
+      ['Vue par 2 membres', 'Voir qui'],
+    ],
   ])('says what there is when %s', (_, changes, said) => {
     row(changes)
     expect(numbers()).toEqual(said)

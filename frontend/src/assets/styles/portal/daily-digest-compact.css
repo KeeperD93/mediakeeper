@@ -180,6 +180,9 @@
   align-items: stretch;
   gap: 10px;
 }
+.ddc-foot .dd-link {
+  justify-content: center;
+}
 .ddc-foot-text {
   margin: 0;
   font-size: var(--portal-text-xs);

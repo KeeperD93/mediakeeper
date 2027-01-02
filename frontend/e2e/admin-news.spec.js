@@ -38,7 +38,11 @@ async function openNews(page, items = []) {
       {
         name: 'news-list',
         match: url => url.pathname === '/api/portal/news/admin',
-        handler: route => jsonResponse({ items, next_cursor: null, has_more: false })(route),
+        handler: (route, request) => {
+          const isPast = new URL(request.url()).searchParams.get('past') === 'true'
+          const page = { items: isPast ? [] : items, next_cursor: null, has_more: false }
+          return jsonResponse(page)(route)
+        },
       },
       // The rest of the backoffice around it: counters and alerts, with nothing to say.
       {

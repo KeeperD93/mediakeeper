@@ -16,6 +16,7 @@ This section intentionally has no date so it is not shown to users.
 
 ### Added
 - What's new today? — six smileys now let members react to a news item: one each, to change or take back. Members see the numbers, the administrators see the names too.
+- News and polls — a news item that was over could not be read again. A new page in the avatar menu keeps them all, with the results of the finished polls, without the names.
 
 ### Changed
 - What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.

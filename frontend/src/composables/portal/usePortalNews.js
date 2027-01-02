@@ -1,11 +1,13 @@
 import { ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 
-export function usePortalNews() {
+/** `past`, for the administration: the list holds the news that are over, or the others. */
+export function usePortalNews({ past = null } = {}) {
   const { apiGet, apiPost, apiPut, apiDelete, loading, error } = useApi()
   const news = ref([])
   const hasMore = ref(false)
   const nextCursor = ref(null)
+  const failed = ref(false)
 
   async function fetchNews(reset = true, { admin = false } = {}) {
     if (reset) {
@@ -14,7 +16,9 @@ export function usePortalNews() {
     }
     const base = admin ? '/api/portal/news/admin' : '/api/portal/news'
     let url = `${base}?limit=20`
+    if (past !== null) url += `&past=${past}`
     if (nextCursor.value) url += `&cursor=${nextCursor.value}`
+    failed.value = false
     try {
       const res = await apiGet(url)
       if (!res) return
@@ -22,8 +26,9 @@ export function usePortalNews() {
       else news.value.push(...(res.items || []))
       nextCursor.value = res.next_cursor
       hasMore.value = res.has_more
-    } catch {
-      if (reset) news.value = []
+    } catch (err) {
+      console.error('[usePortalNews.fetchNews]', err)
+      failed.value = true
     }
   }
 
@@ -50,6 +55,7 @@ export function usePortalNews() {
 
   return {
     news,
+    failed,
     hasMore,
     nextCursor,
     fetchNews,
