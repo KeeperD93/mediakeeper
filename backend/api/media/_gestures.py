@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import admin_at_the_files, get_current_user
 from constants.file_gestures import (
     DESTINATION_EXISTS,
+    DONE,
     LINES_MAX,
     OPEN_STATUSES,
     Kind,
@@ -46,6 +47,11 @@ class SeenFile(_Strict):
         return mark and cls(size=mark.size, mtime=mark.mtime)
 
 
+class SeenBeside(SeenFile):
+    """A file that goes with a video, and has its name there already."""
+    name: str = Field(min_length=1, max_length=255)
+
+
 class AskedLine(_Strict):
     """Without a folder it stays where it is, without a name it keeps its own."""
     path: Path_
@@ -54,13 +60,15 @@ class AskedLine(_Strict):
     seen: SeenFile | None = None
     # The file of this name that the person agreed to replace.
     replaces: SeenFile | None = None
+    # The same for its subtitles and pictures: those of the same names that were shown.
+    replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=200)
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
 
     def wanted(self) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
-            merges=self.merges,
+            tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges,
         )
 
 
@@ -94,6 +102,8 @@ class ToldLine(BaseModel):
     # The file as it was, and the one that has its place there: to compare them, and replace the second.
     was: SeenFile | None
     existing: SeenFile | None
+    # The same for what goes with it.
+    existing_beside: list[SeenBeside]
     # Two folders of one name: what one holds can go in the other.
     can_join: bool
 
@@ -104,10 +114,14 @@ class ToldLine(BaseModel):
         is_taken = line.result == DESTINATION_EXISTS
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
-            replaced=line.would_replace() if is_taken else [one.before.name for one in line.replaced],
-            result=line.result, blocker=line.blocker, is_undone=is_undone, was=SeenFile.of(main and main.was),
+            replaced=[one.before.name for one in line.replaced] if line.result == DONE else [],
+            existing_beside=[
+                SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
+            ],
+            result=line.result, blocker=line.blocker, is_undone=is_undone,
+            was=SeenFile.of(main and (gestures.seen_at(main.before) if is_taken else main.was)),
             # A whole folder is never replaced.
-            existing=SeenFile.of(gestures.mark_of(after)) if after and is_taken and not line.is_folder else None,
+            existing=SeenFile.of(gestures.seen_at(after)) if after and is_taken and not line.is_folder else None,
             can_join=bool(main and after and is_taken and line.is_folder and gestures.can_join(main.before, after)),
         )
 
@@ -148,18 +162,18 @@ async def _begin(db: AsyncSession, gesture_id: str) -> None:
 async def _told(db: AsyncSession, gesture_id: str) -> ToldGesture:
     found = await gestures.read_gesture(db, gesture_id)
     if found and found.status in OPEN_STATUSES:
-        await _settle_left(db, [gesture_id])
+        await _settle_left(db, [found])
         found = await gestures.read_gesture(db, gesture_id)
     if found is None:
         raise HTTPException(status_code=404, detail="gesture_not_found")
     return (await _all_told(db, [found]))[0]
 
 
-async def _settle_left(db: AsyncSession, ids: list[str]) -> None:
+async def _settle_left(db: AsyncSession, left: list) -> None:
     """One that an error stopped half way would else be under way for ever, and no other could begin."""
     await release_connection(db)
-    for gesture_id in ids:
-        await gestures.settle_left(gesture_id)
+    for one in left:
+        await gestures.settle_left(one)
 
 
 async def _all_told(db: AsyncSession, found: list) -> list[ToldGesture]:
@@ -172,7 +186,7 @@ async def _all_told(db: AsyncSession, found: list) -> list[ToldGesture]:
 @router.get("")
 async def last(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)) -> list[ToldGesture]:
     found = await gestures.list_gestures(db, _SHOWN)
-    left = [one.id for one in found if one.status in OPEN_STATUSES]
+    left = [one for one in found if one.status in OPEN_STATUSES]
     if left:
         await _settle_left(db, left)
         found = await gestures.list_gestures(db, _SHOWN)

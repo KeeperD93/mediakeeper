@@ -1692,6 +1692,7 @@
       "volume_away": "Le disque d'où il venait n'est pas là : rebranchez-le, puis annulez de nouveau.",
       "done_twice": "Il est aux deux endroits : le déplacement a été coupé. Comparez les deux, puis supprimez celui de trop.",
       "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
+      "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
       "not_done": "Pas fait : le geste a été arrêté avant."
     }
   },
@@ -2014,6 +2015,7 @@
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
       "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
+      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}.",
       "forAll": "Pour tous :",
       "new": "Remplacer",
       "old": "Garder l'ancien",

@@ -51,6 +51,13 @@ def test_sanitize_name_strips_leading_trailing():
     assert sanitize_filename("  Leading and trailing  ") == "Leading and trailing"
 
 
+def test_sanitize_name_leaves_no_space_before_the_extension():
+    assert sanitize_filename("Qui est-ce ?.mkv") == "Qui est-ce.mkv"
+    # Only where a sign was taken out, and before an extension.
+    assert sanitize_filename("What ? Vol. 2") == "What Vol. 2"
+    assert sanitize_filename("Odd .mkv") == "Odd .mkv"
+
+
 def test_sanitize_name_empty_input():
     assert sanitize_filename("") == ""
 

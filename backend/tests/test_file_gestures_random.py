@@ -24,8 +24,10 @@ TARGETS = (*FOLDERS, "New", "New/Deep")
 
 
 def _library(rnd: random.Random, media: Path) -> None:
-    for number in range(rnd.randint(2, 10)):
-        path = media / rnd.choice(FOLDERS) / (rnd.choice(STEMS) + rnd.choice(ENDS))
+    # In two folders only, half the time: that is where names are taken.
+    folders = rnd.choice([FOLDERS, FOLDERS[:2]])
+    for number in range(rnd.randint(4, 14)):
+        path = media / rnd.choice(folders) / (rnd.choice(STEMS) + rnd.choice(ENDS))
         if not path.exists():
             write(path, f"{number}: {path.relative_to(media).as_posix()}")
 
@@ -38,11 +40,17 @@ def _asked(rnd: random.Random, media: Path) -> list[Wanted]:
     there = [path for path in sorted(folder.iterdir()) if kind != "away" or path.is_file()]
     lines = []
     for src in rnd.sample(there, min(len(there), rnd.randint(1, 6))):
-        name = None if kind == "move" else rnd.choice(STEMS) + (src.suffix if src.is_file() else "")
         aim = {"rename": None, "move": str(media / together), "away": str(media / rnd.choice(TARGETS))}[kind]
-        target = Path(aim or src.parent) / (name or src.name)
-        replaces = mark_of(target) if src.is_file() and target.is_file() and rnd.random() < 0.3 else None
-        lines.append(Wanted(str(src), aim, name, mark_of(src), replaces, merges=src.is_dir() and rnd.random() < 0.5))
+        place = Path(aim or src.parent)
+        # Often a name that is taken there, to be told so, and agree or not to lose the one that has it.
+        taken = sorted(one.stem for one in place.glob(f"*{src.suffix}") if one.is_file() and one != src) if src.is_file() else []
+        stem = rnd.choice(taken if taken and rnd.random() < 0.5 else STEMS)
+        name = None if kind == "move" else stem + (src.suffix if src.is_file() else "")
+        target = place / (name or src.name)
+        is_agreed = rnd.random() < 0.6
+        replaces = mark_of(target) if is_agreed and src.is_file() and target.is_file() else None
+        beside = tuple(plan_moves([Wanted(str(src), aim, name)])[0][0].in_the_way()) if is_agreed else ()
+        lines.append(Wanted(str(src), aim, name, mark_of(src), replaces, beside, merges=src.is_dir() and rnd.random() < 0.5))
     return lines
 
 
@@ -66,7 +74,7 @@ async def test_nothing_is_lost_and_all_of_it_comes_back(monkeypatch, tmp_path, s
     lines = await _do(spread(_asked(rnd, media)))
 
     after, done = tree(media), [line for line in lines if line.result == DONE]
-    replaced = Counter(held[os.path.normcase(path)] for line in done for path in line.replaced)
+    replaced = Counter(held[os.path.normcase(path)] for line in done for path in [one.before for one in line.replaced])
     assert Counter(after.values()) == Counter(before.values()) - replaced
     assert all(line.result for line in lines)
     assert not [name for name in after if "MediaKeeper" in name]

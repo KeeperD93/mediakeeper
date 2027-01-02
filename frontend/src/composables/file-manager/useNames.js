@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { NAME_STATE, NAME_WHY, SCOPE } from '@/constants/fileManager'
 
 export const extensionOf = name => /\.[^.\s]{1,5}$/.exec(name)?.[0] ?? ''
-const stemOf = name => name.slice(0, name.length - extensionOf(name).length)
+export const stemOf = name => name.slice(0, name.length - extensionOf(name).length)
 const same = name => name.normalize('NFC').toLowerCase()
 const folderOf = path => path.slice(0, path.lastIndexOf('/'))
 
@@ -45,12 +45,9 @@ export function useNames(folder, lines, proposing) {
         why: NAME_WHY.MOVED,
       }
     }
-    return (
-      own ?? {
-        name: null,
-        state: proposing.isNaming.value ? NAME_STATE.WAITING : NAME_STATE.UNKNOWN,
-      }
-    )
+    // Nothing looks for it any more, whatever the last answer said.
+    const state = proposing.isNaming.value ? NAME_STATE.WAITING : NAME_STATE.UNKNOWN
+    return own && own.state !== NAME_STATE.WAITING ? own : { ...own, name: null, state }
   }
 
   /** Another file no longer wants its name: what is left to say of it. */

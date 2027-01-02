@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from services.file_gestures._beside import files_beside
+from services.file_gestures._beside import files_beside, told_name
 from tests._media_helpers import needs_symlinks
 
 
@@ -27,7 +27,7 @@ def test_what_starts_with_its_name_and_says_no_more_is_named(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), {name})
 
 
-@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg", "Movieland-trailer.mkv", "Movie.trailer.mkv"])
+@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg", "Movieland-trailer.mkv", "Movie.trailer.mkv", "Movie-scene.mkv", "Movie-short.mkv", "Movie-interview.mkv"])
 def test_what_is_of_something_else_is_not_told(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), set())
 
@@ -53,3 +53,18 @@ def test_a_link_belongs_to_another_folder(tmp_path):
     (tmp_path / "elsewhere.srt").write_text("")
     os.symlink(tmp_path / "elsewhere.srt", tmp_path / "Movie.srt")
     assert _told(tmp_path, "Movie.mkv")[0] == set()
+
+
+def test_an_extra_of_no_video_is_a_video_like_any_other(tmp_path):
+    assert _told(tmp_path, "the-trailer.mkv", "the-trailer.fr.srt") == ({"the-trailer.fr.srt"}, set(), set())
+
+
+def test_a_name_that_is_no_text_stays_and_is_told_as_far_as_it_can_be(tmp_path):
+    video = tmp_path / "Movie.mkv"
+    video.write_text("")
+    try:
+        (tmp_path / "Movie.\udce9.srt").write_text("")
+    except (OSError, UnicodeError):
+        pytest.skip("this disk takes no such name")
+    own, _, left = files_beside([video])[video]
+    assert (own, [told_name(path) for path in left]) == ([], ["Movie.?.srt"])

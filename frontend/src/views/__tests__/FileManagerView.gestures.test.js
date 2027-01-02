@@ -169,7 +169,10 @@ describe('new media manager — gestures', () => {
       {
         '/api/media/folder/downloads': query =>
           query.getAll('open').length
-            ? listing(inside, { others: [{ name: 'x.txt', path: '', size: 1 }] })
+            ? listing(inside, {
+                // The subtitle goes with its video: only the other one may stay.
+                others: ['one.fr.srt', 'x.txt'].map(name => ({ name, path: '', size: 1 })),
+              })
             : listing([folder(`${FOLDER}/Show`), ...after], { here: FOLDER }),
       },
     )
@@ -243,24 +246,31 @@ describe('new media manager — gestures', () => {
     expect(button('Undo this action')).toBeUndefined()
   })
 
-  it('says before a replacement what goes, then that it does not come back', async () => {
-    const taken = {
-      after: '/media/series/A.mkv',
-      was: { size: 2, mtime: 2 },
-      existing: { size: 1, mtime: 1 },
-      replaced: ['A.mkv', 'A.fr.srt'],
-    }
-    await open(
+  const BESIDE = [{ name: 'A.fr.srt', size: 1, mtime: 3 }]
+  /** A name that is taken until what bears it is agreed to. */
+  const openOnTaken = taken =>
+    open(
       { 'a.mkv': 'A.mkv' },
       {
         [`POST ${ROUTE}`]: (_, body) => {
-          const isAgreed = Boolean(body.lines[0].replaces)
-          const result = isAgreed ? 'done' : 'destination_exists'
-          server()[`${ROUTE}/${body.id}/lines`] = [ended(`${FOLDER}/a.mkv`, { ...taken, result })]
+          const isAgreed = Boolean(body.lines[0].replaces_beside)
+          server()[`${ROUTE}/${body.id}/lines`] = [
+            ended(`${FOLDER}/a.mkv`, {
+              after: '/media/series/A.mkv',
+              was: { size: 2, mtime: 2 },
+              ...(isAgreed
+                ? { replaced: ['A.mkv', 'A.fr.srt'] }
+                : { ...taken, existing_beside: BESIDE, result: 'destination_exists' }),
+            }),
+          ]
           return told(body, isAgreed ? {} : { status: 'partial', done: 0, undoable: 0 })
         },
       },
     )
+
+  it('says before a replacement what goes, then that it does not come back', async () => {
+    const existing = { size: 1, mtime: 1 }
+    await openOnTaken({ existing })
     await click(button('Rename here (1)'))
     expect(document.querySelector('.fm-window').textContent).toContain(
       'Replaced with it: A.fr.srt.',
@@ -268,11 +278,24 @@ describe('new media manager — gestures', () => {
     await click(button('Replace'))
     await click(button('Replace 1 file'))
     const replacing = gestures().at(-1)[2]
-    expect(replacing.lines[0].replaces).toEqual(taken.existing)
+    expect(replacing.lines[0]).toMatchObject({ replaces: existing, replaces_beside: BESIDE })
     await press('z', { ctrlKey: true }, document.body)
     expect(dialog().textContent).toContain('2 replaced files will not come back')
     await click(document.querySelector('.mk-confirm-btn-cancel'))
     expect(gestures().at(-1)[2]).toBe(replacing)
+  })
+
+  it('compares too when only a subtitle is in the way', async () => {
+    await openOnTaken({ existing: null })
+    await click(button('Rename here (1)'))
+    const { textContent } = document.querySelector('.fm-window')
+    expect(textContent).toContain('that of a file that goes with it is taken: A.fr.srt.')
+    expect(textContent).not.toContain('undefined')
+    await click(button('Replace'))
+    await click(button('Replace 1 file'))
+    const [line] = gestures().at(-1)[2].lines
+    expect(line.replaces).toBeNull()
+    expect(line.replaces_beside).toEqual(BESIDE)
   })
 
   it('deletes by the key only what somebody ticked', async () => {

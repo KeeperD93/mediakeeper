@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from constants.file_gestures import DONE, NOT_DONE, NOT_KNOWN, TWICE
+from constants.file_gestures import DONE, HALF_DELETED, NOT_DONE, NOT_KNOWN, TWICE
 from services.file_gestures import _work
 from services.file_gestures._judge import judge
-from services.file_gestures._line import Line
+from services.file_gestures._line import Line, mark_of
 from services.file_gestures._order import in_order
-from services.file_gestures._plan import plan_moves
+from services.file_gestures._plan import plan_deletions, plan_moves
 from services.file_gestures._wanted import Wanted
 from services.file_gestures._work import do
 from tests._gestures_bench import rename, tree, write
@@ -122,3 +122,65 @@ async def test_the_steps_of_a_long_shift_are_found_at_once(media):
     lines, steps = plan_moves(rename(media, *((f"E{n}.mkv", f"E{n + 1}.mkv") for n in range(1, 1501))))
     assert [line.rank for _, line in steps] == list(range(1499, -1, -1))
     assert len(list(in_order(lines))) == 1500
+
+
+@pytest.mark.parametrize("moves", range(4))
+async def test_a_replacement_cut_short_ends_with_its_own_subtitle(media, monkeypatch, moves):
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        write(media / "films" / name, "old")
+        write(media / "new" / name, "new")
+    _cut_after(monkeypatch, moves)
+    beside = (("Movie.fr.srt", mark_of(media / "films/Movie.fr.srt")),)
+    wanted = Wanted(str(media / "new/Movie.mkv"), str(media / "films"), replaces=mark_of(media / "films/Movie.mkv"), replaces_beside=beside)
+    told = _settle(_run_until_cut([wanted]))
+    held = tree(media)
+    assert told == {"Movie.mkv": DONE if moves else NOT_DONE}
+    assert held["films/Movie.mkv"] == held["films/Movie.fr.srt"] == ("new" if moves else "old")
+
+
+async def test_a_subtitle_that_cannot_join_its_video_is_told(media, monkeypatch):
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        write(media / "new" / name, "new")
+    _cut_after(monkeypatch, 1)
+    (media / "films").mkdir()
+    [line] = _run_until_cut([Wanted(str(media / "new/Movie.mkv"), str(media / "films"))])
+    (media / "new/Movie.mkv").rename(media / "films/Movie.mkv")
+    (media / "films/Movie.fr.srt").rename(media / "new/Movie.fr.srt")
+    write(media / "films/Movie.fr.srt", "another")
+    assert (_settle([line]), line.left) == ({"Movie.mkv": DONE}, ["Movie.fr.srt"])
+
+
+async def test_a_deletion_cut_short_says_what_the_disk_tells(media):
+    for name in ("gone.mkv", "gone.fr.srt", "there.mkv", "away/a.mkv", "Folder/a.mkv", "Folder/b.mkv"):
+        write(media / name)
+    paths = ("gone.mkv", "there.mkv", "away/a.mkv", "Folder")
+    lines, _ = plan_deletions([Wanted(str(media / path)) for path in paths])
+    for path in ("gone.mkv", "away/a.mkv", "Folder/a.mkv"):
+        (media / path).unlink()
+    lines[2].around = [0]
+    told = _settle([Line.from_json(line.rank, line.to_json(), None) for line in lines])
+    # A disk that is away may come back with its file; a folder that is there may have lost some of its own.
+    assert told == {"gone.mkv": DONE, "there.mkv": NOT_DONE, "a.mkv": NOT_KNOWN, "Folder": HALF_DELETED}
+
+
+@pytest.mark.parametrize("moves", range(3))
+async def test_a_change_of_capitals_cut_short_is_told_as_it_is(media, monkeypatch, moves):
+    """Some disks find the file by both names, and take it for one that is in two places."""
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        write(media / name)
+    _cut_after(monkeypatch, moves)
+    told = _settle(_run_until_cut(rename(media, ("Movie.mkv", "movie.mkv"))))
+    assert told == {"Movie.mkv": DONE if moves == 2 else NOT_DONE}
+    assert tree(media).keys() == ({"movie.mkv", "movie.fr.srt"} if moves == 2 else {"Movie.mkv", "Movie.fr.srt"})
+
+
+async def test_a_subtitle_copied_whose_original_stays_took_its_place_all_the_same(media, monkeypatch):
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        write(media / "films" / name, "old")
+        write(media / "new" / name, "new")
+    beside = (("Movie.fr.srt", mark_of(media / "films/Movie.fr.srt")),)
+    wanted = Wanted(str(media / "new/Movie.mkv"), str(media / "films"), replaces=mark_of(media / "films/Movie.mkv"), replaces_beside=beside)
+    [line] = _run_until_cut([wanted])
+    write(media / "new/Movie.fr.srt", "new")
+    assert _settle([line]) == {"Movie.mkv": DONE}
+    assert (line.left, [one.before.name for one in line.replaced], len(line.files)) == (["Movie.fr.srt"], ["Movie.mkv", "Movie.fr.srt"], 2)

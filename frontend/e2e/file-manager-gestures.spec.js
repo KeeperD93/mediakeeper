@@ -27,7 +27,8 @@ test('the ticked files are renamed, and the gesture is taken back with the keybo
   await page.getByRole('button', { name: 'Rename here (6)' }).click()
   await expect(actions(page)).toContainText('6 files renamed.')
   await page.keyboard.press('Control+z')
-  await page.getByRole('button', { name: 'Undo this action' }).last().click()
+  // Not the button of the bar, that the question covers.
+  await page.getByRole('dialog').getByRole('button', { name: 'Undo this action' }).click()
   await expect(actions(page)).toContainText('1 item put back.')
   expect(gestures(sent)[0].lines[0]).toMatchObject({
     path: `${FOLDER}/show.s02e01.mkv`,

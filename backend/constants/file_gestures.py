@@ -38,6 +38,8 @@ NOT_DONE: Final[str] = "not_done"
 # After a brutal stop: at both places, or at neither as far as the disks tell.
 TWICE: Final[str] = "done_twice"
 NOT_KNOWN: Final[str] = "not_known"
+# A folder that was being deleted: it is there, and may hold less than it did.
+HALF_DELETED: Final[str] = "half_deleted"
 
 FILE_REPLACED: Final[str] = "file_replaced"
 DESTINATION_EXISTS: Final[str] = "destination_exists"

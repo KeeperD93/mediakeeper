@@ -40,6 +40,20 @@ def _is_video(file: Path) -> bool:
     return file.suffix.lower() in VIDEO_SUFFIXES
 
 
+def is_text(name: str) -> bool:
+    """Whether a name can be told and written down: Linux takes any, even one that is no UTF-8."""
+    try:
+        name.encode()
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def told_name(path: Path) -> str:
+    """A name as it can be told, whatever it is made of."""
+    return path.name.encode(errors="replace").decode()
+
+
 def files_beside(videos: Iterable[Path]) -> dict[Path, Beside]:
     """What goes with each of these videos, their folders read once each.
 
@@ -61,16 +75,21 @@ def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
     with os.scandir(folder) as entries:
         # A link stands for a file of another folder.
         files = sorted(Path(entry.path) for entry in entries if entry.is_file(follow_symlinks=False))
+    there = {file.stem for file in files if _is_video(file)}
     stems = defaultdict(list)
     for file in files:
-        if _is_video(file) and not BONUS_ENDING.search(file.stem):
+        ending = BONUS_ENDING.search(file.stem)
+        # "Movie-trailer.mkv" is an extra of "Movie.mkv", and a video like any other when there is none.
+        if _is_video(file) and not (ending and file.stem[: ending.start()] in there):
             stems[file.stem].append(file)
     # The longest first: it is the one a file goes with.
     names = sorted(stems, key=len, reverse=True)
     for file in files:
         if file.stem in stems and _is_video(file):
             continue
-        owner = next((name for name in names if file.name.startswith(name) and _goes_with(name, file)), None)
+        # A name that is no text cannot be written down, nor put back.
+        some = names if is_text(file.name) else ()
+        owner = next((name for name in some if file.name.startswith(name) and _goes_with(name, file)), None)
         if owner is not None:
             versions = frozenset(stems[owner])
             for video in versions & found.keys():

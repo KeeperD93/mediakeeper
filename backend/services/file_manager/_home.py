@@ -15,6 +15,7 @@ from services.media_manager.naming import build_movie_name, build_series_folder_
 from services.media_names import (
     is_season_folder,
     mark_with,
+    read_name,
     read_title,
     same_title,
     season_folder_name,
@@ -74,18 +75,35 @@ class _Place:
         when there is another."""
         found = [
             (folder, told.year) for folder, told, number in self._read
-            if number == season and any(map(title.is_named, told.titles))
-            # A film and a show can bear one title: the folder that holds seasons is not that of the film.
-            and (title.is_series or not _habit_in(folder, self.ignored))
+            if number == season and any(map(title.is_named, told.titles)) and not self._is_of_the_other(title, folder)
         ]
         exact = [folder for folder, year in found if year == title.year]
         unsaid = [folder for folder, year in found if year is None or title.year is None]
         either = exact + unsaid
         return next(iter([one for one in either if title.is_alone_in(one.name)] or either), None)
 
+    def _is_of_the_other(self, title: Title, folder: Path) -> bool:
+        """A film and a show can bear one title: whether a folder of this name is that of the other one."""
+        videos = _videos_in(folder)
+        if not title.is_series:
+            return _habit_in(folder, self.ignored) is not None or _tell_episodes(videos)
+        return not _tell_episodes(videos) and any(
+            title.is_named(text) for name in videos for text in read_title(name, self.ignored).titles
+        )
+
     def has(self, title: Title) -> bool:
         """Whether this title is put away here."""
         return bool(self.folder_of(title) or title.season is not None and self.folder_of(title, title.season))
+
+    def strength_of(self, title: Title) -> tuple[bool, bool, bool]:
+        """How sure it is that this title is put away here, of the places that have its name: its folder holds seasons,
+        or tells its year, or says nothing more, as that of a release does."""
+        own = self.folder_of(title) or self.folder_of(title, title.season)
+        if own is None:
+            return False, False, False
+        year = read_title(own.name, self.ignored).year
+        is_sure = title.is_series and _habit_in(own, self.ignored) is not None
+        return is_sure, year is not None and year == title.year, title.is_alone_in(own.name)
 
     def has_its_own(self, title: Title) -> bool:
         """The same where files also arrive: the folder of a release is no place to put anything away."""
@@ -101,7 +119,13 @@ class _Place:
             return shows
         films = (one.stem for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and _has_listable_name(one.name))
         loose = sum(1 for stem in islice(films, _NEIGHBOURS) if _WITH_ITS_YEAR_RE.search(stem))
-        return loose + sum(1 for one in some if _WITH_ITS_YEAR_RE.search(one.name) and _holds_a_video(one)) - shows
+        videos = (_videos_in(one) for one in some if _WITH_ITS_YEAR_RE.search(one.name))
+        return loose + sum(1 for names in videos if names and not _tell_episodes(names)) - shows
+
+    def count_flat_shows(self) -> int:
+        """How many of its first folders hold episodes straight in them. Downloads do too: it only tells places apart
+        where no show has folders for its seasons."""
+        return sum(1 for one in self.folders[:_NEIGHBOURS] if _tell_episodes(_videos_in(one)))
 
     def keeps_films_apart(self) -> bool:
         """Whether each film has a folder of its own here, as most of its neighbours do."""
@@ -145,11 +169,15 @@ def _folders_in(folder: Path) -> list[Path]:
     )
 
 
-def _holds_a_video(folder: Path) -> bool:
+def _videos_in(folder: Path) -> list[str]:
     try:
-        return any(one.suffix.lower() in VIDEO_EXTENSIONS for one in folder.iterdir())
+        return [one.name for one in folder.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and _has_listable_name(one.name)]
     except OSError:
-        return False
+        return []
+
+
+def _tell_episodes(videos: Sequence[str]) -> bool:
+    return any(read_name(name).first is not None for name in videos)
 
 
 def _habit_in(show: Path, ignored: Sequence[str]) -> str | None:
@@ -189,21 +217,30 @@ def find_homes(
     return [_home(places, title, here, usual[title.is_series]) for title in titles]
 
 
-def _holds(place: _Place, title: Title) -> bool:
-    """Whether titles of this kind are kept there."""
-    try:
-        return place.signs_of(series=title.is_series) > 0
-    except OSError:
-        return False
+def _is_kept_in(places: Mapping[str, _Place], here: str, title: Title) -> bool:
+    """Whether titles of this kind are kept where the files are, and do not only go through: a download can hold a
+    folder of its season too, but another place holds many more."""
+    def signs(key: str) -> int:
+        try:
+            return places[key].signs_of(series=title.is_series)
+        except OSError:
+            return 0
+
+    told = {key: signs(key) for key in places}
+    if title.is_series and max(told.values()) <= 0:
+        told = {key: place.count_flat_shows() for key, place in places.items()}
+    own = told.pop(here)
+    return own > 0 and 2 * own >= max(len(places[here].folders[:_NEIGHBOURS]), *told.values())
 
 
 def _usual(places: Mapping[str, _Place], here: str, *, series: bool) -> str:
     """The place where titles of a kind are kept, as far as its folders tell: rather another one than ``here``."""
-    def likeness(key: str) -> tuple[int, bool]:
+    def likeness(key: str) -> tuple[int, int, bool]:
         try:
-            return places[key].signs_of(series=series), key != here
+            place = places[key]
+            return place.signs_of(series=series), place.count_flat_shows() if series else 0, key != here
         except OSError:
-            return 0, False
+            return 0, 0, False
 
     return max(places, key=likeness, default=here)
 
@@ -212,8 +249,8 @@ def _home(places: Mapping[str, _Place], title: Title, here: str, new: str) -> Ho
     arrival = places.get(here)
     others = [one for key, one in places.items() if key != here and one.has(title)]
     # Where files arrive, a folder may bear the very name of a title: it is still to be put away.
-    is_kept_here = arrival is not None and arrival.has_its_own(title) and (here == new or _holds(arrival, title))
-    known = arrival if is_kept_here else next(iter(others), None)
+    is_kept_here = arrival is not None and arrival.has_its_own(title) and (here == new or _is_kept_in(places, here, title))
+    known = arrival if is_kept_here else max(others, key=lambda one: one.strength_of(title), default=None)
     place = known or places.get(new)
     if place is None:
         return None

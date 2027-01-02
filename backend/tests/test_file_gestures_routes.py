@@ -1,5 +1,6 @@
 """Gestures asked by the page: done while it looks, told file by file, and taken back."""
 import asyncio
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -14,7 +15,9 @@ from constants.file_gestures import (
     DONE,
     FILE_REPLACED,
     NOT_DONE,
+    NOT_KNOWN,
     OPEN_STATUSES,
+    TARGET_CHANGED,
     Status,
 )
 from core import database
@@ -22,6 +25,8 @@ from models.file_gesture import FileGesture, FileGestureLine
 from models.portal.audit import AdminAuditLog
 from services import file_gestures
 from services.file_gestures import _runner, _store
+from services.file_gestures._line import Carried, Line
+from services.media_manager._claims import claim
 from tests._gestures_bench import tree, write
 from tests._media_helpers import single_media_root
 
@@ -263,3 +268,118 @@ async def test_a_gesture_nothing_does_any_more_is_settled_by_whoever_looks(authe
     assert (await authed_client.get(ROUTE)).json()[0]["status"] == Status.RUNNING
     monkeypatch.setattr(_runner._start, "is_over", True, raising=False)
     assert [(await authed_client.get(address)).json() for address in (ROUTE,)][0][0]["status"] == Status.INTERRUPTED
+
+
+async def test_a_gesture_asked_while_the_start_settles_the_last_stop_is_left_alone(authed_client, media, monkeypatch):
+    """A copy cut short can take a minute to put right: what is asked meanwhile is under way, not left behind."""
+    for name in ("a.mkv", "a.fr.srt"):
+        write(media / name)
+    monkeypatch.setattr("api.media._gestures._WAIT_S", 0.01)
+    monkeypatch.setattr(_runner._start, "is_over", False)
+    is_put_right, is_cut, release, real = threading.Event(), asyncio.Event(), asyncio.Event(), _runner._do_claimed
+
+    async def waits(part, line):
+        is_cut.set()
+        await release.wait()
+        return await real(part, line)
+
+    monkeypatch.setattr(_runner, "_do_claimed", waits)
+    copy = threading.Thread(target=is_put_right.wait, args=(30,))
+    copy.start()
+    settling = asyncio.create_task(file_gestures.settle_interrupted([copy]))
+    told = await _ask(authed_client, "rename", {"path": str(media / "a.mkv"), "name": "b.mkv"})
+    await asyncio.wait_for(is_cut.wait(), 30)
+    is_put_right.set()
+    await settling
+
+    assert (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["status"] == Status.RUNNING
+    release.set()
+    await asyncio.wait([work.task for work in _runner._works.values()], timeout=30)
+    told = (await authed_client.get(f"{ROUTE}/{told['id']}")).json()
+    assert (told["status"], told["done"], told["undoable"]) == ("done", 1, 1)
+    assert tree(media).keys() == {"b.mkv", "b.fr.srt"}
+
+
+async def test_a_gesture_just_written_is_about_to_begin(authed_client, media, db_session, monkeypatch):
+    """Another page can read it before its first step."""
+    monkeypatch.setattr(_runner._start, "is_over", True)
+    now = datetime.now(UTC)
+    for gesture_id, age in (("new", 0), ("old", 120)):
+        db_session.add(FileGesture(
+            id=gesture_id, kind="rename", status=Status.ASKED, asked_at=now - timedelta(seconds=age), total=0, done=0,
+        ))
+    await db_session.commit()
+    told = {one["id"]: one["status"] for one in (await authed_client.get(ROUTE)).json()}
+    assert told == {"new": Status.ASKED, "old": Status.INTERRUPTED}
+
+
+async def test_a_line_is_judged_once_nothing_else_works_on_its_files(authed_client, media, db_session, monkeypatch):
+    monkeypatch.setattr(_runner, "_SETTLE_S", 0.2)
+    wanted = [file_gestures.Wanted(str(media / f"{name}.mkv"), name=f"{name}2.mkv") for name in "ab"]
+    for name in ("a.mkv", "b2.mkv"):
+        write(media / name)
+    ids = [str(uuid4()) for _ in wanted]
+    for one, gesture_id in zip(wanted, ids, strict=True):
+        await _store.write_asked(db_session, gesture_id, "rename", [one], user_id=None)
+        await _store.take(db_session, gesture_id)
+        line = Line(0, asked=one.path, files=[Carried(Path(one.path), media / str(one.name), None)])
+        await _store.write_lines(db_session, gesture_id, [line])
+    with claim(media / "a.mkv"):
+        await file_gestures.settle_interrupted()
+    assert [(await _lines(authed_client, {"id": one}))[0]["result"] for one in ids] == [NOT_KNOWN, DONE]
+
+
+async def test_a_share_that_never_answers_keeps_nobody_waiting(authed_client, media, db_session, monkeypatch):
+    """Each of its files would hold a thread of the application, and the page would stay busy for ever."""
+    monkeypatch.setattr(_runner._start, "is_over", True)
+    monkeypatch.setattr(_runner, "_SETTLE_S", 0.3)
+    monkeypatch.setattr(_runner, "_LOOK_S", 0.01)
+    answers, asked = threading.Event(), []
+
+    def silent(line):
+        asked.append(line.asked)
+        answers.wait(30)
+        return DONE
+
+    monkeypatch.setattr(_runner, "judge", silent)
+    wanted = [file_gestures.Wanted(str(media / f"{n}.mkv"), name=f"{n}2.mkv") for n in range(50)]
+    gesture_id = str(uuid4())
+    await _store.write_asked(db_session, gesture_id, "rename", wanted, user_id=None)
+    await _store.take(db_session, gesture_id)
+    await _store.write_lines(db_session, gesture_id, [
+        Line(n, asked=one.path, files=[Carried(Path(one.path), media / str(one.name), None)]) for n, one in enumerate(wanted)
+    ])
+    try:
+        assert (await authed_client.get(ROUTE)).json()[0]["status"] == Status.RUNNING
+        await asyncio.wait(_runner._start.settled.values(), timeout=30)
+        assert (await authed_client.get(ROUTE)).json()[0]["status"] == Status.INTERRUPTED
+        assert ({one["result"] for one in await _lines(authed_client, {"id": gesture_id})}, len(asked)) == ({NOT_KNOWN}, 1)
+    finally:
+        answers.set()
+        await asyncio.gather(*_runner._start.unanswered)
+
+
+async def test_what_is_in_the_way_of_a_subtitle_is_told_to_the_page(authed_client, media):
+    """Left there by a video that is gone: nobody could tell what stops the gesture, nor agree to lose it."""
+    write(media / "films/Movie.fr.srt", "old")
+    for name in ("new/movie.mkv", "new/movie.fr.srt"):
+        write(media / name)
+    line = {"path": str(media / "new/movie.mkv"), "folder": str(media / "films"), "name": "Movie.mkv"}
+    [told] = await _lines(authed_client, await _ask(authed_client, "move", line))
+    assert (told["result"], told["blocker"], told["existing"], told["replaced"]) == (DESTINATION_EXISTS, "Movie.fr.srt", None, [])
+    assert [one["name"] for one in told["existing_beside"]] == ["Movie.fr.srt"]
+
+    done = await _ask(authed_client, "move", line | {"replaces_beside": told["existing_beside"]})
+    [told] = await _lines(authed_client, done)
+    assert (told["result"], told["replaced"], told["existing_beside"]) == (DONE, ["Movie.fr.srt"], [])
+    assert tree(media) == {"films/Movie.mkv": "movie.mkv", "films/Movie.fr.srt": "movie.fr.srt"}
+
+
+async def test_what_was_not_replaced_is_not_told_as_replaced(authed_client, media):
+    write(media / "films/Movie.mkv", "old")
+    write(media / "new/Movie.mkv", "new")
+    line = {"path": str(media / "new/Movie.mkv"), "folder": str(media / "films")}
+    [told] = await _lines(authed_client, await _ask(authed_client, "move", line))
+    write(media / "films/Movie.mkv", "better than both")
+    [told] = await _lines(authed_client, await _ask(authed_client, "move", line | {"replaces": told["existing"]}))
+    assert (told["result"], told["replaced"]) == (TARGET_CHANGED, [])

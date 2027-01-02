@@ -11,6 +11,7 @@ import {
 import { GESTURE, GESTURE_STATUS, LINE_OVER } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
+import { stemOf } from './useNames'
 
 const isFolder = line => line.type === FILE_TYPE.FOLDER
 /** The file as it is shown: another one that took its place since is left alone. */
@@ -112,7 +113,11 @@ export function useActions(folder, lines, names, shared) {
       const found = await apiGet(`/api/media/folder/${place.key}?${query}`)
       if (found.error) return showToast(mediaManagerErrorMessage(found.error), TOAST_TYPE.ERR)
       if (!found.items.length) return showToast(t('fileManager.extract.nothing'), TOAST_TYPE.WARN)
-      const stays = found.others.length + found.unnamed
+      // What bears the name of one of these files goes with it.
+      const stems = found.items.map(one => stemOf(one.name))
+      const stays =
+        found.others.filter(one => !stems.some(stem => one.name.startsWith(stem))).length +
+        found.unnamed
       const isAgreed = await confirm({
         title: t('fileManager.extract.title', { n: found.items.length }, found.items.length),
         message: stays
