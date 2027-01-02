@@ -188,11 +188,12 @@ def _folder(line: Line, one: Wanted, roots: list[Path], places: Places) -> Path 
         line.result = NOT_A_FOLDER
     elif one.around and not is_disk_there(folder, one.around):
         line.result = VOLUME_AWAY
-    elif places.is_away(folder):
+    elif not one.around and places.is_away(folder):
         line.result = PLACE_AWAY
     elif missing and not one.is_exact:
         line.result = next(filter(None, (_validate_name(path.name) for path in missing)), None)
     line.made = missing[::-1]
+    line.place = places.mark_of(folder)
     return None if line.result else folder
 
 

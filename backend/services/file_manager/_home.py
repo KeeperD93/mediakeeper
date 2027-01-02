@@ -111,8 +111,17 @@ class _Place:
         ]
         exact = [folder for folder, year in found if year == title.year]
         unsaid = [folder for folder, year in found if year is None or title.year is None]
-        either = exact + unsaid
+        either = exact + unsaid or self._in_parts(title, season)
         return next(iter([one for one in either if title.is_alone_in(one.name)] or either), None)
+
+    def _in_parts(self, title: Title, season: int | None) -> list[Path]:
+        """"Show", which holds "First Arc (2005)" and "Second Arc (2007)": a show in parts, and no shelf of several titles."""
+        if season is not None or not title.is_series:
+            return []
+        return [
+            shelf.folder for shelf in self.shelves.all if title.is_alone_in(shelf.folder.name)
+            and not any(title.is_named(text) for one in shelf.titles for text in read_title(one.name, self.ignored).titles)
+        ]
 
     def _is_of_the_other(self, title: Title, folder: Path) -> bool:
         """A film and a show can bear one title: whether a folder of this name is that of the other one."""
@@ -212,17 +221,20 @@ class _Place:
         return None
 
     def _keeps_it_flat(self, show: Path, season: int) -> bool:
-        """Whether the episodes of a show stand straight in its folder: those of this season, or any where no show has
-        folders for its seasons."""
+        """Whether the episodes of a show stand straight in its folder: those of this season, which is the first
+        when they tell none as "Show - 01", or any where no show has folders for its seasons."""
         videos = [] if self.seasons_in(show) else self.videos_in(show)
-        return any(read_name(one).season == season for one in videos) or tell_episodes(videos) and not self.has_habits
+        told = {read_name(one).season for one in videos}
+        return season in told or tell_episodes(videos) and (season == 1 and None in told or not self.has_habits)
 
-    def home_of(self, title: Title) -> tuple[Path, bool]:
-        """The folder of a title, and whether it is there."""
+    def home_of(self, title: Title, *, is_here: bool) -> tuple[Path, bool]:
+        """The folder of a title, and whether it is there. ``is_here``: its files are in this place already, and the film
+        seen on a shelf is the very one to put away."""
         own = self.folder_of(title)
         if not title.is_series:
             if own is None and not self.keeps_films_apart:
-                shelf = self.shelves.of_film(partial(self._is_film, title)) or self.shelves.for_new(title.title, title.year)
+                there = None if is_here else self.shelves.of_film(partial(self._is_film, title))
+                shelf = there or self.shelves.for_new(title.title, title.year)
                 return shelf, shelf.is_dir()
             target = own or self.shelves.for_new(title.title, title.year) / build_movie_name(title.title, str(title.year or ""))
             return target, target.is_dir()
@@ -375,7 +387,7 @@ def _home(places: Mapping[str, _Place], kinds: Kinds, title: Title, here: str, n
     if place is None:
         return None
     try:
-        folder, is_there = place.home_of(title)
+        folder, is_there = place.home_of(title, is_here=place is arrival)
     except OSError as exc:
         logger.warning("[HOMES] Not read: %r (%s)", place.root, exc)
         return None

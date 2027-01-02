@@ -2,6 +2,7 @@
 import pytest
 
 from services import media_manager
+from services.file_manager import _shelves
 from tests.test_file_manager_home import FILM, SHOW, _fill, _homes, media  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -31,6 +32,7 @@ def _film(name: str) -> str:
     ([f"Action/{_film('Test Movie (2019)')}", f"Comedy/{_film('Some Film (2001)')}"], ("Action/Test Movie (2019)", True, True)),
     ([f"Action/{_film('Another (1999)')}", f"Comedy/{_film('Some Film (2001)')}"], ("Test Movie (2019)", False, False)),
     (["Action/Test Movie (2019).mkv", "Action/Another (1999).mkv"], ("Action", True, False)),
+    (["Action/Test Movie/Test Movie.mkv", "Action/Another/Another.mkv"], ("Action/Test Movie", True, True)),
     ([f"Test Movie/{_film('Test Movie (1984)')}", f"Test Movie/{_film('Test Movie (2019)')}"], ("Test Movie/Test Movie (2019)", True, True)),
     # Most titles are beside the only shelf there is.
     ([f"A/{_film('Another (1999)')}", *map(_film, ("Some Film (2001)", "Tenth Film (1999)"))], ("Test Movie (2019)", False, False)),
@@ -38,6 +40,7 @@ def _film(name: str) -> str:
     (["Test Movie/Test Movie.mkv"], ("Test Movie", True, True)),
     (["Test Movie/Test Movie (2019).mkv", "Test Movie/Test Movie (2019) - Director's Cut.mkv"], ("Test Movie", True, True)),
     (["1917/1917.mkv"], ("Test Movie (2019)", False, False)),
+    (["T/T (1999).mkv", "T/Making of/a.mkv"], ("Test Movie (2019)", False, False)), (["2019/2019.iso"], ("Test Movie (2019)", False, False)),
     (["M/M.mkv", "Some Film (2001)/a.mkv"], ("Test Movie (2019)", False, False)),
     (["Complete/Test.Movie.2019.1080p-TEAM/a.mkv"], ("Test Movie (2019)", False, False)),
 ])
@@ -53,7 +56,10 @@ async def test_a_film_goes_on_its_shelf(authed_client, media, there, home):  # n
     (["A/Another Show/S01/a.mkv"], ("T/Test Show (2005)/S02", False, False)),
     (["Cartoons/Test Show/Season 2/a.mkv", "Cartoons/Another Show/Season 1/a.mkv"], ("Cartoons/Test Show/Season 2", True, True)),
     (["T/Test Show S02/a.mkv", "T/Test Show S01/a.mkv", "A/Another Show/Season 1/a.mkv"], ("T/Test Show S02", True, True)),
-    # The parts of a show are no titles, nor is a show a shelf.
+    # Without any folder for its seasons, and told by its episodes alone.
+    (["Anime/Test Show/Test Show - 001.mkv", "Anime/Test Show/Test Show - 002.mkv"], ("Anime/Test Show", True, True)),
+    # The parts of a show are no titles, were they dated, nor is a show a shelf.
+    (["Test Show/First Arc (2005)/a.mkv", "Test Show/Second Arc (2007)/a.mkv"], ("Test Show/Saison 02", False, True)),
     (["Test Show/The First Arc/Test Show - 01.mkv", "Test Show/The Second Arc/Test Show - 02.mkv"], ("Test Show/Saison 02", False, True)),
     (["T/Season 1/a.mkv"], ("Test Show (2005)/Season 2", False, False)),
 ])
@@ -85,6 +91,33 @@ async def test_a_place_inside_another_is_no_shelf_of_it(authed_client, media, mo
     _fill(media, "films/Another (1999)/a.mkv", "films/Some Film (2001)/a.mkv")
     [(home, *_)] = await _homes(authed_client, media, FILM, new_films=None)
     assert home == "films/Test Movie (2019)"
+
+
+async def test_episodes_without_a_season_are_of_the_first(authed_client, media):  # noqa: F811
+    _fill(media, "series/Anime/Test Show/Test Show - 001.mkv", "series/Anime/Another/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW | {"season": 1}) == [("series/Anime/Test Show", True, True)]
+    assert await _homes(authed_client, media, SHOW) == [("series/Anime/Test Show/Season 2", False, True)]
+
+
+async def test_the_film_to_put_away_is_not_the_one_that_is_there(authed_client, media):  # noqa: F811
+    """Two films already named wait in a folder of the place they go to: it is no shelf of theirs."""
+    _fill(media, "films/To sort/Test Movie (2019).mkv", "films/To sort/Another (1999).mkv", "films/Third (2001).mkv")
+    assert await _homes(authed_client, media, FILM, here="films") == [("films", True, False)]
+    assert await _homes(authed_client, media, FILM) == [("films/To sort", True, False)]
+
+
+async def test_a_large_place_is_opened_once_for_a_while(authed_client, media, monkeypatch):  # noqa: F811
+    _fill(media, *(f"films/Undated {n}/a.mkv" for n in range(5)))
+    opened = []
+    read = _shelves._read_shelf
+    monkeypatch.setattr(_shelves, "_read_shelf", lambda folder, ignored: opened.append(folder.name) or read(folder, ignored))
+    for _ in range(3):
+        await _homes(authed_client, media, FILM)
+    assert sorted(opened) == [f"Undated {n}" for n in range(5)]
+    # What changed is read again.
+    _fill(media, "films/Undated 1/b.mkv")
+    await _homes(authed_client, media, FILM)
+    assert opened[5:] == ["Undated 1"]
 
 
 async def test_shelves_tell_what_a_place_is_for(authed_client, media):  # noqa: F811

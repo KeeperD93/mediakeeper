@@ -129,6 +129,12 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
     return found
 
 
+def _says_nothing(name: str, folder: str) -> bool:
+    """Whether the name of a file is scrambled, or tells no more than its folder."""
+    words = [set(re.findall(r"\w+", stem_of(one).casefold().replace("_", " "))) for one in (name, folder)]
+    return len(words[0]) <= 1 or words[0] <= words[1]
+
+
 def _read_clues(
     places: Sequence[Place], folders: Mapping[tuple[str, ...], _Folders], is_series: bool | None,
 ) -> tuple[list[Clue], set[int]]:
@@ -140,7 +146,8 @@ def _read_clues(
         if told.first is None and not day and place.folders and how_many[place.folder] == 1:
             # "Show.S01E05.1080p/a8f3c2.mkv": the only file of a folder that says it all.
             said = read_name(place.folders[-1])
-            if said.first is not None:
+            # That of a whole season tells nothing of one file, nor is "Show - Making of" the episode.
+            if said.first is not None and (said.last or said.first) - said.first <= 1 and _says_nothing(place.name, place.folders[-1]):
                 told = said
                 by_their_folder.add(i)
         looks_so = told.first is not None or above.season is not None or day is not None

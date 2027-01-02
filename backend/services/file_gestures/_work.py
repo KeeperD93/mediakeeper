@@ -13,6 +13,7 @@ from constants.file_gestures import (
     LEFT_IN_TRASH,
     MOVE_FAILED,
     NOT_EMPTIED,
+    PLACE_AWAY,
     SAME,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
@@ -24,6 +25,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
+from ._places import number_of
 from ._trash import give_way, is_place_empty, put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -77,6 +79,9 @@ def _do_without_moving(part: Part, line: Line) -> str | None:
 def _what_changed(line: Line) -> str | None:
     """Whether the files are still those the plan was made for: it may have waited for hours behind the other lines."""
     main = line.files[0]
+    if line.place and number_of(line.place[0]) != line.place[1]:
+        # Unplugged since: its folder is empty, and would be filled.
+        return PLACE_AWAY
     if not is_there(main.before):
         return SOURCE_NOT_FOUND
     if main.was and not main.was.fits(mark_of(main.before)):

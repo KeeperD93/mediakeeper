@@ -44,7 +44,7 @@ async def test_a_second_version_is_numbered_as_the_next_one(db_session):
 
 @pytest.mark.parametrize("name", [
     "[Team] Some Film - 2049 [1080p].mkv", "Some Film 2.mkv", "Some Film - 12.mkv", "Apollo 13 VOSTFR.mkv", "12 Films.mkv",
-    "[Team] Some Film - The End [1080p].mkv", "Of 12 Men.mkv",
+    "[Team] Some Film - The End [1080p].mkv", "Of 12 Men.mkv", "Some Film (1 of 2).avi", "Some.Film.3sur3.avi", "Some Film - 1 VOSTFR.mkv",
 ])
 async def test_a_number_that_may_be_that_of_a_film_is_left_alone(name):
     assert read_numbered_so(name) is None
@@ -59,6 +59,10 @@ async def test_why_it_is_to_be_checked(db_session):
     # Some sources give the file a name of their own, and leave the folder as it was.
     (["Test.Show.S02E05.1080p-TEAM/a8f3c29e.mkv"], [(2, 5, State.SURE)]),
     (["Downloads/Test.Show.S02E05E06.1080p-TEAM/a8f3c29e.mkv"], [(2, 5, State.SURE)]),
+    (["Test.Show.S02E05.1080p-TEAM/Test Show.mkv"], [(2, 5, State.SURE)]),
+    (["Test.Show.S02E05.1080p-TEAM/Test Show - Making of.mkv"], [(2, 1, State.CHECK)]),
+    # What the folder of a whole season says is not of one file.
+    (["Test.Show.S02E01-E09.1080p-TEAM/a8f3c29e.mkv"], [(2, 1, State.CHECK)]),
     # What the file says comes first, and two files are not one episode.
     (["Test.Show.S02E05.1080p-TEAM/test.show.s02e06.mkv"], [(2, 6, State.SURE)]),
     (["Test.Show.S02E05.1080p-TEAM/a8f3c29e.mkv", "Test.Show.S02E05.1080p-TEAM/b.mkv"], [(2, 1, State.CHECK), (2, 2, State.CHECK)]),
@@ -67,20 +71,23 @@ async def test_the_folder_of_one_episode_tells_it(db_session, paths, places):
     assert _places(await proposed(db_session, paths)) == places
 
 
-@pytest.mark.parametrize(("name", "state"), [("Intro.mkv", State.CHECK), ("Générique.mkv", State.CHECK), ("Action.mkv", State.SURE)])
+@pytest.mark.parametrize(("name", "state"), [
+    ("Intro.mkv", State.CHECK), ("Générique.mkv", State.CHECK), ("Making of.mkv", State.CHECK), ("Partie 2.mkv", State.CHECK), ("Action.mkv", State.SURE),
+])
 async def test_a_word_for_no_film_is_not_surely_the_film_of_that_name(db_session, fake_tmdb, name, state):  # noqa: F811
-    fake_tmdb.films |= {20: ("Intro", "Intro", "2001-01-01"), 21: ("Générique", "Générique", "2001-01-01")}
+    fake_tmdb.films |= {n: (name, name, "2001-01-01") for n, name in enumerate(("Intro", "Générique", "Making of", "Partie 2"), start=20)}
     [told] = (await proposed(db_session, [name])).files
     assert told.state == state
 
 
 @pytest.mark.parametrize(("name", "state"), [
-    # Of another show, for sure.
-    ("The.Spectacle.S01E03.mkv", State.CHECK),
+    # Of another show, for sure, were it named after this one.
+    ("The.Spectacle.S01E03.mkv", State.CHECK), ("Test.Show.Miami.S01E03.mkv", State.CHECK),
     # Of this one, as its folder says it in other words, and of nobody that TMDB knows.
     ("show.s01e03.mkv", State.SURE), ("Test.Show.2005.S01E03.mkv", State.SURE), ("tst-103.s01e03.mkv", State.SURE),
 ])
-async def test_an_episode_of_another_show_is_not_surely_of_this_one(db_session, name, state):
+async def test_an_episode_of_another_show_is_not_surely_of_this_one(db_session, fake_tmdb, name, state):  # noqa: F811
     """Lost in the season of a show that lacks this very number, it was given its name, ticked."""
+    fake_tmdb.series[7] = ("Test Show Miami", "Test Show Miami", "2009-01-01", {1: 9})
     [told] = (await proposed(db_session, [f"Test Show (2005)/Season 01/{name}"])).files
     assert (told.name, told.state) == ("Test Show - S01E03 - Part 1.3.mkv", state)

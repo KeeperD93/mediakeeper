@@ -1,6 +1,7 @@
 """The subtitles that do not bear the name of their video: they follow it, and come back with it."""
 import pytest
 
+from constants.file_gestures import DONE
 from services.file_gestures import _loose
 from services.file_gestures._wanted import Wanted
 from tests._gestures_bench import rename, run, tree, write
@@ -39,6 +40,10 @@ async def _put_away(client, lot, videos: dict[str, str]) -> tuple[dict, list[dic
     (["Test.Movie.fr.srt"], [".fr.srt"]),
     (["French.srt"], [".fr.srt"]),
     (["fr_Test.Movie.2020.1080p.srt"], [".fr.srt"]),
+    # Told by the folder it is in, by a region, and as the track of a comment.
+    (["Subs/French/Test.Movie.srt", "Subs/English/Test.Movie.srt"], [".en.srt", ".fr.srt"]),
+    (["Subs/French (Canadian).srt", "Subs/French.srt"], [".fr.2.srt", ".fr.srt"]),
+    (["Subs/2_English (Commentary).srt", "Subs/3_English.srt"], [".en.commentary.srt", ".en.srt"]),
     # The one that bears its name keeps the plain one.
     (["Test.Movie.2020.1080p.fr.srt", "Subs/2_French.srt"], [".fr.2.srt", ".fr.srt"]),
 ])
@@ -52,6 +57,60 @@ async def test_they_follow_their_film_and_come_back(authed_client, media, lot, b
     assert (line["beside"], line["left"]) == (len(beside), [])
     assert (await _undo(authed_client, told)).json()["status"] == "done"
     assert tree(media) == before
+
+
+@pytest.mark.parametrize(("video", "subtitle", "end"), [
+    # A word of the title is no language, were it one elsewhere.
+    ("It.2017.1080p.mkv", "It.fr.srt", ".fr.srt"), ("It.2017.1080p.mkv", "It.srt", ".srt"), ("No.2012.1080p.mkv", "No.fr.srt", ".fr.srt"),
+    ("Là-haut.2009.1080p.mkv", "Subs/La-haut.fr.srt", ".fr.srt"), ("Mourir.Un.Jour.2021.mkv", "Subs/No.Time.to.Try.2021.fr.srt", ".fr.srt"),
+    ("The.Italian.Test.2003.mkv", "The.Italian.Test.2003.en.srt", ".en.srt"), ("Le.Test.italien.2003.mkv", "Subs/The.Italian.Test.2003.en.srt", ".en.srt"),
+    # But one of the release is.
+    ("Test.Movie.2020.FRENCH.1080p.mkv", "Test.Movie.2020.French.srt", ".fr.srt"),
+])
+async def test_the_language_is_not_read_in_the_title(authed_client, media, lot, video, subtitle, end):  # noqa: F811
+    write(lot / subtitle)
+    await _put_away(authed_client, lot, {video: "New.mkv"})
+    assert tree(media).keys() == {"Films/New.mkv", f"Films/New{end}"}
+
+
+@pytest.mark.parametrize(("theirs", "others"), [
+    ("Subs/Show.S01E02.fr.srt", ["Subs/Show.S01E01.fr.srt", "Subs/Show.S01E03.fr.srt"]),
+    ("Subs/Show.S01E02.1080p.WEB/2_French.srt", ["Subs/Show.S01E01.1080p.WEB/2_French.srt"]),
+    ("Subs/02.fr.srt", ["Subs/01.fr.srt", "Subs/03.fr.srt"]), ("02.srt", ["01.srt", "03.srt"]),
+])
+async def test_the_last_episode_of_a_season_takes_its_own_alone(authed_client, media, lot, theirs, others):  # noqa: F811
+    """The rest of the season has left, its subtitles have not."""
+    for name in (theirs, *others):
+        write(lot / name, name)
+    await _put_away(authed_client, lot, {EPISODES[1]: "Show - S01E02.mkv"})
+    told = tree(media)
+    assert [text for name, text in told.items() if name.startswith("Films/") and not name.endswith(".mkv")] == [theirs]
+    assert {f"Downloads/Lot/{name}" for name in others} <= told.keys()
+
+
+async def test_two_that_wait_aside_do_not_take_one_name(media):  # noqa: F811
+    """An exchange goes through other names for a while: each subtitle has its own."""
+    lot = media / "Lot"
+    for n in (1, 2):
+        for name in (f"Show.S01E0{n}.1080p.mkv", f"Show.S01E0{n}.FR.srt", f"Show.S01E0{n}.EN.srt"):
+            write(lot / name)
+    lines = await run(rename(lot, ("Show.S01E01.1080p.mkv", "Show.S01E02.1080p.mkv"), ("Show.S01E02.1080p.mkv", "Show.S01E01.1080p.mkv")))
+    assert {line.result for line in lines.values()} == {DONE}
+    assert tree(lot)["Show.S01E01.1080p.fr.srt"] == "Show.S01E02.FR.srt"
+
+
+async def test_a_subtitle_that_bears_the_name_of_another_film_is_not_looked_at(media, monkeypatch):  # noqa: F811
+    """In a folder of thousands of films, each with its own: renaming one of them waited a minute for it."""
+    for n in range(20):
+        write(media / "Films" / f"Film {n} (1999).mkv")
+        write(media / "Films" / f"Film {n} (1999).fr.srt")
+    looked = []
+    owner_of = _loose._owner_of
+    monkeypatch.setattr(_loose, "_owner_of", lambda one, *more, **options: looked.append(one.path.name) or owner_of(one, *more, **options))
+    write(media / "Films" / "Film 3.fr.srt")
+    await run(rename(media / "Films", ("Film 2 (1999).mkv", "New.mkv")))
+    assert looked == ["Film 3.fr.srt"]
+    assert "New.fr.srt" in {name.removeprefix("Films/") for name in tree(media)}
 
 
 @pytest.mark.parametrize("beside", [
@@ -71,6 +130,7 @@ async def test_each_episode_has_its_own(authed_client, media, lot, beside):  # n
 @pytest.mark.parametrize(("there", "stays"), [
     # Of another film, of another episode, or of nobody that can be told.
     ([FILM, "Other.Movie.fr.srt"], "Other.Movie.fr.srt"),
+    ([FILM, "Subs/Other.Movie.2019.fr.srt"], "Subs/Other.Movie.2019.fr.srt"),
     ([FILM, "Test.Movie.2.2021.1080p.mkv", "French.srt"], "French.srt"),
     (["Test.Movie.2.2021.1080p.mkv", "Test.Movie.fr.srt"], "Test.Movie.fr.srt"),
     (["Show.S01E01.1080p.mkv", "Show.S01E02.fr.srt"], "Show.S01E02.fr.srt"),

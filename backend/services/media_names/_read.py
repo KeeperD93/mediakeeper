@@ -56,8 +56,9 @@ _BARE_PLACES = (
 _EPISODE_NUMBER = r"(?P<number>(?!(?:19|20)\d{2}(?!\d))\d{1,4})(?:v\d)?"
 _NUMBERED_SO = tuple(re.compile(one, re.IGNORECASE) for one in (
     rf"^\[[^\[\]]+\]\s*(?P<words>.+?\s-\s){_EPISODE_NUMBER}(?=[\s\[(]|$)",
-    rf"^(?P<words>.+?\s-\s){_EPISODE_NUMBER}\s(?:vost(?:fr|a)?|subfrench)(?![a-z0-9])",
-    r"^(?P<words>.+?[\s._-])\(?(?P<number>\d{1,3})\s?(?:sur|of)\s?\d{1,3}(?![a-z0-9])",
+    rf"^(?P<words>.+?\s-\s)(?=\d{{2}}){_EPISODE_NUMBER}\s(?:vost(?:fr|a)?|subfrench)(?![a-z0-9])",
+    # "1 of 2", "3 of 3": the parts of a film.
+    r"^(?P<words>.+?[\s._-])\(?(?P<number>\d{1,3})\s?(?:sur|of)\s?(?:[4-9]|\d{2,3})(?![a-z0-9])",
 ))
 
 

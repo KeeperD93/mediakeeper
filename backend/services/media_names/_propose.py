@@ -119,8 +119,8 @@ async def _strangers(catalogue: Catalogue, group: Group, best: dict) -> list[int
     known = [words(text) for text in (best["title"], best.get("original") or "", *(text for title in group.titles for text in title.titles)) if text]
     found = []
     for i, own in group.own.items():
-        # "office" in the folder of "The Office" is no other show.
-        if any(said <= one or one <= said for text in own.titles for said in [words(text)] for one in known):
+        # "office" in the folder of "The Office" is no other show. "The Office Miami" may be.
+        if any(words(text) <= one for text in own.titles for one in known):
             continue
         told = await catalogue.find([own], True)
         if told.is_sure and told.best and best.get("id") and told.best["id"] != best["id"]:

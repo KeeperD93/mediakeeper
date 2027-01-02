@@ -76,8 +76,9 @@ def _wait_aside(line: Line) -> None:
     """Give its files names one can see, and that say where they come from, should the gesture be cut short."""
     main = line.files[0]
     for name in _visible_names(main.before, folder=line.is_folder, marked=True):
+        # One that does not bear the name of its video keeps its own after it: two of them would else wait under one name.
         aside = [
-            one.before.with_name((name.name if line.is_folder else name.stem) + one.before.name[len(main.before.name if line.is_folder else main.before.stem):])
+            one.before.with_name((name.name if line.is_folder else name.stem) + one.before.name.removeprefix(main.before.name if line.is_folder else main.before.stem))
             for one in line.files
         ]
         if not any(map(is_there, aside)):
