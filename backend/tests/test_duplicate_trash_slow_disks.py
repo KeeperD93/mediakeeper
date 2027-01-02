@@ -126,6 +126,8 @@ async def test_what_nobody_waits_for_any_more_never_begins(media, monkeypatch):
             await _folders.ask(folder, begun.append, "the deletion", seconds=0.05)
     finally:
         released.set()
+    # A thread is free before the program does anything else.
+    time.sleep(0.05)
     await asyncio.gather(*busy)
     await _folders.ask(folder, lambda: None, seconds=None)
 

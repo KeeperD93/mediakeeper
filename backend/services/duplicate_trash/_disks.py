@@ -41,7 +41,8 @@ async def ask[T](folder: str, work: Callable[..., T], *args, seconds: float | No
     if folder not in _threads:
         _threads[folder] = ThreadPoolExecutor(max_workers=2, thread_name_prefix="duplicates-trash")
     asked = time.monotonic()
-    answer = asyncio.get_running_loop().run_in_executor(_threads[folder], _read, folder, work, *args)
+    begun = _threads[folder].submit(_read, folder, work, *args)
+    answer = asyncio.wrap_future(begun)
     try:
         while seconds is not None and not answer.done():
             left = max(asked, _heard.get(folder, asked)) + seconds - time.monotonic()
@@ -51,4 +52,7 @@ async def ask[T](folder: str, work: Callable[..., T], *args, seconds: float | No
             await asyncio.wait({answer}, timeout=left)
         return await answer
     finally:
-        answer.cancel()  # what still waits for a thread must not begin once nobody waits for it
+        # What still waits for a thread must not begin once nobody waits for it: cancelled there at once, as the
+        # answer alone would only tell it a moment later.
+        begun.cancel()
+        answer.cancel()
