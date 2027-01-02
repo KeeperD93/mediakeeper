@@ -41,16 +41,16 @@ def pairs_of(group: Group, episodes: Episodes) -> list[tuple[Clues, Clues]]:
 
 
 def _pairs_with_any(group: Group, files: Iterable[File]) -> list[tuple[Clues, Clues]]:
-    """The same with ``files`` that left a library. A place can have held two in turn: it is the one played, if it was there."""
+    """The same with ``files`` that left a library. A place can have held two in turn: either can be the one played."""
     lengths = defaultdict(set)
     for place, length in files:
         lengths[place].add(length)
-    return [(clues, Clues.of(runtimes=clues.measured & lengths[place] or lengths[place])) for place, clues in group.places if place in lengths]
+    return [(clues, Clues.of(runtimes=lengths[place])) for place, clues in group.places if place in lengths]
 
 
 @dataclass(frozen=True)
 class Departures:
-    """From which libraries the titles played left, and when, as long as these remember them: a week."""
+    """From which libraries the titles played, and their series, left, and when, as long as these remember them: a week."""
 
     left: Mapping[str, Shelves] = field(default_factory=dict)
 
@@ -61,11 +61,11 @@ class Departures:
         left = self.left.get(item_id, {})
         return bool(left and shelves) and left.keys().isdisjoint(shelves) and min(shelves.values()) < max(left.values())
 
-    def of_series(self, item_ids: Collection[str]) -> "Departures":
-        """What the libraries no longer remember left with the last of its series, at the latest."""
-        remembered = [self.left[item_id] for item_id in item_ids if item_id in self.left]
+    def of_series(self, group: Group) -> "Departures":
+        """What the libraries no longer remember left with the last of its series, at the latest, watched or not."""
+        remembered = [self.left[one] for one in group.ids | group.items if one in self.left]
         last = max(remembered, key=lambda days: max(days.values()), default={})
-        return Departures({item_id: self.left.get(item_id, last) for item_id in item_ids})
+        return Departures({item_id: self.left.get(item_id, last) for item_id in group.items})
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ class Library:
     def is_copy(self, group: Group, series_id: str) -> bool:
         """Told by each file: an episode deleted long before, or left in the library of the copy, says nothing of the others."""
         since = {library_id: self._since(group, library_id, days) for library_id, days in self.shelves[series_id].items()}
-        departures = self.departures.of_series(group.items)
+        departures = self.departures.of_series(group)
         return any(
             departures.is_copy(item_id, {library_id: days[file] for library_id, days in since.items() if file in days})
             for item_id, file in group.files
@@ -171,20 +171,33 @@ def _came(row: Row) -> datetime:
     return cast(datetime, assume_utc(row.arrived_at))
 
 
-async def _departures(db: AsyncSession, pasts: Iterable[Past]) -> Departures:
+async def _departures(db: AsyncSession, pasts: Collection[Past]) -> Departures:
     """``pasts``: those the server no longer knows. A library that could not be read whole since goes on holding them."""
     read = {lib_id: assume_utc(at) for lib_id, at in await db.execute(select(LibraryCache.lib_id, LibraryCache.listed_at))}
     last = max(at for at in read.values() if at)
     left: dict[str, dict[str, datetime]] = defaultdict(dict)
     watched: dict[str, datetime] = {}
-    play = PlaybackSession
+    title, play = LibraryTitle, PlaybackSession
+
+    def left_since(library_id: str, missed: int) -> datetime:
+        """One reading an hour, of a library that is no more as well. Never read whole, it tells no day: the title can
+        have just left."""
+        return (read.get(library_id) or last) - timedelta(hours=missed) - _ALONG
+
+    # Of a series, once nothing of it is there. Its id can have been dealt to another since.
+    series = {(series_id, past.key) for past in pasts for series_id in past.series_ids}
+    for some in batched({series_id for series_id, _ in series}, CHUNK, strict=False):
+        for series_id, key, library_id, missed in await db.execute(
+            select(title.series_id, title.series_key, title.library_id, func.min(title.missed_readings))
+            .where(title.series_id.in_(some)).group_by(title.series_id, title.series_key, title.library_id).having(func.min(title.missed_readings) > 0)
+        ):
+            if (series_id, key) in series:
+                left[series_id][library_id] = left_since(library_id, missed)
     for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
         for item_id, library_id, missed in await db.execute(
-            select(LibraryTitle.item_id, LibraryTitle.library_id, LibraryTitle.missed_readings).where(LibraryTitle.item_id.in_(some))
+            select(title.item_id, title.library_id, title.missed_readings).where(title.item_id.in_(some))
         ):
-            # One reading an hour, of a library that is no more as well. Never read whole, it tells no day: the title can
-            # have just left.
-            left[item_id][library_id] = (read.get(library_id) or last) - timedelta(hours=missed) - _ALONG
+            left[item_id][library_id] = left_since(library_id, missed)
         for item_id, library_id, at in await db.execute(
             select(play.item_id, play.library_id, func.max(play.started_at)).where(play.item_id.in_(some)).group_by(play.item_id, play.library_id)
         ):

@@ -68,18 +68,23 @@ def _season_two(series_id: str) -> dict:
     return held(series_id, range(1, 4), season=2, seconds=_longer)
 
 
-@pytest.mark.parametrize(("better", "late"), [(False, False), (True, False), (False, True)], ids=["deleted", "better files came", "before the copy came"])
-async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_latest(db_session, better, late):
+@pytest.mark.parametrize(
+    ("better", "late", "seen_since"), [(False, False, range(1, 4)), (True, False, range(1, 4)), (False, True, range(1, 4)), (False, True, ())],
+    ids=["deleted", "better files came", "before the copy came", "the next one never watched"],
+)
+async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_latest(db_session, better, late, seen_since):
     """Only the copy still has its files, and only the series watched has the next season: nothing else says that the two
     were there together."""
     one, two = held("old", NUMBERS, seconds=of_a_file), _season_two("old-two")
+    plays = [
+        *plays_of("old", NUMBERS, series_id="old", seconds=of_a_file), *plays_of("old-two", seen_since, series_id="old", season=2, seconds=_longer),
+    ]
+    for play in plays:
+        play.started_at = START
     since = held("better", NUMBERS, seconds=lambda n: of_a_file(n) + 40) if better else {"episodes": []}
     first = [] if late else [a_copy()]
     await an_hour(db_session, START, times=BEFORE, shows=[one | {"episodes": one["episodes"] + two["episodes"]}], uhd=first)
-    await _store(
-        db_session, *plays_of("old", NUMBERS, series_id="old", seconds=of_a_file),
-        *plays_of("old-two", range(1, 4), series_id="old", season=2, seconds=_longer),
-    )
+    await _store(db_session, *plays)
     await an_hour(db_session, THEN, times=SETTLED_READINGS, shows=[one | {"episodes": since["episodes"] + two["episodes"]}], uhd=first)
     at = THEN + SETTLED_READINGS * HOUR
     # Another episode leaves the hour the copy can come: the last ones tell.
@@ -89,7 +94,17 @@ async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_lates
     out = await an_hour(db_session, at, shows=[], uhd=[a_copy()])
     assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
     await an_hour(db_session, at + HOUR, times=2, shows=[_season_two("new")], uhd=[a_copy()])
-    assert await homes(db_session) == {"old", "new"}
+    assert await homes(db_session) == ({"old", "new"} if seen_since else {"old"})
+
+
+@pytest.mark.parametrize(("name", "stays"), [("Other Series", False), ("Test Series", True)], ids=["that left this week", "of the same name, that stays"])
+async def test_another_series_that_was_dealt_its_id_does_not_make_a_copy_of_the_one_that_holds_it(db_session, name, stays):
+    """The libraries forgot the one watched, and when it left."""
+    other = {**held("other", NUMBERS, name=name, title=lambda n: f"Paper {n}", seconds=_longer), "Id": "old"}
+    await an_hour(db_session, START, times=BEFORE, shows=[other], uhd=[a_copy()])
+    await _store(db_session, *seen(series_id="old"))
+    out = await an_hour(db_session, THEN, shows=[other] if stays else [], uhd=[a_copy()])
+    assert (out["paired"], out["skipped_titles"]) == (8, [])
 
 
 @pytest.mark.parametrize("parts", [1, 2], ids=["at once", "in two parts"])
@@ -172,14 +187,14 @@ async def test_moved_beside_its_copy_it_is_the_one(db_session):
     assert await homes(db_session) == {"new"}
 
 
-async def test_a_series_moved_two_episodes_an_hour_is_no_copy(db_session):
+async def test_a_series_moved_an_episode_an_hour_is_no_copy(db_session):
     """It came to the other library long before its last episodes left the first."""
     await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[])
     await _store(db_session, *seen())
     new = a_copy("new", title=histoire)
-    for hour in range(1, 5):
-        await an_hour(db_session, THEN + hour * HOUR, shows=[_only(range(2 * hour + 1, 9), watched())], uhd=[_only(range(1, 2 * hour + 1), new)])
-    await an_hour(db_session, THEN + 5 * HOUR, shows=[], uhd=[new])
+    for n in NUMBERS:
+        await an_hour(db_session, THEN + n * HOUR, shows=[_only(range(n + 1, 9), watched())], uhd=[_only(range(1, n + 1), new)])
+    await an_hour(db_session, THEN + 9 * HOUR, shows=[], uhd=[new])
     assert await homes(db_session) == {"new"}
 
 
