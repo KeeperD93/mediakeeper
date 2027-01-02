@@ -72,9 +72,9 @@ export const isSameRule = (one, other) =>
   ['is_expression', 'find', 'replace'].every(key => one[key] === other[key])
 
 /**
- * What this browser adds to the settings shared by all, which win; ``null`` when it has nothing to add. Nothing of it is
- * lost: where others were chosen, its language and its models are ``aside``, saved under ``name``, and its replacements
- * are turned off. ``said``: what became of each, for the message.
+ * What this browser adds to the settings shared by all; ``null`` when it has nothing to add. The first one gives them
+ * as they are. Once anything was chosen, another one changes no name of anybody, and loses nothing: its language and
+ * its models are saved under ``name``, and its replacements are turned off. ``said``: what became of each, for the message.
  */
 export function givenByBrowser(shared, name) {
   const checks = read(CHECKS, {})
@@ -86,14 +86,18 @@ export function givenByBrowser(shared, name) {
   const chosen = Object.entries(own).filter(
     ([key, value]) => value && value !== shared[key] && value !== USUAL[key],
   )
-  const given = Object.fromEntries(chosen.filter(([key]) => shared[key] === USUAL[key]))
-  const aside = Object.fromEntries(chosen.filter(([key]) => shared[key] !== USUAL[key]))
+  const isFirst =
+    !shared.rules.length &&
+    !shared.saved.length &&
+    Object.keys(USUAL).every(key => shared[key] === USUAL[key])
+  const given = isFirst ? Object.fromEntries(chosen) : {}
+  const aside = isFirst ? {} : Object.fromEntries(chosen)
 
   const rules = read(RULES, [])
     .filter(rule => rule?.from && rule.from.length <= 120 && (rule.to ?? '').length <= 120)
     .map(ruleOf)
     .filter(one => !shared.rules.some(other => isSameRule(one, other)))
-    .map(one => (shared.rules.length ? { ...one, is_on: false } : one))
+    .map(one => (isFirst ? one : { ...one, is_on: false }))
   if (rules.length) given.rules = [...shared.rules, ...rules].slice(0, 100)
 
   const mine = Object.keys(aside).length
@@ -112,12 +116,13 @@ export function givenByBrowser(shared, name) {
   const saved = savedBeside(shared.saved, found)
   if (saved.length) given.saved = [...shared.saved, ...saved].slice(0, 50)
   if (!Object.keys(given).length) return null
-  const areOff = Boolean(shared.rules.length && rules.length)
-  const isForAll = Object.keys(USUAL).some(key => key in given) || (rules.length && !areOff)
-  return {
-    given,
-    said: [isForAll && 'forAll', areOff && 'rulesOff', saved.length && 'kept'].filter(Boolean),
-  }
+  const isForAll = isFirst && (chosen.length || rules.length)
+  const said = [
+    isForAll && 'forAll',
+    !isFirst && rules.length && 'rulesOff',
+    saved.length && 'kept',
+  ]
+  return { given, said: said.filter(Boolean) }
 }
 
 /** The checks of names as the browser keeps them: with what it has still to give, and nothing it gave already. */

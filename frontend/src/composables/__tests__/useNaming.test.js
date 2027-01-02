@@ -115,7 +115,11 @@ describe('what the previous page kept in the browser', () => {
 
     const naming = await load()
 
-    expect(naming).toMatchObject({ language: 'en-US', movie: '{year} {title}' })
+    expect(naming).toMatchObject({
+      language: 'en-US',
+      movie: '{year} {title}',
+      series: NAMING.series,
+    })
     expect(naming.rules.map(one => [one.find, one.is_on])).toEqual([
       ['a', true],
       ['MULTI', false],
@@ -124,10 +128,14 @@ describe('what the previous page kept in the browser', () => {
     const { fromBrowser } = fr.fileManager.model
     expect(naming.saved).toMatchObject([
       { name: 'Mine' },
-      { name: fromBrowser, language: 'it-IT', movie: '{title} [{year}]' },
+      {
+        name: fromBrowser,
+        language: 'it-IT',
+        movie: '{title} [{year}]',
+        series: '{title} - S{season}E{episode} - {date}',
+      },
     ])
-    // Its model of series alone serves everybody: nobody had chosen one.
-    expect(message()).toEqual(['takenOver', 'forAll', 'rulesOff', 'kept'])
+    expect(message()).toEqual(['takenOver', 'rulesOff', 'kept'])
     await load()
     expect(sent).toHaveLength(1)
   })
@@ -156,9 +164,23 @@ describe('what the previous page kept in the browser', () => {
       ['MULTI', '', false],
       ['(\\d+)p', '[\\1]', false],
     ])
-    // Its model of series, which nobody had chosen, is now that of all: the message says both.
-    expect(naming.series).toBe('{title} - S{season}E{episode} - {date}')
-    expect(message()).toEqual(['takenOver', 'forAll', 'rulesOff', 'kept'])
+    expect(message()).toEqual(['takenOver', 'rulesOff', 'kept'])
+  })
+
+  it('changes no name of anybody once another browser gave something, were it a single rule', async () => {
+    keepAll()
+    shared = {
+      ...NAMING,
+      rules: [{ find: 'a', replace: '', is_expression: false, is_on: false }],
+    }
+    const naming = await load()
+    expect(naming).toMatchObject({
+      language: '',
+      series: NAMING.series,
+      movie: NAMING.movie,
+    })
+    expect(naming.rules.some(one => one.is_on)).toBe(false)
+    expect(naming.saved).toHaveLength(2)
   })
 
   it('gives what it still had when the page lost some of it', async () => {
