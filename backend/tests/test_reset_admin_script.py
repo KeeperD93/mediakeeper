@@ -147,7 +147,7 @@ async def test_refuses_to_reset_non_admin_user(
     )
     assert exit_code == 2
     err = capsys.readouterr().err
-    assert "not a backoffice admin" in err
+    assert "not a backoffice admin: MK_ADMIN_USERS" in err
 
     await db_session.refresh(seeded_portal_user)
     assert verify_password("PortalPwd123!", seeded_portal_user.hashed_password)

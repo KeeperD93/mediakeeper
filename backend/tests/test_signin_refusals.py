@@ -62,13 +62,14 @@ async def test_the_placeholder_opens_no_admin_session_on_the_common_page(client,
 
 
 @pytest.mark.asyncio
-async def test_a_right_password_refused_by_the_admin_list_is_not_counted(client, db_session):
+async def test_a_right_password_refused_by_the_admin_list_is_not_counted(client, db_session, caplog):
     await _add_user(db_session, "local-b", "Local-Synthetic-1!")
 
     for _ in range(3):
         resp = await client.post("/api/auth/login", json={"username": "local-b", "password": "Local-Synthetic-1!"})
         assert resp.json()["detail"] == "backoffice_forbidden"
 
+    assert "MK_ADMIN_USERS does not name this account" in caplog.text  # on a new host, what is missing
     assert await _failures(db_session) == []
     assert (await db_session.execute(select(SecurityBlock))).scalars().all() == []
 
