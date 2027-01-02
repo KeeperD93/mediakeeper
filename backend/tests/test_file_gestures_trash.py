@@ -9,10 +9,11 @@ from constants.file_gestures import (
     DONE,
     NOT_DONE,
     NOT_IN_TRASH,
+    OLD_NOT_BACK,
 )
 from services.duplicate_trash import _gestures, _sweep
 from services.duplicate_trash._trash import LEAVING, entries, read_trash
-from services.file_gestures import _trash, to_take_back
+from services.file_gestures import _runner, _trash, to_take_back
 from services.file_gestures._judge import judge
 from services.file_gestures._line import Line, mark_of
 from services.file_gestures._plan import plan_deletions, plan_moves
@@ -22,7 +23,13 @@ from services.media_manager import _transfer
 from tests._gestures_bench import in_trash, run, tree, write
 from tests._media_volumes import root, two_volumes  # noqa: F401
 from tests._power_bench import every_stop, watched_power
-from tests.test_file_gestures_routes import _ask, _lines, _undo, media  # noqa: F401
+from tests.test_file_gestures_routes import (  # noqa: F401
+    ROUTE,
+    _ask,
+    _lines,
+    _undo,
+    media,
+)
 
 TRASH = ".mediakeeper-trash"
 URL = "/api/duplicates/trash"
@@ -79,6 +86,73 @@ async def test_what_is_replaced_comes_back_with_the_rest(authed_client, media): 
 
     assert (await _undo(authed_client, told)).json()["status"] == "done"
     assert (tree(media), in_trash(media)) == (before, [])
+
+
+async def _replaced(client, media, n: int = 4) -> tuple[dict, dict]:  # noqa: F811
+    """Several films in place of others, in one gesture."""
+    lines = []
+    for i in range(n):
+        old, new = write(media / f"films/{i}.mkv", f"old {i}"), write(media / f"new/{i}.mkv", f"new {i}")
+        seen = {"size": old.stat().st_size, "mtime": old.stat().st_mtime}
+        lines.append({"path": str(new), "folder": str(media / "films"), "replaces": seen})
+    before = tree(media)
+    return before, await _ask(client, "move", *lines)
+
+
+async def test_an_undo_stopped_half_way_leaves_no_place_empty(authed_client, media, monkeypatch):  # noqa: F811
+    """Each old one comes back as the new one leaves, and not once they all left. The rest can be asked again."""
+    before, told = await _replaced(authed_client, media)
+    do_step, done = _runner._do_step, []
+
+    async def stop_after_two(part, line, *more):
+        await do_step(part, line, *more)
+        done.append(line)
+        if len(done) == 2:
+            for work in _runner._works.values():
+                work.is_stopped = True
+
+    monkeypatch.setattr(_runner, "_do_step", stop_after_two)
+    stopped = (await _undo(authed_client, told)).json()
+    monkeypatch.undo()
+    assert stopped["status"] == "stopped"
+    held = tree(media)
+    assert sorted(name for name in held if name.startswith("films/")) == [f"films/{i}.mkv" for i in range(4)]
+    assert len(in_trash(media)) == 2
+    left = (await authed_client.get(f"{ROUTE}/{told['id']}")).json()
+    assert left["undoable"] == 2
+
+
+async def test_an_old_one_that_could_not_come_back_is_asked_again(authed_client, media):  # noqa: F811
+    """Another file took the place as soon as it was free: nothing is replaced, and nothing is said to be over."""
+    before, told = await _replaced(authed_client, media, 1)
+    other = media / "films/0.mkv"
+    give_back = _trash.give_back
+
+    def refuse(*_):
+        return "restore_failed"
+
+    _trash.give_back = refuse
+    try:
+        first = (await _undo(authed_client, told)).json()
+    finally:
+        _trash.give_back = give_back
+    assert (first["status"], tree(media), in_trash(media)) == ("partial", {"new/0.mkv": "new 0"}, [("0.mkv", "old 0")])
+    write(other, "another one")
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert (line["result"], line["blocker"]) == (DESTINATION_EXISTS, "0.mkv")
+    other.unlink()
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert (tree(media), in_trash(media)) == (before, [])
+    assert (await _undo(authed_client, told)).status_code == 409
+
+
+async def test_an_old_one_deleted_since_is_told_and_no_longer_waited_for(authed_client, media):  # noqa: F811
+    _, told = await _replaced(authed_client, media, 1)
+    [entry] = read_trash(media / TRASH)
+    assert (await authed_client.post(f"{URL}/delete", json={"ids": [entry["id"]]})).json()["results"][0]["success"]
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert (line["result"], tree(media)) == (OLD_NOT_BACK, {"new/0.mkv": "new 0"})
+    assert (await _undo(authed_client, told)).status_code == 409
 
 
 async def test_what_is_replaced_for_good_is_lost_and_said_so(authed_client, media):  # noqa: F811
@@ -212,49 +286,69 @@ def _asked(media: Path, kind: str) -> tuple[list[Line], list]:  # noqa: F811
     return plan_moves([Wanted(str(new), str(film.parent), replaces=mark_of(film), replaces_beside=beside)])
 
 
+def _all_held(media: Path) -> list[str]:  # noqa: F811
+    return sorted([*tree(media).values(), *(content for _, content in in_trash(media))])
+
+
+def _films(held: dict[str, str]) -> dict[str, str]:
+    return {name: content for name, content in held.items() if name.endswith(".mkv")}
+
+
+class _Plan:
+    """A gesture, or its undo, prepared anew before each stop."""
+
+    def __init__(self, media: Path, kind: str, *, is_taken_back: bool) -> None:  # noqa: F811
+        self.media, self.kind, self.is_taken_back = media, kind, is_taken_back
+
+    def prepare(self) -> None:
+        for path in sorted(self.media.rglob("*"), reverse=True):
+            path.unlink() if path.is_file() else path.rmdir()
+        for folder, content in (("films", "old"), ("new", "new")):
+            _movie(self.media, folder, content)
+        self.before = tree(self.media)
+        lines, self.steps = _asked(self.media, self.kind)
+        if self.is_taken_back:
+            self.do()
+            lines, self.steps = _back(lines)
+        self.told = [line.to_json() for line in lines]
+
+    def do(self, _=None) -> None:
+        for part, line in self.steps:
+            line.result = do(part, line)
+            assert line.result == DONE
+
+    def judged(self) -> list[Line]:
+        """What the next start makes of it."""
+        lines = [Line.from_json(rank, told, None) for rank, told in enumerate(self.told)]
+        for line in reversed(lines):
+            line.result = judge(line)
+        return lines
+
+    def go_back(self, lines: list[Line]) -> None:
+        """Whatever it was told as, the rest of it can be asked, or taken back."""
+        self.steps = [(part, lines[one.rank]) for part, one in self.steps if lines[one.rank].result == NOT_DONE]
+        if not self.is_taken_back:
+            _, self.steps = _back(lines)
+        self.do()
+
+
+def _back(lines: list[Line]) -> tuple[list[Line], list]:
+    return plan_moves(to_take_back([(line, None) for line in lines]))
+
+
 @pytest.mark.parametrize("is_taken_back", [False, True], ids=["as it is done", "as it is taken back"])
 @pytest.mark.parametrize("kind", ["a deletion", "a replacement"])
 def test_cut_short_at_every_write_nothing_is_lost_nor_hidden(media, monkeypatch, kind, is_taken_back):  # noqa: F811
-    power, plans = watched_power(monkeypatch), {}
-
-    def prepare() -> None:
-        for path in sorted(media.rglob("*"), reverse=True):
-            path.unlink() if path.is_file() else path.rmdir()
-        for folder, content in (("films", "old"), ("new", "new")):
-            _movie(media, folder, content)
-        plans["before"] = tree(media)
-        plans["lines"], plans["steps"] = _asked(media, kind)
-        if is_taken_back:
-            for part, line in plans["steps"]:
-                line.result = do(part, line)
-            plans["lines"], plans["steps"] = plan_moves(to_take_back([(line, None) for line in plans["lines"]]))
-        plans["told"] = [line.to_json() for line in plans["lines"]]
-
-    def gesture(_) -> None:
-        for part, line in plans["steps"]:
-            assert do(part, line) == DONE
-
-    for _, where in every_stop(power, prepare, gesture):
-        held = sorted([*tree(media).values(), *(content for _, content in in_trash(media))])
-        assert held == sorted(plans["before"].values()), where
-        lines = [Line.from_json(rank, told, None) for rank, told in enumerate(plans["told"])]
-        for line in reversed(lines):
-            line.result = judge(line)
-            assert line.result in {DONE, NOT_DONE}, where
+    plan = _Plan(media, kind, is_taken_back=is_taken_back)
+    for _, where in every_stop(watched_power(monkeypatch), plan.prepare, plan.do):
+        held = _all_held(media)
+        assert held == sorted(plan.before.values()), where
+        lines = plan.judged()
+        assert {line.result for line in lines} <= {DONE, NOT_DONE}, where
         assert not [name for name in tree(media) if "MediaKeeper" in name], where
-        assert sorted([*tree(media).values(), *(content for _, content in in_trash(media))]) == held, where
-        # Whatever it was told as, the rest of it can be asked, or taken back.
-        if is_taken_back:
-            for line in lines:
-                if line.result == NOT_DONE:
-                    assert do(next(part for part, one in plans["steps"] if one.rank == line.rank), line) == DONE, where
-        elif lines[0].result == DONE:
-            for part, line in plan_moves(to_take_back([(line, None) for line in lines]))[1]:
-                assert do(part, line) == DONE, where
-        left = tree(media)
-        assert {name: left.get(name) for name in plans["before"] if name.endswith(".mkv")} == {
-            name: content for name, content in plans["before"].items() if name.endswith(".mkv")
-        }, where
+        assert _all_held(media) == held, where
+        plan.go_back(lines)
+        assert _films(tree(media)) == _films(plan.before), where
 
 
 def test_an_entry_on_its_way_in_is_left_alone_by_the_daily_task(media, monkeypatch):  # noqa: F811

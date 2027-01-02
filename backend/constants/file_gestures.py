@@ -65,6 +65,8 @@ PLACE_NOT_FREED: Final[str] = "place_not_freed"
 VOLUME_AWAY: Final[str] = "volume_away"
 # What is to come back is no longer there: put back, or deleted for good since.
 NOT_IN_TRASH: Final[str] = "not_in_trash"
+# The same of the one a file had taken the place of: that file, itself, is back.
+OLD_NOT_BACK: Final[str] = "old_not_back"
 
 LINES_MAX: Final[int] = 2_000
 # What is kept: the last gestures always whole, the others as long as there is room.

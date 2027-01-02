@@ -68,6 +68,8 @@ class Line:
     left: list[str] = field(default_factory=list)
     # Files it takes the place of, as was agreed: that of the video, and those whose names what goes with it needs.
     replaced: list[Carried] = field(default_factory=list)
+    # Files that had its place, when it is taken back: they leave the trash as soon as it leaves.
+    give_way: list[Carried] = field(default_factory=list)
     # The folders made for it, the outermost first.
     made: list[Path] = field(default_factory=list)
     # The numbers of the folders around its first place: whether that disk is still there.
@@ -87,7 +89,9 @@ class Line:
 
     def paths(self) -> list[Path]:
         """Everything it touches."""
-        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [one.before for one in self.replaced]
+        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [
+            one.before for one in (*self.replaced, *self.give_way)
+        ]
 
     def in_the_way(self) -> list[tuple[str, Mark]]:
         """What has the names that go with it: to say it before anybody agrees to lose it."""
@@ -99,6 +103,12 @@ class Line:
         self.files.remove(one)
         self.left.append(at.name)
         self.replaced = [old for old in self.replaced if old.before != one.after]
+
+    @property
+    def is_back(self) -> bool:
+        """Whether its file is back already, and only those it gives way to are to come."""
+        main = self.main
+        return bool(self.give_way and main and str(main.before) == str(main.after))
 
     def agreed_at(self, place: Path) -> Carried | None:
         """The file somebody agreed to replace there, as long as it is still that one."""
@@ -115,6 +125,7 @@ class Line:
             ],
             "is_folder": self.is_folder, "is_husk": self.is_husk, "returns": self.returns, "left": self.left,
             "replaced": [[str(one.before), told(one.was), one.trashed] for one in self.replaced],
+            "give_way": [[str(one.before), one.trashed] for one in self.give_way],
             "made": [str(path) for path in self.made], "around": self.around, "blocker": self.blocker, "asked": self.asked, "of_rank": self.of_rank,
             "leaves": [str(path) for path in self.leaves],
         }
@@ -134,6 +145,7 @@ class Line:
                 Carried(Path(one["before"]), path(one["after"]), mark(one["was"]), path(one["via"]), mark(one["now"]), one.get("trashed"))
                 for one in told["files"]
             ],
+            give_way=[Carried(Path(one), None, None, trashed=entry_id) for one, entry_id in told.get("give_way", ())],
             # A line written before the trash was there has nothing of it.
             replaced=[Carried(Path(one), None, mark(was), trashed=next(iter(rest), None)) for one, was, *rest in told["replaced"]],
             made=[Path(one) for one in told["made"]], around=told["around"],

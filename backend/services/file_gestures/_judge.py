@@ -30,11 +30,14 @@ def judge(line: Line) -> str:
         return _judge_move(line, main)
     finally:
         # What left its place for another file that never came has it back.
-        for old in line.replaced:
+        for old in (*line.replaced, *line.give_way):
             bring_home(old)
 
 
 def _judge_move(line: Line, main: Carried) -> str:
+    if line.is_back:
+        # Back already: only those it gives way to were to come, and they do now.
+        return DONE
     _out_of_aside(line)
     was_left, is_arrived = _is_it(main.before, main, line), main.after is not None and _is_it(main.after, main, line)
     if line.around and not is_disk_there(main.before.parent, line.around):

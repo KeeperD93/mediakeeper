@@ -99,8 +99,13 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     if one.entry_id:
         return _read_return(rank, one, one.entry_id, roots)
     line = Line(rank, asked=one.path, of_rank=one.of_rank, leaves=[Path(path) for path in one.made])
+    line.give_way = [Carried(Path(place), None, None, trashed=entry_id) for place, entry_id in one.gives_back]
     src = _entry_within_media_roots(one.path, roots)
     line.result = _why_not_read(src, one)
+    if line.result in {SOURCE_NOT_FOUND, FILE_REPLACED} and line.give_way and (place := _back_already(one, roots)):
+        # Stopped half way: what it had taken the place of is all that is left to do.
+        line.files, line.result = [Carried(place, place, mark_of(place))], None
+        return line
     if src is None or line.result:
         return line
     line.is_folder = src.is_dir() and not _is_link(src)
@@ -140,6 +145,12 @@ def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Li
     else:
         line.result = NOT_IN_TRASH
     return line
+
+
+def _back_already(one: Wanted, roots: list[Path]) -> Path | None:
+    """Where a file that is taken back was, when it is there."""
+    place = _entry_within_media_roots(str(Path(one.folder or "", one.name or "")), roots)
+    return place if place and one.seen and one.seen.fits(mark_of(place)) else None
 
 
 def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:

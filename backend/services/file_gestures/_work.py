@@ -21,7 +21,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
-from ._trash import put_in, room_of, take_out
+from ._trash import give_way, put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -38,6 +38,8 @@ def do(part: Part, line: Line) -> str:
         return NOT_EMPTIED if is_there(main.before) else SAME
     if line.returns:
         return take_out(line)
+    if line.is_back:
+        return give_way(line)
     if part in {Part.WHOLE, Part.ASIDE} and (refusal := _what_changed(line)):
         return refusal
     if main.after is None:
@@ -56,6 +58,7 @@ def do(part: Part, line: Line) -> str:
     if part in {Part.WHOLE, Part.BACK}:
         _note(line)
         remove_empty(line.leaves)
+        return give_way(line)
     return DONE
 
 

@@ -32,6 +32,8 @@ class Wanted:
     for_good: bool = False
     # To take out of the trash: the entry that holds what was at ``path``.
     entry_id: str | None = None
+    # What comes back from the trash as this file leaves the place it had taken: that place, and the entry.
+    gives_back: tuple[tuple[str, str], ...] = ()
     # To delete a folder that was emptied: what it still held when the person agreed.
     left: tuple[str, ...] | None = None
 
@@ -42,6 +44,7 @@ class Wanted:
             "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
             "made": list(self.made), "of_rank": self.of_rank, "for_good": self.for_good, "entry_id": self.entry_id,
+            "gives_back": [list(one) for one in self.gives_back],
             "left": None if self.left is None else list(self.left),
         }
 
@@ -53,6 +56,7 @@ class Wanted:
             merges=told["merges"], is_exact=told["is_exact"], is_husk=told["is_husk"],
             files=tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), around=tuple(told["around"]),
             made=tuple(told["made"]), of_rank=told["of_rank"], for_good=told.get("for_good", False), entry_id=told.get("entry_id"),
+            gives_back=tuple((place, entry_id) for place, entry_id in told.get("gives_back", ())),
             left=None if told.get("left") is None else tuple(told["left"]),
         )
 

@@ -1749,7 +1749,8 @@
       "not_done": "Pas fait : le geste a été arrêté avant.",
       "trash_refused": "Aucune corbeille n'est possible à cet endroit : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
       "trash_full": "Le disque est plein, même pour la corbeille : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
-      "not_in_trash": "Il n'est plus dans la corbeille : il a été remis en place ou supprimé depuis."
+      "not_in_trash": "Il n'est plus dans la corbeille : il a été remis en place ou supprimé depuis.",
+      "old_not_back": "Ce fichier est reparti, mais celui dont il avait pris la place n'est plus dans la corbeille : il a été remis en place ou supprimé depuis."
     }
   },
   "fileManager": {

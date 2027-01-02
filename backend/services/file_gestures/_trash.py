@@ -14,6 +14,7 @@ from constants.file_gestures import (
     NOT_DONE,
     NOT_IN_TRASH,
     NOT_KNOWN,
+    OLD_NOT_BACK,
 )
 from services.duplicate_trash import give_back, put_asked, where_is
 from services.media_manager._io import MoveStopped
@@ -51,11 +52,30 @@ def take_out(line: Line) -> str:
     if is_there(one.after):
         line.blocker = one.after.name
         return DESTINATION_EXISTS
-    entry = where_is(one.after, one.trashed)
-    told = give_back(entry.parent, one.trashed) if entry else ALREADY_DONE
+    return _take_out(one.after, one.trashed)
+
+
+def _take_out(place: Path, entry_id: str) -> str:
+    entry = where_is(place, entry_id)
+    told = give_back(entry.parent, entry_id) if entry else ALREADY_DONE
     if isinstance(told, str):
         return NOT_IN_TRASH if told == ALREADY_DONE else MOVE_FAILED
     return DONE
+
+
+def give_way(line: Line) -> str:
+    """The file left the place it had taken: those that had it, and that of what went with it, come back there."""
+    ended = [_come_back(old.before, old.trashed, line) for old in line.give_way if old.trashed]
+    return next((one for one in ended if one != DONE), DONE)
+
+
+def _come_back(place: Path, entry_id: str, line: Line) -> str:
+    if where_is(place, entry_id) is None:
+        return DONE if is_there(place) else OLD_NOT_BACK
+    if is_there(place):
+        line.blocker = place.name
+        return DESTINATION_EXISTS
+    return _take_out(place, entry_id)
 
 
 def judge_return(line: Line) -> str:
@@ -101,4 +121,4 @@ def bring_home(old: Carried) -> None:
         logger.error("[FILES] Left in the trash (%s): %r", told, str(old.before))
 
 
-__all__ = ["bring_home", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+__all__ = ["bring_home", "give_way", "judge_return", "note_left", "put_in", "room_of", "take_out"]

@@ -14,7 +14,9 @@ from constants.file_gestures import (
     DONE,
     ITEM_BUSY,
     NOT_DONE,
+    NOT_IN_TRASH,
     NOT_KNOWN,
+    OLD_NOT_BACK,
     OPEN_STATUSES,
     PLACE_NOT_FREED,
     SAME,
@@ -123,7 +125,9 @@ async def _run(gesture_id: str, work: _Work) -> None:
 
 def _taken_back(lines: Sequence[Line]) -> list[int]:
     """The lines of the first gesture these ones put back."""
-    return [line.of_rank for line in lines if line.of_rank is not None and line.result in {DONE, SAME}]
+    # What is no longer in the trash never comes back: nothing is left to take back of it either.
+    over = {DONE, SAME, NOT_IN_TRASH, OLD_NOT_BACK}
+    return [line.of_rank for line in lines if line.of_rank is not None and line.result in over]
 
 
 def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:

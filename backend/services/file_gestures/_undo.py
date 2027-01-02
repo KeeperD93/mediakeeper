@@ -9,8 +9,8 @@ from ._wanted import Wanted
 
 
 def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
-    """What puts back the files that were moved or put in the trash, and were not put back since, then those they took the
-    place of. What was deleted for good stays so."""
+    """What puts back the files that were moved or put in the trash, and were not put back since, each with those it took
+    the place of. What was deleted for good stays so."""
     done = [line for line, undone_at in lines if undone_at is None and line.result == DONE]
     return [
         *(_back(line) for line in done if line.files[0].after),
@@ -18,11 +18,10 @@ def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
             _out_of_trash(line.files[0], around=tuple(line.around), of_rank=line.rank)
             for line in done if not line.files[0].after and line.files[0].trashed
         ),
-        *(_out_of_trash(old) for line in done for old in line.replaced if old.trashed),
     ]
 
 
-def _out_of_trash(one: Carried, *, around: tuple[int, ...] = (), of_rank: int | None = None) -> Wanted:
+def _out_of_trash(one: Carried, *, around: tuple[int, ...], of_rank: int) -> Wanted:
     return Wanted(str(one.before), is_exact=True, entry_id=one.trashed, around=around, of_rank=of_rank)
 
 
@@ -32,4 +31,5 @@ def _back(line: Line) -> Wanted:
         str(main.after), str(main.before.parent), main.before.name, seen=main.now, is_exact=True,
         files=tuple((str(one.after), one.before.name, one.now) for one in line.files[1:]),
         around=tuple(line.around), made=tuple(map(str, line.made)), of_rank=line.rank,
+        gives_back=tuple((str(old.before), old.trashed) for old in line.replaced if old.trashed),
     )

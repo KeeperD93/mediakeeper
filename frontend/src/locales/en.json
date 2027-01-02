@@ -1749,7 +1749,8 @@
       "not_done": "Not done: the action was stopped before.",
       "trash_refused": "No trash is possible at this place: nothing was done. Start again with \"Delete right away\" ticked.",
       "trash_full": "The disk is full, even for the trash: nothing was done. Start again with \"Delete right away\" ticked.",
-      "not_in_trash": "It is no longer in the trash: it was put back or deleted since."
+      "not_in_trash": "It is no longer in the trash: it was put back or deleted since.",
+      "old_not_back": "This file is back, but the one whose place it had taken is no longer in the trash: it was put back or deleted since."
     }
   },
   "fileManager": {
