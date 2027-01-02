@@ -6,6 +6,13 @@ import { ALREADY, KIND } from '@/constants/fileManager'
 import { useFileManager } from './useFileManager'
 import { keepUsual, readUsual } from './recentPlaces'
 
+/** The languages the files of a season announce, those most of them do when they differ. */
+function commonAudio(all) {
+  const told = all.filter(Boolean)
+  const count = audio => told.filter(one => one === audio).length
+  return told.toSorted((a, b) => count(b) - count(a))[0] ?? ''
+}
+
 export function useHomes(lines) {
   const { places, spot, named, proposal, naming } = useFileManager()
   const { apiPost } = useApi()
@@ -19,7 +26,7 @@ export function useHomes(lines) {
     const { is_series: isSeries, found } = title
     // One folder for a season, even when one of its files does not say the same.
     const season = `${one.title}/${one.season}`
-    if (!audios.get(season)) audios.set(season, one.audio ?? '')
+    audios.set(season, [...(audios.get(season) ?? []), one.audio ?? ''])
     return [
       {
         line,
@@ -34,7 +41,7 @@ export function useHomes(lines) {
       },
     ]
   })
-  titled.forEach(one => (one.title.audio = audios.get(one.season)))
+  titled.forEach(one => (one.title.audio = commonAudio(audios.get(one.season))))
   const kindOf = title => (title.is_series ? KIND.SERIES : KIND.FILMS)
 
   /** Where new titles of this kind went last time. At first, the server looks for the likeliest place. */

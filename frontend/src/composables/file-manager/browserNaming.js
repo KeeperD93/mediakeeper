@@ -50,35 +50,57 @@ function ruleOf({ from, to = '', type, enabled }) {
   }
 }
 
-/** What this browser adds to the settings shared by all, which win; ``null`` when it has nothing to add. */
-export function givenByBrowser(shared) {
+const USUAL = { language: '', ...USUAL_MODELS }
+
+/**
+ * What this browser adds to the settings shared by all, which win; ``null`` when it has nothing to add. Nothing of it is
+ * lost: where others were chosen, its language and its models are ``aside``, saved under ``name``, and its replacements
+ * are turned off.
+ */
+export function givenByBrowser(shared, name) {
   const checks = read(CHECKS, {})
-  const given = {}
-  const language = languageOf(checks._tmdbLang)
-  if (language && !shared.language) given.language = language
-  for (const [kind, format] of [
-    ['series', checks._renameFormat?.tv],
-    ['movie', checks._renameFormat?.movie],
-  ]) {
-    const model = modelOf(format, kind === 'series')
-    const isChosen = shared[kind] !== USUAL_MODELS[kind]
-    if (model && !isChosen && model !== shared[kind]) given[kind] = model
+  const own = {
+    language: languageOf(checks._tmdbLang),
+    series: modelOf(checks._renameFormat?.tv, true),
+    movie: modelOf(checks._renameFormat?.movie, false),
   }
+  const chosen = Object.entries(own).filter(
+    ([key, value]) => value && value !== shared[key] && value !== USUAL[key],
+  )
+  const given = Object.fromEntries(chosen.filter(([key]) => shared[key] === USUAL[key]))
+  const aside = Object.fromEntries(chosen.filter(([key]) => shared[key] !== USUAL[key]))
+
+  const known = new Set(shared.rules.map(one => `${one.is_expression} ${one.find}`))
   const rules = read(RULES, [])
     .filter(rule => rule?.from && rule.from.length <= 120 && (rule.to ?? '').length <= 120)
     .map(ruleOf)
-  if (rules.length && !shared.rules.length) given.rules = rules.slice(0, 100)
+    .filter(one => !known.has(`${one.is_expression} ${one.find}`))
+    .map(one => (shared.rules.length ? { ...one, is_on: false } : one))
+  if (rules.length) given.rules = [...shared.rules, ...rules].slice(0, 100)
+
   const names = new Set(shared.saved.map(one => one.name))
+  const mine = Object.keys(aside).length
+    ? [{ name, series: shared.series, movie: shared.movie, language: shared.language, ...aside }]
+    : []
   const saved = read(PROFILES, [])
+    .filter(Boolean)
     .map(({ name, config }) => ({
       name: String(name ?? '').slice(0, 60),
       series: modelOf(config?.tv, true),
       movie: modelOf(config?.movie, false),
       language: languageOf(config?.lang),
     }))
+    .concat(mine)
     .filter(one => one.name && one.series && one.movie && !names.has(one.name))
   if (saved.length) given.saved = [...shared.saved, ...saved].slice(0, 50)
-  return Object.keys(given).length ? given : null
+  if (!Object.keys(given).length) return null
+  return { given, isAside: Boolean(mine.length || (shared.rules.length && rules.length)) }
+}
+
+/** The checks of names as the browser keeps them: with what it has still to give, and nothing it gave already. */
+export function checksToKeep(checks) {
+  const { _renameFormat, _tmdbLang } = read(CHECKS, {})
+  return JSON.stringify({ ...checks, _renameFormat, _tmdbLang })
 }
 
 /** Once given, or of no use: left there, they would come back the day the shared ones are emptied. */

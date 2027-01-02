@@ -1778,6 +1778,9 @@
     "model": {
       "window": "Models and replacements",
       "takenOver": "Your models, replacements and language, kept in this browser until now, are now used by every administrator.",
+      "takenAside": "Your models, replacements and language, kept in this browser until now, are added to those of every administrator without changing them: the replacements are turned off, the rest is among the saved models.",
+      "fromBrowser": "Settings of a browser",
+      "notTaken": "This expression could not be taken over: {found}. | These expressions could not be taken over: {found}.",
       "series": "Series",
       "movie": "Films",
       "insert": "Add this word where the cursor is",
@@ -1882,6 +1885,7 @@
     },
     "why": {
       "not_a_title": "No film nor series",
+      "several_titles": "Several titles",
       "one_season": "One season only",
       "title_unknown": "Title not found",
       "title_unsure": "Title to check",
@@ -1903,6 +1907,7 @@
     },
     "whyLong": {
       "not_a_title": "This folder holds no video nor season: no title can be given to it.",
+      "several_titles": "This folder keeps several titles: none of them gives it its name. Type it if you want to change it.",
       "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
       "title_unsure": "Several titles look alike: check that it is the right one.",
@@ -1916,8 +1921,8 @@
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
       "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, without an episode title.",
       "other_order": "TMDB numbers this season otherwise: the title comes from another of its orders. Please check it.",
-      "same_name": "Another file of the list would have the same name.",
-      "name_taken": "A file of this name is already in the folder.",
+      "same_name": "Another item of the list would have the same name.",
+      "name_taken": "An item of this name is already in the folder.",
       "nothing_left": "Nothing is left of the name once the replacements are made.",
       "bonus": "An extra (trailer, clip, ambient video): Emby knows it by its folder or by the end of its name, which it keeps.",
       "moved": "This name was taken from another line."

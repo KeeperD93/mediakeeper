@@ -2,6 +2,7 @@
 from ._emptied import Emptied, find_emptied
 from ._line import Line, Mark, mark_of, seen_at
 from ._merge import can_join, spread
+from ._order import same_name
 from ._runner import (
     ask_to_stop,
     count_going,
@@ -36,6 +37,7 @@ __all__ = [
     "mark_of",
     "read_gesture",
     "read_lines",
+    "same_name",
     "seen_at",
     "settle_interrupted",
     "settle_left",

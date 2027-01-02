@@ -438,6 +438,12 @@ async def test_the_folder_that_says_more_of_the_title_comes_first(db_session, fa
     # A title is not a language.
     ("The.Italian.Job/The.English.Title.mkv", ""),
     ("The.Italian.Job.2003.1080p.mkv", ""),
+    # Nor is a word of the title of an episode, which goes on after it.
+    ("Test.Show.S02E03.The.French.Lesson.1080p.mkv", ""),
+    ("Test.Show.S02E03.French.1080p.mkv", "FRENCH"),
+    ("Test.Show.S02E03.French-TEAM.mkv", "FRENCH"),
+    ("Test.Show.S02E03.FRENCH.LD.DVDRip.mkv", "FRENCH"),
+    ("Test.Show.S02E03.Multi.Something.mkv", "MULTI"),
 ])
 async def test_the_language_a_release_announces(db_session, fake_tmdb, path, audio):  # noqa: F811
     fake_tmdb.films[20] = ("The Italian Job", "The Italian Job", "2003-05-01")

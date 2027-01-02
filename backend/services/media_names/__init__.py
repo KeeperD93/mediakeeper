@@ -1,5 +1,5 @@
 """The names of media files: read what one tells, and write the one it should bear."""
-from ._audio import audio_in, mark_with
+from ._audio import audio_in, common_audio, mark_of, mark_with
 from ._catalogue import Catalogue, same_title
 from ._extras import extra_of
 from ._known import KnownFile, name_known
@@ -46,12 +46,14 @@ __all__ = [
     "Values",
     "audio_in",
     "bare_episodes",
+    "common_audio",
     "extra_of",
     "fill_bare_numbers",
     "fill_model",
     "get_naming",
     "is_safe_expression",
     "is_season_folder",
+    "mark_of",
     "mark_with",
     "name_known",
     "propose",

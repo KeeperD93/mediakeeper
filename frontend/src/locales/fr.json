@@ -1778,6 +1778,9 @@
     "model": {
       "window": "Modèles et remplacements",
       "takenOver": "Vos modèles, remplacements et langue, gardés jusqu'ici dans ce navigateur, servent maintenant à tous les administrateurs.",
+      "takenAside": "Vos modèles, remplacements et langue, gardés jusqu'ici dans ce navigateur, sont ajoutés à ceux de tous les administrateurs sans rien y changer : les remplacements sont éteints, le reste est dans les modèles enregistrés.",
+      "fromBrowser": "Réglages d'un navigateur",
+      "notTaken": "Cette expression n'a pas pu être reprise : {found}. | Ces expressions n'ont pas pu être reprises : {found}.",
       "series": "Séries",
       "movie": "Films",
       "insert": "Ajouter ce mot à l'endroit du curseur",
@@ -1882,6 +1885,7 @@
     },
     "why": {
       "not_a_title": "Ni film ni série",
+      "several_titles": "Plusieurs titres",
       "one_season": "Une seule saison",
       "title_unknown": "Titre introuvable",
       "title_unsure": "Titre à vérifier",
@@ -1903,6 +1907,7 @@
     },
     "whyLong": {
       "not_a_title": "Ce dossier ne contient ni vidéo ni saison : aucun titre ne peut lui être donné.",
+      "several_titles": "Ce dossier range plusieurs titres : aucun d'eux ne lui donne son nom. Tapez-le si vous voulez le changer.",
       "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
       "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
@@ -1916,8 +1921,8 @@
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
       "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
       "other_order": "TMDB numérote cette saison autrement : le titre vient d'un autre de ses découpages. Vérifiez-le.",
-      "same_name": "Un autre fichier de la liste porterait le même nom.",
-      "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
+      "same_name": "Un autre élément de la liste porterait le même nom.",
+      "name_taken": "Un élément de ce nom est déjà dans le dossier.",
       "nothing_left": "Il ne reste rien du nom après les remplacements.",
       "bonus": "Un bonus (bande-annonce, extrait, vidéo d'ambiance) : Emby le reconnaît à son dossier ou à la fin de son nom, qui reste le sien.",
       "moved": "Ce nom a été pris sur une autre ligne."

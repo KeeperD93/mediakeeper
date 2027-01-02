@@ -35,8 +35,8 @@ async def test_the_folder_of_a_title(authed_client, media, folder, holds, named)
 
 @pytest.mark.parametrize(("folder", "holds", "named"), [
     # Several titles kept together: the first of them names nothing.
-    ("4K", ["Test.Movie.2019.mkv", "Le.Voyage.2001.mkv"], (None, "unknown", "not_a_title")),
-    ("Kids", ["Test.Show.S01E01.mkv", "Other.Show.S01E01.mkv"], (None, "unknown", "not_a_title")),
+    ("4K", ["Test.Movie.2019.mkv", "Le.Voyage.2001.mkv"], (None, "unknown", "several_titles")),
+    ("Kids", ["Test.Show.S01E01.mkv", "Other.Show.S01E01.mkv"], (None, "unknown", "several_titles")),
     # Only one for now: it may be the folder of those to watch.
     ("To watch", ["Test.Movie.2019.mkv"], ("Test Movie (2019)", "check", "title_unsure")),
     # One film in two parts, or in two versions.
@@ -65,21 +65,49 @@ async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypa
     read, folders_in = [], _folder_names._folders_in
     monkeypatch.setattr(_folder_names, "_folders_in", lambda folder: read.append(folder) or folders_in(folder))
     await _named(authed_client, media, *(f"series/{one}" for one in shows), *(f"series/Show 1/Season {n}" for n in (1, 2)))
-    # Each once, and nothing of the folder that holds them all.
-    assert sorted(folder.name for folder in read) == sorted([*shows, "Season 1", "Season 2"])
+    # Each once, the one that holds them all included.
+    assert sorted(folder.name for folder in read) == sorted([*shows, "Season 1", "Season 2", "series"])
 
 
 @pytest.mark.parametrize(("folder", "beside", "named"), [
     ("S03", ["Saison 01", "Saison 02"], ("Saison 03", "sure", None)),
     ("Season 3", ["Saison 01 (MULTI)", "Saison 02 (VOSTFR)", "S04"], ("Saison 03 (MULTI)", "sure", None)),
     ("Saison 03", ["Saison 01", "Saison 02"], ("Saison 03", "done", None)),
-    # Alone, it is named in the language of the titles, and keeps its mark.
-    ("Season 3 (MULTI)", [], ("Saison 03 (MULTI)", "sure", None)),
+    # Alone, somebody chose its name; that of a release is written in the language of the titles. Its mark is kept.
+    ("Season 3 (MULTI)", [], ("Season 3 (MULTI)", "done", None)),
+    ("S03 (MULTI)", [], ("Saison 03 (MULTI)", "sure", None)),
+    # The mark of its own, where the others have another one, or none.
+    ("Saison 03 (VF)", ["Saison 01", "Saison 02"], ("Saison 03 (VF)", "done", None)),
+    ("Saison 3 (VOSTFR)", ["Saison 01 (MULTI)", "Saison 02 (MULTI)"], ("Saison 03 (VOSTFR)", "sure", None)),
+    ("Saison 03 Partie 2", ["Saison 01", "Saison 02"], ("Saison 03 Partie 2", "done", None)),
     ("Specials", ["Saison 01"], ("Specials", "done", None)),
 ])
 async def test_the_folder_of_a_season(authed_client, media, folder, beside, named):  # noqa: F811
     _fill(media, *(f"series/Test Show/{one}/a.S01E01.mkv" for one in beside), f"series/Test Show/{folder}/Test.Show.S03E01.MULTi.1080p.mkv")
     assert await _named(authed_client, media, f"series/Test Show/{folder}") == [named]
+
+
+async def test_a_word_of_a_title_is_no_language(authed_client, media):  # noqa: F811
+    episodes = ("S06E01.MULTi.1080p", "S06E02.MULTi.1080p", "S06E15.The.French.Mistake.1080p")
+    _fill(media, "series/Test Show/Season 1 (MULTI)/a.mkv", *(f"series/Test Show/S06/Test.Show.{one}.mkv" for one in episodes))
+    assert await _named(authed_client, media, "series/Test Show/S06") == [("Season 6 (MULTI)", "sure", None)]
+    _fill(media, "series/Test Show/Season 7 (MULTI)/Test.Show.S07E15.The.French.Mistake.mkv")
+    assert await _named(authed_client, media, "series/Test Show/Season 7 (MULTI)") == [("Season 7 (MULTI)", "done", None)]
+
+
+async def test_the_only_season_of_a_show_is_named_as_those_of_the_shows_around(authed_client, media):  # noqa: F811
+    _fill(media, "series/A Show/Season 1/a.mkv", "series/B Show/S01/a.mkv", "series/C Show/Season 1/a.mkv")
+    assert await _named(authed_client, media, *(f"series/{one}" for one in ("B Show/S01", "C Show/Season 1"))) == [
+        ("Season 1", "sure", None), ("Season 1", "done", None),
+    ]
+
+
+async def test_two_folders_are_never_given_one_name_without_a_word(authed_client, media):  # noqa: F811
+    _fill(media, *(f"films/{one}/Test.Movie.2019.mkv" for one in ("Test.Movie.2019.1080p", "Test.Movie.2019.2160p")))
+    asked = [f"films/Test.Movie.2019.{one}" for one in ("1080p", "2160p")]
+    assert await _named(authed_client, media, *asked) == [("Test Movie (2019)", "check", "same_name")] * 2
+    _fill(media, "films/Test Movie (2019)/Test Movie (2019).mkv")
+    assert await _named(authed_client, media, asked[0]) == [("Test Movie (2019)", "check", "name_taken")]
 
 
 async def test_many_folders_are_answered_in_several_times(authed_client, media, monkeypatch):  # noqa: F811
