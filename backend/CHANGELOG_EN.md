@@ -47,6 +47,7 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.
 - Media Manager — the language of the titles was chosen in each browser. It is now the same for every administrator.
+- Administrators — the list of administrators in the configuration of the server now applies to the portal too. A name taken off it is signed out there, as it is from the dashboard; a member promoted from the "Users" page keeps their access.
 
 ### Fixed
 - Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.

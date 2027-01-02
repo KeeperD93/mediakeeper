@@ -213,8 +213,9 @@ async def test_items_added_to_a_shared_list_pay_only_an_active_owner(db_session,
 ])
 @pytest.mark.asyncio
 async def test_a_request_pays_its_author_only_if_linked_to_the_media_server(
-    client, db_session, background_on_test_db, source, linked, earns,
+    client, db_session, background_on_test_db, monkeypatch, source, linked, earns,
 ):
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin_dm")  # without it, nothing signs in to the local account
     await seed_achievements(db_session)
     admin = await _account(db_session, "admin_dm", active=True, role="admin", source=source, linked=linked)
 
