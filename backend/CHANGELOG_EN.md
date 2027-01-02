@@ -11,6 +11,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Added
+- Duplicates — a deleted file was gone at once. It now waits in a trash, for 30 days or the time chosen, and can be put back. Its space is only freed afterwards.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
 - Media manager — a new version of the page can be tried. One button goes to it, another goes back to the previous one, which is still the one that opens first.

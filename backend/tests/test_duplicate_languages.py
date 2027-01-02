@@ -17,7 +17,8 @@ def media(monkeypatch, tmp_path) -> Path:
 
 
 async def _delete(client, target: dict, *kept: dict, **told) -> dict:
-    response = await client.post("/api/duplicates/delete", json={"copies": [{**target, "kept": list(kept), **told}]})
+    copies = [{**target, "title": "Test Movie", "kept": list(kept), **told}]
+    response = await client.post("/api/duplicates/delete", json={"copies": copies, "for_good": True})
     assert response.status_code == 200, response.text
     [result] = response.json()["results"]
     return result
@@ -129,9 +130,9 @@ async def test_a_track_without_a_language_may_be_any(authed_client, media):
 async def test_a_page_that_says_nothing_of_the_languages_deletes_nothing(authed_client, media):
     """Opened before an update, it could not warn of any."""
     first, second = copy(media, "A"), copy(media, "B")
-    former = {"path": str(first), "kept": [{"path": str(second)}]}
+    former = {"path": str(first), "title": "Test Movie", "kept": [{"path": str(second)}]}
 
-    response = await authed_client.post("/api/duplicates/delete", json={"copies": [former]})
+    response = await authed_client.post("/api/duplicates/delete", json={"copies": [former], "for_good": True})
 
     assert response.status_code == 422
     assert first.exists()

@@ -4,6 +4,8 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
+from services.path_config import is_in_trash
+
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _force_delete, _is_link, _name_taken, _sync_delete
 from ._paths import (
@@ -18,25 +20,29 @@ from ._transfer import _fast_move
 logger = logging.getLogger("mediakeeper.media_manager")
 
 
-def _sync_delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+type _Asked = Callable[[Path], str | None]
+
+
+def _sync_delete_unless(target: Path, refuses: _Asked, put_away: _Asked | None = None) -> str | None:
     with out_of_sight(target) as aside:
         refusal = refuses(aside.hidden)
         if refusal is None:
-            _sync_delete(aside.hidden)
-            aside.deleted = True
+            refusal = put_away(aside.hidden) if put_away else _sync_delete(aside.hidden)
+            aside.deleted = refusal is None
         return refusal
 
 
-async def _delete_unless(target: Path, refuses: Callable[[Path], str | None]) -> str | None:
+async def _delete_unless(target: Path, refuses: _Asked, put_away: _Asked | None) -> str | None:
     """In one thread from end to end: a request given up half way leaves nothing out of sight."""
-    return await asyncio.to_thread(_sync_delete_unless, target, refuses)
+    return await asyncio.to_thread(_sync_delete_unless, target, refuses, put_away)
 
 
-async def delete_file(path: str, refuses: Callable[[Path], str | None] | None = None) -> dict:
+async def delete_file(path: str, refuses: _Asked | None = None, put_away: _Asked | None = None) -> dict:
     """Delete a file, a folder with all it holds, or a link and nothing else.
 
     ``refuses``: asked last, once the file is out of sight under the path it is given. The code it
-    answers gives the file its name back."""
+    answers gives the file its name back. ``put_away``: what then takes the file instead of deleting it, given
+    the same path; its code gives the name back too."""
     target = _entry_within_media_roots(path)
     if target is None or _must_stay(target):
         return {"error": "path_not_allowed"}
@@ -50,7 +56,7 @@ async def delete_file(path: str, refuses: Callable[[Path], str | None] | None = 
         with claim(target):
             if refuses is None:
                 await _force_delete(target)
-            elif refusal := await _delete_unless(target, refuses):
+            elif refusal := await _delete_unless(target, refuses, put_away):
                 return {"error": refusal}
         return {"success": True}
     except Exception:
@@ -73,7 +79,7 @@ async def create_folders_batch(folders: list) -> dict:
             folder_name = f["folder_name"]
 
             parent = _ensure_within_media_roots(parent_path)
-            if parent is None:
+            if parent is None or is_in_trash(parent / folder_name):
                 results.append({"parent_path": parent_path, "folder_name": folder_name, "error": "path_not_allowed"})
                 continue
 
@@ -158,7 +164,7 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
     logger.info("[%s] %r → %r", tag, src_path, dest_folder)
     src = _entry_within_media_roots(src_path)
     dest = _ensure_within_media_roots(dest_folder)
-    if src is None or dest is None or _must_stay(src):
+    if src is None or dest is None or _must_stay(src) or is_in_trash(dest):
         logger.warning("[%s] Containment rejected: src=%r dest=%r", tag, src_path, dest_folder)
         return {"error": "path_not_allowed"}
 

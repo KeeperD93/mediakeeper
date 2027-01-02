@@ -88,6 +88,7 @@ import { useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
+import { useFolderTrash } from '@/composables/useFolderTrash'
 import { SCOPE } from '@/constants/fileManager'
 import { TOAST_TYPE } from '@/constants/toast'
 import FmKeys from './FmKeys.vue'
@@ -102,6 +103,7 @@ const { t } = useI18n()
 const confirm = useConfirm()
 const { apiPost } = useApi()
 const { showToast } = useToast()
+const saidOfTrash = useFolderTrash()
 const isAdding = ref(false)
 const areKeysShown = ref(false)
 const menu = ref(null)
@@ -161,6 +163,7 @@ async function forget(place) {
     message: t('fileManager.places.forgetMessage'),
     confirmLabel: t('fileManager.places.forget'),
     variant: 'warn',
+    detail: { pending: t('duplicates.trash.folderReading'), text: saidOfTrash(place.path) },
   })
   if (isAgreed) forgetPlace(place.key)
 }

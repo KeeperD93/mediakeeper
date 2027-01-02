@@ -40,6 +40,16 @@
   background: rgb(var(--color-success-rgb), 0.1);
   color: var(--color-success);
 }
+.cinema-duplicates .hist-wait {
+  background: rgb(var(--color-warning-rgb), 0.1);
+  color: var(--color-warning);
+}
+.cinema-duplicates .hist-action {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-3xs);
+  font-weight: var(--font-medium);
+}
 .cinema-duplicates .hist-info {
   flex: 1;
   min-width: 0;

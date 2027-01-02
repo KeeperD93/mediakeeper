@@ -3,6 +3,8 @@ import asyncio
 import logging
 from pathlib import Path
 
+from services.path_config import is_in_trash
+
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _is_link, _name_taken, _remove_emptied
 from ._paths import (
@@ -173,7 +175,7 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     # ``sanitize_filename``). Fed back through the realpath+prefix barrier all the
     # same: something of that name may lead out of the roots or to the backups.
     dest = _entry_within_media_roots(str(src.parent / new_name))
-    if dest is None:
+    if dest is None or is_in_trash(dest):
         logger.error("[RENAME] Containment rejected dest: old=%s new=%s", old_path, new_name)
         return {"error": "path_not_allowed"}
 

@@ -10,7 +10,6 @@ from _media_helpers import files_left, start_again
 
 from services import duplicates
 from services.media_manager import _scratch
-from services.media_manager import move as move_mod
 
 REFUSED = {"error": "same_file"}
 
@@ -117,7 +116,7 @@ async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client,
     def refused(_path):
         raise PermissionError
 
-    monkeypatch.setattr(move_mod, "_sync_delete", refused)
+    monkeypatch.setattr(duplicates, "_sync_delete", refused)
 
     assert await delete(authed_client, film, other) == {"error": "delete_failed"}
     assert files_left(media) == {"A/Test Movie.mkv": "A", "B/Test Movie.mkv": "B"}
@@ -128,7 +127,7 @@ async def test_a_deletion_that_fails_gives_the_file_its_name_back(authed_client,
 async def test_a_deletion_that_is_over_is_never_told_as_failed(authed_client, media, monkeypatch, notes, then):
     """Nothing that comes after may deny it: a cloud storage, for one, has no empty folders."""
     film, other = copy(media, "A"), copy(media, "B")
-    delete_for_good, name_taken, unlink = move_mod._sync_delete, _scratch._name_taken, Path.unlink
+    delete_for_good, name_taken, unlink = duplicates._sync_delete, _scratch._name_taken, Path.unlink
 
     def note_stays(path, **kwargs):
         if path.parent == notes:
@@ -145,7 +144,7 @@ async def test_a_deletion_that_is_over_is_never_told_as_failed(authed_client, me
             else:
                 patch.setattr(Path, "unlink", note_stays)
 
-        patch.setattr(move_mod, "_sync_delete", deleted)
+        patch.setattr(duplicates, "_sync_delete", deleted)
         assert await delete(authed_client, film, other) == {"success": True}
 
     assert files_left(media) == {"B/Test Movie.mkv": "B"}

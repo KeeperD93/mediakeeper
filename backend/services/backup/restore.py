@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.achievements import LACKING_KEY
 from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
 from constants.db_locks import LOCK_PUSH_KEYS
+from constants.duplicate_trash import TRASH_DAYS_SETTING
 from constants.full_recalc import (
     HISTORY_IMPORTED_KEY,
     NAMED_SERIES_ASKED_KEY,
@@ -71,6 +72,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     NAMED_SERIES_ASKED_KEY,
     RECALC_AWAITED_KEY,
     RECALC_RUNNING_KEY,
+    TRASH_DAYS_SETTING,
     VAPID_PRIVATE_SETTING,
     VAPID_PUBLIC_SETTING,
     XP_HISTORY_START_KEY,
@@ -113,6 +115,7 @@ class BackupRestoreError(Exception):
 
 
 async def _restore_settings(db: AsyncSession, data: dict) -> str:
+    from services.duplicate_trash import would_keep_longer
     from services.portal import gdpr, push
     from services.settings import set_settings_map
 
@@ -125,6 +128,9 @@ async def _restore_settings(db: AsyncSession, data: dict) -> str:
         await lock_until_commit(db, LOCK_PUSH_KEYS)
         if await push.read_keys(db) is None:
             kept -= _PUSH_KEYS
+    # Nothing of the trash is lost by waiting longer: a new installation takes back the delay of the one before.
+    if await would_keep_longer(db, readable.get(TRASH_DAYS_SETTING)):
+        kept -= {TRASH_DAYS_SETTING}
     restored = {k: v for k, v in readable.items() if k not in kept and (v or k not in _NEVER_REMOVED)}
     await set_settings_map(db, restored, commit=False)
     # As on the GDPR screen: a deletion frozen while GDPR was off gets a fresh delay.
