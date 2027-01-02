@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from threading import Thread
 from typing import cast
 
@@ -26,6 +27,7 @@ from constants.file_gestures import (
 )
 from core import database
 from core.datetimes import assume_utc
+from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._claims import claim, in_use
 from services.media_manager.files import count_files
 
@@ -34,6 +36,7 @@ from ._afterwards import look_again_soon, look_before_leaving
 from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
 from ._order import Part, Step, same_name
+from ._places import known_places
 from ._plan import plan_deletions, plan_moves
 from ._wanted import Wanted
 from ._work import do
@@ -119,6 +122,7 @@ async def _run(gesture_id: str, work: _Work) -> None:
         # An undo may have moved files whatever it says of its lines.
         if taken.undoes or any(line.result in ARRIVED | {LEFT_IN_TRASH} for line in work.lines):
             look_again_soon()
+        await _note_arrivals(work.lines)
     except Exception:
         logger.exception("[FILES] Gesture %s cut short", gesture_id)
         # Should the database be away, the next one to look at it settles it.
@@ -134,15 +138,16 @@ def _taken_back(lines: Sequence[Line]) -> list[int]:
     return [rank for rank in dict.fromkeys(line.of_rank for line in lines) if rank is not None and rank not in waiting]
 
 
-def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:
+async def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:
     if taken.kind in {Kind.DELETE, Kind.TRASH}:
-        return plan_deletions(taken.wanted, to_trash=taken.kind is Kind.TRASH)
-    return plan_moves(taken.wanted)
+        return await asyncio.to_thread(plan_deletions, taken.wanted, to_trash=taken.kind is Kind.TRASH)
+    async with known_places() as places:
+        return await asyncio.to_thread(plan_moves, taken.wanted, places)
 
 
 async def _do_all(gesture_id: str, work: _Work, taken: store.Taken) -> Status:
     try:
-        lines, steps = await asyncio.to_thread(_plan, taken)
+        lines, steps = await _plan(taken)
     except OSError:
         # A folder went while it was read: nothing was touched yet.
         logger.exception("[FILES] Gesture %s not planned", gesture_id)
@@ -288,6 +293,24 @@ async def settle_interrupted(copies: Sequence[Thread] = ()) -> None:
         with suppress(Exception):
             await _settle(gesture_id)
     _start.is_over = True
+    with suppress(Exception):
+        await _know_places()
+
+
+async def _know_places() -> None:
+    """Note the places that hold something, before any file goes to them. One that does not answer keeps nobody waiting."""
+    async with known_places() as places:
+        for root in MEDIA_FOLDERS.values():
+            with suppress(TimeoutError):
+                await asyncio.wait_for(asyncio.to_thread(places.is_away, Path(root)), _LOOK_S)
+
+
+async def _note_arrivals(lines: Sequence[Line]) -> None:
+    """The places that were empty hold something now."""
+    folders = {one.after.parent for line in lines if line.result in ARRIVED for one in line.files[:1] if one.after}
+    async with known_places() as places:
+        for folder in folders:
+            await asyncio.to_thread(places.is_away, folder)
 
 
 async def _settle(gesture_id: str) -> None:

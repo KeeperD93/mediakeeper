@@ -1,6 +1,6 @@
 """Sort a selection of files by title, as far as their names and those of their folders tell."""
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
@@ -74,6 +74,8 @@ class Group(NamedTuple):
     # What to look up, the likeliest first.
     titles: list[Title]
     members: list[int]
+    # The title each of them bears itself, where that of their folder is the one looked up.
+    own: dict[int, Title]
     is_bonus: bool = False
 
 
@@ -127,6 +129,32 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
     return found
 
 
+def _says_nothing(name: str, folder: str) -> bool:
+    """Whether the name of a file is scrambled, or tells no more than its folder."""
+    words = [set(re.findall(r"\w+", stem_of(one).casefold().replace("_", " "))) for one in (name, folder)]
+    return len(words[0]) <= 1 or words[0] <= words[1]
+
+
+def _read_clues(
+    places: Sequence[Place], folders: Mapping[tuple[str, ...], _Folders], is_series: bool | None,
+) -> tuple[list[Clue], set[int]]:
+    """What each file tells, and those whose folder tells it in their stead."""
+    clues, by_their_folder = [], set()
+    how_many = Counter(place.folder for place in places)
+    for i, place in enumerate(places):
+        told, day, above = read_name(place.name), _DATE_RE.search(stem_of(place.name)), folders[place.folders]
+        if told.first is None and not day and place.folders and how_many[place.folder] == 1:
+            # "Show.S01E05.1080p/a8f3c2.mkv": the only file of a folder that says it all.
+            said = read_name(place.folders[-1])
+            # That of a whole season tells nothing of one file, nor is "Show - Making of" the episode.
+            if said.first is not None and (said.last or said.first) - said.first <= 1 and _says_nothing(place.name, place.folders[-1]):
+                told = said
+                by_their_folder.add(i)
+        looks_so = told.first is not None or above.season is not None or day is not None
+        clues.append(Clue(told, above.season, above.has_seasons, "-".join(day.groups()) if day else None, looks_so if is_series is None else is_series))
+    return clues, by_their_folder
+
+
 def read_places(
     places: Sequence[Place], ignored: Sequence[str], is_series: bool | None,
     neighbours: Mapping[tuple[str, ...], Collection[str]] | None = None,
@@ -139,20 +167,18 @@ def read_places(
     for place in places:
         beside[place.folder].add(stem_of(place.name))
     folders = {folder: _read_folders(folder, ignored) for folder in dict.fromkeys(place.folders for place in places)}
-    clues = []
-    for place in places:
-        told, day, above = read_name(place.name), _DATE_RE.search(stem_of(place.name)), folders[place.folders]
-        looks_so = told.first is not None or above.season is not None or day is not None
-        clues.append(Clue(told, above.season, above.has_seasons, "-".join(day.groups()) if day else None, looks_so if is_series is None else is_series))
+    clues, by_their_folder = _read_clues(places, folders, is_series)
     bare = {} if is_series is False else _read_bare(places, clues)
 
     groups: dict[tuple, Group] = {}
     for i, (place, clue) in enumerate(zip(places, clues, strict=True)):
         above = folders[place.folders]
         if place.is_bonus or extra_of(stem_of(place.name), beside[place.folder]):
-            groups.setdefault(("bonus",), Group(False, [], [], is_bonus=True)).members.append(i)
+            groups.setdefault(("bonus",), Group(False, [], [], {}, is_bonus=True)).members.append(i)
             continue
-        if i in bare:
+        if i in by_their_folder:
+            own = _NO_TITLE
+        elif i in bare:
             own = read_title(bare[i], ignored)
         elif clue.is_series and clue.date:
             own = read_title(_DATE_RE.split(stem_of(place.name))[0], ignored)
@@ -162,8 +188,10 @@ def read_places(
             own = read_title(place.name, ignored)
         by_folder = above.title.titles and (not own.titles or clue.is_series and above.has_seasons)
         key = (clue.is_series, place.folder[: above.depth + 1] if by_folder else _key(own.titles), None if clue.is_series else own.year)
-        group = groups.setdefault(key, Group(clue.is_series, _in_order(own, above, clue.is_series), []))
+        group = groups.setdefault(key, Group(clue.is_series, _in_order(own, above, clue.is_series), [], {}))
         group.members.append(i)
+        if by_folder and own.titles:
+            group.own[i] = own
     return clues, list(groups.values())
 
 

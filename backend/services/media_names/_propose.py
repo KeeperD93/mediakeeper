@@ -70,7 +70,7 @@ def _by_hand(chosen: Sequence[ChosenTitle | None]) -> list[tuple[Group, ChosenTi
             key = (title.is_series, title.id, title.title)
             titles[key] = title
             members[key].append(i)
-    return [(Group(title.is_series, [], members[key]), title) for key, title in titles.items()]
+    return [(Group(title.is_series, [], members[key], {}), title) for key, title in titles.items()]
 
 
 def _without(groups: Sequence[Group], chosen: Sequence[ChosenTitle | None]) -> list[Group]:
@@ -102,9 +102,30 @@ async def _name_group(
             return title, _unnamed(selection, group, State.UNKNOWN, why)
         if not group.is_series:
             return title, {i: _film(selection, i, found.best, why) for i in group.members}
-        return await _name_episodes(selection, catalogue, group, title, found.best, why)
+        title, files = await _name_episodes(selection, catalogue, group, title, found.best, why)
+        for i in await _strangers(catalogue, group, found.best):
+            if files[i].state is State.SURE:
+                files[i] = files[i].model_copy(update={"state": State.CHECK, "why": Why.TITLE_UNSURE})
+        return title, files
     except AskLater:
         return title, _unnamed(selection, group, State.WAITING)
+
+
+async def _strangers(catalogue: Catalogue, group: Group, best: dict) -> list[int]:
+    """The files of the folder of a show whose own name is that of another one, for sure: put there by mistake."""
+    def words(text: str) -> set[str]:
+        return set(re.findall(r"\w+", text.casefold()))
+
+    known = [words(text) for text in (best["title"], best.get("original") or "", *(text for title in group.titles for text in title.titles)) if text]
+    found = []
+    for i, own in group.own.items():
+        # "office" in the folder of "The Office" is no other show. "The Office Miami" may be.
+        if any(words(text) <= one for text in own.titles for one in known):
+            continue
+        told = await catalogue.find([own], True)
+        if told.is_sure and told.best and best.get("id") and told.best["id"] != best["id"]:
+            found.append(i)
+    return found
 
 
 async def _by_what_is_there(selection: Selection, group: Group, found: Found) -> Found:

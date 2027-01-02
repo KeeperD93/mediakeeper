@@ -91,7 +91,8 @@ describe('new media manager — gestures', () => {
     at = { status: 'stopped', done: 2 }
     await seconds(1)
     expect(bar()).toContain('2 items renamed. Stopped before 1 other.')
-    expect(document.querySelector('.fm-gl').textContent).toContain('c.mkv')
+    // Nothing went wrong: the files that were left are still in the list.
+    expect(document.querySelector('.fm-gl')).toBeNull()
     expect(gestures().map(([method, address]) => `${method} ${address}`)).toEqual([
       POST,
       `POST ${ROUTE}/${asked.id}/stop`,

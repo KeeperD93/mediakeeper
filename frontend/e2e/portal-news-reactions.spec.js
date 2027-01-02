@@ -220,7 +220,7 @@ for (const compact of [false, true]) {
   test(`a news item counts as seen once its title was on screen, ${view} view`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 360, height: compact ? 300 : 640 })
+    await page.setViewportSize({ width: 360, height: compact ? 300 : 760 })
     const seen = []
     page.on('request', request => {
       if (request.url().endsWith('/api/portal/news/seen')) seen.push(...request.postDataJSON().news)

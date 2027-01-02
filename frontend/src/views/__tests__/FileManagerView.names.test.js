@@ -220,6 +220,16 @@ describe('new media manager — names', () => {
     expect(asked.at(-1).title).toEqual(other)
   })
 
+  it('copies a new name, and says so', async () => {
+    const writeText = vi.fn()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await open(proposal(ABC))
+    await choose('a.mkv', 'Copy the new name')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('Show - S01E01.mkv')
+    expect(messages()).toEqual(['Copied!'])
+  })
+
   it('asks before naming a very long list', async () => {
     await open(
       proposal({}),
