@@ -77,6 +77,7 @@ import { Folder, LayoutGrid, Plus, X } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
+import { useFolderTrash } from '@/composables/useFolderTrash'
 import { SCOPE } from '@/constants/fileManager'
 import FmKeys from './FmKeys.vue'
 import FmMenu from './FmMenu.vue'
@@ -88,6 +89,7 @@ const { places, spot, openFolder, openAll, movePlace, forgetPlace } = useFileMan
 const { isDuo, toggleDuo, heldFiles, over, overFolder, dropIn } = useFileManager()
 const { t } = useI18n()
 const confirm = useConfirm()
+const saidOfTrash = useFolderTrash()
 const isAdding = ref(false)
 const areKeysShown = ref(false)
 const menu = ref(null)
@@ -133,6 +135,7 @@ async function forget(place) {
     message: t('fileManager.places.forgetMessage'),
     confirmLabel: t('fileManager.places.forget'),
     variant: 'warn',
+    detail: { pending: t('duplicates.trash.folderReading'), text: saidOfTrash(place.path) },
   })
   if (isAgreed) forgetPlace(place.key)
 }

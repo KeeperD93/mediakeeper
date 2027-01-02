@@ -25,6 +25,11 @@ async def _handler_duplicates(db: AsyncSession) -> dict:
     return {"new": await tell_new_duplicates(db, found)}
 
 
+async def _handler_duplicates_trash(db: AsyncSession) -> None:
+    from services.duplicate_trash import empty_trash
+    await empty_trash(db)
+
+
 async def _handler_emby_refresh(db: AsyncSession) -> None:
     from services.emby import refresh_library
     await refresh_library(db)

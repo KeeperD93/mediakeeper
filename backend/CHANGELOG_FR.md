@@ -11,6 +11,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ## [Unreleased]
 
 ### Added
+- Doublons — un fichier supprimé était perdu tout de suite. Il attend maintenant dans une corbeille, 30 jours ou le délai choisi, et peut être remis en place. La place n'est libérée qu'ensuite.
 - Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
 - Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.
 - Gestionnaire de médias — une nouvelle version de la page peut être essayée. Un bouton y mène, un autre ramène à l'ancienne, qui reste celle qui s'ouvre au départ.

@@ -6,6 +6,7 @@ from constants.video_files import LISTED_SUFFIXES
 from services.path_config import (
     get_configured_path_roots,
     holds_backup_dir,
+    is_in_trash,
     is_path_within_backup_dir,
     validate_path_in_roots,
 )
@@ -132,8 +133,9 @@ def _entry_within_media_roots(path: str, roots: list[Path] | None = None) -> Pat
 
 
 def _must_stay(entry: Path) -> bool:
-    """Whether a media folder or the backups are this very entry, or somewhere inside it."""
-    return holds_backup_dir(entry) or any(entry == root or entry in root.parents for root in _media_roots())
+    """Whether a media folder or the backups are this very entry, or somewhere inside it. What the trash of the
+    Duplicates page holds only leaves it from there."""
+    return is_in_trash(entry) or holds_backup_dir(entry) or any(entry == root or entry in root.parents for root in _media_roots())
 
 
 def _validate_path(path: str) -> str | None:
