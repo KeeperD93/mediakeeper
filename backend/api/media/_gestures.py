@@ -64,11 +64,14 @@ class AskedLine(_Strict):
     replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=LINES_MAX)
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
+    # For a folder that was emptied, to delete it: the files the person was told that it still held.
+    left: list[str] | None = Field(None, max_length=LINES_MAX)
 
     def wanted(self) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
             tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges,
+            left=None if self.left is None else tuple(self.left),
         )
 
 

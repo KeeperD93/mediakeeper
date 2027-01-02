@@ -16,6 +16,7 @@ from constants.file_gestures import (
     TARGET_CHANGED,
 )
 from services.media_manager._io import MoveStopped, _sync_delete, _sync_remove_emptied
+from services.media_manager._room import refuse_unless_room
 from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
@@ -75,10 +76,13 @@ def _carry(part: Part, line: Line) -> None:
     if line.replaced and part in {Part.WHOLE, Part.BACK}:
         _take_place(part, line)
         return
+    goes_back = part is Part.HOME or line.of_rank is not None
+    if not goes_back:
+        refuse_unless_room([src for src, _ in pairs], pairs[-1][1].parent)
     moved: list[tuple[Path, Path]] = []
     try:
         for src, target in pairs:
-            _sync_move(src, target, replace=False)
+            _sync_move(src, target, replace=False, goes_back=goes_back)
             moved.append((src, target))
     except BaseException as exc:
         if not (isinstance(exc, MoveStopped) and exc.code in _IN_PLACE and len(moved) == len(pairs) - 1):
@@ -119,7 +123,7 @@ def _take_place(part: Part, line: Line) -> None:
 def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:
     for src, target in reversed(moved):
         try:
-            _sync_move(target, src, replace=False)
+            _sync_move(target, src, replace=False, goes_back=True)
         except OSError:
             logger.exception("[FILES] Could not be put back: %r", str(target))
 

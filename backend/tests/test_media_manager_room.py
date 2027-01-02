@@ -3,11 +3,15 @@ import asyncio
 import shutil
 import threading
 from collections import namedtuple
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from services import media_manager
+from services.file_gestures import Wanted, to_take_back
 from services.media_manager import _room
+from tests._gestures_bench import run
 from tests._media_helpers import files_left, write_file
 from tests._media_volumes import root, two_volumes  # noqa: F401 -- fixtures
 
@@ -52,6 +56,47 @@ async def test_a_disk_that_does_not_say_is_trusted(root, two_volumes, monkeypatc
 
     monkeypatch.setattr(shutil, "disk_usage", silent)
     assert "error" not in await media_manager.move_file(str(source), str(root / "Movies"))
+
+
+@pytest.fixture
+def gestures(root, two_volumes):  # noqa: F811
+    return root.resolve()
+
+
+async def test_a_subtitle_does_not_leave_without_its_video(gestures, monkeypatch):
+    """It has room, and the film has none: both stay. What comes back has the room it left, were the disk almost full."""
+    for name in ("a.mkv", "a.fr.srt"):
+        write_file(gestures / "Downloads" / name, "x" * (100 if name == "a.mkv" else 1))
+    before = files_left(gestures)
+    _free(monkeypatch, 60)
+    line = (await run([Wanted(str(gestures / "Downloads/a.mkv"), str(gestures / "Movies"))]))["a.mkv"]
+    assert (line.result, line.left) == ("not_enough_room", [])
+    assert files_left(gestures) == before
+
+
+async def test_taken_back_a_file_needs_no_more_than_the_room_it_left(gestures, monkeypatch):
+    source = write_file(gestures / "Downloads/a.mkv", "x" * 100)
+    _free(monkeypatch, 500)
+    line = (await run([Wanted(str(source), str(gestures / "Movies"))]))["a.mkv"]
+    _free(monkeypatch, 110)
+    taken_back = await run(to_take_back([(line, None)]))
+    assert [one.result for one in taken_back.values()] == ["done"]
+    assert files_left(gestures).keys() == {"Downloads/a.mkv"}
+
+
+async def test_all_that_goes_with_a_file_is_counted_before_the_first_copy(gestures, monkeypatch):
+    for name in ("a.mkv", "a.fr.srt"):
+        write_file(gestures / "Downloads" / name, "x" * 60)
+    _free(monkeypatch, 130)
+    monkeypatch.setattr(Path, "lstat", lambda path: _far(path, path.stat(follow_symlinks=False)))
+    with pytest.raises(OSError, match="not_enough_room"):
+        _room.refuse_unless_room([gestures / "Downloads" / name for name in ("a.mkv", "a.fr.srt")], gestures / "Movies/New")
+
+
+def _far(path: Path, found):
+    """The downloads on another disk."""
+    return SimpleNamespace(st_dev=found.st_dev + ("Downloads" in path.parts), st_mode=found.st_mode, st_size=found.st_size,
+                           st_mtime_ns=found.st_mtime_ns, st_ctime_ns=found.st_ctime_ns, st_nlink=found.st_nlink)
 
 
 async def test_the_copies_under_way_are_counted_for_what_they_still_have_to_write(tmp_path, monkeypatch):

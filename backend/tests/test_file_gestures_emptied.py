@@ -63,12 +63,13 @@ async def test_nor_one_with_a_name_that_cannot_be_told(authed_client, media):  #
 
 
 async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_client, media):  # noqa: F811
-    for name in ("Show/Season 1/a.mkv", "Show/Season 2/b.mkv", "Pack/In/c.mkv"):
+    for name in ("Show/Season 1/a.mkv", "Show/Season 2/b.mkv", "Other/Season 1/c.mkv", "complete/Release-TEAM/d.mkv"):
         write(media / "downloads" / name)
-    told = await _take_out(authed_client, media, "downloads/Show/Season 1/a.mkv", "downloads/Pack/In/c.mkv")
-    # A whole place of the media never goes, nor a folder beside which something stays.
+    names = ("Show/Season 1/a.mkv", "Other/Season 1/c.mkv", "complete/Release-TEAM/d.mkv")
+    told = await _take_out(authed_client, media, *(f"downloads/{name}" for name in names))
+    # The folder of a show goes with its only season. The one the downloads arrive in stays, were it empty for now.
     assert [Path(one["path"]).relative_to(media).as_posix() for one in await _emptied(authed_client, told)] == [
-        "downloads/Show/Season 1", "downloads/Pack",
+        "downloads/Show/Season 1", "downloads/Other", "downloads/complete/Release-TEAM",
     ]
 
 
@@ -81,3 +82,22 @@ async def test_nothing_is_told_of_what_came_back_nor_of_a_new_name(authed_client
     assert await _emptied(authed_client, told) == []
     told = await _ask(authed_client, "rename", {"path": str(media / "downloads/Release/a.mkv"), "name": "b.mkv"})
     assert await _emptied(authed_client, told) == []
+
+
+@pytest.mark.parametrize("arrives", ["Film.2019.mkv", "notes.txt"])
+async def test_what_came_since_is_not_deleted_with_the_folder(authed_client, media, arrives):  # noqa: F811
+    """As many files as when it was asked, and not the same: one left, another one came."""
+    for name in ("a.mkv", "sample.mkv"):
+        write(media / "downloads/Release" / name)
+    write(media / "downloads/other.mkv")
+    told = await _take_out(authed_client, media, "downloads/Release/a.mkv")
+    [emptied] = await _emptied(authed_client, told)
+    (media / "downloads/Release/sample.mkv").unlink()
+    write(media / "downloads/Release" / arrives)
+    gone = await _ask(authed_client, "delete", emptied, expected_files=1)
+    assert gone["done"] == 0
+    assert (media / "downloads/Release" / arrives).exists()
+    [emptied] = [{"path": emptied["path"], "left": [arrives]}]
+    gone = await _ask(authed_client, "delete", emptied, expected_files=1)
+    # A video is never taken with it, were it told.
+    assert gone["done"] == (arrives == "notes.txt")

@@ -6,6 +6,8 @@ import { NAME_STATE } from '@/constants/fileManager'
 
 /** How many calls a selection may need: each goes on from where the one before stopped. */
 const callsFor = nFolders => 5 + Math.ceil(nFolders / 10)
+/** Asked together: the first names show while the others are looked for, however many are ticked. */
+const TOGETHER = 50
 
 /** ``folders``: their lines in the list. ``naming``: the settings of names, for the language of the titles. */
 export function useFolderNames(folders, naming) {
@@ -25,9 +27,10 @@ export function useFolderNames(folders, naming) {
 
   /** What is certain is ticked, and what was typed meanwhile stays. */
   function fill(found) {
-    rows.value = rows.value.map((row, i) => {
-      if (row.name !== row.current) return row
-      const { name, state, why } = found[i]
+    const told = new Map(found.map(one => [one.path, one]))
+    rows.value = rows.value.map(row => {
+      if (row.name !== row.current || !told.has(row.path)) return row
+      const { name, state, why } = told.get(row.path)
       return { ...row, name: name ?? row.current, state, why, isTicked: state === NAME_STATE.SURE }
     })
   }
@@ -35,11 +38,14 @@ export function useFolderNames(folders, naming) {
   async function read() {
     isReading.value = true
     try {
-      const body = { paths: folders.map(one => one.path), language: naming?.language ?? '' }
-      for (let call = 0; call < callsFor(folders.length); call++) {
-        const found = await apiPost('/api/media/naming/folders', body)
-        fill(found)
-        if (!found.some(one => one.state === NAME_STATE.WAITING)) break
+      const language = naming?.language ?? ''
+      for (let from = 0; from < folders.length; from += TOGETHER) {
+        const paths = folders.slice(from, from + TOGETHER).map(one => one.path)
+        for (let call = 0; call < callsFor(paths.length); call++) {
+          const found = await apiPost('/api/media/naming/folders', { paths, language })
+          fill(found)
+          if (!found.some(one => one.state === NAME_STATE.WAITING)) break
+        }
       }
     } catch (e) {
       console.error('[useFolderNames.read]', e)

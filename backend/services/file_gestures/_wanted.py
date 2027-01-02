@@ -28,6 +28,8 @@ class Wanted:
     # The folders to remove once they are empty, the outermost first: those made for it then, or those it leaves.
     made: tuple[str, ...] = ()
     of_rank: int | None = None
+    # To delete a folder that was emptied: what it still held when the person agreed.
+    left: tuple[str, ...] | None = None
 
     def to_json(self) -> dict:
         return {
@@ -35,7 +37,7 @@ class Wanted:
             "replaces": _told(self.replaces), "replaces_beside": [[name, _told(mark)] for name, mark in self.replaces_beside],
             "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
-            "made": list(self.made), "of_rank": self.of_rank,
+            "made": list(self.made), "of_rank": self.of_rank, "left": None if self.left is None else list(self.left),
         }
 
     @classmethod
@@ -45,7 +47,7 @@ class Wanted:
             tuple((name, Mark(*mark)) for name, mark in told["replaces_beside"]),
             merges=told["merges"], is_exact=told["is_exact"], is_husk=told["is_husk"],
             files=tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), around=tuple(told["around"]),
-            made=tuple(told["made"]), of_rank=told["of_rank"],
+            made=tuple(told["made"]), of_rank=told["of_rank"], left=None if told.get("left") is None else tuple(told["left"]),
         )
 
 

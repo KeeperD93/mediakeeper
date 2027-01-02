@@ -190,7 +190,7 @@ export function useActions(folder, lines, names, shared) {
       variant: 'danger',
     })
     if (!isAgreed) return null
-    const lines = some.map(({ path }) => ({ path }))
+    const lines = some.map(({ path, left }) => ({ path, left }))
     return shared.run(GESTURE.DELETE, lines, { expected_files: nLeft })
   }
 

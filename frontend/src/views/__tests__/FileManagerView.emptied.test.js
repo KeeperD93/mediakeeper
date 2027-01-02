@@ -55,7 +55,7 @@ describe('new media manager — emptied folders', () => {
     await answerYes()
     expect(gestures().findLast(([method]) => method === 'POST')[2]).toMatchObject({
       kind: 'delete',
-      lines: EMPTIED.map(({ path }) => ({ path })),
+      lines: EMPTIED,
       expected_files: 2,
     })
     // They are gone: nothing is offered twice.

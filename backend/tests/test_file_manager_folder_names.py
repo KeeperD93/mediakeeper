@@ -1,6 +1,7 @@
 """The names proposed for folders: title and year, or the season as those beside it are named."""
 import pytest
 
+from services.file_manager import _folder_names
 from tests._names_bench import fake_tmdb  # noqa: F401 -- a fixture
 from tests.test_file_manager_home import _fill, media  # noqa: F401
 
@@ -30,6 +31,42 @@ async def _named(client, media, *folders: str) -> list[tuple]:  # noqa: F811
 async def test_the_folder_of_a_title(authed_client, media, folder, holds, named):  # noqa: F811
     _fill(media, f"downloads/{folder}/{holds}")
     assert await _named(authed_client, media, f"downloads/{folder}") == [named]
+
+
+@pytest.mark.parametrize(("folder", "holds", "named"), [
+    # Several titles kept together: the first of them names nothing.
+    ("4K", ["Test.Movie.2019.mkv", "Le.Voyage.2001.mkv"], (None, "unknown", "not_a_title")),
+    ("Kids", ["Test.Show.S01E01.mkv", "Other.Show.S01E01.mkv"], (None, "unknown", "not_a_title")),
+    # Only one for now: it may be the folder of those to watch.
+    ("To watch", ["Test.Movie.2019.mkv"], ("Test Movie (2019)", "check", "title_unsure")),
+    # One film in two parts, or in two versions.
+    ("Test.Movie.2019.DVDRip", ["test.movie-cd1.avi", "test.movie-cd2.avi"], ("Test Movie (2019)", "sure", None)),
+    ("Test.Movie.2019", ["Test.Movie.2019.1080p.mkv", "Test.Movie.2019.2160p.mkv"], ("Test Movie (2019)", "sure", None)),
+    # Numbered without a word: episodes, perhaps. The film of that name is not what is looked for.
+    ("Test Show", ["01.mkv", "02.mkv"], ("Test Show (2005)", "check", "title_unsure")),
+])
+async def test_what_a_folder_holds_tells_whether_it_is_that_of_a_title(authed_client, media, folder, holds, named):  # noqa: F811
+    _fill(media, *(f"downloads/{folder}/{name}" for name in holds))
+    assert await _named(authed_client, media, f"downloads/{folder}") == [named]
+
+
+async def test_a_season_keeps_the_name_it_has_and_gives_it_to_no_other(authed_client, media):  # noqa: F811
+    folders = ["Saison 1 - La maison", "Saison 2 - L'asile", "S03", "Season 4 - Le cirque"]
+    _fill(media, *(f"series/Test Show/{one}/a.mkv" for one in folders))
+    assert await _named(authed_client, media, *(f"series/Test Show/{one}" for one in folders)) == [
+        ("Saison 1 - La maison", "done", None), ("Saison 2 - L'asile", "done", None),
+        ("Saison 3", "sure", None), ("Saison 4 - Le cirque", "sure", None),
+    ]
+
+
+async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypatch):  # noqa: F811
+    shows = [f"Show {n}" for n in range(30)]
+    _fill(media, *(f"series/{one}/Season {n}/a.mkv" for one in shows for n in (1, 2)))
+    read, folders_in = [], _folder_names._folders_in
+    monkeypatch.setattr(_folder_names, "_folders_in", lambda folder: read.append(folder) or folders_in(folder))
+    await _named(authed_client, media, *(f"series/{one}" for one in shows), *(f"series/Show 1/Season {n}" for n in (1, 2)))
+    # Each once, and nothing of the folder that holds them all.
+    assert sorted(folder.name for folder in read) == sorted([*shows, "Season 1", "Season 2"])
 
 
 @pytest.mark.parametrize(("folder", "beside", "named"), [
