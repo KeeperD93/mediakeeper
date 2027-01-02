@@ -53,7 +53,7 @@ async function askToRemove(label) {
 }
 
 it.each([
-  ['films', [], 'Its trash still holds 2 files deleted from Duplicates'],
+  ['films', [], 'Its trash still holds 2 deleted files'],
   ['series', [], ''],
   ['series', ['other'], ''],
   ['series', ['other', 'series'], 'The trash of this folder could not be read'],

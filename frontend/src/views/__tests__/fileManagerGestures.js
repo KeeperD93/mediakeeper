@@ -56,6 +56,7 @@ export const ended = (path, more) => ({
   beside: 0,
   left: [],
   replaced: [],
+  lost: [],
   result: 'done',
   blocker: null,
   is_undone: false,

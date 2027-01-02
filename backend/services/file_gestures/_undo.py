@@ -4,13 +4,26 @@ from datetime import datetime
 
 from constants.file_gestures import DONE
 
-from ._line import Line
+from ._line import Carried, Line
 from ._wanted import Wanted
 
 
 def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
-    """What puts back the files that were moved, and were not put back since. What was deleted stays so."""
-    return [_back(line) for line, undone_at in lines if undone_at is None and line.result == DONE and line.files[0].after]
+    """What puts back the files that were moved or put in the trash, and were not put back since, then those they took the
+    place of. What was deleted for good stays so."""
+    done = [line for line, undone_at in lines if undone_at is None and line.result == DONE]
+    return [
+        *(_back(line) for line in done if line.files[0].after),
+        *(
+            _out_of_trash(line.files[0], around=tuple(line.around), of_rank=line.rank)
+            for line in done if not line.files[0].after and line.files[0].trashed
+        ),
+        *(_out_of_trash(old) for line in done for old in line.replaced if old.trashed),
+    ]
+
+
+def _out_of_trash(one: Carried, *, around: tuple[int, ...] = (), of_rank: int | None = None) -> Wanted:
+    return Wanted(str(one.before), is_exact=True, entry_id=one.trashed, around=around, of_rank=of_rank)
 
 
 def _back(line: Line) -> Wanted:

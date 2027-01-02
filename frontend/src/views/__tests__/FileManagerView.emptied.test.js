@@ -31,7 +31,7 @@ async function moveLeaving(emptied) {
       [POST]: (_, body) => {
         server()[`${ROUTE}/${body.id}/emptied`] = () => {
           asked.push(body.kind)
-          return emptied()
+          return body.kind === 'move' ? emptied() : []
         }
         return told(body)
       },
@@ -50,11 +50,12 @@ describe('new media manager — emptied folders', () => {
     await sendAway()
     await click(button('Delete 2 emptied folders…'))
     expect(dialog().textContent).toContain('Delete these 2 emptied folders?')
-    expect(dialog().textContent).toContain('for good: 2 files.')
+    expect(dialog().textContent).toContain('What remains goes with them: 2 files.')
+    expect(dialog().textContent).toContain('In the trash for 30 days.')
     expect(dialog().textContent).toContain('Show.S01-TEAM · proof.jpg · release.nfo')
     await answerYes()
     expect(gestures().findLast(([method]) => method === 'POST')[2]).toMatchObject({
-      kind: 'delete',
+      kind: 'trash',
       lines: EMPTIED.map(({ path }) => ({ path })),
       expected_files: 2,
     })

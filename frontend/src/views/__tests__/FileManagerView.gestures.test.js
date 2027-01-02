@@ -206,7 +206,7 @@ describe('new media manager — gestures', () => {
     expect(tickedNames()).toEqual([])
   })
 
-  it('deletes only after a yes, and only what was counted', async () => {
+  it('puts in the trash only after a yes, and only what was counted', async () => {
     const counted = {
       files: 3,
       beside: 2,
@@ -219,6 +219,8 @@ describe('new media manager — gestures', () => {
     await open({ 'a.mkv': 'a.mkv' }, { [`POST ${ROUTE}/count`]: counted })
     await click(line('a.mkv'))
     await press('Delete')
+    expect(dialog().textContent).toContain('Move 1 item to the trash?')
+    expect(dialog().textContent).toContain('In the trash for 30 days.')
     expect(dialog().textContent).toContain('With 2 subtitles and pictures')
     expect(dialog().textContent).toContain('1 file that starts with the same name will stay')
     await click(document.querySelector('.mk-confirm-btn-cancel'))
@@ -226,10 +228,49 @@ describe('new media manager — gestures', () => {
     await press('Delete')
     await answerYes()
     expect(gestures().at(-1)[2]).toMatchObject({
-      kind: 'delete',
+      kind: 'trash',
       expected_files: 3,
       lines: [{ path: `${FOLDER}/a.mkv` }],
     })
+    expect(bar()).toContain('1 item moved to the trash.')
+    expect(button('Undo this action')).toBeTruthy()
+  })
+
+  it.each([
+    ['when somebody asks for it', { on: true, days: 30 }, 'Move 1 item to the trash?'],
+    ['when the trash is off', { on: false, days: 30 }, 'Delete 1 item?'],
+  ])('deletes for good %s, and says so', async (_, settings, title) => {
+    await open(
+      { 'a.mkv': 'a.mkv' },
+      {
+        '/api/duplicates/trash/settings': settings,
+        [`POST ${ROUTE}/count`]: { files: 1, beside: 0, folders: 0, left: [], complete: true },
+      },
+    )
+    await click(line('a.mkv'))
+    await press('Delete')
+    expect(dialog().querySelector('.mk-confirm-title').textContent.trim()).toBe(title)
+    const box = dialog().querySelector('.mk-confirm-option input')
+    expect(Boolean(box)).toBe(settings.on)
+    if (box) await click(box)
+    expect(dialog().querySelector('.mk-confirm-title').textContent.trim()).toBe('Delete 1 item?')
+    expect(dialog().textContent).toContain(i18n.global.t('fileManager.delete.message'))
+    await answerYes()
+    expect(gestures().at(-1)[2].kind).toBe('delete')
+  })
+
+  it('deletes nothing while nobody knows whether the trash is on', async () => {
+    await open(
+      { 'a.mkv': 'a.mkv' },
+      {
+        '/api/duplicates/trash/settings': new Error(),
+        [`POST ${ROUTE}/count`]: { files: 1, beside: 0, folders: 0, left: [], complete: true },
+      },
+    )
+    await click(line('a.mkv'))
+    await press('Delete')
+    expect(dialog()).toBeNull()
+    expect(messages().at(-1)).toContain('The settings of the trash could not be read')
   })
 
   it('takes the last gesture back with Ctrl and Z, after a yes', async () => {
@@ -247,8 +288,8 @@ describe('new media manager — gestures', () => {
   })
 
   const BESIDE = [{ name: 'A.fr.srt', size: 1, mtime: 3 }]
-  /** A name that is taken until what bears it is agreed to. */
-  const openOnTaken = taken =>
+  /** A name that is taken until what bears it is agreed to. ``lost``: what was replaced for good. */
+  const openOnTaken = (taken, lost = []) =>
     open(
       { 'a.mkv': 'A.mkv' },
       {
@@ -259,7 +300,7 @@ describe('new media manager — gestures', () => {
               after: '/media/series/A.mkv',
               was: { size: 2, mtime: 2 },
               ...(isAgreed
-                ? { replaced: ['A.mkv', 'A.fr.srt'] }
+                ? { replaced: ['A.mkv', 'A.fr.srt'], lost }
                 : { ...taken, existing_beside: BESIDE, result: 'destination_exists' }),
             }),
           ]
@@ -268,21 +309,43 @@ describe('new media manager — gestures', () => {
       },
     )
 
-  it('says before a replacement what goes, then that it does not come back', async () => {
+  it('says before a replacement what goes to the trash, then that it comes back', async () => {
     const existing = { size: 1, mtime: 1 }
     await openOnTaken({ existing })
     await click(button('Rename here (1)'))
     expect(document.querySelector('.fm-window').textContent).toContain(
       'Replaced with it: A.fr.srt.',
     )
+    expect(document.querySelector('.fm-window').textContent).toContain(
+      'A replaced file goes to the trash for 30 days',
+    )
     await click(button('Replace'))
     await click(button('Replace 1 file'))
     const replacing = gestures().at(-1)[2]
+    expect(replacing.for_good).toBeUndefined()
     expect(replacing.lines[0]).toMatchObject({ replaces: existing, replaces_beside: BESIDE })
     await press('z', { ctrlKey: true }, document.body)
-    expect(dialog().textContent).toContain('2 replaced files will not come back')
+    expect(dialog().textContent).toContain('2 replaced files come back from the trash too.')
+    expect(dialog().textContent).not.toContain('for good')
     await click(document.querySelector('.mk-confirm-btn-cancel'))
     expect(gestures().at(-1)[2]).toBe(replacing)
+  })
+
+  it('replaces for good when somebody asks for it, and says that nothing comes back', async () => {
+    await openOnTaken({ existing: { size: 1, mtime: 1 } }, ['A.mkv', 'A.fr.srt'])
+    await click(button('Rename here (1)'))
+    expect(document.querySelector('.fm-cmp-option')).toBeNull()
+    await click(button('Replace'))
+    await click(document.querySelector('.fm-cmp-option input'))
+    expect(document.querySelector('.fm-window').textContent).toContain(
+      'A replaced file is deleted for good.',
+    )
+    await click(button('Replace 1 file'))
+    expect(gestures().at(-1)[2].for_good).toBe(true)
+    await press('z', { ctrlKey: true }, document.body)
+    expect(dialog().textContent).toContain('2 replaced files do not come back')
+    expect(dialog().textContent).not.toContain('from the trash')
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
   })
 
   it('compares too when only a subtitle is in the way', async () => {
@@ -364,9 +427,17 @@ describe('new media manager — gestures', () => {
     await click(document.querySelector('.fm-his-open'))
     expect(document.querySelector('.fm-gl').textContent).toContain('Undone since.')
     server()[`GET ${ROUTE}`] = []
+    expect(document.querySelector('.fm-his-trash')).toBeNull()
     await click(button('Empty the list'))
     await answerYes()
     expect(document.querySelector('.fm-window').textContent).toContain('No action yet')
+  })
+
+  it('leads from what was deleted to the trash it waits in', async () => {
+    await open({}, { [`GET ${ROUTE}`]: [told({ id: 'x', kind: 'trash', lines: [1] })] })
+    await click(button('Last actions'))
+    expect(document.querySelector('.fm-his').textContent).toContain('1 item moved to the trash.')
+    expect(document.querySelector('.fm-his-trash')).not.toBeNull()
   })
 
   it('shows a gesture that began before the page was opened, and refuses another meanwhile', async () => {

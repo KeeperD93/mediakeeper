@@ -92,6 +92,7 @@ export async function openFileManager(answers, query = {}) {
     '/api/media/categories': PLACES,
     '/api/media/naming': NAMING,
     '/api/media/naming/propose': NO_NAMES,
+    '/api/duplicates/trash/settings': { on: true, days: 30 },
     ...answers,
   }
   vi.stubGlobal(

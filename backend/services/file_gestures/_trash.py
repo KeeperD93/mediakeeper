@@ -1,0 +1,104 @@
+"""What a gesture puts in the trash of the disk instead of losing it, and what it takes out of it."""
+import contextlib
+import logging
+import os
+from collections.abc import Callable, Iterator
+from functools import partial
+from pathlib import Path
+
+from constants.duplicate_errors import ALREADY_DONE
+from constants.file_gestures import (
+    DESTINATION_EXISTS,
+    DONE,
+    MOVE_FAILED,
+    NOT_DONE,
+    NOT_IN_TRASH,
+    NOT_KNOWN,
+)
+from services.duplicate_trash import give_back, put_asked, where_is
+from services.media_manager._io import MoveStopped
+
+from ._beside import told_name
+from ._line import Carried, Line, is_there
+from ._order import same_name
+
+logger = logging.getLogger("mediakeeper.file_gestures")
+
+type Room = Callable[[], contextlib.AbstractContextManager[None]]
+
+
+def put_in(line: Line, entry_id: str) -> str:
+    """The file or the folder of a line, with all that goes with it. Refused, it stays: it is never deleted instead."""
+    main, *beside = line.files
+    refusal = put_asked(main.before, [one.before for one in beside], entry_id)
+    if refusal is None:
+        note_left(line)
+    return refusal or DONE
+
+
+def note_left(line: Line) -> None:
+    """Tell which of the files that go with a video are still where it was."""
+    left = [one for one in line.files[1:] if is_there(one.before)]
+    line.left += [told_name(one.before) for one in left]
+    line.files = [one for one in line.files if one not in left]
+
+
+def take_out(line: Line) -> str:
+    """Back to its place, and nowhere else: under another name, nobody would look for it."""
+    [one] = line.files
+    if one.after is None or one.trashed is None:
+        return NOT_KNOWN
+    if is_there(one.after):
+        line.blocker = one.after.name
+        return DESTINATION_EXISTS
+    entry = where_is(one.after, one.trashed)
+    told = give_back(entry.parent, one.trashed) if entry else ALREADY_DONE
+    if isinstance(told, str):
+        return NOT_IN_TRASH if told == ALREADY_DONE else MOVE_FAILED
+    return DONE
+
+
+def judge_return(line: Line) -> str:
+    """After a brutal stop. One that was half way is seen through."""
+    [one] = line.files
+    if one.after is None or one.trashed is None:
+        return NOT_KNOWN
+    entry = where_is(one.after, one.trashed)
+    if entry is None:
+        return DONE if is_there(one.after) else NOT_KNOWN
+    return NOT_DONE if entry.name == one.trashed else take_out(line)
+
+
+def room_of(old: Carried | None) -> Room | None:
+    """What frees the place of this file, ``None`` when it is to be lost, or when there is none."""
+    return partial(_away, old, old.trashed) if old and old.trashed else None
+
+
+@contextlib.contextmanager
+def _away(old: Carried, entry_id: str) -> Iterator[None]:
+    if refusal := put_asked(_as_written(old.before), [], entry_id):
+        raise MoveStopped(refusal)
+    try:
+        yield
+    except BaseException:
+        bring_home(old)
+        raise
+
+
+def _as_written(path: Path) -> Path:
+    """This file under the name its folder gives it: some disks find it by other capitals, and it would come back so."""
+    names = os.listdir(path.parent)
+    same = (path.with_name(name) for name in names if same_name(path.with_name(name)) == same_name(path))
+    return path if path.name in names else next(same, path)
+
+
+def bring_home(old: Carried) -> None:
+    """Give its place back to a file that left it for another one, which never came."""
+    if old.trashed is None or is_there(old.before):
+        return
+    entry = where_is(old.before, old.trashed)
+    if entry and isinstance(told := give_back(entry.parent, old.trashed), str):
+        logger.error("[FILES] Left in the trash (%s): %r", told, str(old.before))
+
+
+__all__ = ["bring_home", "judge_return", "note_left", "put_in", "room_of", "take_out"]

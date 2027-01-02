@@ -7,6 +7,7 @@ import os
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from uuid import uuid4
 
 from constants.file_gestures import (
     DESTINATION_EXISTS,
@@ -14,6 +15,7 @@ from constants.file_gestures import (
     INTO_ITSELF,
     NAME_TOO_LONG,
     NOT_A_FOLDER,
+    NOT_IN_TRASH,
     PATH_NOT_ALLOWED,
     SAME,
     SAME_FILE,
@@ -22,6 +24,7 @@ from constants.file_gestures import (
     VOLUME_AWAY,
 )
 from constants.video_files import VIDEO_SUFFIXES
+from services.duplicate_trash import where_is
 from services.media_manager._copies import folders_around
 from services.media_manager._io import _is_link
 from services.media_manager._paths import (
@@ -55,7 +58,7 @@ def plan_moves(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
     return lines, list(in_order([line for line in lines if line.result is None]))
 
 
-def plan_deletions(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
+def plan_deletions(wanted: Sequence[Wanted], *, to_trash: bool = False) -> tuple[list[Line], list[Step]]:
     """The same for what is to be deleted: each goes with what goes with it."""
     lines, roots = [], _media_roots()
     for rank, one in enumerate(wanted):
@@ -63,7 +66,7 @@ def plan_deletions(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
         line.result = _why_not_read(src, one)
         if src is not None and line.result is None:
             line.is_folder = src.is_dir() and not _is_link(src)
-            line.files = [Carried(src, None, mark_of(src))]
+            line.files = [Carried(src, None, mark_of(src), trashed=uuid4().hex if to_trash else None)]
             line.around = folders_around(src)
         lines.append(line)
     _refuse_twice(lines)
@@ -88,6 +91,8 @@ def _why_not_read(src: Path | None, one: Wanted) -> str | None:
 
 def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     """Where a line is from and where it goes, its folder made in thought when it is not there yet."""
+    if one.entry_id:
+        return _read_return(rank, one, one.entry_id, roots)
     line = Line(rank, asked=one.path, of_rank=one.of_rank, leaves=[Path(path) for path in one.made])
     src = _entry_within_media_roots(one.path, roots)
     line.result = _why_not_read(src, one)
@@ -115,6 +120,20 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
         line.result = SAME
     elif line.is_folder and src in target.parents:
         line.result = INTO_ITSELF
+    return line
+
+
+def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Line:
+    """What comes back from the trash, to the very place it had."""
+    line, place = Line(rank, asked=one.path, of_rank=one.of_rank, returns=True), _entry_within_media_roots(one.path, roots)
+    if place is None:
+        line.result = PATH_NOT_ALLOWED
+    elif one.around and not is_disk_there(place.parent, one.around):
+        line.result = VOLUME_AWAY
+    elif entry := where_is(place, entry_id):
+        line.files = [Carried(entry, place, None, trashed=entry_id)]
+    else:
+        line.result = NOT_IN_TRASH
     return line
 
 
@@ -251,7 +270,7 @@ def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None
         if place and seen and is_there(place):
             if not is_as_seen(place, seen):
                 return TARGET_CHANGED, place.name
-            line.replaced.append(Carried(place, None, mark_of(place)))
+            line.replaced.append(Carried(place, None, mark_of(place), trashed=None if one.for_good else uuid4().hex))
     return None, None
 
 

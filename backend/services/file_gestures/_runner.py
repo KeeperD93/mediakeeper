@@ -30,7 +30,7 @@ from . import _store as store
 from ._afterwards import look_again_soon
 from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
-from ._order import Part, same_name
+from ._order import Part, Step, same_name
 from ._plan import plan_deletions, plan_moves
 from ._wanted import Wanted
 from ._work import do
@@ -126,10 +126,15 @@ def _taken_back(lines: Sequence[Line]) -> list[int]:
     return [line.of_rank for line in lines if line.of_rank is not None and line.result in {DONE, SAME}]
 
 
+def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:
+    if taken.kind in {Kind.DELETE, Kind.TRASH}:
+        return plan_deletions(taken.wanted, to_trash=taken.kind is Kind.TRASH)
+    return plan_moves(taken.wanted)
+
+
 async def _do_all(gesture_id: str, work: _Work, taken: store.Taken) -> Status:
-    plan = plan_deletions if taken.kind is Kind.DELETE else plan_moves
     try:
-        lines, steps = await asyncio.to_thread(plan, taken.wanted)
+        lines, steps = await asyncio.to_thread(_plan, taken)
     except OSError:
         # A folder went while it was read: nothing was touched yet.
         logger.exception("[FILES] Gesture %s not planned", gesture_id)

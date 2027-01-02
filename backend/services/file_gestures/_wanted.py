@@ -28,6 +28,10 @@ class Wanted:
     # The folders to remove once they are empty, the outermost first: those made for it then, or those it leaves.
     made: tuple[str, ...] = ()
     of_rank: int | None = None
+    # What it replaces is lost, and not put in the trash.
+    for_good: bool = False
+    # To take out of the trash: the entry that holds what was at ``path``.
+    entry_id: str | None = None
 
     def to_json(self) -> dict:
         return {
@@ -35,7 +39,7 @@ class Wanted:
             "replaces": _told(self.replaces), "replaces_beside": [[name, _told(mark)] for name, mark in self.replaces_beside],
             "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
-            "made": list(self.made), "of_rank": self.of_rank,
+            "made": list(self.made), "of_rank": self.of_rank, "for_good": self.for_good, "entry_id": self.entry_id,
         }
 
     @classmethod
@@ -45,7 +49,7 @@ class Wanted:
             tuple((name, Mark(*mark)) for name, mark in told["replaces_beside"]),
             merges=told["merges"], is_exact=told["is_exact"], is_husk=told["is_husk"],
             files=tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), around=tuple(told["around"]),
-            made=tuple(told["made"]), of_rank=told["of_rank"],
+            made=tuple(told["made"]), of_rank=told["of_rank"], for_good=told.get("for_good", False), entry_id=told.get("entry_id"),
         )
 
 

@@ -8,7 +8,10 @@ class Kind(StrEnum):
     MOVE = "move"
     # Files taken out of their folders, to the one above.
     EXTRACT = "extract"
+    # For good.
     DELETE = "delete"
+    # To the trash, from where it can come back.
+    TRASH = "trash"
     UNDO = "undo"
 
 
@@ -60,6 +63,8 @@ SAME_FILE: Final[str] = "same_file"
 # The line that was to free its place was not done.
 PLACE_NOT_FREED: Final[str] = "place_not_freed"
 VOLUME_AWAY: Final[str] = "volume_away"
+# What is to come back is no longer there: put back, or deleted for good since.
+NOT_IN_TRASH: Final[str] = "not_in_trash"
 
 LINES_MAX: Final[int] = 2_000
 # What is kept: the last gestures always whole, the others as long as there is room.

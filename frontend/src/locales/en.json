@@ -961,7 +961,7 @@
       "summary": "{count} file, {size} | {count} files, {size}",
       "hint": "These files still take up space. A file leaves Emby, or comes back to it, at the next library scan.",
       "empty": "The trash is empty",
-      "emptyHint": "A file deleted from Duplicates waits here, and can be put back. An unplugged disk takes its trash with it, and brings it back.",
+      "emptyHint": "A file deleted from Duplicates or from the media manager waits here, and can be put back. An unplugged disk takes its trash with it, and brings it back.",
       "emptyOff": "The trash is off: a deleted file is gone for good. It can be turned back on in the Rules tab.",
       "offNotEmpty": "The trash is off: a deleted file is now gone for good. Those that are here will leave at the end of their time.",
       "unread": "The trash could not be read.",
@@ -1009,7 +1009,7 @@
       "notSaved": "The setting was not saved: try again in a moment.",
       "folderReading": "Reading the trash of this folder…",
       "folderUnread": "The trash of this folder could not be read. It may still hold files deleted from Duplicates: they will stay there, neither shown nor deleted.",
-      "folderRemoved": "Its trash still holds {count} file deleted from Duplicates: it will stay there, neither shown nor deleted. | Its trash still holds {count} files deleted from Duplicates: they will stay there, neither shown nor deleted."
+      "folderRemoved": "Its trash still holds {count} deleted file: it will stay there, neither shown nor deleted. | Its trash still holds {count} deleted files: they will stay there, neither shown nor deleted."
     },
     "historyActions": {
       "trashed": "To the trash",
@@ -1746,7 +1746,10 @@
       "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
       "half_deleted": "MediaKeeper was stopped during this action: this folder is still there, but may have lost some of its files. Check it.",
       "folder_not_emptied": "This folder is not empty: what is left in it was not moved, its name cannot be read or it came meanwhile.",
-      "not_done": "Not done: the action was stopped before."
+      "not_done": "Not done: the action was stopped before.",
+      "trash_refused": "No trash is possible at this place: nothing was done. Start again with \"Delete right away\" ticked.",
+      "trash_full": "The disk is full, even for the trash: nothing was done. Start again with \"Delete right away\" ticked.",
+      "not_in_trash": "It is no longer in the trash: it was put back or deleted since."
     }
   },
   "fileManager": {
@@ -2028,7 +2031,8 @@
       "beside": "With {n} subtitle or picture that goes with it. | With {n} subtitles and pictures that go with them.",
       "links": "{n} shortcut: what it leads to stays. | {n} shortcuts: what they lead to stays.",
       "left": "{n} file that starts with the same name will stay. | {n} files that start with the same name will stay.",
-      "incomplete": "Some folders could not be read in full."
+      "incomplete": "Some folders could not be read in full.",
+      "trash": "Move {n} item to the trash? | Move {n} items to the trash?"
     },
     "undo": {
       "do": "Undo this action",
@@ -2036,7 +2040,9 @@
       "rename": "{n} file takes its former name back. | {n} files take their former names back.",
       "move": "{n} item goes back to where it was. | {n} items go back to where they were.",
       "extract": "{n} file goes back to its folder. | {n} files go back to their folders.",
-      "replaced": "{n} replaced file will not come back: it was deleted for good. | {n} replaced files will not come back: they were deleted for good."
+      "trash": "{n} item comes back from the trash, to its place. | {n} items come back from the trash, to their places.",
+      "kept": "{n} replaced file comes back from the trash too. | {n} replaced files come back from the trash too.",
+      "lost": "{n} replaced file does not come back: it was deleted for good. | {n} replaced files do not come back: they were deleted for good."
     },
     "gesture": {
       "busy": "An action is under way: wait for its end.",
@@ -2047,14 +2053,16 @@
         "move": "Moving: {done} of {total}",
         "extract": "Extracting: {done} of {total}",
         "delete": "Deleting: {done} of {total}",
-        "undo": "Undoing: {done} of {total}"
+        "undo": "Undoing: {done} of {total}",
+        "trash": "To the trash: {done} of {total}"
       },
       "over": {
         "rename": "{n} file renamed. | {n} files renamed.",
         "move": "{n} item moved. | {n} items moved.",
         "extract": "{n} file extracted. | {n} files extracted.",
         "delete": "{n} item deleted. | {n} items deleted.",
-        "undo": "{n} item put back. | {n} items put back."
+        "undo": "{n} item put back. | {n} items put back.",
+        "trash": "{n} item moved to the trash. | {n} items moved to the trash."
       },
       "stopped": "Stopped before {n} other. | Stopped before {n} others.",
       "failed": "{n} could not be. | {n} could not be."
@@ -2081,7 +2089,7 @@
     },
     "compare": {
       "title": "This file is already there | {n} files are already there",
-      "hint": "Compare, then choose. A replaced file is deleted for good. Its subtitles and pictures stay, except those the new one brings.",
+      "hint": "Compare them, then choose. The subtitles and the pictures of a replaced file stay, but for those the new one brings.",
       "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
       "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. If you keep the old one, the video stays where it is. | The place of the video is free, but that of the files that go with it is taken: {names}. If you keep the old ones, the video stays where it is.",
       "forAll": "For all:",
@@ -2095,7 +2103,9 @@
       "apply": "Confirm",
       "replace": "Replace {n} file | Replace {n} files",
       "join": "Put together",
-      "folder": "A folder already has this name there. Putting them together adds these files to it, and replaces nothing."
+      "folder": "A folder already has this name there. Putting them together adds these files to it, and replaces nothing.",
+      "inTrash": "A replaced file goes to the trash for {days} day, and \"Undo\" gives it back. | A replaced file goes to the trash for {days} days, and \"Undo\" gives it back.",
+      "forGood": "A replaced file is deleted for good."
     },
     "failures": {
       "title": "{n} item did not move | {n} items did not move",
@@ -2110,6 +2120,7 @@
       "empty": "No action yet",
       "gone": "deleted account",
       "forget": "Empty the list",
+      "trash": "See the trash",
       "forgetTitle": "Empty the list of actions?",
       "forgetMessage": "The files do not move, but nobody will be able to undo these actions any more.",
       "states": {
@@ -2243,7 +2254,7 @@
       },
       "history": {
         "title": "Going back",
-        "text": "\"Last actions\" keeps all that was done, file by file. \"Undo this action\" puts names and files back in their place. A deletion cannot be undone."
+        "text": "\"Last actions\" keeps all that was done, file by file. \"Undo this action\" puts names and files back in their place, even what was moved to the trash, as long as it is still there."
       },
       "version": {
         "title": "The previous version is still there",
@@ -2260,8 +2271,9 @@
     "emptied": {
       "do": "Delete the emptied folder… | Delete {n} emptied folders…",
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
-      "left": "There is no video left in it. What remains goes too, for good: {n} file. | There is no video left in them. What remains goes too, for good: {n} files.",
-      "nothing": "Nothing is left inside."
+      "left": "There is no video left in it. What remains goes with it: {n} file. | There is no video left in them. What remains goes with them: {n} files.",
+      "nothing": "Nothing is left inside.",
+      "leftForGood": "There is no video left in it. What remains goes too, for good: {n} file. | There is no video left in them. What remains goes too, for good: {n} files."
     },
     "already": {
       "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",

@@ -20,6 +20,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
+from ._trash import put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -34,10 +35,12 @@ def do(part: Part, line: Line) -> str:
         remove_empty(line.leaves)
         # Nothing of it is to be taken back.
         return NOT_EMPTIED if is_there(main.before) else SAME
+    if line.returns:
+        return take_out(line)
     if part in {Part.WHOLE, Part.ASIDE} and (refusal := _what_changed(line)):
         return refusal
     if main.after is None:
-        return _delete(line)
+        return put_in(line, main.trashed) if main.trashed else _delete(line)
     try:
         _carry(part, line)
     except MoveStopped as stopped:
@@ -99,14 +102,14 @@ def _from_to(part: Part, one: Carried) -> tuple[Path, Path]:
 def _take_place(part: Part, line: Line) -> None:
     """Take the place of the files that were agreed to, the video first.
 
-    Nothing of the old one goes before the new one is there, and the rest of what went with it stays."""
+    The old one only goes as the new one comes, and the rest of what went with it stays."""
     main, *companions = line.files
     src, place = _from_to(part, main)
-    _sync_move(src, place, replace=line.may_replace(place))
+    _move_on(line, src, place)
     for one in companions:
         src, place = _from_to(part, one)
         try:
-            _sync_move(src, place, replace=line.may_replace(place))
+            _move_on(line, src, place)
         except OSError as exc:
             logger.warning("[FILES] Left behind its video: %r", str(src), exc_info=True)
             if isinstance(exc, MoveStopped) and exc.code in _IN_PLACE:
@@ -114,6 +117,11 @@ def _take_place(part: Part, line: Line) -> None:
                 line.left.append(src.name)
             else:
                 line.leave(one, src)
+
+
+def _move_on(line: Line, src: Path, place: Path) -> None:
+    old = line.agreed_at(place)
+    _sync_move(src, place, replace=old is not None, room=room_of(old))
 
 
 def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:

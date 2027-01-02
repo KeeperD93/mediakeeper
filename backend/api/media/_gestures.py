@@ -65,20 +65,22 @@ class AskedLine(_Strict):
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
 
-    def wanted(self) -> gestures.Wanted:
+    def wanted(self, *, for_good: bool) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
-            tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges,
+            tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges, for_good=for_good,
         )
 
 
 class AskedGesture(_Strict):
     # Given by the page: sent again when its answer was lost, it is the same one.
     id: UUID
-    kind: Literal[Kind.RENAME, Kind.MOVE, Kind.EXTRACT, Kind.DELETE]
+    kind: Literal[Kind.RENAME, Kind.MOVE, Kind.EXTRACT, Kind.DELETE, Kind.TRASH]
     lines: list[AskedLine] = Field(min_length=1, max_length=LINES_MAX)
     # The files the question said would be deleted.
     expected_files: int | None = Field(None, ge=0)
+    # What the files of these lines take the place of is lost, and not put in the trash.
+    for_good: bool = False
 
 
 class AskedUndo(_Strict):
@@ -96,6 +98,8 @@ class ToldLine(BaseModel):
     beside: int
     left: list[str]
     replaced: list[str]
+    # Of these, the ones that are not in the trash.
+    lost: list[str]
     result: str | None
     blocker: str | None
     is_undone: bool
@@ -112,9 +116,10 @@ class ToldLine(BaseModel):
         main = line.main
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
+        replaced = line.replaced if line.result == DONE else []
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
-            replaced=[one.before.name for one in line.replaced] if line.result == DONE else [],
+            replaced=[one.before.name for one in replaced], lost=[one.before.name for one in replaced if not one.trashed],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],
@@ -146,7 +151,7 @@ class ToldGesture(BaseModel):
 async def ask(req: AskedGesture, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)) -> ToldGesture:
     """Write a gesture, begin it, and say where it is: over, when it is a short one."""
     gesture_id, user_id = str(req.id), cast(int, user.id)
-    wanted = [line.wanted() for line in req.lines]
+    wanted = [line.wanted(for_good=req.for_good) for line in req.lines]
     if any(line.merges for line in wanted):
         await release_connection(db)
         wanted = await asyncio.to_thread(gestures.spread, wanted)
@@ -226,7 +231,7 @@ async def emptied(
 ) -> list[gestures.Emptied]:
     """The folders it took the last video of, with what is still in them."""
     told = await _told(db, str(gesture_id))
-    if told.status in OPEN_STATUSES or told.kind not in {Kind.MOVE, Kind.EXTRACT}:
+    if told.status in OPEN_STATUSES or told.kind not in {Kind.MOVE, Kind.EXTRACT, Kind.DELETE, Kind.TRASH}:
         return []
     found = [line for line, undone_at in await gestures.read_lines(db, told.id) if undone_at is None]
     await release_connection(db)

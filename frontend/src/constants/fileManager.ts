@@ -85,6 +85,7 @@ export const GESTURE = Object.freeze({
   MOVE: 'move',
   EXTRACT: 'extract',
   DELETE: 'delete',
+  TRASH: 'trash',
   UNDO: 'undo',
 } as const)
 

@@ -47,6 +47,9 @@
       </li>
     </ul>
     <template #actions>
+      <RouterLink v-if="hasTrash" class="fm-his-trash" :to="TRASH">
+        {{ $t('fileManager.history.trash') }}
+      </RouterLink>
       <MkButton v-if="all.length" variant="ghost" @click="forget">
         {{ $t('fileManager.history.forget') }}
       </MkButton>
@@ -56,7 +59,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { History } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -65,7 +68,7 @@ import MkSpinner from '@/components/common/MkSpinner.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { mediaManagerFailureMessage } from '@/composables/mediaManagerErrors'
-import { GESTURE_STATUS } from '@/constants/fileManager'
+import { GESTURE, GESTURE_STATUS } from '@/constants/fileManager'
 import { localizedDateTime } from '@/utils/datetime'
 import FmGestureLines from './FmGestureLines.vue'
 import FmWindow from './FmWindow.vue'
@@ -75,7 +78,10 @@ const { listGestures, forgetGestures, readLines, undoGesture, isBusy } = useFile
 const { t } = useI18n()
 const confirm = useConfirm()
 
+/** Where what was deleted waits, and can be taken back one file at a time. */
+const TRASH = { path: '/duplicates', query: { tab: 'trash' } }
 const all = ref([])
+const hasTrash = computed(() => all.value.some(one => one.kind === GESTURE.TRASH))
 const isReading = ref(true)
 const error = ref('')
 const opened = ref(null)
@@ -128,6 +134,12 @@ onMounted(read)
 </script>
 
 <style scoped>
+.fm-his-trash {
+  align-self: center;
+  margin-right: auto;
+  color: var(--accent-400);
+}
+
 .fm-his {
   display: grid;
   gap: var(--space-2);

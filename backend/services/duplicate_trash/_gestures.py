@@ -5,6 +5,9 @@ import logging
 import os
 import time
 import unicodedata
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 from uuid import uuid4
@@ -66,18 +69,49 @@ def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, 
     A rename and nothing else: only a media folder on the same volume can take it, the highest one first, above the
     libraries of the media server when it can be. ``kept``: the versions that stand for it, or only do together
     (``every``), and what each weighs. The code says that none took it, and nothing has moved then."""
-    full, dated = False, [(path, weighed, date_of(path)) for path, weighed in kept[:_KEPT_MAX]]
+    dated = [(path, weighed, date_of(path)) for path, weighed in kept[:_KEPT_MAX]]
+
+    def card_in(folder: Path) -> Card:
+        stood = [
+            ((path.relative_to(folder) if folder in path.parents else path).as_posix(), weighed, date)
+            for path, weighed, date in dated
+        ]
+        return _card_of(hidden, place, folder, title, stood, every=every)
+
+    return _put(hidden, place, uuid4().hex, card_in, partial(_bring_subtitles, place))
+
+
+def put_asked(place: Path, beside: Sequence[Path], entry_id: str) -> str | None:
+    """Put away what somebody deletes, and these files with it: at the end of its days it goes, whatever stays.
+    ``entry_id``: written down before, to find it again whatever stops this. What could not come with it stays there."""
+    def card_in(folder: Path) -> Card:
+        return replace(_card_of(place, place, folder, "", [], every=True), agreed=True)
+
+    def bring(entry: Path) -> None:
+        for file in beside:
+            try:
+                _put_in_place(file, entry / CONTENT / file.name, replace=False)
+            except OSError as exc:
+                logger.warning("[DUPLICATES] Left where the video was: %r", exc)
+
+    return _put(place, place, entry_id, card_in, bring)
+
+
+def _put(
+    hidden: Path, place: Path, entry_id: str, card_in: Callable[[Path], Card], bring_the_rest: Callable[[Path], None],
+) -> str | None:
+    full = False
     for folder in sorted((root for root in _media_roots() if root in place.parents), key=lambda root: len(root.parts)):
         trash = trash_of(str(folder))
         if trash is None:
             continue
         try:
-            entry = _put_in(trash, hidden, place, title, dated, every)
+            entry = _put_in(trash, hidden, entry_id, card_in(folder))
         except OSError as exc:
             logger.warning("[DUPLICATES] No trash in %r: %r", str(folder), exc)
             full |= exc.errno in _DISK_FULL
             continue
-        _bring_subtitles(place, entry)
+        bring_the_rest(entry)
         try:
             # Before the folder it left says so on the disk, and its note goes: only the trash knows of it from then on.
             _flush_folder(entry / CONTENT)
@@ -87,18 +121,15 @@ def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, 
     return errs.TRASH_FULL if full else errs.TRASH_REFUSED
 
 
-def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[tuple[Path, int, int]], every: bool) -> Path:
-    folder, new = trash.parent, not _name_taken(trash)
-    entry = trash / uuid4().hex
-    card = Card(
+def _card_of(hidden: Path, place: Path, folder: Path, title: str, kept: list[tuple[str, int, int]], *, every: bool) -> Card:
+    return Card(
         folder=place.parent.relative_to(folder).as_posix(), name=place.name, title=title[:TITLE_MAX],
-        size=size_of(hidden), at=int(time.time()),
-        kept=[
-            ((path.relative_to(folder) if folder in path.parents else path).as_posix(), weighed, date)
-            for path, weighed, date in kept
-        ],
-        every=every,
+        size=size_of(hidden), at=int(time.time()), kept=kept, every=every,
     )
+
+
+def _put_in(trash: Path, hidden: Path, entry_id: str, card: Card) -> Path:
+    new, entry = not _name_taken(trash), trash / entry_id
     try:
         trash.mkdir(exist_ok=True)
         for name, text in _KEEP_OUT.items():
@@ -110,7 +141,7 @@ def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[tuple
         # Its card reaches the disk before the file leaves its folder.
         _flush_folder(entry)
         _flush_folder(trash)
-        _put_in_place(hidden, entry / CONTENT / place.name, replace=False)
+        _put_in_place(hidden, entry / CONTENT / card.name, replace=False)
     except OSError:
         drop_empty(entry)
         if new:

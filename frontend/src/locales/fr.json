@@ -961,7 +961,7 @@
       "summary": "{count} fichier, {size} | {count} fichiers, {size}",
       "hint": "Ces fichiers prennent encore de la place. Un fichier quitte Emby, ou y revient, à la prochaine analyse de la bibliothèque.",
       "empty": "La corbeille est vide",
-      "emptyHint": "Un fichier supprimé depuis Doublons attend ici, et peut être remis en place. Un disque débranché emporte sa corbeille, et la ramène avec lui.",
+      "emptyHint": "Un fichier supprimé depuis Doublons ou le Gestionnaire de médias attend ici, et peut être remis en place. Un disque débranché emporte sa corbeille, et la ramène avec lui.",
       "emptyOff": "La corbeille est désactivée : un fichier supprimé l'est pour de bon. Elle se réactive dans l'onglet Règles.",
       "offNotEmpty": "La corbeille est désactivée : un fichier supprimé l'est maintenant pour de bon. Ceux qui sont ici partiront à la fin de leur délai.",
       "unread": "La corbeille n'a pas pu être lue.",
@@ -1009,7 +1009,7 @@
       "notSaved": "Le réglage n'a pas été enregistré : réessayez dans un instant.",
       "folderReading": "Lecture de la corbeille de ce dossier…",
       "folderUnread": "La corbeille de ce dossier n'a pas pu être lue. Elle contient peut-être encore des fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés.",
-      "folderRemoved": "Sa corbeille contient encore {count} fichier supprimé depuis Doublons : il y restera sans être affiché ni supprimé. | Sa corbeille contient encore {count} fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés."
+      "folderRemoved": "Sa corbeille contient encore {count} fichier supprimé : il y restera sans être affiché ni supprimé. | Sa corbeille contient encore {count} fichiers supprimés : ils y resteront sans être affichés ni supprimés."
     },
     "historyActions": {
       "trashed": "À la corbeille",
@@ -1746,7 +1746,10 @@
       "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
       "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
       "folder_not_emptied": "Ce dossier n'est pas vide : ce qui reste dedans n'a pas été déplacé, son nom est illisible ou il est arrivé entre-temps.",
-      "not_done": "Pas fait : le geste a été arrêté avant."
+      "not_done": "Pas fait : le geste a été arrêté avant.",
+      "trash_refused": "Aucune corbeille n'est possible à cet endroit : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
+      "trash_full": "Le disque est plein, même pour la corbeille : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
+      "not_in_trash": "Il n'est plus dans la corbeille : il a été remis en place ou supprimé depuis."
     }
   },
   "fileManager": {
@@ -2028,7 +2031,8 @@
       "beside": "Avec {n} sous-titre ou image qui l'accompagne. | Avec {n} sous-titres et images qui les accompagnent.",
       "links": "{n} raccourci : ce qu'il montre reste. | {n} raccourcis : ce qu'ils montrent reste.",
       "left": "{n} fichier qui commence par le même nom restera. | {n} fichiers qui commencent par le même nom resteront.",
-      "incomplete": "Certains dossiers n'ont pas pu être lus en entier."
+      "incomplete": "Certains dossiers n'ont pas pu être lus en entier.",
+      "trash": "Mettre {n} élément à la corbeille ? | Mettre {n} éléments à la corbeille ?"
     },
     "undo": {
       "do": "Annuler ce geste",
@@ -2036,7 +2040,9 @@
       "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
       "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
       "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers.",
-      "replaced": "{n} fichier remplacé ne reviendra pas : il a été supprimé pour de bon. | {n} fichiers remplacés ne reviendront pas : ils ont été supprimés pour de bon."
+      "trash": "{n} élément reviendra de la corbeille, à sa place. | {n} éléments reviendront de la corbeille, à leur place.",
+      "kept": "{n} fichier remplacé reviendra aussi de la corbeille. | {n} fichiers remplacés reviendront aussi de la corbeille.",
+      "lost": "{n} fichier remplacé ne reviendra pas : il a été supprimé pour de bon. | {n} fichiers remplacés ne reviendront pas : ils ont été supprimés pour de bon."
     },
     "gesture": {
       "busy": "Un geste est en cours : attendez qu'il finisse.",
@@ -2047,14 +2053,16 @@
         "move": "Déplacement : {done} sur {total}",
         "extract": "Extraction : {done} sur {total}",
         "delete": "Suppression : {done} sur {total}",
-        "undo": "Annulation : {done} sur {total}"
+        "undo": "Annulation : {done} sur {total}",
+        "trash": "Mise à la corbeille : {done} sur {total}"
       },
       "over": {
         "rename": "{n} fichier renommé. | {n} fichiers renommés.",
         "move": "{n} élément déplacé. | {n} éléments déplacés.",
         "extract": "{n} fichier extrait. | {n} fichiers extraits.",
         "delete": "{n} élément supprimé. | {n} éléments supprimés.",
-        "undo": "{n} élément remis en place. | {n} éléments remis en place."
+        "undo": "{n} élément remis en place. | {n} éléments remis en place.",
+        "trash": "{n} élément mis à la corbeille. | {n} éléments mis à la corbeille."
       },
       "stopped": "Arrêté avant {n} autre. | Arrêté avant {n} autres.",
       "failed": "{n} n'a pas pu l'être. | {n} n'ont pas pu l'être."
@@ -2081,7 +2089,7 @@
     },
     "compare": {
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
-      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
+      "hint": "Comparez, puis choisissez. Les sous-titres et les images d'un fichier remplacé restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
       "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. Si vous gardez l'ancien, la vidéo reste où elle est. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}. Si vous gardez les anciens, la vidéo reste où elle est.",
       "forAll": "Pour tous :",
@@ -2095,7 +2103,9 @@
       "apply": "Valider",
       "replace": "Remplacer {n} fichier | Remplacer {n} fichiers",
       "join": "Réunir",
-      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer."
+      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer.",
+      "inTrash": "Un fichier remplacé va à la corbeille pendant {days} jour, et « Annuler » le rend. | Un fichier remplacé va à la corbeille pendant {days} jours, et « Annuler » le rend.",
+      "forGood": "Un fichier remplacé est supprimé pour de bon."
     },
     "failures": {
       "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
@@ -2110,6 +2120,7 @@
       "empty": "Aucun geste pour l'instant",
       "gone": "compte supprimé",
       "forget": "Vider la liste",
+      "trash": "Voir la corbeille",
       "forgetTitle": "Vider la liste des gestes ?",
       "forgetMessage": "Les fichiers ne bougent pas, mais plus personne ne pourra annuler ces gestes.",
       "states": {
@@ -2243,7 +2254,7 @@
       },
       "history": {
         "title": "Revenir en arrière",
-        "text": "« Derniers gestes » garde tout ce qui a été fait, fichier par fichier. « Annuler ce geste » remet les noms et les fichiers à leur place. Une suppression, elle, ne s'annule pas."
+        "text": "« Derniers gestes » garde tout ce qui a été fait, fichier par fichier. « Annuler ce geste » remet les noms et les fichiers à leur place, même ce qui a été mis à la corbeille, tant que cela y est encore."
       },
       "version": {
         "title": "L'ancienne version reste là",
@@ -2260,8 +2271,9 @@
     "emptied": {
       "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
       "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
-      "left": "Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
-      "nothing": "Il ne reste rien dedans."
+      "left": "Il n'y a plus de vidéo dedans. Ce qui reste part avec : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec : {n} fichiers.",
+      "nothing": "Il ne reste rien dedans.",
+      "leftForGood": "Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichiers."
     },
     "already": {
       "title": "Vous avez déjà {n} de ces fichiers, sous un autre nom | Vous avez déjà {n} de ces fichiers, sous un autre nom",

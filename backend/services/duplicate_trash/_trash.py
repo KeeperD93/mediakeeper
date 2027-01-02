@@ -24,6 +24,7 @@ from constants.duplicate_trash import (
 )
 from services.media_manager import MEDIA_FOLDERS, _ensure_within_media_roots
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link, _name_taken
+from services.media_manager._paths import _media_roots
 from services.path_config import get_configured_path_roots
 
 from ._cards import NOT_COUNTED, Card, Counted, read_card, read_days, shown
@@ -75,10 +76,22 @@ def content_of(entry: Path) -> list[Path]:
         return []
 
 
+def where_is(place: Path, entry_id: str) -> Path | None:
+    """The entry that holds what was at this place, whatever its mark. ``None`` once it holds nothing any more."""
+    trashes = [trash_of(str(folder)) for folder in _media_roots() if folder in place.parents]
+    places = (trash / (entry_id + mark) for trash in trashes if trash for mark in ("", RETURNING, LEAVING))
+    return next(filter(content_of, places), None)
+
+
 def size_of(path: Path) -> int:
     if _is_link(path) or not path.is_dir():
         return path.lstat().st_size
     return sum(file.lstat().st_size for file in path.rglob("*") if file.is_file())
+
+
+def is_arriving(card: Card, now: float) -> bool:
+    """Whether its file may still be on its way in."""
+    return abs(now - card.at) < _ARRIVING_S
 
 
 def is_back(entry: Path, card: Card) -> bool:
@@ -115,7 +128,7 @@ def _describe(entry: Path, counted: Counted) -> dict | None:
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable in the trash: %r (%s)", str(entry), exc)
         card, names = None, [""]
-    if not names and (mark or card is None or is_back(entry, card) or abs(time.time() - card.at) < _ARRIVING_S):
+    if not names and (mark or card is None or is_back(entry, card) or is_arriving(card, time.time())):
         return None  # nothing ever went in, or not yet, or all of it came out
     if mark:
         state = STATE_RETURNING if mark == RETURNING else STATE_LEAVING
@@ -125,9 +138,9 @@ def _describe(entry: Path, counted: Counted) -> dict | None:
         state = STATE_HERE if names else STATE_MISSING
     described = {"id": id_of(entry), "state": state, "counted": counted.days, "limit": counted.limit}
     if card is None:
-        return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True}
+        return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True, "agreed": False}
     return described | {
         "title": card.title, "name": shown(card.name), "folder": shown(card.folder),
         "size": card.size if names else 0,
-        "at": card.at, "kept": kept_for(entry, card), "every": card.every,
+        "at": card.at, "kept": kept_for(entry, card), "every": card.every, "agreed": card.agreed,
     }

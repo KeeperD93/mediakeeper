@@ -18,7 +18,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — chaque fichier a son nouveau nom en face de lui, déjà rempli et modifiable. La ligne dit si le nom est sûr ou à vérifier, et rien d'incertain n'est coché d'office.
 - Nouveau Gestionnaire — le modèle des noms et les remplacements automatiques sont les mêmes pour tous les administrateurs, et s'appliquent à tous les noms proposés.
 - Nouveau Gestionnaire — « Renommer et ranger » envoie chaque fichier dans le dossier de son titre, celui qui existe déjà ou un nouveau. Les dossiers sont montrés avant le moindre déplacement.
-- Nouveau Gestionnaire — renommer, déplacer et extraire peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
 - Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
 - Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
