@@ -105,7 +105,8 @@ def _carry(part: Part, line: Line) -> None:
             moved.append((src, target))
     except BaseException as exc:
         if not (isinstance(exc, MoveStopped) and exc.code in _IN_PLACE and len(moved) == len(pairs) - 1):
-            _bring_back(moved)
+            # There without its video: nobody would look for it, were it not named.
+            line.blocker = ", ".join(_bring_back(moved)) or line.blocker
             if part in {Part.WHOLE, Part.BACK}:
                 remove_empty(line.made)
         raise
@@ -146,12 +147,16 @@ def _move_on(line: Line, src: Path, place: Path) -> None:
     _sync_move(src, place, replace=old is not None, room=room_of(old))
 
 
-def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:
+def _bring_back(moved: Sequence[tuple[Path, Path]]) -> list[str]:
+    """Put back what had moved, and give the names of those that could not be."""
+    left = []
     for src, target in reversed(moved):
         try:
             _sync_move(target, src, replace=False, goes_back=True)
         except OSError:
             logger.exception("[FILES] Could not be put back: %r", str(target))
+            left.append(target.name)
+    return left
 
 
 def _note(line: Line) -> None:

@@ -1743,6 +1743,7 @@
       "name_too_long": "Ce nom est trop long pour ce disque, sous-titres compris : raccourcissez-le.",
       "place_not_freed": "Le fichier qui devait lui laisser sa place n'a pas bougé : rien n'a été fait.",
       "volume_away": "Le disque d'où il venait n'est pas là : rebranchez-le, puis annulez de nouveau.",
+      "place_away": "Le disque de cet emplacement ne semble pas branché : son dossier est vide, alors qu'il ne l'était pas. Si c'est normal, créez-y un dossier, puis recommencez.",
       "done_twice": "Il est aux deux endroits : le déplacement a été coupé. Comparez les deux, puis supprimez celui de trop.",
       "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
       "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
@@ -2247,7 +2248,7 @@
       "next": "Suivant",
       "welcome": {
         "title": "Bienvenue dans le nouveau Gestionnaire",
-        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer peuvent toujours s'annuler."
+        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer s'annulent, tant que le fichier n'a pas changé depuis."
       },
       "places": {
         "title": "Vos emplacements",

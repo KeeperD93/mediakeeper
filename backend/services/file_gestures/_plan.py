@@ -18,6 +18,7 @@ from constants.file_gestures import (
     NOT_A_FOLDER,
     NOT_IN_TRASH,
     PATH_NOT_ALLOWED,
+    PLACE_AWAY,
     SAME,
     SAME_FILE,
     SOURCE_NOT_FOUND,
@@ -43,15 +44,17 @@ from ._beside import files_beside, told_name
 from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_disk_there, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
+from ._places import Places
 from ._trash import is_away, is_empty_folder, is_home
 from ._wanted import Wanted
 
 
-def plan_moves(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
+def plan_moves(wanted: Sequence[Wanted], places: Places | None = None) -> tuple[list[Line], list[Step]]:
     """The lines, those that cannot be done with the reason why, and the steps that do the others."""
     # Read once: each look at them asks the disk.
     roots = _media_roots()
-    lines = [_read(rank, one, roots) for rank, one in enumerate(wanted)]
+    places = places or Places({})
+    lines = [_read(rank, one, roots, places) for rank, one in enumerate(wanted)]
     _refuse_twice(lines)
     _add_companions([line for line in lines if line.result is None and not line.is_folder], wanted)
     for line in lines:
@@ -95,7 +98,7 @@ def _why_not_read(src: Path | None, one: Wanted) -> str | None:
     return None
 
 
-def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
+def _read(rank: int, one: Wanted, roots: list[Path], places: Places) -> Line:
     """Where a line is from and where it goes, its folder made in thought when it is not there yet."""
     if one.entry_id:
         return _read_return(rank, one, one.entry_id, roots)
@@ -112,7 +115,7 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     if one.is_husk:
         line.is_husk, line.files = True, [Carried(src, None, None)]
         return line
-    folder = src.parent if one.folder is None else _folder(line, one, roots)
+    folder = src.parent if one.folder is None else _folder(line, one, roots, places)
     if folder is None:
         return line
     name = src.name if one.name is None else _name(line, one, src.name)
@@ -169,7 +172,7 @@ def _back_already(one: Wanted, roots: list[Path]) -> Path | None:
     return place if place and one.seen and one.seen.fits(mark_of(place)) else None
 
 
-def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
+def _folder(line: Line, one: Wanted, roots: list[Path], places: Places) -> Path | None:
     """The folder it goes to. Those that are missing are noted: they are made when the line is done."""
     folder = _ensure_within_media_roots(one.folder or "", roots)
     if folder is None:
@@ -184,6 +187,8 @@ def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
         line.result = NOT_A_FOLDER
     elif one.around and not is_disk_there(folder, one.around):
         line.result = VOLUME_AWAY
+    elif places.is_away(folder):
+        line.result = PLACE_AWAY
     elif missing and not one.is_exact:
         line.result = next(filter(None, (_validate_name(path.name) for path in missing)), None)
     line.made = missing[::-1]

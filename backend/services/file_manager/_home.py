@@ -347,13 +347,15 @@ def _is_kept_in(
 def _usual(places: Mapping[str, _Place], kinds: Kinds, here: str, *, series: bool) -> str:
     """The place where titles of a kind are kept: where the media server finds them, then as far as its folders tell.
     Rather another one than ``here``."""
-    def likeness(key: str) -> tuple[bool, int, int, bool]:
+    def likeness(key: str) -> tuple[bool, int, int, int, bool]:
         try:
             place = places[key]
             flat = place.count_flat_shows() if series else 0
-            return _is_read_for(kinds, key, series=series), place.signs_of(series=series), flat, key != here
+            # Of two that hold none of this kind, rather the one that is empty than that of the other kind.
+            other_kind = max(0, place.signs_of(series=not series))
+            return _is_read_for(kinds, key, series=series), place.signs_of(series=series), flat, -other_kind, key != here
         except OSError:
-            return False, 0, 0, False
+            return False, 0, 0, 0, False
 
     return max(places, key=likeness, default=here)
 

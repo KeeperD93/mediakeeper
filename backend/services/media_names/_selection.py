@@ -1,6 +1,6 @@
 """Sort a selection of files by title, as far as their names and those of their folders tell."""
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
@@ -127,6 +127,25 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
     return found
 
 
+def _read_clues(
+    places: Sequence[Place], folders: Mapping[tuple[str, ...], _Folders], is_series: bool | None,
+) -> tuple[list[Clue], set[int]]:
+    """What each file tells, and those whose folder tells it in their stead."""
+    clues, by_their_folder = [], set()
+    how_many = Counter(place.folder for place in places)
+    for i, place in enumerate(places):
+        told, day, above = read_name(place.name), _DATE_RE.search(stem_of(place.name)), folders[place.folders]
+        if told.first is None and not day and place.folders and how_many[place.folder] == 1:
+            # "Show.S01E05.1080p/a8f3c2.mkv": the only file of a folder that says it all.
+            said = read_name(place.folders[-1])
+            if said.first is not None:
+                told = said
+                by_their_folder.add(i)
+        looks_so = told.first is not None or above.season is not None or day is not None
+        clues.append(Clue(told, above.season, above.has_seasons, "-".join(day.groups()) if day else None, looks_so if is_series is None else is_series))
+    return clues, by_their_folder
+
+
 def read_places(
     places: Sequence[Place], ignored: Sequence[str], is_series: bool | None,
     neighbours: Mapping[tuple[str, ...], Collection[str]] | None = None,
@@ -139,11 +158,7 @@ def read_places(
     for place in places:
         beside[place.folder].add(stem_of(place.name))
     folders = {folder: _read_folders(folder, ignored) for folder in dict.fromkeys(place.folders for place in places)}
-    clues = []
-    for place in places:
-        told, day, above = read_name(place.name), _DATE_RE.search(stem_of(place.name)), folders[place.folders]
-        looks_so = told.first is not None or above.season is not None or day is not None
-        clues.append(Clue(told, above.season, above.has_seasons, "-".join(day.groups()) if day else None, looks_so if is_series is None else is_series))
+    clues, by_their_folder = _read_clues(places, folders, is_series)
     bare = {} if is_series is False else _read_bare(places, clues)
 
     groups: dict[tuple, Group] = {}
@@ -152,7 +167,9 @@ def read_places(
         if place.is_bonus or extra_of(stem_of(place.name), beside[place.folder]):
             groups.setdefault(("bonus",), Group(False, [], [], is_bonus=True)).members.append(i)
             continue
-        if i in bare:
+        if i in by_their_folder:
+            own = _NO_TITLE
+        elif i in bare:
             own = read_title(bare[i], ignored)
         elif clue.is_series and clue.date:
             own = read_title(_DATE_RE.split(stem_of(place.name))[0], ignored)

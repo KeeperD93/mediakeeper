@@ -8,6 +8,7 @@ from typing import Final, NamedTuple
 from cachetools import TTLCache
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.media_names import UNTITLED
 from services.tmdb import (
     get_season_episodes,
     get_tv_seasons,
@@ -73,7 +74,7 @@ def choose(results: list[dict], words: str, year: int | None) -> Found:
         return Found(None)
     same = [one for one in results if bears(one, words)]
     if year is None:
-        return Found((same or results)[0], results, len(same) == 1)
+        return Found((same or results)[0], results, len(same) == 1 and words.casefold() not in UNTITLED)
     # A release may be dated by another country.
     near = [one for one in same if abs((_year_of(one) or 0) - year) <= 1]
     near.sort(key=lambda one: _year_of(one) != year)

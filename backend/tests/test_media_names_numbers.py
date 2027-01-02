@@ -53,3 +53,22 @@ async def test_a_number_that_may_be_that_of_a_film_is_left_alone(name):
 async def test_why_it_is_to_be_checked(db_session):
     told = await proposed(db_session, ["[Team] Test Show - 12 [1080p].mkv", "[Team] Test Show - 05v2 [1080p].mkv"])
     assert [one.why for one in told.files] == [Why.COUNTED_ON, Why.SEASON_GUESSED]
+
+
+@pytest.mark.parametrize(("paths", "places"), [
+    # Some sources give the file a name of their own, and leave the folder as it was.
+    (["Test.Show.S02E05.1080p-TEAM/a8f3c29e.mkv"], [(2, 5, State.SURE)]),
+    (["Downloads/Test.Show.S02E05E06.1080p-TEAM/a8f3c29e.mkv"], [(2, 5, State.SURE)]),
+    # What the file says comes first, and two files are not one episode.
+    (["Test.Show.S02E05.1080p-TEAM/test.show.s02e06.mkv"], [(2, 6, State.SURE)]),
+    (["Test.Show.S02E05.1080p-TEAM/a8f3c29e.mkv", "Test.Show.S02E05.1080p-TEAM/b.mkv"], [(2, 1, State.CHECK), (2, 2, State.CHECK)]),
+])
+async def test_the_folder_of_one_episode_tells_it(db_session, paths, places):
+    assert _places(await proposed(db_session, paths)) == places
+
+
+@pytest.mark.parametrize(("name", "state"), [("Intro.mkv", State.CHECK), ("Générique.mkv", State.CHECK), ("Action.mkv", State.SURE)])
+async def test_a_word_for_no_film_is_not_surely_the_film_of_that_name(db_session, fake_tmdb, name, state):  # noqa: F811
+    fake_tmdb.films |= {20: ("Intro", "Intro", "2001-01-01"), 21: ("Générique", "Générique", "2001-01-01")}
+    [told] = (await proposed(db_session, [name])).files
+    assert told.state == state
