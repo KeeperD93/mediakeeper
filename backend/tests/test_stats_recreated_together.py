@@ -171,5 +171,5 @@ async def test_the_others_are_read_a_few_at_a_time(db_session, monkeypatch):
     assert {(key[:4], item[:4], name) for key, (item, name, _) in (await history(db_session)).items()} == {
         (f"old{s}", f"new{s}", f"Essai {s}") for s in range(5)
     }
-    # Three times, for the files played, the series that hold them, and those that bear their names.
-    assert readings == 9
+    # Three times, for the files played, the series that hold them, those that bear their names, and the ids that left.
+    assert readings == 12

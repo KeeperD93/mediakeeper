@@ -274,12 +274,12 @@ async def test_a_copy_in_one_of_its_two_libraries_waits(db_session):
     assert await homes(db_session) == {"new"}
 
 
-async def test_a_copy_that_another_library_shows_since_is_still_one(db_session):
-    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[a_copy()], kids=[])
-    await _store(db_session, *seen())
-    await an_hour(db_session, THEN, shows=[], uhd=[a_copy()], kids=[])
-    out = await an_hour(db_session, THEN + HOUR, times=2, shows=[], uhd=[a_copy()], kids=[a_copy()])
-    assert (out["paired"], out["skipped_titles"]) == (0, WAITS)
+async def test_the_copy_of_a_film_that_another_library_shows_since_is_still_one(db_session):
+    await an_hour(db_session, START, times=BEFORE, films=[a_film("old", "Test Movie")], films_uhd=[a_film("copy")], films_kids=[])
+    await _store(db_session, film_seen())
+    await an_hour(db_session, THEN, films=[], films_uhd=[a_film("copy")], films_kids=[])
+    out = await an_hour(db_session, THEN + HOUR, times=2, films=[], films_uhd=[a_film("copy")], films_kids=[a_film("copy")])
+    assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "only_a_copy", "kind": "movie", "count": 1}]
 
 
 async def test_put_away_while_a_library_shows_them_all_it_is_no_copy(db_session):

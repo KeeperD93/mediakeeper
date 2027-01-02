@@ -72,13 +72,40 @@ async def test_a_season_its_copy_received_before_the_last_one_left_settles_nothi
     assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
 
 
-async def test_a_season_forgotten_of_a_series_made_again_since(db_session):
-    """Its plays bear the id it had before: the one that leaves now has its name."""
-    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2)], uhd=[a_copy()])
+async def test_an_id_dealt_to_another_title_since_does_not_say_when_the_first_one_left(db_session):
+    """Installed again, the media server numbers everything anew, and the other series is made again in its turn."""
+    def other(series_id: str) -> dict:
+        said = held("other", NUMBERS, name="Other Series", season=4, seconds=_longer)
+        return said | {"Id": series_id, "episodes": [{**one, "Id": f"{series_id}-1-{one['IndexNumber']}"} for one in said["episodes"]]}
+
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1)], kids=[])
     db_session.add_all(_plays(second=()))
-    await an_hour(db_session, THEN, times=2, shows=[_seasons("old", 2)], uhd=[a_copy()])
-    await an_hour(db_session, THEN + 2 * HOUR, times=SETTLED_READINGS + 2, shows=[_seasons("again", 2)], uhd=[a_copy()])
-    out = await an_hour(db_session, FORGOTTEN + 4 * HOUR, shows=[], uhd=[a_copy()])
+    await an_hour(db_session, THEN, times=3, shows=[_seasons("new", 1)], kids=[other("old")])
+    await an_hour(db_session, THEN + 3 * HOUR, times=2, shows=[a_copy("newer")], kids=[other("other")])
+    assert await homes(db_session) == {"newer"}
+
+
+async def test_an_episode_numbered_again_before_it_left_still_says_when(db_session):
+    """The media server identified its series more than a week before: another name, other numbers, the same ids."""
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1)], uhd=[a_copy()])
+    db_session.add_all(_plays(second=()))
+    identified = _seasons("old", 1, name="Essai")
+    for episode in identified["episodes"]:
+        episode["ParentIndexNumber"] = 2
+    await an_hour(db_session, THEN, times=SETTLED_READINGS + 2, shows=[identified], uhd=[a_copy()])
+    out = await an_hour(db_session, FORGOTTEN + 2 * HOUR, shows=[], uhd=[a_copy()])
+    assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
+
+
+@pytest.mark.parametrize("namesake", [False, True], ids=["alone", "beside a namesake that stays"])
+async def test_a_season_forgotten_of_a_series_made_again_since(db_session, namesake):
+    """Its plays bear the id it had before: the one that leaves now has its name."""
+    stays = [held("remake", NUMBERS, title=lambda n: f"Chapter {n}", seconds=lambda n: 2600.5 + 11.3 * n)] if namesake else []
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2), *stays], uhd=[a_copy()])
+    db_session.add_all(_plays(second=()))
+    await an_hour(db_session, THEN, times=2, shows=[_seasons("old", 2), *stays], uhd=[a_copy()])
+    await an_hour(db_session, THEN + 2 * HOUR, times=SETTLED_READINGS + 2, shows=[_seasons("again", 2), *stays], uhd=[a_copy()])
+    out = await an_hour(db_session, FORGOTTEN + 4 * HOUR, shows=stays, uhd=[a_copy()])
     assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
 
 

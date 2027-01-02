@@ -103,11 +103,16 @@ async def read_departures(db: AsyncSession, pasts: Collection[Past]) -> Departur
             .where(title.series_key.in_(some)).group_by(title.series_key, title.series_id, title.library_id).having(func.min(title.missed_readings) > 0)
         ):
             _keep_last(of_name[key], {library_id: left_since(library_id, missed)})
-    for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
-        for item_id, library_id, missed in await db.execute(
-            select(title.item_id, title.library_id, title.missed_readings).where(title.item_id.in_(some))
+    played = {past.item_id: past for past in pasts}
+    for some in batched(played, CHUNK, strict=False):
+        for row in await db.execute(
+            select(title.item_id, title.library_id, title.missed_readings, title.season_number, title.episode_number, title.runtime_ticks)
+            .where(title.item_id.in_(some))
         ):
-            left[item_id][library_id] = left_since(library_id, missed)
+            past = played[row.item_id]
+            # Installed again, the server can have dealt its id to another title since, in any library.
+            if (row.season_number, row.episode_number) in past.numbers or row.runtime_ticks in past.clues.runtimes:
+                left[row.item_id][row.library_id] = left_since(row.library_id, row.missed_readings)
         for item_id, library_id, at in await db.execute(
             select(play.item_id, play.library_id, func.max(play.started_at)).where(play.item_id.in_(some)).group_by(play.item_id, play.library_id)
         ):

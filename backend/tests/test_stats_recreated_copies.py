@@ -48,6 +48,15 @@ async def test_the_series_made_again_is_waited_for(db_session, known, new):
     assert await homes(db_session) == {"new"}
 
 
+async def test_a_copy_of_its_name_that_has_few_of_its_files_does_not_hold_it_back(db_session):
+    """They are too few to tell that it is the one, and it was there beside it."""
+    few = held("few", range(1, 3), seconds=of_a_file)
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[few])
+    db_session.add_all(seen())
+    await an_hour(db_session, THEN, times=2, shows=[a_copy("new")], uhd=[few])
+    assert await homes(db_session) == {"new"}
+
+
 @pytest.mark.parametrize("fails", ["", "shows"], ids=["the disk is unplugged", "and its library does not answer"])
 async def test_a_series_away_for_a_while_finds_its_plays_again(db_session, fails):
     await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[a_copy()])
