@@ -367,6 +367,20 @@ def test_a_disk_that_refuses_leaves_the_file_in_the_trash(media, monkeypatch):
     assert seen(media) == {}
 
 
+def test_an_entry_that_could_not_go_once_emptied_does_not_hold_the_next_file(media, monkeypatch):
+    """To take the place of a film, a file may turn out to have to be copied first: the film comes back, then leaves again."""
+    film = copy(media, "Films/Test Movie")
+    entry_id = "a" * 32
+    assert _gestures.put_asked(film, [], entry_id) is None
+    with monkeypatch.context() as broken:
+        broken.setattr(_gestures, "drop_empty", lambda _: False)
+        give_back(media, entry_id)
+    assert _gestures.put_asked(film, [], entry_id) is None
+    assert not film.exists()
+    assert give_back(media, entry_id).name == film.name
+    assert (film.exists(), waiting(media), list((media / TRASH).glob("a*"))) == (True, [], [])
+
+
 def test_a_read_only_disc_can_be_erased(media):
     disc = copy(media, "Disc/BDMV", name="index.bdmv")
     disc.chmod(0o444)

@@ -20,6 +20,8 @@ const FOLLOW_MS = 1000
 const SILENCES_MAX = 20
 /** And how many times it may say that it does not know a gesture whose answer was lost. */
 const UNKNOWN_MAX = 5
+/** What may leave a folder without any video. */
+const EMPTIES = [GESTURE.MOVE, GESTURE.EXTRACT, GESTURE.DELETE, GESTURE.TRASH]
 const isOpen = one => [GESTURE_STATUS.ASKED, GESTURE_STATUS.RUNNING].includes(one?.status)
 
 /** ``whenOver`` is called with each gesture that is over, and the paths of the files that left. */
@@ -113,10 +115,13 @@ export function useGestures(whenOver) {
     return ask(ROUTE, { id: newId(), kind, lines: asked, ...more })
   }
 
-  /** Show what was not done. ``asked``: the lines sent from here. */
+  /** Show what was not done, and what an undo left in the trash. ``asked``: the lines sent from here. */
   async function settle(told, asked = []) {
-    const all = told.status === GESTURE_STATUS.DONE ? [] : await readLines(told)
-    const failed = all.filter(one => !LINE_OVER.includes(one.result))
+    const isWhole = told.status === GESTURE_STATUS.DONE && told.kind !== GESTURE.UNDO
+    const all = isWhole ? [] : await readLines(told)
+    const failed = all.filter(
+      one => !LINE_OVER.includes(one.result) || (one.returns && one.left.length),
+    )
     const stayed = new Set(failed.map(one => one.path))
     whenOver(
       told,
@@ -134,7 +139,7 @@ export function useGestures(whenOver) {
     if (taken.length) toCompare.value = { gesture: told, lines: taken }
     const others = failed.filter(one => !taken.includes(one))
     if (others.length) failures.value = { gesture: told, lines: others }
-    if (told.done && [GESTURE.MOVE, GESTURE.EXTRACT].includes(told.kind)) await lookForEmptied(told)
+    if (told.done && EMPTIES.includes(told.kind)) await lookForEmptied(told)
   }
 
   async function lookForEmptied({ id }) {
@@ -170,6 +175,16 @@ export function useGestures(whenOver) {
 
   const listGestures = () => apiGet(ROUTE)
   const forgetGestures = () => apiDelete(ROUTE)
+  /** Whether what leaves waits in the trash, and for how long. Read each time: somebody may have changed it. */
+  async function readTrash() {
+    try {
+      return await apiGet('/api/duplicates/trash/settings')
+    } catch (e) {
+      console.error('[useGestures.readTrash]', e)
+      showToast(t('duplicates.trash.settingsUnread'), TOAST_TYPE.ERR)
+      return null
+    }
+  }
   const countGoing = paths => apiPost(`${ROUTE}/count`, { paths })
 
   /** One that began before this page was opened is shown again. */
@@ -203,6 +218,7 @@ export function useGestures(whenOver) {
     listGestures,
     forgetGestures,
     countGoing,
+    readTrash,
     readLines,
   }
 }

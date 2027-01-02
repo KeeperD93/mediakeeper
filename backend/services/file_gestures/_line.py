@@ -1,6 +1,7 @@
 """A line of a gesture: one file, or one folder, with all that goes with it, from where to where."""
 import os
 import stat
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,6 +51,10 @@ class Carried:
     via: Path | None = None
     # What it is once there: a share may not keep its date.
     now: Mark | None = None
+    # The entry of the trash that takes it, or gives it back: written before anything is done.
+    trashed: str | None = None
+    # Of a file to replace, the numbers of the folders around it: whether its disk, and its trash, are still there.
+    around: tuple[int, ...] = ()
 
 
 @dataclass
@@ -60,10 +65,14 @@ class Line:
     is_folder: bool = False
     # An empty folder, which goes as long as nothing was put in it.
     is_husk: bool = False
+    # It comes back from the trash.
+    returns: bool = False
     # Files that start with its name and stay, as nothing says that they are its own.
     left: list[str] = field(default_factory=list)
     # Files it takes the place of, as was agreed: that of the video, and those whose names what goes with it needs.
     replaced: list[Carried] = field(default_factory=list)
+    # Files that had its place, when it is taken back: they leave the trash as soon as it leaves.
+    give_way: list[Carried] = field(default_factory=list)
     # The folders made for it, the outermost first.
     made: list[Path] = field(default_factory=list)
     # The numbers of the folders around its first place: whether that disk is still there.
@@ -83,7 +92,9 @@ class Line:
 
     def paths(self) -> list[Path]:
         """Everything it touches."""
-        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [one.before for one in self.replaced]
+        return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [
+            one.before for one in (*self.replaced, *self.give_way)
+        ]
 
     def in_the_way(self) -> list[tuple[str, Mark]]:
         """What has the names that go with it: to say it before anybody agrees to lose it."""
@@ -91,14 +102,21 @@ class Line:
         return [(name, mark) for name, mark in found if mark]
 
     def leave(self, one: Carried, at: Path) -> None:
-        """Tell that a file did not go with the others, and that nothing was replaced for it."""
+        """Tell that a file did not go with the others, and that nothing was replaced for it, unless the old one could
+        not have its place back: it is in the trash, and an undo takes it out."""
         self.files.remove(one)
         self.left.append(at.name)
-        self.replaced = [old for old in self.replaced if old.before != one.after]
+        self.replaced = [old for old in self.replaced if old.before != one.after or old.trashed and not is_there(old.before)]
 
-    def may_replace(self, place: Path) -> bool:
-        """Whether somebody agreed to lose the file that is there, and it is still that one."""
-        return any(old.before == place and is_as_agreed(old) for old in self.replaced)
+    @property
+    def is_back(self) -> bool:
+        """Whether its file is back already, and only those it gives way to are to come."""
+        main = self.main
+        return bool(self.give_way and main and str(main.before) == str(main.after))
+
+    def agreed_at(self, place: Path) -> Carried | None:
+        """The file somebody agreed to replace there, as long as it is still that one."""
+        return next((old for old in self.replaced if old.before == place and is_as_agreed(old)), None)
 
     def to_json(self) -> dict:
         def told(mark: Mark | None) -> list | None:
@@ -106,10 +124,12 @@ class Line:
 
         return {
             "files": [
-                {"before": str(one.before), "after": one.after and str(one.after), "via": one.via and str(one.via), "was": told(one.was), "now": told(one.now)}
+                {"before": str(one.before), "after": one.after and str(one.after), "via": one.via and str(one.via), "was": told(one.was), "now": told(one.now), "trashed": one.trashed}
                 for one in self.files
             ],
-            "is_folder": self.is_folder, "is_husk": self.is_husk, "left": self.left, "replaced": [[str(one.before), told(one.was)] for one in self.replaced],
+            "is_folder": self.is_folder, "is_husk": self.is_husk, "returns": self.returns, "left": self.left,
+            "replaced": [[str(one.before), told(one.was), one.trashed, one.around] for one in self.replaced],
+            "give_way": [[str(one.before), told(one.was), one.trashed, one.around] for one in self.give_way],
             "made": [str(path) for path in self.made], "around": self.around, "blocker": self.blocker, "asked": self.asked, "of_rank": self.of_rank,
             "leaves": [str(path) for path in self.leaves],
         }
@@ -122,15 +142,31 @@ class Line:
         def mark(one: list | None) -> Mark | None:
             return Mark(*one) if one else None
 
+        def old(at: str, was: list | None, trashed: str | None = None, around: Sequence[int] = ()) -> Carried:
+            # A line written before the trash was there has nothing of it.
+            return Carried(Path(at), None, mark(was), trashed=trashed, around=tuple(around))
+
         return cls(
-            rank=rank, result=result, is_folder=told["is_folder"], is_husk=told["is_husk"], left=told["left"], blocker=told["blocker"], asked=told["asked"],
+            rank=rank, result=result, is_folder=told["is_folder"], is_husk=told["is_husk"], returns=told.get("returns", False), left=told["left"], blocker=told["blocker"], asked=told["asked"],
             of_rank=told["of_rank"], leaves=[Path(one) for one in told["leaves"]],
             files=[
-                Carried(Path(one["before"]), path(one["after"]), mark(one["was"]), path(one["via"]), mark(one["now"]))
+                Carried(Path(one["before"]), path(one["after"]), mark(one["was"]), path(one["via"]), mark(one["now"]), one.get("trashed"))
                 for one in told["files"]
             ],
-            replaced=[Carried(Path(one), None, mark(was)) for one, was in told["replaced"]], made=[Path(one) for one in told["made"]], around=told["around"],
+            give_way=[old(*one) for one in told.get("give_way", ())], replaced=[old(*one) for one in told["replaced"]],
+            made=[Path(one) for one in told["made"]], around=told["around"],
         )
+
+
+def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
+    """Whether the disk this folder was on is mounted: an empty mount point looks like a folder to fill, and the
+    disk mounted later would hide what went there. ``around``: the numbers of the folder and of those above it, as
+    far as that disk went."""
+    top = [folder, *folder.parents][len(around) - 1]
+    try:
+        return top.stat().st_ino == around[-1]
+    except OSError:
+        return False
 
 
 def is_as_agreed(old: Carried) -> bool:

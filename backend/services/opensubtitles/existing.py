@@ -10,6 +10,7 @@ from core.http_client import get_internal_client
 
 from ._constants import logger
 from ._external import scan_external_subtitles
+from ._ffmpeg import _FFPROBE_TIMEOUT_S, _run_subprocess
 from .paths import _empty_existing_payload, _resolve_local_path
 from .streams import (
     _extract_first_emby_item,
@@ -101,13 +102,11 @@ async def get_existing_subtitles(db: AsyncSession, item_id: str) -> dict:
     try:
         # Before the tracks: a file replaced meanwhile then no longer has this size.
         file_size = await asyncio.to_thread(os.path.getsize, local_path)
-        proc = await asyncio.create_subprocess_exec(
-            "ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", local_path,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        code, stdout, _ = await _run_subprocess(
+            ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", local_path], _FFPROBE_TIMEOUT_S,
         )
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
-        if not stdout.strip():
-            logger.warning("[opensubtitles] ffprobe empty for %s", local_path)
+        if code or not stdout.strip():
+            logger.warning("[opensubtitles] ffprobe says nothing of %s (%s)", local_path, code)
             analysis_source = "emby"
         else:
             data = _json.loads(stdout)

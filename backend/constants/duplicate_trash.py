@@ -1,4 +1,4 @@
-"""The trash of the Duplicates page, as every part of the application knows it."""
+"""The trash of the Duplicates page and of the media manager, as every part of the application knows it."""
 from typing import Final
 
 __all__ = [

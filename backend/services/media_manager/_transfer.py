@@ -10,6 +10,7 @@ import errno
 import logging
 import os
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 from ._copies import State, is_unchanged, is_whole, state_of
@@ -26,6 +27,8 @@ from ._scratch import scratch_beside
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
+type _Room = Callable[[], contextlib.AbstractContextManager[None]]
+
 
 async def _fast_move(src: str, target: str, *, replace: bool = False, with_neighbours: bool = False) -> None:
     """Async move — non-blocking for uvicorn.
@@ -38,22 +41,42 @@ async def _fast_move(src: str, target: str, *, replace: bool = False, with_neigh
     )
 
 
-def _sync_move(src: Path, target: Path, *, replace: bool, with_neighbours: bool = False, goes_back: bool = False) -> None:
-    """``goes_back``: it was there a moment ago, and has the room it left."""
+def _sync_move(
+    src: Path, target: Path, *, replace: bool, with_neighbours: bool = False, room: _Room | None = None, goes_back: bool = False,
+) -> None:
+    """``room``: what takes the file to replace out of the way, just before its place is filled, and gives it back
+    should that fail. Without it, that file is lost. ``goes_back``: it was there a moment ago, and has the room it left."""
     aim = None if with_neighbours else _aimed_from(src, target.parent)
     # What the user agreed to lose is this file, not one that would land meanwhile.
     replaced = state_of(target) if replace and _name_taken(target) else None
-    if aim is None:
+    # The file to replace does not leave its place to find out that the other one has to be copied first.
+    is_far = replaced is not None and room is not None and src.lstat().st_dev != target.parent.stat().st_dev
+    if aim is None and not is_far:
         try:
-            _put_in_place(src, target, replace=replaced is not None)
+            _into_place(src, target, replaced, room)
             return
         except OSError as exc:
             # Tried rather than guessed: two mounts of one volume share a device
             # number, and the rename is refused all the same.
             if exc.errno != errno.EXDEV:
                 raise
+            if room and isinstance(replaced, list):
+                # It left its place and came back: only its size and its own date are still those.
+                replaced = replaced[:2]
+    if aim is None:
         logger.info("[MOVE] Between two volumes, copying: %r → %r", src, target)
-    _move_by_copy(src, target, replaced, aim, goes_back=goes_back)
+    _move_by_copy(src, target, replaced, aim, room, goes_back=goes_back)
+
+
+def _into_place(src: Path, target: Path, replaced: State | None, room: _Room | None) -> None:
+    if replaced is None or room is None:
+        _put_in_place(src, target, replace=replaced is not None)
+        return
+    if _is_link(src) and not _is_link(target):
+        # As when the old one is lost: a link holds nothing, and may lead to the very file it would replace.
+        raise MoveStopped("link_over_file")
+    with room():
+        _put_in_place(src, target, replace=False)
 
 
 def _aimed_from(src: Path, folder: Path) -> str | None:
@@ -64,7 +87,9 @@ def _aimed_from(src: Path, folder: Path) -> str | None:
     return os.path.relpath(os.path.realpath(src), folder)
 
 
-def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | None, *, goes_back: bool = False) -> None:
+def _move_by_copy(
+    src: Path, target: Path, replaced: State | None, aim: str | None, room: _Room | None = None, *, goes_back: bool = False,
+) -> None:
     if not _is_link(src) and any(folder.samefile(src) for folder in target.parents):
         raise OSError(errno.EINVAL, "A folder cannot move into itself")
     before = state_of(src)
@@ -84,7 +109,7 @@ def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | No
         if replaced is not None and not is_unchanged(target, replaced):
             logger.warning("[MOVE] The file to replace changed meanwhile: %r", target)
             raise MoveStopped("target_changed")
-        _put_in_place(copy, target, replace=replaced is not None)
+        _into_place(copy, target, replaced, room)
         try:
             # The new name reaches the disk before the source leaves it.
             _flush_folder(target.parent)

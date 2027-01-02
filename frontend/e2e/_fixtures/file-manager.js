@@ -180,6 +180,7 @@ function gestureServer(outcome, emptied = () => []) {
         beside: 0,
         left: [],
         replaced: [],
+        lost: [],
         result: 'done',
         blocker: null,
         is_undone: false,
@@ -244,6 +245,7 @@ export async function mockFileManager(
       request.method() === 'GET' ? { file_manager: version } : { success: true },
     '/api/media/naming': request =>
       request.method() === 'GET' ? NAMING : request.postDataJSON().settings,
+    '/api/duplicates/trash/settings': { on: true, days: 30 },
     '/api/media/naming/propose': request => proposeNames(request.postDataJSON()),
     '/api/media/naming/folders': request =>
       request.postDataJSON().paths.map(path => ({ path, name: null, state: 'unknown', why: null })),

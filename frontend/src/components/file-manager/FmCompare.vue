@@ -4,7 +4,14 @@
     is-wide
     @close="close"
   >
-    <p class="fm-cmp-hint">{{ $t('fileManager.compare.hint') }}</p>
+    <p class="fm-cmp-hint">
+      {{ $t('fileManager.compare.hint') }}
+      {{
+        isForGood
+          ? $t('fileManager.compare.forGood')
+          : $t('fileManager.compare.inTrash', { days: trash?.days ?? 0 }, trash?.days ?? 0)
+      }}
+    </p>
     <div v-if="lines.length > 1" class="fm-cmp-all">
       <b>{{ $t('fileManager.compare.forAll') }}</b>
       <button
@@ -17,6 +24,10 @@
         {{ $t(`fileManager.compare.${one}`) }}
       </button>
     </div>
+    <label v-if="trash?.on && nReplaced" class="fm-cmp-option">
+      <input v-model="isRightAway" type="checkbox" />
+      {{ $t('duplicates.trash.rightAway') }}
+    </label>
     <ul class="fm-cmp-list">
       <li v-for="(line, i) in lines" :key="line.path">
         <b>{{ nameOf(line.after) }}</b>
@@ -62,7 +73,7 @@
     </ul>
     <template #actions>
       <MkButton variant="ghost" @click="close">{{ $t('common.cancel') }}</MkButton>
-      <MkButton :variant="nReplaced ? 'danger' : 'primary'" @click="apply">
+      <MkButton :variant="nReplaced ? 'danger' : 'primary'" :disabled="!trash" @click="apply">
         {{
           nReplaced
             ? $t('fileManager.compare.replace', { n: nReplaced }, nReplaced)
@@ -74,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
@@ -89,12 +100,21 @@ const FILE_CHOICES = ['new', 'old', 'both']
 /** What a folder holds joins the one that has its name, file by file, or stays where it is. */
 const FOLDER_CHOICES = ['join', 'old']
 const choicesOf = line => (line.can_join ? FOLDER_CHOICES : FILE_CHOICES)
-const { toCompare, run } = useFileManager()
+const { toCompare, run, readTrash } = useFileManager()
 const { t } = useI18n()
 const { gesture, lines } = toCompare.value
 // Nothing is replaced unless somebody says so.
 const chosen = ref(lines.map(() => 'old'))
 const nReplaced = computed(() => chosen.value.filter(one => one === 'new').length)
+
+// Whether what is replaced waits in the trash. ``null`` until it is known.
+const trash = ref(null)
+const isRightAway = ref(false)
+const isForGood = computed(() => isRightAway.value || trash.value?.on === false)
+onMounted(async () => {
+  trash.value = await readTrash()
+  if (!trash.value) close()
+})
 
 /** To those it means something for. */
 const chooseForAll = one =>
@@ -132,7 +152,7 @@ function apply() {
   close()
   // Its files go from a folder to another, whatever they were first asked for.
   const kind = asked.some(one => one.merges) ? GESTURE.MOVE : gesture.kind
-  if (asked.length) run(kind, asked)
+  if (asked.length) run(kind, asked, nReplaced.value && isForGood.value ? { for_good: true } : {})
 }
 </script>
 
@@ -147,6 +167,15 @@ function apply() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+}
+
+.fm-cmp-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
 .fm-cmp-list {

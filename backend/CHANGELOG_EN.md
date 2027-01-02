@@ -18,7 +18,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — each file has its new name beside it, already filled in and open to changes. The line says whether the name is certain or to be checked, and nothing uncertain is ticked by itself.
 - New media manager — the model of names and the automatic replacements are the same for every administrator, and apply to every name proposed.
 - New media manager — "Rename and put away" sends each file to the folder of its title, the one that is already there or a new one. The folders are shown before anything moves.
-- New media manager — renaming, moving and extracting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
 - New media manager — when a file is already there, the two are compared by size and date. Neither is replaced unless asked to.
 - New media manager — a film in its extended, director's or 3D version keeps that mention at the end of its name.
@@ -61,6 +62,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.
 - Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
 - Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+- Media manager — the details of an empty or damaged file opened with nothing in them. They now say that it could not be read.
 - Media manager — a copy to another disk began without looking at the room left, and could fill it before failing. It is now refused at once when there is not enough, and the original does not move.
 - Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
 - Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.

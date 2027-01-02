@@ -62,6 +62,19 @@ async def test_nothing_is_asked_when_nothing_moved(authed_client, media, looks):
     assert looks == []
 
 
+async def test_an_undo_that_only_gives_the_old_one_back_is_followed_by_a_look(authed_client, media, looks):  # noqa: F811
+    """The new file was deleted since: the line says so, and a file came back all the same."""
+    old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
+    line = {"path": str(new), "folder": str(old.parent), "replaces": {"size": 3, "mtime": old.stat().st_mtime}}
+    told = await _ask(authed_client, "move", line)
+    await _over()
+    looks.clear()
+    old.unlink()
+    assert (await _undo(authed_client, told)).json()["status"] == "partial"
+    await _over()
+    assert looks == [1]
+
+
 async def test_stopped_before_the_look_mediakeeper_asks_for_it_first(authed_client, media, looks, monkeypatch):  # noqa: F811
     monkeypatch.setattr(_afterwards, "_CALM_S", 60)
     await file_gestures.stop_all()

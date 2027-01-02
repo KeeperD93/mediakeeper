@@ -47,6 +47,9 @@
       </li>
     </ul>
     <template #actions>
+      <RouterLink v-if="all.length" class="fm-his-trash" :to="TRASH">
+        {{ $t('fileManager.history.trash') }}
+      </RouterLink>
       <MkButton v-if="all.length" variant="ghost" @click="forget">
         {{ $t('fileManager.history.forget') }}
       </MkButton>
@@ -75,6 +78,8 @@ const { listGestures, forgetGestures, readLines, undoGesture, isBusy } = useFile
 const { t } = useI18n()
 const confirm = useConfirm()
 
+/** Where what was deleted waits, and can be taken back one file at a time. */
+const TRASH = { path: '/duplicates', query: { tab: 'trash' } }
 const all = ref([])
 const isReading = ref(true)
 const error = ref('')
@@ -100,7 +105,7 @@ async function open(one) {
   if (opened.value === one.id) lines.value = found
 }
 const stateOf = ({ status, total, done }) =>
-  status === GESTURE_STATUS.DONE
+  status === GESTURE_STATUS.DONE || total === done
     ? ''
     : t(`fileManager.history.states.${status}`, { n: total - done }, total - done)
 
@@ -128,6 +133,12 @@ onMounted(read)
 </script>
 
 <style scoped>
+.fm-his-trash {
+  align-self: center;
+  margin-right: auto;
+  color: var(--accent-400);
+}
+
 .fm-his {
   display: grid;
   gap: var(--space-2);

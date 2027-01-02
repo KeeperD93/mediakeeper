@@ -98,3 +98,10 @@ def test_parse_streams_omits_falsy_disposition_and_channels():
     assert "channels" not in audio[0]    # channels=0 dropped by the falsy filter
     assert "is_forced" not in subs[0]            # subs emit is_forced when truthy
     assert "is_hearing_impaired" not in subs[0]
+
+
+def test_parse_streams_leaves_out_the_poster_kept_in_the_file():
+    film = {"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080}
+    poster = {"codec_type": "video", "codec_name": "mjpeg", "width": 600, "height": 900, "disposition": {"attached_pic": 1}}
+    video, _, _ = _parse_streams([film, poster])
+    assert [one["codec"] for one in video] == ["H264"]

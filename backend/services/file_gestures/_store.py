@@ -8,11 +8,11 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.file_gestures import (
-    DONE,
+    COUNTED,
     KEPT_GESTURES,
     KEPT_LINES,
     OPEN_STATUSES,
-    SAME,
+    TO_TAKE_BACK,
     Kind,
     Status,
 )
@@ -88,7 +88,7 @@ async def write_lines(db: AsyncSession, gesture_id: str, lines: Sequence[Line]) 
             .where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.rank == line.rank)
             .values(line=line.to_json(), result=line.result)
         )
-    done = select(func.count()).where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.result.in_((DONE, SAME)))
+    done = select(func.count()).where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.result.in_(COUNTED))
     await db.execute(update(FileGesture).where(FileGesture.id == gesture_id).values(done=done.scalar_subquery()))
     await db.commit()
 
@@ -186,7 +186,7 @@ async def left_to_undo(db: AsyncSession, ids: Sequence[str]) -> Mapping[str, int
     rows = await db.execute(
         select(
             FileGestureLine.gesture_id,
-            func.sum(case((FileGestureLine.result == DONE, 1), else_=0)),
+            func.sum(case((FileGestureLine.result.in_(TO_TAKE_BACK), 1), else_=0)),
         )
         .where(FileGestureLine.gesture_id.in_(ids), FileGestureLine.undone_at.is_(None))
         .group_by(FileGestureLine.gesture_id)
