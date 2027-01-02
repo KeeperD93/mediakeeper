@@ -140,14 +140,13 @@ export function useDuplicateTrash({ afterGesture }) {
 
   // The daily task never lets these go: only a person decides, and has to know it.
   function lastCopies(entries) {
-    const count = entries.filter(
-      ({ state, replaced }) => !replaced && state !== TRASH_STATE.MISSING,
-    ).length
+    const count = entries.filter(({ replaced }) => !replaced).length
     if (!count) return ''
     if (entries.length === 1) return ` ${t('duplicates.trash.lastCopy')}`
     return ` ${t('duplicates.trash.lastCopies', { count }, count)}`
   }
 
+  // Resolves to whether it was agreed to.
   async function erase(entries, message) {
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.delete'),
@@ -156,17 +155,28 @@ export function useDuplicateTrash({ afterGesture }) {
       variant: 'danger',
       confirmLabel: t('common.delete'),
     })
-    if (!confirmed) return
+    if (!confirmed) return false
     const { length } = await ask('delete', entries)
     if (length) showToast(t('duplicates.trash.deleted', { n: length }, length), TOAST_TYPE.OK)
+    return true
   }
-  const deleteFromTrash = entry => erase([entry], t('duplicates.trash.deleteOne'))
+  const isMissing = ({ state }) => state === TRASH_STATE.MISSING
+  // Nothing to agree to: their files are no longer there, and the server deletes none.
+  async function forget(entries) {
+    const { length } = await ask('forget', entries)
+    if (length) showToast(t('duplicates.trash.forgotten', { n: length }, length), TOAST_TYPE.OK)
+  }
+  const deleteFromTrash = entry =>
+    isMissing(entry) ? forget([entry]) : erase([entry], t('duplicates.trash.deleteOne'))
   // Those on screen, and no file put there since.
-  function emptyTrash() {
-    const entries = trashItems.value
-    const count = entries.length
+  async function emptyTrash() {
+    const files = trashItems.value.filter(entry => !isMissing(entry))
+    const lines = trashItems.value.filter(isMissing)
+    const count = files.length
     const size = formatBytes(trashBytes.value)
-    return erase(entries, t('duplicates.trash.deleteAll', { count, size }, count))
+    const question = t('duplicates.trash.deleteAll', { count, size }, count)
+    if (count && !(await erase(files, question))) return
+    if (lines.length) await forget(lines)
   }
 
   return {

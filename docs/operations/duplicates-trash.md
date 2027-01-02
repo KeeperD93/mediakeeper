@@ -64,7 +64,8 @@ right away", which needs no trash.
 ## By hand
 
 - **Take a file back without MediaKeeper**: move it out of `content`, then
-  delete its folder in the trash.
+  delete its folder in the trash, or take its line off the list in the page,
+  an hour after it went there or later: no file is deleted.
 - **Before you remove a media folder from the settings**: put its files
   back, or empty its trash. MediaKeeper no longer looks into a folder you
   removed, and its files stay there until you add it again.

@@ -18,6 +18,7 @@ __all__ = [
     "RESTORE_FAILED",
     "RULES_CHANGED",
     "SAME_FILE",
+    "STILL_IN_TRASH",
     "TRASH_FULL",
     "TRASH_OFF",
     "TRASH_REFUSED",
@@ -50,6 +51,8 @@ DELETE_FAILED: Final[str] = "delete_failed"
 RESTORE_FAILED: Final[str] = "restore_failed"
 #: Put back or deleted from the trash since the page listed it.
 ALREADY_DONE: Final[str] = "already_done"
+#: Listed as gone by another way, a file is in the trash after all: its line stays.
+STILL_IN_TRASH: Final[str] = "still_in_trash"
 #: A media folder does not answer: what was asked for may be in its trash.
 NO_ANSWER: Final[str] = "no_answer"
 #: The trash was turned off since the page promised it: nothing is deleted on the strength of that promise.

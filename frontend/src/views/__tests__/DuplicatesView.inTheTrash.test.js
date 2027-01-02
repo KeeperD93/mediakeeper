@@ -154,6 +154,48 @@ describe('duplicates page — in the trash', () => {
     expect(question().includes('this may be your last copy')).toBe(entries[0].replaced === false)
   })
 
+  it('a file that left by another way is only taken off the list, and frees nothing', async () => {
+    server.trash = [waiting(1, { state: 'missing', size: 0 }), waiting(2)]
+    await openPage()
+    expect(find('.trash-sum').textContent.trim()).toBe('1 file, 1 GB')
+    expect(texts('.trash-meta .hist-size')).toEqual(['1 GB'])
+
+    await click(button('Remove from the list'))
+
+    expect(find('.mk-confirm-message')).toBeNull()
+    expect([asked('/trash/delete'), asked('/trash/forget')]).toEqual([
+      [],
+      [{ ids: ['1'.repeat(32)] }],
+    ])
+    expect(toasts()).toEqual(['Line removed from the list'])
+    expect(texts('.trash-title')).toEqual(['Test Movie 2'])
+  })
+
+  it('a file that came back meanwhile is not taken off the list', async () => {
+    server.trash = [waiting(1, { state: 'missing', size: 0 })]
+    await openPage()
+    server.trash = [waiting(1)]
+
+    await click(button('Remove from the list'))
+
+    expect(toasts()).toEqual([
+      '1 file stays in the trash. It is there after all: nothing was removed.',
+    ])
+    expect(texts('.trash-acts button')).toEqual(['Put back', 'Delete now'])
+  })
+
+  it('emptying it counts the files that are there, and clears the lines of the others', async () => {
+    server.trash = [waiting(1, { state: 'missing', size: 0 }), waiting(2)]
+    await openPage()
+
+    await click(button('Empty the trash'))
+    expect(question()).toBe('Permanently delete 1 file and free 1 GB?')
+    await answerYes()
+
+    expect(toasts()).toEqual(['1 file deleted', 'Line removed from the list'])
+    expect(texts('.mk-empty-title')).toContain('The trash is empty')
+  })
+
   it('what is no longer there is not said to stay, nor lost when its disk is unplugged', async () => {
     server.trash = [waiting(1)]
     await openPage()

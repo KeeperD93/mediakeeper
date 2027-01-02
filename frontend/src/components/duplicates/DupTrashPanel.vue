@@ -17,13 +17,7 @@
       <div class="trash-head">
         <div>
           <p class="trash-sum">
-            {{
-              $t(
-                'duplicates.trash.summary',
-                { count: items.length, size: formatBytes(bytes) },
-                items.length,
-              )
-            }}
+            {{ $t('duplicates.trash.summary', { count: files, size: formatBytes(bytes) }, files) }}
           </p>
           <p class="trash-hint">{{ $t('duplicates.trash.hint') }}</p>
         </div>
@@ -54,6 +48,7 @@ import MkEmptyState from '@/components/common/MkEmptyState.vue'
 import MkSpinner from '@/components/common/MkSpinner.vue'
 import DupTrashRow from '@/components/duplicates/DupTrashRow.vue'
 import DupUnread from '@/components/duplicates/DupUnread.vue'
+import { TRASH_STATE } from '@/constants/duplicateTrash'
 import { formatBytes } from '@/utils/bytes'
 
 const props = defineProps({
@@ -69,6 +64,10 @@ const props = defineProps({
 const emit = defineEmits(['retry', 'restore', 'delete', 'empty'])
 const { t } = useI18n()
 
+// A file that left by another way has a line, and takes no place.
+const files = computed(
+  () => props.items.filter(({ state }) => state !== TRASH_STATE.MISSING).length,
+)
 // What the list alone would leave to guess.
 const notices = computed(() => {
   const { items, silent, task, settings } = props

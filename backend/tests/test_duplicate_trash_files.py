@@ -307,11 +307,13 @@ def test_a_content_replaced_by_a_link_leads_nowhere(media, tmp_path):
     link_folder(content, outside.parent)
     change_card(content.with_name("card.json"), at=LONG_AGO)
 
+    rebuilt = copy(tmp_path, "outside", "of the system", "Thumbs.db")
+
     assert waiting(media)[0]["state"] == "missing"
     assert give_back(media, entry_id) == "not_found"
-    assert not isinstance(_gestures.erase(media / TRASH, entry_id, by_hand=True), str)
+    assert not isinstance(_gestures.forget(media / TRASH, entry_id), str)
 
-    assert outside.read_text() == "secret"
+    assert (outside.read_text(), rebuilt.read_text()) == ("secret", "of the system")
     assert not (media / TRASH / entry_id).exists()
 
 

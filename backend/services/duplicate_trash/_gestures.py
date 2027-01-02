@@ -12,13 +12,13 @@ from uuid import uuid4
 from constants import duplicate_errors as errs
 from constants.video_files import VIDEO_SUFFIXES
 from services.media_manager._io import (
-    _REBUILT_BY_THE_SYSTEM,
     MoveStopped,
     _flush_folder,
     _is_link,
     _name_taken,
     _put_in_place,
     _sync_delete,
+    _sync_remove_emptied,
 )
 from services.media_manager._paths import _ensure_within_media_roots, _media_roots
 from services.media_manager._scratch import _visible_names
@@ -122,17 +122,15 @@ def drop_empty(entry: Path) -> bool:
     """Remove an entry that holds nothing, step by step: each one refuses by itself what is not empty."""
     content = entry / CONTENT
     try:
-        if _name_taken(content):
-            for name in _REBUILT_BY_THE_SYSTEM:
-                if _name_taken(content / name):
-                    _sync_delete(content / name)
-            content.rmdir()
+        if _is_link(content):
+            _sync_delete(content)  # alone: what it leads to is none of the trash
+        elif _name_taken(content) and not _sync_remove_emptied(content):
+            return False
         for name in (CARD, CARD + ".part"):
             (entry / name).unlink(missing_ok=True)
-        entry.rmdir()
+        return _sync_remove_emptied(entry)
     except OSError:
         return False
-    return True
 
 
 def _drop_unused(trash: Path) -> None:
@@ -266,8 +264,24 @@ def _put_beside(subtitle: Path, wished: Path) -> None:
         return
 
 
+def forget(trash: Path, entry_id: str) -> Done | str:
+    """Take off the list a file that left by another way. Never deletes one: an entry that holds something stays."""
+    entry = trash / entry_id
+    try:
+        card, inside = read_card(entry), content_of(entry)
+        if inside:
+            return errs.STILL_IN_TRASH
+        if drop_empty(entry):
+            return _done(entry, card, inside)
+    except OSError as exc:
+        logger.warning("[DUPLICATES] Unreadable in the trash: %r (%s)", str(entry), exc)
+    return errs.DELETE_FAILED if _name_taken(entry) else errs.ALREADY_DONE
+
+
 def erase(trash: Path, entry_id: str, *, by_hand: bool) -> Done | str:
     """Delete an entry for good. ``by_hand``: asked for in the page, what came back half way may go too."""
+    if isinstance(forget(trash, entry_id), Done):
+        return errs.ALREADY_DONE  # its file is elsewhere on the disk: no place is given back
     try:
         entry = _take(trash, entry_id, LEAVING, also=RETURNING if by_hand else "")
         if entry is None:

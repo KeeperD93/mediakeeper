@@ -14,6 +14,7 @@ from models.user import User
 from services.duplicate_trash import (
     TrashSettings,
     delete_from_trash,
+    forget_in_trash,
     get_trash_settings,
     list_trash,
     restore_from_trash,
@@ -60,6 +61,15 @@ async def delete_entries(
     req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(admin_at_the_files),
 ):
     return {"results": await delete_from_trash(db, req.ids)}
+
+
+@router.post("/forget")
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def forget_entries(
+    req: EntriesRequest, request: Request, db: AsyncSession = Depends(get_db), _: User = Depends(admin_at_the_files),
+):
+    """Take off the list files that are no longer there. One that is after all stays: nothing is deleted."""
+    return {"results": await forget_in_trash(db, req.ids)}
 
 
 class ShownSettings(BaseModel):

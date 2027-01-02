@@ -80,6 +80,14 @@ const ROUTES = {
         : { error: 'already_done' }
     }),
   }),
+  '/trash/forget': ({ ids }) => ({
+    results: ids.map(id => {
+      const entry = server.trash.find(one => one.id === id)
+      if (entry.state !== 'missing') return { error: 'still_in_trash' }
+      server.trash = server.trash.filter(one => one !== entry)
+      return { success: true, name: entry.name }
+    }),
+  }),
   '/trash/delete': ({ ids }) => {
     server.trash = server.trash.filter(({ id }) => !ids.includes(id))
     return { results: ids.map(() => ({ success: true, name: 'movie.mkv' })) }

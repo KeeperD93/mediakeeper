@@ -9,7 +9,7 @@
       </div>
     </div>
     <div class="trash-meta">
-      <span class="hist-size">{{ formatBytes(entry.size) }}</span>
+      <span v-if="!isMissing" class="hist-size">{{ formatBytes(entry.size) }}</span>
       <span class="hist-date">{{ entry.at ? fmtDate(entry.at * 1000) : '' }}</span>
     </div>
     <div class="trash-acts">

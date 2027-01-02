@@ -126,6 +126,7 @@ def _describe(entry: Path, counted: Counted) -> dict | None:
     if card is None:
         return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True}
     return described | {
-        "title": card.title, "name": shown(card.name), "folder": shown(card.folder), "size": card.size,
+        "title": card.title, "name": shown(card.name), "folder": shown(card.folder),
+        "size": card.size if names else 0,
         "at": card.at, "kept": kept_for(entry, card), "every": card.every,
     }

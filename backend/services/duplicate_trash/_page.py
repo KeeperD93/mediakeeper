@@ -14,7 +14,7 @@ from services.media_manager._claims import claim, in_use
 from ._cards import is_replaced
 from ._disks import ask
 from ._folders import ANSWER_TIMEOUT_S, ask_each, still_there, trash_in
-from ._gestures import Done, aim_of, erase, give_back
+from ._gestures import Done, aim_of, erase, forget, give_back
 from ._history import remember
 from ._settings import chosen_days
 from ._trash import entries, id_of, media_folders, read_trash
@@ -61,11 +61,16 @@ async def restore_from_trash(db: AsyncSession, entry_ids: list[str]) -> list[dic
 
 
 async def delete_from_trash(db: AsyncSession, entry_ids: list[str]) -> list[dict]:
-    return await _one_by_one(db, entry_ids, _delete, DELETED)
+    return await _one_by_one(db, entry_ids, partial(_on_entry, partial(erase, by_hand=True)), DELETED)
+
+
+async def forget_in_trash(db: AsyncSession, entry_ids: list[str]) -> list[dict]:
+    """Take off the list files that left by another way: nothing is deleted, the history has nothing to say."""
+    return await _one_by_one(db, entry_ids, partial(_on_entry, forget))
 
 
 async def _one_by_one(
-    db: AsyncSession, entry_ids: list[str], gesture: Callable[[str, Path], Awaitable[Done | str]], action: str,
+    db: AsyncSession, entry_ids: list[str], gesture: Callable[[str, Path], Awaitable[Done | str]], action: str | None = None,
 ) -> list[dict]:
     """One result for each, in the order asked: ``success`` with the name of the file, or an ``error`` code."""
     answers = await ask_each(media_folders(), _held)
@@ -77,7 +82,8 @@ async def _one_by_one(
         if isinstance(outcome, str):
             results.append({"error": outcome})
             continue
-        await remember(db, action, outcome)
+        if action:
+            await remember(db, action, outcome)
         results.append({"success": True, "name": outcome.name})
     return results
 
@@ -95,9 +101,9 @@ async def _restore(folder: str, entry: Path) -> Done | str:
         return await ask(folder, give_back, entry.parent, id_of(entry), seconds=None)
 
 
-async def _delete(folder: str, entry: Path) -> Done | str:
+async def _on_entry(work: Callable[[Path, str], Done | str], folder: str, entry: Path) -> Done | str:
     place = entry.with_name(id_of(entry))
     if in_use(place):
         return errs.ITEM_BUSY
     with claim(place):
-        return await ask(folder, partial(erase, by_hand=True), entry.parent, id_of(entry), seconds=None)
+        return await ask(folder, work, entry.parent, id_of(entry), seconds=None)

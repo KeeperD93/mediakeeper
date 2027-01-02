@@ -125,7 +125,7 @@ async def test_every_check_of_a_deletion_comes_before_the_trash(authed_client, m
 
 
 @pytest.mark.parametrize("ids", [[], ["../A"], ["0" * 31], ["G" * 32], ["0" * 32 + "\n"], ["0" * 32] * 101])
-@pytest.mark.parametrize("gesture", ["restore", "delete"])
+@pytest.mark.parametrize("gesture", ["restore", "delete", "forget"])
 async def test_only_what_was_listed_can_be_named(authed_client, media, gesture, ids):
     assert (await authed_client.post(f"{URL}/{gesture}", json={"ids": ids})).status_code == 422
 
@@ -135,6 +135,7 @@ async def test_only_what_was_listed_can_be_named(authed_client, media, gesture, 
     ("get", f"{URL}/settings", None),
     ("post", f"{URL}/restore", {"ids": ["0" * 32]}),
     ("post", f"{URL}/delete", {"ids": ["0" * 32]}),
+    ("post", f"{URL}/forget", {"ids": ["0" * 32]}),
     ("put", f"{URL}/settings", {"on": False, "days": 1, "replaces": {"on": True, "days": 30}}),
 ])
 async def test_the_trash_needs_a_sign_in(client, media, method, url, body):
