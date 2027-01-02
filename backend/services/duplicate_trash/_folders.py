@@ -60,7 +60,7 @@ def _vouches(version: Kept, root: str) -> bool:
     if real is None or is_in_trash(real):
         return False
     try:
-        return why_not_whole(real, real.stat(), version.weighed, version.leaving) is None
+        return why_not_whole(real, real.stat(), version.weighed, version.leaving, by_its_videos=True) is None
     except OSError:
         return False
     finally:

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants import duplicate_errors as errs
 from services.duplicate_trash import put, size_of
 from services.duplicate_versions import sort_versions, why_not_copies
-from services.duplicate_whole import why_not_whole
+from services.duplicate_whole import weight_of, why_not_whole
 from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
@@ -221,11 +221,12 @@ def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str |
 
 def _standing(target: dict, kept: list[dict], told: Told, hidden: Path) -> list[tuple[Path, int]]:
     """The versions that stand for the copy, as the last check has just found them, or all those told to stay, and
-    what each weighs: the trash only lets it go while they are there, and whole."""
+    what each weighs, a disc kept as a folder by its videos alone: the trash only lets it go while they are there,
+    and whole."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
     copy, versions = _look_up(str(hidden)), [(_look_up(other["path"]), other["size_bytes"]) for other in same or kept]
     return [
-        (version.path, size or size_of(version.path)) for version, size in versions
+        (version.path, size if size and not version.path.is_dir() else weight_of(version.path)) for version, size in versions
         if version.path and (told.every_kept or _why_it_does_not_vouch(version, size, copy) is None)
     ]
 

@@ -4,10 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, media_root
+from _duplicates_bench import copy, media_root, shown
 from _trash_bench import daily_task, put, waiting
 
 from services.duplicate_trash import _task
+from services.duplicates import Told, delete_copy
 from services.settings import set_setting
 
 
@@ -43,3 +44,25 @@ async def test_a_version_kept_that_goes_during_the_passage_no_longer_stands(medi
 
     left = [entry["folder"] for entry in waiting(media)]
     assert sorted(left + [name for name, version in kept.items() if version.exists()]) == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("told", [0, 6500], ids=["weighed here", "weighed by the media server"])
+@pytest.mark.parametrize("change, goes", [
+    (lambda disc: copy(disc, "", "d" * 900, "movie.nfo"), True),
+    (lambda disc: (disc / "movie.nfo").unlink(), True),
+    (lambda disc: copy(disc, "Extras", "y" * 100, "trailer.mkv"), True),
+    # A heavier picture makes up for nothing.
+    (lambda disc: (disc / "BDMV/STREAM/00001.m2ts").unlink() or copy(disc, "", "p" * 5000, "poster.jpg"), False),
+], ids=["described in fewer words", "no longer described", "one more video", "one video less"])
+async def test_a_disc_kept_as_a_folder_is_known_by_its_videos(media, db_session, days_pass, told, change, goes):
+    """The media server writes its descriptions and its pictures anew when it likes."""
+    disc = media / "Disc"
+    for name, size in (("BDMV/STREAM/00000.m2ts", 5000), ("BDMV/STREAM/00001.m2ts", 500), ("movie.nfo", 1000)):
+        copy(disc, "", "y" * size, name)
+    film = copy(media, "A", "x" * 5000)
+    assert "success" in await delete_copy(shown(film), [shown(disc, size_bytes=told)], Told())
+
+    change(disc)
+    await days_pass(3)
+
+    assert (waiting(media) == []) is goes

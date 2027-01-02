@@ -23,23 +23,36 @@ def _files_of(path: Path, info: os.stat_result) -> list[tuple[Path, os.stat_resu
     return [(path, info)]
 
 
-def why_not_whole(path: Path, info: os.stat_result, shown_size: int, leaving: int) -> str | None:
-    """What keeps a file from standing for the title, ``None`` for a whole video. A disk that refuses raises.
-
-    ``shown_size``: what it weighed when it was chosen to stay, 0 when the media server gives none.
-    ``leaving``: what the copy that leaves weighs."""
-    files = _files_of(path, info)
-    videos = [
+def _videos_of(files: list[tuple[Path, os.stat_result]]) -> list[os.stat_result]:
+    """Hidden files are temporary: the copies the track removal keeps, unfinished ones."""
+    return [
         info for file, info in files
-        # Hidden files are temporary: the copies the track removal keeps, unfinished ones.
         if info.st_size > 0 and file.suffix.lower() in VIDEO_SUFFIXES and not file.name.startswith(".")
     ]
+
+
+def weight_of(path: Path) -> int:
+    """What a version weighs by its videos alone: the media server writes the descriptions and the pictures beside
+    those of a disc anew when it likes."""
+    return sum(info.st_size for info in _videos_of(_files_of(path, path.stat())))
+
+
+def why_not_whole(
+    path: Path, info: os.stat_result, shown_size: int, leaving: int, *, by_its_videos: bool = False,
+) -> str | None:
+    """What keeps a file from standing for the title, ``None`` for a whole video. A disk that refuses raises.
+
+    ``shown_size``: what it weighed when it was chosen to stay, 0 when the media server gives none, ``by_its_videos``
+    when ``weight_of`` said it. ``leaving``: what the copy that leaves weighs."""
+    files = _files_of(path, info)
+    videos = _videos_of(files)
     if not videos:
         return errs.NO_OTHER_COPY
     if any(abs(time.time() - info.st_mtime) < RECENT_WRITE_S for _, info in files):
         return errs.COPY_RECENT
     size = sum(info.st_size for _, info in files)
+    counted = sum(info.st_size for info in videos) if by_its_videos else size
     # What the media server counts of a folder is unknown, but never more than it holds.
-    if shown_size and (size < shown_size if len(files) > 1 else size != shown_size):
+    if shown_size and (counted < shown_size if len(files) > 1 else counted != shown_size):
         return errs.COPY_CHANGED
     return errs.COPY_NOT_VERIFIED if size * STUB_RATIO < leaving else None

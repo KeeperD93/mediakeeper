@@ -10,6 +10,7 @@ from pathlib import Path
 
 from services import media_manager
 from services.duplicate_trash import _gestures, _sweep, _task, _trash, empty_trash
+from services.duplicate_whole import weight_of
 from services.media_manager import categories
 from services.media_manager.move import _sync_delete_unless
 
@@ -25,7 +26,7 @@ def put(film: Path, *kept: Path, every: bool = False) -> str | None:
     """The code that says why it stayed, ``None`` once it is in the trash."""
     return _sync_delete_unless(
         film, lambda _hidden: None, lambda hidden: _gestures.put(
-            hidden, film, "Test Movie", [(version, _trash.size_of(version)) for version in kept], every=every,
+            hidden, film, "Test Movie", [(version, weight_of(version)) for version in kept], every=every,
         ),
     )
 
