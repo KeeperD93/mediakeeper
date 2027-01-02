@@ -245,6 +245,7 @@ def _serialize(n: News) -> dict:
         "type": n.type,
         "pinned": n.pinned,
         "reactions_enabled": n.reactions_enabled,
+        "counted_from_start": n.counted_from_start,
         "start_at": n.start_at.isoformat() if n.start_at else None,
         "end_at": n.end_at.isoformat() if n.end_at else None,
         "created_at": n.created_at.isoformat() if n.created_at else None,

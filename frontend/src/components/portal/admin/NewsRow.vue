@@ -36,7 +36,7 @@
 
     <!-- Nothing to count before it comes out, unless it was put off. -->
     <div v-if="stats && (stats.seen || state !== NEWS_STATE.SCHEDULED)" class="pt-news-numbers">
-      <span>{{ count('seen', stats.seen) }}</span>
+      <span>{{ views }}</span>
       <!-- A short text has nothing to open. -->
       <span v-if="stats.opens || hasMore">{{ openings }}</span>
       <ul v-if="smileys.length" class="pt-news-smileys" :aria-label="reactions">
@@ -46,7 +46,7 @@
           {{ localizedNumber(n) }}
         </li>
       </ul>
-      <span v-else-if="!item.reactions_enabled">{{ $t('portal.admin.news.stats.cut') }}</span>
+      <span v-if="!item.reactions_enabled">{{ $t('portal.admin.news.stats.cut') }}</span>
       <MkButton
         v-if="stats.seen"
         variant="ghost"
@@ -60,7 +60,12 @@
       </MkButton>
     </div>
     <div v-if="isOpen" :id="panelId" class="pt-news-panel">
-      <NewsAudience :news-id="item.id" :stats="stats" @counted="$emit('counted', $event)" />
+      <NewsAudience
+        :news-id="item.id"
+        :stats="stats"
+        :counted-from-start="item.counted_from_start"
+        @counted="$emit('counted', $event)"
+      />
     </div>
   </div>
 </template>
@@ -71,7 +76,7 @@ import { useI18n } from 'vue-i18n'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import NewsAudience from '@/components/portal/admin/NewsAudience.vue'
-import { NEWS_REACTION_SMILEY, NEWS_STATE } from '@/constants/newsActivity'
+import { NEWS_AUDIENCE, NEWS_REACTION_SMILEY, NEWS_STATE } from '@/constants/newsActivity'
 import { localizedDate } from '@/utils/datetime'
 import { localizedNumber } from '@/utils/localizedNumber'
 import { newsParts } from '@/utils/portal/newsContent'
@@ -95,9 +100,17 @@ const smileys = computed(() =>
 )
 
 const count = (key, n) => t(`portal.admin.news.stats.${key}`, { n: localizedNumber(n) }, n)
+// Out before the numbers were: none counted does not mean none.
+const none = (key, kind) =>
+  props.item.counted_from_start ? count(key, 0) : t(`portal.admin.news.uncounted.${kind}`)
+const views = computed(() => {
+  const { seen } = stats.value
+  return seen ? count('seen', seen) : none('seen', NEWS_AUDIENCE.SEEN)
+})
 const openings = computed(() => {
   const { opens, opened } = stats.value
-  return opens ? `${count('opens', opens)} ${count('openers', opened)}` : count('opens', 0)
+  if (!opens) return none('opens', NEWS_AUDIENCE.OPENED)
+  return `${count('opens', opens)} ${count('openers', opened)}`
 })
 const reactions = computed(() => count('reactions', reactionsOf(stats.value)))
 </script>

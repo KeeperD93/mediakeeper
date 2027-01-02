@@ -66,6 +66,16 @@ async def test_the_list_counts_the_members_and_every_opening(client, db_session,
     assert (await client.delete(f"{NEWS}/{ignored}")).status_code == 200
 
 
+async def test_what_was_out_before_the_numbers_says_so(client, db_session, members):
+    """None counted then does not mean none. One published today is counted from its first day."""
+    await add_news(db_session, "Before", counted_from_start=False)
+    ada = signed_in(client, "ada")
+    assert (await ada.post(NEWS, json={"title": "Today", "content": "Body"})).status_code == 200
+
+    page = (await ada.get(f"{NEWS}/admin")).json()
+    assert {item["title"]: item["counted_from_start"] for item in page["items"]} == {"Before": False, "Today": True}
+
+
 async def test_each_number_unfolds_on_its_names_the_latest_first(client, db_session, members):
     news = await add_news(db_session)
     db_session.add_all([

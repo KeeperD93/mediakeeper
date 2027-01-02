@@ -4,7 +4,7 @@ The database is built from the current models, which already hold everything: th
 downgrade → upgrade is what proves the migration adds it back. On SQLite, then on PostgreSQL.
 """
 import importlib.util
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ from tests._postgres_database import needs_postgres
 REVISION = "111_members_react_to_the_news"
 PREVIOUS = "110_the_lists_know_adult_titles"
 READ = datetime(2026, 12, 1, 12, tzinfo=UTC)
+ADDED = {"reactions_enabled", "counted_from_start"}
 SAYS = {"fr": "les administrateurs les voient avec votre nom", "en": "the administrators see them with your name"}
 
 
@@ -55,7 +56,7 @@ def _described(conn) -> tuple:
         sorted((key["constrained_columns"][0], key["referred_table"], key["options"].get("ondelete"))
                for key in inspector.get_foreign_keys("news_activity")),
         inspector.get_pk_constraint("news_activity")["constrained_columns"],
-        [(str(one["type"]), one["nullable"]) for one in inspector.get_columns("news") if one["name"] == "reactions_enabled"],
+        {one["name"]: (str(one["type"]), one["nullable"]) for one in inspector.get_columns("news") if one["name"] in ADDED},
     )
 
 
@@ -67,7 +68,7 @@ def test_the_table_and_the_column_go_and_come_back_as_the_models_describe_them(a
 
     command.downgrade(cfg, PREVIOUS)
     assert run(lambda conn: sa.inspect(conn).has_table("news_activity")) is False
-    assert "reactions_enabled" not in run(lambda conn: {one["name"] for one in sa.inspect(conn).get_columns("news")})
+    assert not ADDED & run(lambda conn: {one["name"] for one in sa.inspect(conn).get_columns("news")})
 
     command.upgrade(cfg, REVISION)
     assert run(_described) == described
@@ -103,6 +104,25 @@ def test_a_news_already_read_was_seen_that_day_and_takes_reactions(alembic_db):
     run(lambda conn: conn.execute(sa.text("DELETE FROM users WHERE id = 1")))
     run(lambda conn: conn.execute(sa.text("DELETE FROM news")))
     assert run(lambda conn: conn.scalar(sa.select(sa.func.count()).select_from(NewsActivity))) == 0
+
+
+def test_only_what_was_out_before_the_update_is_not_counted_from_its_start(alembic_db):
+    cfg, run = alembic_db
+    command.upgrade(cfg, REVISION)
+    command.downgrade(cfg, PREVIOUS)
+    now = datetime.now(UTC)
+    news = sa.table("news", *(sa.column(one) for one in ("title", "content", "type", "pinned", "notify_discord")),
+                    sa.column("start_at", sa.DateTime(timezone=True)), sa.column("end_at", sa.DateTime(timezone=True)))
+    rest = {"content": "Body", "type": "other", "pinned": False, "notify_discord": False}
+    run(lambda conn: conn.execute(sa.insert(news), [
+        {"title": "Out at once", "start_at": None, "end_at": None, **rest},
+        {"title": "Over", "start_at": now - timedelta(days=2), "end_at": now - timedelta(days=1), **rest},
+        {"title": "To come", "start_at": now + timedelta(days=1), "end_at": None, **rest},
+    ]))
+
+    command.upgrade(cfg, REVISION)
+    counted = run(lambda conn: conn.execute(sa.text("SELECT title FROM news WHERE counted_from_start")).scalars().all())
+    assert counted == ["To come"]
 
 
 @pytest.mark.parametrize("rewritten", [False, True])

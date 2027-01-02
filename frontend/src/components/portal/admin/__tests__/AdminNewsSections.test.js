@@ -9,9 +9,10 @@ import { mountInFrench } from '@/__tests__/pollFixtures'
 
 const apiGet = vi.fn()
 const apiDelete = vi.fn()
+const loading = ref(false)
 vi.mock('@/composables/useApi', async importOriginal => ({
   ...(await importOriginal()),
-  useApi: () => ({ apiGet, apiDelete, loading: ref(false) }),
+  useApi: () => ({ apiGet, apiDelete, loading }),
 }))
 vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ user: { value: null } }) }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => async () => true }))
@@ -25,6 +26,7 @@ const item = id => ({
   type: 'announcement',
   pinned: false,
   reactions_enabled: true,
+  counted_from_start: true,
   start_at: null,
   end_at: null,
   created_at: '2026-12-01T10:00:00Z',
@@ -81,6 +83,17 @@ describe('AdminNews.vue — what is on show, then the history', () => {
     server = { false: [], true: [] }
     await open()
     expect(lists()).toEqual([{ title: 'En cours et à venir', items: [] }])
+    expect(page.text()).toContain('Aucune actualité en cours')
+  })
+
+  it('never says that there is none while it is still reading', async () => {
+    server = { false: [], true: [] }
+    loading.value = true
+    await open()
+    expect(page.text()).not.toContain('Aucune actualité en cours')
+    expect(page.text()).toContain('Chargement')
+    loading.value = false
+    await flushPromises()
     expect(page.text()).toContain('Aucune actualité en cours')
   })
 

@@ -5787,6 +5787,11 @@
           "show": "Voir qui",
           "hide": "Masquer"
         },
+        "uncounted": {
+          "seen": "Aucune vue comptée",
+          "opened": "Aucune ouverture comptée",
+          "why": "Parue avant la mise à jour qui compte les vues et les ouvertures : celles d'avant ne sont pas toutes connues."
+        },
         "audience": {
           "title": "Qui a vu cette actualité",
           "seen": "Vue ({n})",
@@ -5800,7 +5805,7 @@
             "opened": "Personne ne l'a ouverte.",
             "reacted": "Personne n'a réagi."
           },
-          "hint": "« Ouverte » compte chaque « Lire la suite » et chaque ligne dépliée. Deux clics à moins de dix secondes n'en font qu'un."
+          "hint": "« Vue » : le titre s'est affiché chez ce membre. « Ouverte » compte chaque « Lire la suite » et chaque ligne dépliée ; deux clics à moins de dix secondes n'en font qu'un."
         },
         "currentTitle": "En cours et à venir",
         "currentEmpty": "Aucune actualité en cours",

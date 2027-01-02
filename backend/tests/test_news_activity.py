@@ -11,7 +11,7 @@ from constants.news_activity import NEWS_OPENING_GAP_SECONDS, NEWS_REACTIONS
 from models.portal.news import News, NewsActivity, NewsRead
 from models.user import User
 from services.portal import daily_digest_sources, news_activity
-from tests._news_helpers import NEWS, activity, add_news, reacted, signed_in
+from tests._news_helpers import NEWS, activity, add_news, reacted, seen, signed_in
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres, somebody_waits
 
@@ -68,18 +68,32 @@ async def test_a_news_that_takes_no_reaction_says_why(client, db_session, member
     assert await activity(db_session, news_id) == []
 
 
-@pytest.mark.parametrize("path", ["seen", "opened"])
-async def test_what_is_over_can_still_be_read_and_what_did_not_start_cannot(client, db_session, members, path):
+async def test_what_is_over_can_still_be_read_and_what_did_not_start_cannot(client, db_session, members):
     over, later = await add_news(db_session, ends_in=-HOUR), await add_news(db_session, starts_in=HOUR)
     alice = signed_in(client, "alice")
-    assert (await alice.post(f"{NEWS}/{over}/{path}")).status_code == 200
+    assert (await alice.post(f"{NEWS}/{over}/opened")).status_code == 200
     for unknown in (later, 12345):
-        answer = await alice.post(f"{NEWS}/{unknown}/{path}")
+        answer = await alice.post(f"{NEWS}/{unknown}/opened")
         assert (answer.status_code, answer.json()["detail"]) == (404, "not_found")
     assert await db_session.scalar(select(func.count()).select_from(NewsActivity)) == 1
 
 
-@pytest.mark.parametrize(("method", "path"), [("post", "seen"), ("post", "opened"), ("put", "reaction"), ("get", "audience")])
+async def test_the_titles_of_a_window_are_seen_together_but_for_what_is_not_out(client, db_session, members):
+    over, live = await add_news(db_session, ends_in=-HOUR), await add_news(db_session)
+    later = await add_news(db_session, starts_in=HOUR)
+    for _ in range(2):  # the window opened again, the same news named twice
+        assert await seen(client, "alice", live, 12345, over, later, live) == 200
+    assert await seen(client, "alice", later) == 200
+    found = (await db_session.execute(select(NewsActivity.news_id, NewsActivity.user_id).order_by(NewsActivity.news_id))).all()
+    assert found == [(over, members["alice"]), (live, members["alice"])]
+
+
+@pytest.mark.parametrize("news", [[], [0], [2_147_483_648], list(range(1, 52)), None])
+async def test_what_was_seen_is_named_and_counted(client, db_session, members, news):
+    assert (await signed_in(client, "alice").post(f"{NEWS}/seen", json={"news": news})).status_code == 422
+
+
+@pytest.mark.parametrize(("method", "path"), [("post", "opened"), ("put", "reaction"), ("get", "audience")])
 @pytest.mark.parametrize("news_id", [0, 2_147_483_648])
 async def test_a_number_no_news_can_have_is_refused(client, db_session, method, path, news_id):
     await make_portal_user(db_session, username="ada", role="admin")
@@ -89,9 +103,8 @@ async def test_a_number_no_news_can_have_is_refused(client, db_session, method, 
 
 async def test_a_news_seen_and_not_opened_stays_new(client, db_session, members):
     news = await add_news(db_session)
-    alice = signed_in(client, "alice")
     for _ in range(2):
-        assert (await alice.post(f"{NEWS}/{news}/seen")).status_code == 200
+        assert await seen(client, "alice", news) == 200
 
     [row] = await activity(db_session, news)
     assert (row.user_id, row.opens, row.first_opened_at, row.last_opened_at) == (members["alice"], 0, None, None)
@@ -104,7 +117,7 @@ async def test_seeing_it_again_keeps_the_first_time(client, db_session, members)
     first = datetime(2026, 12, 1, tzinfo=UTC)
     db_session.add(NewsActivity(news_id=news, user_id=members["alice"], seen_at=first, opens=0))
     await db_session.commit()
-    await signed_in(client, "alice").post(f"{NEWS}/{news}/seen")
+    await seen(client, "alice", news)
     await reacted(client, "alice", news, "like")
     [row] = await activity(db_session, news)
     assert row.seen_at.replace(tzinfo=UTC) == first
@@ -247,6 +260,18 @@ async def test_two_first_openings_at_the_same_moment_are_one(db_session, members
     await asyncio.wait_for(asyncio.gather(*(opening() for _ in range(8))), 20)
     [row] = await activity(db_session, news)
     assert row.opens == 1
+
+
+@needs_postgres
+async def test_two_windows_opened_at_the_same_moment_see_each_news_once(db_session, members):
+    news = [await add_news(db_session, f"News {n}") for n in range(20)]
+
+    async def seeing(number: int):
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            await news_activity.note_seen(db, news if number % 2 else news[::-1], members["alice"])
+
+    await asyncio.wait_for(asyncio.gather(*(seeing(n) for n in range(8))), 20)
+    assert await db_session.scalar(select(func.count()).select_from(NewsActivity)) == len(news)
 
 
 @needs_postgres

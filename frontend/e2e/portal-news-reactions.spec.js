@@ -342,18 +342,18 @@ test('the smileys slide in, unless less motion is asked for', async ({ page }) =
   ])
 })
 
-test('the window says what was seen and opened, and nothing of what was not', async ({ page }) => {
+test('the window says which titles were shown, and what was opened', async ({ page }) => {
   const noted = []
   page.on('request', request => {
-    const found = /\/news\/(\d+\/(?:seen|opened))$/.exec(new URL(request.url()).pathname)
-    if (found) noted.push(found[1])
+    const found = /\/news\/(seen|\d+\/opened)$/.exec(new URL(request.url()).pathname)
+    if (found) noted.push([found[1], ...(request.postDataJSON()?.news ?? [])])
   })
   await openDigest(page, false, { news: NEWS })
   await page.route('**/api/portal/daily-digest/view', jsonResponse({ compact: true }))
   await page.getByRole('switch', { name: 'Vue compacte' }).click()
   await expect(page.locator('.ddc-news')).toBeVisible()
-  expect(noted).toEqual(['1/seen'])
+  expect(noted).toEqual([['seen', 1, 2, 3]])
   await page.getByRole('button', { name: 'Lire la suite' }).click()
   await page.locator('.ddc-row-item').first().click()
-  await expect.poll(() => noted).toEqual(['1/seen', '1/opened', '2/opened'])
+  await expect.poll(() => noted).toEqual([['seen', 1, 2, 3], ['1/opened'], ['2/opened']])
 })

@@ -118,7 +118,7 @@ const props = defineProps({
   // The XP boosts running now, a row each.
   boosts: { type: Array, default: () => [] },
 })
-// `shown`: on screen, its text folded or not. `seen`: its whole text is.
+// `shown`: the news whose title is on screen. `seen`: the one whose whole text is.
 const emit = defineEmits(['shown', 'read', 'seen', 'react', 'open-release'])
 
 const layout = computed(() => newsLayout(props.news, props.release, props.boosts))
@@ -144,7 +144,10 @@ function toggleRow(row) {
 
 // A text that fits on the card has no « Read more »: it counts as read on close.
 onMounted(() => {
-  emit('shown', main.value.id)
+  emit(
+    'shown',
+    props.news.map(item => item.id),
+  )
   if (!main.value.rest) emit('seen', main.value.id)
 })
 </script>

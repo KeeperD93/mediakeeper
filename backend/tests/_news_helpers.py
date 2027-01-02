@@ -33,6 +33,10 @@ async def reacted(client, name: str, news_id: int, reaction: str | None) -> tupl
     return answer.status_code, answer.json()
 
 
+async def seen(client, name: str, *news_ids: int) -> int:
+    return (await signed_in(client, name).post(f"{NEWS}/seen", json={"news": news_ids})).status_code
+
+
 async def activity(db: AsyncSession, news_id: int) -> list[NewsActivity]:
     return list(await db.scalars(
         select(NewsActivity).where(NewsActivity.news_id == news_id).order_by(NewsActivity.user_id)

@@ -24,6 +24,7 @@
         :path="KINDS[shown].path"
         :item-view="KINDS[shown].view"
         :empty="$t(`portal.newsHistory.${shown}.empty`)"
+        :note-shown="KINDS[shown].noteShown"
       />
     </KeepAlive>
   </div>
@@ -34,10 +35,12 @@ import { ref } from 'vue'
 import PastList from '@/components/portal/news/PastList.vue'
 import PastNews from '@/components/portal/news/PastNews.vue'
 import PastPoll from '@/components/portal/news/PastPoll.vue'
+import { useNewsActivity } from '@/composables/portal/useNewsActivity'
 import '@/assets/styles/portal/admin-rich-row-header.css'
 
+const { noteShown } = useNewsActivity()
 const KINDS = {
-  news: { path: '/api/portal/news/history', view: PastNews },
+  news: { path: '/api/portal/news/history', view: PastNews, noteShown },
   polls: { path: '/api/portal/polls/history', view: PastPoll },
 }
 const shown = ref('news')

@@ -113,7 +113,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Megaphone } from 'lucide-vue-next'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
@@ -131,7 +131,7 @@ const props = defineProps({
   // The XP boosts running now, a row each, always in sight.
   boosts: { type: Array, default: () => [] },
 })
-// `shown`: on screen, its text folded or not. `seen`: its whole text is.
+// `shown`: the news whose title is on screen. `seen`: the one whose whole text is.
 const emit = defineEmits(['shown', 'read', 'seen', 'react', 'open-release'])
 
 const layout = computed(() => newsLayout(props.news, props.release, props.boosts))
@@ -147,6 +147,12 @@ const moreOpen = ref(false)
 const shownRows = computed(() =>
   moreOpen.value ? rows.value : rows.value.filter(row => !isRead(row)),
 )
+
+function tellShown() {
+  const inList = shownRows.value.filter(row => row.kind === DIGEST_ROW_KIND.NEWS)
+  emit('shown', [main.value.id, ...inList.map(row => row.key)])
+}
+watch(moreOpen, tellShown)
 
 const mainOpen = ref(false)
 const openId = ref(null)
@@ -183,7 +189,7 @@ function measure() {
 
 let observer = null
 onMounted(() => {
-  emit('shown', main.value.id)
+  tellShown()
   measure()
   if (!hasMore.value) emit('seen', main.value.id)
   if (firstRef.value) {

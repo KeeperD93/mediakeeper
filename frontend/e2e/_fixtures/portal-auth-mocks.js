@@ -82,7 +82,7 @@ export function portalLayoutHandlers({
     // What the window of the digest says of its news: nothing waits for the answer.
     {
       name: 'portal-news-noted',
-      match: url => /^\/api\/portal\/news\/(?:read\/\d+|\d+\/(?:seen|opened))$/.test(url.pathname),
+      match: url => /^\/api\/portal\/news\/(?:seen|read\/\d+|\d+\/opened)$/.test(url.pathname),
       handler: jsonResponse({ success: true }),
     },
     pathHandler('portal-events-rooms', '/api/portal/events/rooms', { items: [] }),

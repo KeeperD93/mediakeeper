@@ -23,6 +23,7 @@ vi.mock('vue-i18n', async importOriginal => ({
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost, apiPut }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
+const SEEN = '/api/portal/news/seen'
 const DISMISS = '/api/portal/daily-digest/dismiss'
 
 const news = (id, extra = {}) => ({
@@ -240,7 +241,7 @@ describe('PortalDailyDigestOverlay.vue', () => {
 
     expect(wrapper.find('.dd-new-mini').exists()).toBe(false)
     expect(postedUrls()).toEqual([
-      '/api/portal/news/7/seen',
+      SEEN,
       '/api/portal/news/8/opened',
       '/api/portal/news/read/8?dismissed=true',
     ])
@@ -254,7 +255,7 @@ describe('PortalDailyDigestOverlay.vue', () => {
 
     await wrapper.find('.dd-cta').trigger('click')
 
-    expect(postedUrls()).toEqual(['/api/portal/news/7/seen', DISMISS])
+    expect(postedUrls()).toEqual([SEEN, DISMISS])
   })
 
   it('opened by a notification while it reads by itself, sees and reads the newest item', async () => {
@@ -271,11 +272,7 @@ describe('PortalDailyDigestOverlay.vue', () => {
     expect(wrapper.get('.dd-news-title').text()).toBe('Test news 8')
 
     await wrapper.find('.dd-cta').trigger('click')
-    expect(postedUrls()).toEqual([
-      '/api/portal/news/8/seen',
-      '/api/portal/news/read/8?dismissed=true',
-      DISMISS,
-    ])
+    expect(postedUrls()).toEqual([SEEN, '/api/portal/news/read/8?dismissed=true', DISMISS])
   })
 
   it('reads once when it is asked for as the page opens', async () => {
@@ -306,8 +303,9 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await wrapper.find('.ddc-row-item, .ddc-row-more').trigger('click')
     await wrapper.find('.ddc-row-item').trigger('click')
     expect(pressed(wrapper)).toHaveLength(1)
-    // Seen once, whatever the view.
-    expect(postedUrls().filter(url => url.endsWith('/seen'))).toEqual(['/api/portal/news/7/seen'])
+    // Each title is said once, whatever the view: the last one waited behind « +N ».
+    const said = apiPost.mock.calls.filter(([url]) => url === SEEN).map(([, { news: ids }]) => ids)
+    expect(said).toEqual([[7, 8, 9]])
   })
 
   it('opens at once, even with nothing new, and only the window rises in', async () => {

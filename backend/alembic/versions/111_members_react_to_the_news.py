@@ -3,8 +3,8 @@
 ``news_activity`` holds what each member did with a news item: seen, opened, reacted to. One row
 each, gone with the account or with the news. ``news.reactions_enabled`` cuts the reactions of one.
 
-The news already read were seen, on the day they were read. Whether they were opened is not known:
-openings are counted from now on.
+The news already read were seen, on the day they were read. Who else saw them, and whether they were
+opened, is not known: ``news.counted_from_start`` is false for those already out.
 
 The privacy text the installation started with says so, and that poll answers are kept. One an
 administrator has rewritten is theirs, and left alone.
@@ -23,7 +23,7 @@ down_revision = "110_the_lists_know_adult_titles"
 branch_labels = None
 depends_on = None
 
-_NEWS, _ACTIVITY, _ENABLED = "news", "news_activity", "reactions_enabled"
+_NEWS, _ACTIVITY, _ENABLED, _COUNTED = "news", "news_activity", "reactions_enabled", "counted_from_start"
 
 # For each text: its key, the fingerprint of the one migration 040 wrote, the line to add after, and what to add.
 _PRIVACY_TEXTS = (
@@ -49,8 +49,8 @@ def _has_activity() -> bool:
     return sa.inspect(op.get_bind()).has_table(_ACTIVITY)
 
 
-def _can_be_cut() -> bool:
-    return _ENABLED in {column["name"] for column in sa.inspect(op.get_bind()).get_columns(_NEWS)}
+def _news_has(name: str) -> bool:
+    return name in {column["name"] for column in sa.inspect(op.get_bind()).get_columns(_NEWS)}
 
 
 def _privacy_text(key: str) -> str:
@@ -66,9 +66,14 @@ def _is_the_first(text: str, fingerprint: str) -> bool:
 
 
 def upgrade() -> None:
-    # The test database is built from the models, which already hold both.
-    if not _can_be_cut():
+    # The test database is built from the models, which already hold all of it.
+    if not _news_has(_ENABLED):
         op.add_column(_NEWS, sa.Column(_ENABLED, sa.Boolean(), nullable=False, server_default=sa.true()))
+    if not _news_has(_COUNTED):
+        op.add_column(_NEWS, sa.Column(_COUNTED, sa.Boolean(), nullable=False, server_default=sa.true()))
+        op.execute(
+            "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP"
+        )
     if not _has_activity():
         op.create_table(
             _ACTIVITY,
@@ -101,5 +106,6 @@ def downgrade() -> None:
             _store(key, first)
     if _has_activity():
         op.drop_table(_ACTIVITY)
-    if _can_be_cut():
-        op.drop_column(_NEWS, _ENABLED)
+    for name in (_COUNTED, _ENABLED):
+        if _news_has(name):
+            op.drop_column(_NEWS, name)

@@ -42,16 +42,22 @@ describe('useNewsActivity', () => {
     vi.restoreAllMocks()
   })
 
-  it('says once that a news item was shown, and each real opening', () => {
+  it('says together and once which titles were shown, and each real opening', () => {
     const { noteShown, noteOpened } = useNewsActivity()
-    noteShown(1)
-    noteShown(1)
+    noteShown([1, 2])
+    noteShown([1, 2])
+    noteShown([])
+    noteShown([2, 3])
+    expect(apiPost.mock.calls).toEqual([
+      ['/api/portal/news/seen', { news: [1, 2] }],
+      ['/api/portal/news/seen', { news: [3] }],
+    ])
+    apiPost.mockClear()
     for (let click = 0; click < 5; click++) noteOpened(1)
     noteOpened(2)
     vi.advanceTimersByTime(NEWS_OPENING_GAP_MS)
     noteOpened(1)
     expect(sent()).toEqual([
-      '/api/portal/news/1/seen',
       '/api/portal/news/1/opened',
       '/api/portal/news/2/opened',
       '/api/portal/news/1/opened',
@@ -61,7 +67,7 @@ describe('useNewsActivity', () => {
   it('keeps quiet when a count is lost', async () => {
     apiPost.mockRejectedValue(new Error('http_500'))
     const { noteShown, noteOpened } = useNewsActivity()
-    noteShown(1)
+    noteShown([1])
     noteOpened(1)
     await vi.runAllTimersAsync()
     expect(showToast).not.toHaveBeenCalled()

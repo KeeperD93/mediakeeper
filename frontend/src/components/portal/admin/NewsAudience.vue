@@ -16,7 +16,7 @@
 
     <p v-if="!items && !failed" class="nau-note">{{ $t('common.loading') }}</p>
     <p v-else-if="items && !items.length" class="nau-note">
-      {{ $t(`portal.admin.news.audience.none.${show}`) }}
+      {{ none }}
     </p>
     <ul v-else-if="items" class="nau-list">
       <!-- A member may come twice, when somebody else opened it between two pages. -->
@@ -57,12 +57,13 @@
     >
       {{ $t('common.loadMore') }}
     </MkButton>
+    <p v-if="!countedFromStart" class="nau-note">{{ $t('portal.admin.news.uncounted.why') }}</p>
     <p class="nau-note">{{ $t('portal.admin.news.audience.hint') }}</p>
   </div>
 </template>
 
 <script setup>
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useNewsAudience } from '@/composables/portal/useNewsAudience'
@@ -77,6 +78,8 @@ const props = defineProps({
   newsId: { type: Number, required: true },
   /** The numbers of the row it unfolds under, until its own are read. */
   stats: { type: Object, required: true },
+  /** False for what was out before its views and openings were counted. */
+  countedFromStart: { type: Boolean, required: true },
 })
 // The numbers of now, for that row.
 const emit = defineEmits(['counted'])
@@ -88,6 +91,11 @@ const { show, items, stats, loading, failed, hasMore, pick, loadMore, retry } = 
 
 const countOf = kind =>
   kind === NEWS_AUDIENCE.REACTED ? reactionsOf(props.stats) : props.stats[kind]
+
+const none = computed(() => {
+  const isKnown = props.countedFromStart || show.value === NEWS_AUDIENCE.REACTED
+  return t(`portal.admin.news.${isKnown ? 'audience.none' : 'uncounted'}.${show.value}`)
+})
 
 const when = iso => localizedDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' })
 

@@ -3,6 +3,7 @@
 One row a member and a news, so one smiley each. Nothing here names anybody: who did what is for the
 administrators (``services.portal.news_audience``).
 """
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, case, func, or_, select, update
@@ -39,9 +40,10 @@ async def _hold(db: AsyncSession, news_id: int, now: datetime) -> tuple[bool, bo
     return end_at is not None and end_at <= now, news.reactions_enabled
 
 
-async def _see(db: AsyncSession, news_id: int, user_id: int, now: datetime) -> None:
+async def _see(db: AsyncSession, news_ids: Sequence[int], user_id: int, now: datetime) -> None:
     await db.execute(
-        insert_into(db, NewsActivity).values(news_id=news_id, user_id=user_id, seen_at=now, opens=0)
+        insert_into(db, NewsActivity)
+        .values([{"news_id": one, "user_id": user_id, "seen_at": now, "opens": 0} for one in news_ids])
         .on_conflict_do_nothing(index_elements=["news_id", "user_id"])
     )
 
@@ -53,10 +55,15 @@ def _change(news_id: int, user_id: int):
     )
 
 
-async def note_seen(db: AsyncSession, news_id: int, user_id: int) -> None:
+async def note_seen(db: AsyncSession, news_ids: list[int], user_id: int) -> None:
+    """Their titles were on screen. One that is gone, or not out yet, is left out without a word."""
     now = datetime.now(UTC)
-    await _hold(db, news_id, now)
-    await _see(db, news_id, user_id, now)
+    # In one order, whatever the page: two windows opened together never wait for each other.
+    out = (await db.scalars(
+        select(News.id).where(News.id.in_(news_ids), started_at(now)).order_by(News.id).with_for_update(read=True)
+    )).all()
+    if out:
+        await _see(db, out, user_id, now)
     await db.commit()
 
 
@@ -64,7 +71,7 @@ async def note_opened(db: AsyncSession, news_id: int, user_id: int) -> None:
     """Unfolded, over or not: the history shows the news that are over too."""
     now = datetime.now(UTC)
     await _hold(db, news_id, now)
-    await _see(db, news_id, user_id, now)
+    await _see(db, [news_id], user_id, now)
     # Compared by the database: of two openings at the same moment, the second finds the first.
     last = NewsActivity.last_opened_at
     await db.execute(
@@ -87,7 +94,7 @@ async def react(db: AsyncSession, news_id: int, user_id: int, reaction: str | No
         raise NewsRefused(NEWS_OVER)
     if not takes_reactions:
         raise NewsRefused(NEWS_REACTIONS_OFF)
-    await _see(db, news_id, user_id, now)
+    await _see(db, [news_id], user_id, now)
     await db.execute(
         _change(news_id, user_id).where(NewsActivity.reaction.is_distinct_from(reaction))
         .values(reaction=reaction, reacted_at=now if reaction else None)

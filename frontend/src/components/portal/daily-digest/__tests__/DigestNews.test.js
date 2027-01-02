@@ -135,11 +135,11 @@ describe('DigestNews.vue (full view)', () => {
     expect(wrapper.findAll('.dd-new-mini')).toHaveLength(1)
   })
 
-  it('says which item it shows, and passes on the smiley of the one pressed', async () => {
+  it('says which titles it shows, and passes on the smiley of the item pressed', async () => {
     wrapper = mountInFrench(DigestNews, {
-      props: { news: [news(1, SMILEYS), news(2, SMILEYS)] },
+      props: { news: [news(1, SMILEYS), news(2, SMILEYS)], release },
     })
-    expect(wrapper.emitted('shown')).toEqual([[1]])
+    expect(wrapper.emitted('shown')).toEqual([[[1, 2]]])
     await wrapper.find('.dd-more-row').trigger('click')
     await wrapper.get('.dd-more-body .nre button').trigger('click')
     await wrapper.get('.dd-news .nre button').trigger('click')
@@ -269,10 +269,12 @@ describe('DigestCompactNews.vue (compact view)', () => {
     expect(wrapper.emitted('read')).toEqual([[1]])
   })
 
-  it('says which item it shows, and passes on the smiley of the one pressed', async () => {
+  it('says which titles it shows, and passes on the smiley of the item pressed', async () => {
     const items = [news(1, SMILEYS), news(2, { ...SMILEYS, is_new: true }), news(3)]
-    wrapper = mountInFrench(DigestCompactNews, { props: { news: items } })
-    expect(wrapper.emitted('shown')).toEqual([[1]])
+    wrapper = mountInFrench(DigestCompactNews, { props: { news: items, release } })
+    expect(wrapper.emitted('shown')).toEqual([[[1, 2]]])
+    await wrapper.get('.ddc-row-more').trigger('click')
+    expect(wrapper.emitted('shown').at(-1)).toEqual([[1, 2, 3]])
     await wrapper.find('.ddc-row-item').trigger('click')
     await wrapper.get('.ddc-rowbody .nre button').trigger('click')
     await wrapper.get('.ddc-news .nre button').trigger('click')

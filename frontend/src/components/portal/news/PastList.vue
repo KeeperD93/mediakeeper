@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, watch } from 'vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { usePastItems } from '@/composables/portal/usePastItems'
 import '@/assets/styles/portal/daily-digest-common.css'
@@ -29,9 +29,12 @@ const props = defineProps({
   /** The component that draws one of them, given as `item`. */
   itemView: { type: Object, required: true },
   empty: { type: String, required: true },
+  /** Called with all those on screen, each time more of them come. */
+  noteShown: { type: Function, default: null },
 })
 
 const { items, loading, failed, nextCursor, loadMore } = usePastItems(props.path)
+watch(items, list => props.noteShown?.(list.map(item => item.id)))
 onMounted(loadMore)
 </script>
 

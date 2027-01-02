@@ -15,6 +15,7 @@ const item = (id, changes) => ({
   image_url: null,
   pinned: false,
   reactions_enabled: true,
+  counted_from_start: true,
   start_at: null,
   end_at: null,
   created_at: '2026-12-01T10:00:00Z',
@@ -23,7 +24,14 @@ const item = (id, changes) => ({
   ...changes,
 })
 const ITEMS = [
-  item(3, { title: LONG_TITLE, pinned: true, type: 'maintenance' }),
+  // Out before the numbers, its reactions cut since: all a row can say.
+  item(3, {
+    title: LONG_TITLE,
+    pinned: true,
+    type: 'maintenance',
+    counted_from_start: false,
+    reactions_enabled: false,
+  }),
   item(2, { stats: { seen: 0, opened: 0, opens: 0, reactions: {} } }),
 ]
 const member = n => ({
@@ -99,6 +107,7 @@ for (const [width, height] of [
     await expect(past.getByText('Expirée')).toBeVisible()
     await page.getByRole('button', { name: 'Voir qui' }).first().click()
     await expect(page.getByText('Member 1', { exact: true })).toBeVisible()
+    await expect(page.getByText('Parue avant la mise à jour', { exact: false })).toBeVisible()
 
     const row = page.locator('.pt-news-row').first()
     const spill = await row.evaluate(one => {

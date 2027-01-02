@@ -28,6 +28,7 @@ const item = (changes = {}) => ({
   type: 'announcement',
   pinned: false,
   reactions_enabled: true,
+  counted_from_start: true,
   start_at: null,
   end_at: null,
   created_at: '2026-12-01T10:00:00Z',
@@ -85,6 +86,21 @@ describe('NewsRow.vue — the numbers', () => {
       'the reactions are cut',
       { content: '<p>Short.</p>', reactions_enabled: false, stats: { ...NOTHING, seen: 2 } },
       ['Vue par 2 membres', 'Réactions coupées', 'Voir qui'],
+    ],
+    [
+      'the reactions are cut, with some already there',
+      { content: '<p>Short.</p>', reactions_enabled: false },
+      ['Vue par 12 membres', 'Ouverte 9 fois par 7 membres', "👍J'aime 3❤️J'adore 1", 'Réactions coupées', 'Voir qui'], // prettier-ignore
+    ],
+    [
+      'it was out before the numbers, and nothing was counted since',
+      { counted_from_start: false, stats: NOTHING },
+      ['Aucune vue comptée', 'Aucune ouverture comptée'],
+    ],
+    [
+      'it was out before the numbers, and only its readers are known',
+      { counted_from_start: false, stats: { ...NOTHING, seen: 10 } },
+      ['Vue par 10 membres', 'Aucune ouverture comptée', 'Voir qui'],
     ],
     ['it is still to come', { start_at: inDays(2), stats: NOTHING }, null],
     [
@@ -153,6 +169,19 @@ describe('NewsAudience.vue — the names', () => {
     apiGet.mockResolvedValueOnce(answer([]))
     await press('Réactions (4)')
     expect(wrapper.text()).toContain("Personne n'a réagi.")
+  })
+
+  const BEFORE = "Parue avant la mise à jour qui compte les vues et les ouvertures : celles d'avant ne sont pas toutes connues." // prettier-ignore
+  it.each([
+    [false, 'Aucune ouverture comptée', true],
+    [true, "Personne ne l'a ouverte.", false],
+  ])('says whether all of it was counted (%s)', async (counted, none, saysWhy) => {
+    apiGet.mockResolvedValueOnce(answer([member('Alice')])).mockResolvedValueOnce(answer([]))
+    row({ counted_from_start: counted, stats: { ...NOTHING, seen: 1 } })
+    await press('Voir qui')
+    expect(wrapper.text().includes(BEFORE)).toBe(saysWhy)
+    await press('Ouverte')
+    expect(wrapper.text()).toContain(none)
   })
 
   it('gives the row the numbers of now', async () => {

@@ -5787,6 +5787,11 @@
           "show": "See who",
           "hide": "Hide"
         },
+        "uncounted": {
+          "seen": "No views counted",
+          "opened": "No openings counted",
+          "why": "Out before the update that counts views and openings: the earlier ones are not all known."
+        },
         "audience": {
           "title": "Who saw this news item",
           "seen": "Seen ({n})",
@@ -5800,7 +5805,7 @@
             "opened": "Nobody opened it.",
             "reacted": "Nobody reacted."
           },
-          "hint": "“Opened” counts each “Read more” and each row unfolded. Two clicks less than ten seconds apart are one."
+          "hint": "“Seen”: the title showed on this member's screen. “Opened” counts each “Read more” and each row unfolded; two clicks less than ten seconds apart are one."
         },
         "currentTitle": "Current and upcoming",
         "currentEmpty": "No current news",

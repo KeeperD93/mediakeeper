@@ -26,6 +26,8 @@ class News(Base):
     notify_discord  = Column(Boolean, server_default="false", nullable=False)
     # Cut, the reactions already there are kept, and shown to the administrators only.
     reactions_enabled = Column(Boolean, default=True, server_default=true(), nullable=False)
+    # False for what was out before its views and openings were counted: none counted does not mean none.
+    counted_from_start = Column(Boolean, default=True, server_default=true(), nullable=False)
     # Optional scheduling window. ``start_at`` NULL = live immediately,
     # ``end_at`` NULL = never expires. The user-facing list endpoint
     # filters rows that fall outside the window; admins see everything.

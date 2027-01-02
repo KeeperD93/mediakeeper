@@ -16,20 +16,21 @@ export function useNewsActivity() {
   const wanted = new Map()
 
   // Best effort: a lost count is no reason to bother whoever reads.
-  const note = (id, what) => apiPost(`${NEWS_URL}/${id}/${what}`).catch(() => {})
+  const note = (path, body) => apiPost(`${NEWS_URL}/${path}`, body).catch(() => {})
 
-  /** On screen, its text folded or not: once, whatever the view is switched to. */
-  function noteShown(id) {
-    if (shown.has(id)) return
-    shown.add(id)
-    note(id, 'seen')
+  /** Their titles are on screen: each is said once, whatever the view is switched to. */
+  function noteShown(ids) {
+    const fresh = ids.filter(id => !shown.has(id))
+    if (!fresh.length) return
+    for (const id of fresh) shown.add(id)
+    note('seen', { news: fresh })
   }
 
   function noteOpened(id) {
     const now = Date.now()
     if (now - (openedAt.get(id) ?? -Infinity) < NEWS_OPENING_GAP_MS) return
     openedAt.set(id, now)
-    note(id, 'opened')
+    note(`${id}/opened`)
   }
 
   /**

@@ -66,12 +66,24 @@ describe('the news', () => {
     await open()
     expect(titles()).toEqual(['Test news 3', 'Test news 2'])
     expect(button('Test news 3').text()).toContain('12 nov. 2026')
-    expect(apiPost).not.toHaveBeenCalled()
+    apiPost.mockClear()
 
     await press('Test news 2')
     expect(button('Test news 2').attributes('aria-expanded')).toBe('true')
     expect(page.get('.dd-more-body .news-text').element.innerHTML).toBe(news(2).content)
     expect(apiPost.mock.calls.map(([url]) => url)).toEqual(['/api/portal/news/2/opened'])
+  })
+
+  it('says which titles it shows, a page at a time, and nothing of the polls', async () => {
+    answers({ [NEWS]: [[news(3), news(2)], [news(1)]], [POLLS]: [[past({ id: 9 })]] })
+    await open()
+    await press('Charger plus')
+    await press('Sondages terminés')
+    await press('Actualités')
+    expect(apiPost.mock.calls).toEqual([
+      ['/api/portal/news/seen', { news: [3, 2] }],
+      ['/api/portal/news/seen', { news: [1] }],
+    ])
   })
 
   it('takes a smiley while it is on show, and only counts them once over', async () => {

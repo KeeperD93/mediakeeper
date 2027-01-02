@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang, require_admin
@@ -25,6 +25,13 @@ Member = Annotated[tuple[User, UserProfile], Depends(get_current_profile)]
 Admin = Annotated[tuple[User, UserProfile], Depends(require_admin)]
 Db = Annotated[AsyncSession, Depends(get_db)]
 NewsId = Annotated[int, Path(ge=1, le=MAX_DB_INT)]
+
+
+class SeenBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Those of one window, or of one page of the history.
+    news: list[Annotated[int, Field(ge=1, le=MAX_DB_INT)]] = Field(min_length=1, max_length=50)
 
 
 class ReactionBody(BaseModel):
@@ -53,11 +60,10 @@ async def list_history(
 
 
 # Room for who catches up on the history, one news after the other.
-@router.post("/{news_id}/seen")
+@router.post("/seen")
 @limiter.shared_limit("60/minute", scope="news-read", key_func=portal_user_or_ip_key)
-async def note_seen(news_id: NewsId, request: Request, up: Member, db: Db):
-    async with _told_to_the_client(db):
-        await news_activity.note_seen(db, news_id, up[0].id)
+async def note_seen(request: Request, body: SeenBody, up: Member, db: Db):
+    await news_activity.note_seen(db, body.news, up[0].id)
     return {"success": True}
 
 

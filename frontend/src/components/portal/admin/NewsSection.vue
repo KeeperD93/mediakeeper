@@ -13,7 +13,9 @@
         {{ $t('common.retry') }}
       </MkButton>
     </p>
-    <p v-else-if="!list.news.length" class="pt-news-none">{{ empty }}</p>
+    <p v-else-if="!list.news.length" class="pt-news-none">
+      {{ list.loading ? $t('common.loading') : empty }}
+    </p>
     <NewsRow
       v-for="item in list.news"
       :key="item.id"
