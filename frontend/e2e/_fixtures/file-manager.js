@@ -254,6 +254,7 @@ export async function mockFileManager(
         return { place, folder: `/media/${place}/${inside}`, inside, is_there, is_known: is_there }
       })
     },
+    '/api/media/already': request => request.postDataJSON().files.map(() => []),
     '/api/media/categories': PLACES,
     '/api/media/categories/order': request => ({
       categories: request.postDataJSON().keys.map(key => PLACES.find(one => one.key === key)),

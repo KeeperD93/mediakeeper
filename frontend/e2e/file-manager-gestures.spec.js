@@ -155,3 +155,24 @@ test('the folders a move emptied are offered to be deleted, with what they still
     expected_files: 1,
   })
 })
+
+test('an episode already in its place under another name stays here, unless told otherwise', async ({
+  page,
+}) => {
+  const there = [{ name: 'Test.Show.S02E01.720p.avi', size: 700 * 1024 ** 2, mtime: 1 }]
+  const sent = await open(page, {
+    answers: {
+      '/api/media/already': request =>
+        request.postDataJSON().files.map(({ first }) => (first === 1 ? there : [])),
+    },
+  })
+  await page.getByRole('button', { name: 'Rename and put away…' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('You already have 1 of these files, under another name')
+  await expect(dialog).toContainText('Already there: Test.Show.S02E01.720p.avi (700 MB)')
+  await expect(dialog.getByRole('button', { name: 'Put away 5 files' })).toBeVisible()
+  await dialog.getByText('Put it away too, and keep both').click()
+  await dialog.getByRole('button', { name: 'Put away 6 files' }).click()
+  await expect(dialog).toBeHidden()
+  expect(gestures(sent)[0].lines).toHaveLength(6)
+})

@@ -105,3 +105,6 @@ export const GESTURE_LINES_MAX = 2000
 
 /** What a title is: new ones of each kind have a place of their own. */
 export const KIND = Object.freeze({ SERIES: 'series', FILMS: 'films' } as const)
+
+/** What to do with files whose place has the same episode or film under another name. */
+export const ALREADY = { LEAVE: 'leave', BOTH: 'both' } as const

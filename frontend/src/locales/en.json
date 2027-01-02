@@ -2170,6 +2170,13 @@
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
       "left": "There is no video left in it. What remains goes too, for good: {n} file. | There is no video left in them. What remains goes too, for good: {n} files.",
       "nothing": "Nothing is left inside."
+    },
+    "already": {
+      "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",
+      "there": "Already there: {name} ({size})",
+      "leave": "Do not put it away: it stays where it is | Do not put them away: they stay where they are",
+      "both": "Put it away too, and keep both | Put them away too, and keep both",
+      "unsure": "Could not check whether you already have some of these files."
     }
   },
   "settings": {

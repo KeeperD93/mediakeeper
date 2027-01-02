@@ -2170,6 +2170,13 @@
       "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
       "left": "Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
       "nothing": "Il ne reste rien dedans."
+    },
+    "already": {
+      "title": "Vous avez déjà {n} de ces fichiers, sous un autre nom | Vous avez déjà {n} de ces fichiers, sous un autre nom",
+      "there": "Déjà là : {name} ({size})",
+      "leave": "Ne pas le ranger : il reste où il est | Ne pas les ranger : ils restent où ils sont",
+      "both": "Le ranger aussi, et garder les deux | Les ranger aussi, et garder les deux",
+      "unsure": "Impossible de vérifier si vous avez déjà certains de ces fichiers."
     }
   },
   "settings": {

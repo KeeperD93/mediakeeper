@@ -25,6 +25,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — la fiche d'un fichier montre son image, ses pistes audio et ses sous-titres, et passe au fichier suivant sans se refermer. Elle prévient quand un nom annonce plusieurs langues et que le fichier n'en contient qu'une.
 - Nouveau Gestionnaire — ranger ou extraire laisse derrière des dossiers sans vidéo. La page propose ensuite de les supprimer, après avoir montré ce qu'ils contiennent encore.
 - Nouveau Gestionnaire — certaines saisons, souvent d'animés, n'existent pas sur TMDB sous le même numéro. Le titre de l'épisode est alors cherché dans ses autres numérotations et reste à vérifier, sinon celui qui est déjà dans le nom est gardé.
+- Nouveau Gestionnaire — avant de ranger, la page dit quels épisodes ou films vous avez déjà sous un autre nom, avec les deux tailles. Ces fichiers restent où ils sont, sauf si vous demandez à garder les deux.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
