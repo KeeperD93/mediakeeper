@@ -84,6 +84,8 @@ class Why(StrEnum):
     NO_NUMBER = "no_number"
     NOT_ON_TMDB = "not_on_tmdb"
     SEASON_NOT_ON_TMDB = "season_not_on_tmdb"
+    # Its season comes from another order of TMDB, as another site counts them.
+    OTHER_ORDER = "other_order"
     # Another file would bear this name, of the selection or already there.
     SAME_NAME = "same_name"
     NAME_TAKEN = "name_taken"

@@ -3,6 +3,7 @@ import pytest
 
 from constants.media_names import State, Why
 from services.duplicate_versions import BY_CUT, read_cuts, why_not_copies
+from services.media_names import _catalogue
 from services.media_names._catalogue import choose
 from tests._names_bench import FakeTmdb, fake_tmdb, proposed  # noqa: F401 -- a fixture
 
@@ -407,3 +408,37 @@ async def test_the_language_a_release_announces(db_session, fake_tmdb, path, aud
 async def test_a_season_tmdb_does_not_have_is_to_be_checked(db_session, fake_tmdb):  # noqa: F811
     told = await proposed(db_session, ["Test.Show.S17E41.MULTi.1080p.mkv"])
     assert _lines(told) == [("Test Show - S17E41 - Épisode 41.mkv", State.CHECK, Why.SEASON_NOT_ON_TMDB)]
+
+
+async def test_a_season_counted_as_on_another_site(db_session, fake_tmdb):
+    fake_tmdb.orders[1] = ("As elsewhere", 7, {16: 50, 17: 45})
+    told = await proposed(db_session, [f"Test.Show.S17E{n}.mkv" for n in (41, 42)])
+    assert _lines(told) == [
+        (f"Test Show - S17E{n} - Elsewhere 17.{n}.mkv", State.CHECK, Why.OTHER_ORDER) for n in (41, 42)
+    ]
+    assert told.titles[0].missing == []
+
+
+@pytest.mark.parametrize("order", [
+    # It stops before this episode, has no such season, or counts no seasons.
+    ("Short", 7, {17: 40}), ("Another", 7, {3: 50}), ("Absolute", 2, {17: 99}), ("Story", 5, {17: 99}),
+])
+async def test_an_order_that_does_not_fit_gives_no_title(db_session, fake_tmdb, order):
+    fake_tmdb.orders[1] = order
+    told = await proposed(db_session, ["Test.Show.S17E41.mkv"])
+    assert _lines(told) == [("Test Show - S17E41 - Épisode 41.mkv", State.CHECK, Why.SEASON_NOT_ON_TMDB)]
+
+
+async def test_the_title_an_episode_has_is_kept_when_tmdb_gives_none(db_session, fake_tmdb):
+    """Put in order by hand, a season TMDB counts otherwise would lose all its titles."""
+    names = ["Test Show - S17E01 - The First.mkv", "Test Show - S17E02 - 1080p.mkv", "Test.Show.S17E03.The.Third.1080p.mkv"]
+    told = await proposed(db_session, names)
+    assert _lines(told) == [
+        (names[0], State.DONE, Why.SEASON_NOT_ON_TMDB),
+        *((f"Test Show - S17E0{n} - Épisode {n}.mkv", State.CHECK, Why.SEASON_NOT_ON_TMDB) for n in (2, 3)),
+    ]
+    _catalogue._ANSWERS.clear()
+    fake_tmdb.status_code = 500
+    chosen = {"id": 1, "is_series": True, "title": "Test Show", "year": 2005}
+    [silent] = (await proposed(db_session, names[:1], title=chosen)).files
+    assert (silent.name, silent.state) == (names[0], State.DONE)

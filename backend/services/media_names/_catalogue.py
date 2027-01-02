@@ -15,6 +15,7 @@ from services.tmdb import (
     search_movie,
     search_tv,
 )
+from services.tmdb_orders import get_episode_order, get_episode_orders
 
 from ._read import Title
 
@@ -23,6 +24,8 @@ _ANSWERS: TTLCache[tuple, list[dict]] = TTLCache(maxsize=4_000, ttl=3_600)
 _AT_ONCE: Final[int] = 4
 # What a page can wait for: the rest is asked when it calls again.
 _QUESTIONS_MAX: Final[int] = 60
+# The other orders of a series that are looked into: a long one can have a dozen.
+_ORDERS_MAX: Final[int] = 5
 
 
 class AskLater(Exception):
@@ -151,6 +154,15 @@ class Catalogue:
 
     async def seasons(self, series: int) -> list[dict] | None:
         return await self._ask(get_tv_seasons, series)
+
+    async def elsewhere(self, series: int, season: int, last: int) -> list[dict] | None:
+        """The episodes of a season TMDB does not have under this number, from the first of its other orders where this
+        season goes at least as far as ``last``."""
+        for order in (await self._ask(get_episode_orders, series) or ())[:_ORDERS_MAX]:
+            for one in await self._ask(get_episode_order, order["id"]) or ():
+                if one["number"] == season and len(one["episodes"]) >= last:
+                    return one["episodes"]
+        return None
 
     async def episodes(self, series: int, season: int) -> list[dict] | None:
         return await self._ask(get_season_episodes, series, season)

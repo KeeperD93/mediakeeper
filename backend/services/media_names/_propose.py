@@ -14,7 +14,7 @@ from ._audio import audio_in
 from ._catalogue import AskLater, Catalogue, Found
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
-from ._read import read_title, stem_of
+from ._read import read_episode_title, read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
 from ._write import Changes, Values, fill_model, write_name
 
@@ -162,18 +162,35 @@ async def _name_episodes(
     used = sorted({seat.season for seat in seats})
     told = await asyncio.gather(*(catalogue.episodes(series["id"], season) for season in used)) if series["id"] else ()
     episodes = {season: None if known is None else {one["number"]: one for one in known} for season, known in zip(used, told, strict=False)}
+    other_orders = await _other_orders(catalogue, series["id"], seats, episodes)
+    episodes |= other_orders
     seats = number_files(seats, clues, [selection.places[i].name for i in members], wishes, episodes, asked.start)
     if why is None and series["id"] and (seasons is None or None in told):
         why = Why.TMDB_SILENT
     missing = [
         {"season": season, "number": number, "name": one["name"]}
-        for season, known in episodes.items() for number, one in (known or {}).items()
+        for season, known in episodes.items() if season not in other_orders for number, one in (known or {}).items()
         if "" < one["date"] <= selection.today
         and not any(seat.season == season and seat.first is not None and seat.first <= number <= (seat.last or 0) for seat in seats)
     ]
     return title.model_copy(update={"seasons": seasons or [], "missing": missing}), {
-        i: _episode(selection, i, series, seat, episodes.get(seat.season), why) for i, seat in zip(members, seats, strict=True)
+        i: _episode(selection, i, series, seat, episodes.get(seat.season), why or (Why.OTHER_ORDER if seat.season in other_orders else None)) for i, seat in zip(members, seats, strict=True)
     }
+
+
+async def _other_orders(
+    catalogue: Catalogue, series: int | None, seats: Sequence[Seat], episodes: Mapping[int, dict | None],
+) -> dict[int, dict]:
+    """The seasons TMDB does not have under their number, as another of its orders counts them."""
+    found = {}
+    if series is None:
+        return found
+    for season in (season for season, known in episodes.items() if known == {}):
+        last = max((seat.last or 0 for seat in seats if seat.season == season), default=0)
+        told = await catalogue.elsewhere(series, season, last) if last else None
+        if told:
+            found[season] = {one["number"]: one for one in told}
+    return found
 
 
 def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mapping[int, dict] | None, why: Why | None) -> NamedFile:
@@ -184,13 +201,13 @@ def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mappi
         return line.model_copy(update={"season": seat.season})
     span = range(seat.first, seat.last + 1)
     names = [known[number]["name"] for number in span if number in known]
-    why = why or seat.why
+    why, kept = why or seat.why, read_episode_title(selection.places[i].name)
     if told is not None and len(names) < len(span):
         why = why or (Why.NOT_ON_TMDB if known else Why.SEASON_NOT_ON_TMDB)
         # Never the title of another episode.
-        names = names or [f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]
+        names = names or [kept or f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]
     values = Values(
-        series["title"], _year_of(series), seat.season, (seat.first, seat.last), " + ".join(filter(None, names)),
+        series["title"], _year_of(series), seat.season, (seat.first, seat.last), " + ".join(filter(None, names)) or kept,
         date=known[seat.first]["date"] if seat.first in known else selection.clues[i].date or "",
     )
     return _named(selection, i, selection.asked.naming.series, values, why, seat)

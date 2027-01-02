@@ -24,6 +24,7 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — a guided tour presents the page the first time, with bubbles on each part. A question mark button starts it again.
 - New media manager — the details of a file show its picture, its audio tracks and its subtitles, and go to the next file without closing. They warn when a name announces several languages and the file holds only one.
 - New media manager — putting files away or extracting them leaves folders without any video. The page then offers to delete them, once it has shown what they still hold.
+- New media manager — some seasons, often of anime, are not on TMDB under the same number. The title of the episode is then looked for in its other numberings and is to be checked, else the one already in the name is kept.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
