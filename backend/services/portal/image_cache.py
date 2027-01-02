@@ -41,6 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants.portal_paths import IMAGE_PROXY_PATH
 from core.http_client import get_external_client
 from core.log_text import failure, one_line
+from core.relayed_media import picture_type, relayed_picture
 from core.url_safety import ALLOWED_IMAGE_HOST, UnsafeOutboundURL, is_allowed_image_url
 from services.settings import get_setting
 
@@ -49,17 +50,9 @@ logger = logging.getLogger("mediakeeper.portal.image_cache")
 CACHE_DIR = Path(os.environ.get("MK_IMAGE_CACHE_DIR", "/data/cache/images"))
 SETTING_KEY = "network.image_cache_enabled"
 
-# Single source of truth for the suffixes TMDB actually serves. Drives
-# both the cache filename allowlist (severs the user → path taint flow
-# at the suffix boundary) and the cached-byte content-type lookup.
-_SUFFIX_TO_MIME = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".gif": "image/gif",
-}
-_ALLOWED_SUFFIXES = frozenset(_SUFFIX_TO_MIME)
+# The suffixes TMDB actually serves: the cache filename takes no other
+# (severs the user → path taint flow at the suffix boundary).
+_ALLOWED_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 
 # How long a cached ``_enabled`` snapshot stays trusted before we
 # re-read the DB. 30 s feels right for admin toggles: long enough
@@ -184,8 +177,9 @@ def _path_for(url: str) -> Path:
     return Path(candidate_norm)
 
 
-async def fetch_or_serve(original_url: str) -> tuple[bytes, str]:
-    """Return ``(bytes, content_type)`` for the requested URL.
+async def fetch_or_serve(original_url: str) -> tuple[bytes, str] | None:
+    """Return ``(bytes, content_type)`` for the requested URL, or None
+    when TMDB has no picture there.
 
     Hits the disk first; on miss, downloads from upstream and saves
     a copy while there is room. A folder that cannot be read or written
@@ -212,27 +206,32 @@ async def fetch_or_serve(original_url: str) -> tuple[bytes, str]:
     path = _path_for(upstream)
     is_kept = is_enabled()
     cached = await asyncio.to_thread(_read_kept, path) if is_kept else None
+    # None as well for what an older version kept without looking at it.
+    cached_type = picture_type(cached) if cached else None
     with _stats_lock:
-        _stats["misses" if cached is None else "hits"] += 1
-    if cached is not None:
-        return cached, _guess_content_type(path)
+        _stats["hits" if cached_type else "misses"] += 1
+    if cached and cached_type:
+        return cached, cached_type
 
     try:
         client = get_external_client()
         resp = await client.get(upstream, timeout=10.0)
         if resp.status_code != 200:
             logger.warning("image_cache: upstream HTTP %s for %s", resp.status_code, one_line(upstream))
-            return resp.content, resp.headers.get("content-type", "image/jpeg")
-        content = resp.content
+            return None
+        picture = relayed_picture(resp.content, resp.headers.get("content-type"))
+        if picture is None:
+            logger.warning("image_cache: not a picture, left out: %s", one_line(upstream))
+            return None
         try:
             if is_kept:
-                await asyncio.to_thread(_keep, path, content)
+                await asyncio.to_thread(_keep, path, resp.content)
         except OSError as e:
             # Disk full / permissions / read-only mount — return the
             # bytes anyway so the user sees the image; the next request
             # will try the write again.
             logger.warning("image_cache: write failed for %s: %s", path, e)
-        return content, resp.headers.get("content-type", "image/jpeg")
+        return picture
     except httpx.HTTPError as e:
         logger.warning("image_cache: upstream fetch failed for %s: %s", one_line(upstream), failure(e))
         raise
@@ -276,11 +275,6 @@ def _is_full() -> bool:
         finally:
             _measuring.release()
     return _measured[1] >= MAX_CACHE_BYTES
-
-
-def _guess_content_type(path: Path) -> str:
-    """Crude suffix-to-MIME mapping; good enough for TMDB CDN content."""
-    return _SUFFIX_TO_MIME.get(path.suffix.lower(), "application/octet-stream")
 
 
 def get_cache_stats() -> dict:

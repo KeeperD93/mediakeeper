@@ -30,6 +30,7 @@ This section intentionally has no date so it is not shown to users.
 - What's new today? — opened by a notification, the window could leave the "New" mark on a news item that was read. The mark now goes when it closes, as usual.
 - Posters — with a keyboard, the page of a title did not open and the buttons stayed invisible. Enter now opens the page, and a white outline shows which poster is selected.
 - Notifications — with a keyboard, after "Load more", the Tab key left the window. It now goes to the first notification added.
+- Posters — when the service that provides them answered with an error, a poster could stay missing for a week. It is now asked for again on the next visit.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

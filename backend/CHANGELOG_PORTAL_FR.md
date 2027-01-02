@@ -32,6 +32,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — ouverte par une notification, la fenêtre pouvait laisser la marque « Nouveau » sur une actualité pourtant lue. La marque part maintenant à la fermeture, comme d'habitude.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
+- Affiches — quand le service qui les fournit répondait par une erreur, une affiche pouvait rester absente une semaine. Elle est maintenant redemandée dès la visite suivante.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

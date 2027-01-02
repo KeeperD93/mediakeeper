@@ -3,10 +3,13 @@ import re
 import logging
 from collections import OrderedDict
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import release_connection
 from core.http_client import get_internal_client
+from core.log_text import one_line
+from core.relayed_media import relayed_picture
 
 from ._cache import _CACHE_MISS, _get_cached_blob, _store_cached_blob
 from .config import _get_emby_config
@@ -30,6 +33,17 @@ _user_image_cache: "OrderedDict[str, tuple[float, tuple[bytes, str] | None]]" = 
 def _reset_image_caches() -> None:
     _image_cache.clear()
     _user_image_cache.clear()
+
+
+def _picture(answer: httpx.Response, item_id: str) -> tuple[bytes, str] | None:
+    """What Emby gave, None when it gave nothing or something else than a picture."""
+    if answer.status_code != 200:
+        return None
+    announced = answer.headers.get("content-type")
+    picture = relayed_picture(answer.content, announced)
+    if picture is None:
+        logger.warning("[EMBY] not a picture, left out: id=%s announced as %s", item_id, one_line(announced or "nothing"))
+    return picture
 
 
 async def proxy_image(
@@ -70,12 +84,11 @@ async def proxy_image(
             params={"maxHeight": max_h},
             headers=headers,
         )
-        if res.status_code == 200:
-            content_type = res.headers.get("content-type", "image/jpeg")
+        if picture := _picture(res, item_id):
             return _store_cached_blob(
                 _image_cache,
                 cache_key,
-                (res.content, content_type),
+                picture,
                 ttl=_IMAGE_HIT_TTL,
                 max_entries=_IMAGE_CACHE_MAX,
             )
@@ -86,16 +99,15 @@ async def proxy_image(
                 params={"maxHeight": max_h},
                 headers=headers,
             )
-            if res.status_code == 200:
-                content_type = res.headers.get("content-type", "image/jpeg")
+            if picture := _picture(res, item_id):
                 return _store_cached_blob(
                     _image_cache,
                     cache_key,
-                    (res.content, content_type),
+                    picture,
                     ttl=_IMAGE_HIT_TTL,
                     max_entries=_IMAGE_CACHE_MAX,
                 )
-        if res.status_code not in (404,):
+        if res.status_code not in (200, 404):
             logger.warning(
                 "[EMBY] proxy_image HTTP %s pour item_id=%s type=%s",
                 res.status_code,
@@ -139,16 +151,15 @@ async def proxy_user_image(db: AsyncSession, user_id: str, *, large: bool = Fals
             params={"maxHeight": _LARGE_PHOTO_HEIGHT if large else _PHOTO_HEIGHT},
             headers=headers,
         )
-        if res.status_code == 200:
-            content_type = res.headers.get("content-type", "image/jpeg")
+        if picture := _picture(res, user_id):
             return _store_cached_blob(
                 _user_image_cache,
                 cache_key,
-                (res.content, content_type),
+                picture,
                 ttl=_USER_IMAGE_HIT_TTL,
                 max_entries=_USER_IMAGE_CACHE_MAX,
             )
-        if res.status_code not in (404,):
+        if res.status_code not in (200, 404):
             logger.warning(
                 "[EMBY] proxy_user_image HTTP %s pour user_id=%s",
                 res.status_code,

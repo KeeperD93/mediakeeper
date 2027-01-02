@@ -86,6 +86,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
 - Media manager — videos in .ts, .m2ts, .webm or .mpg were missing from the list. They are now there.
 - Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
+- Posters — when TMDB answered with an error, a poster could stay missing for a week in the browser, with the image cache turned on. It is now asked for again on the next visit.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

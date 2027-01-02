@@ -44,10 +44,13 @@ async def proxy_image(
     if not is_allowed_image_url(u):
         raise HTTPException(status_code=400, detail="invalid_image_url")
     try:
-        content, content_type = await image_cache.fetch_or_serve(u)
+        picture = await image_cache.fetch_or_serve(u)
     except Exception as e:  # noqa: BLE001 -- upstream + defence-in-depth failures
         logger.warning("image_proxy: fetch failed for %s: %s", one_line(u), failure(e))
         raise HTTPException(status_code=502, detail="upstream_unavailable") from e
+    if picture is None:
+        raise HTTPException(status_code=404, detail="image_not_available")
+    content, content_type = picture
     # 7-day immutable cache hint — image bytes are content-addressed
     # by the upstream URL, so the same query always yields the same
     # bytes. Lets browsers / Service Workers absorb repeated views
