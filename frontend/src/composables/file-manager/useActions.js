@@ -14,6 +14,7 @@ import { TOAST_TYPE } from '@/constants/toast'
 import { stemOf } from './useNames'
 
 const GOES_WITH_RE = /\.(?:srt|ass|ssa|vtt|sub|idx|nfo|jpe?g|png|webp|tbn|gif|bmp)$/i
+const SUBTITLE_RE = /\.(?:srt|ass|ssa|vtt|sub|idx|sup)$/i
 const isFolder = line => line.type === FILE_TYPE.FOLDER
 /** The file as it is shown: another one that took its place since is left alone. */
 const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: line.mtime } })
@@ -211,11 +212,18 @@ export function useActions(folder, lines, names, shared) {
     const some = shared.emptied.value
     const nLeft = some.reduce((sum, one) => sum + one.left.length, 0)
     const title = t('fileManager.emptied.title', { n: some.length }, some.length)
+    // Nobody could tell which video they are of: somebody may want them, and a list of files does not say it.
+    const nSubtitles = some.flatMap(one => one.left).filter(name => SUBTITLE_RE.test(name)).length
     const saying = key => ({
       title,
-      message: nLeft
-        ? t(`fileManager.emptied.${key}`, { n: nLeft }, nLeft)
-        : t('fileManager.emptied.nothing'),
+      message: [
+        nLeft
+          ? t(`fileManager.emptied.${key}`, { n: nLeft }, nLeft)
+          : t('fileManager.emptied.nothing'),
+        nSubtitles && t('fileManager.emptied.subtitles', { n: nSubtitles }, nSubtitles),
+      ]
+        .filter(Boolean)
+        .join(' '),
     })
     const kind = await askFirst({
       inTrash: saying('left'),

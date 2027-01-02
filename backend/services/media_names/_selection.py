@@ -74,6 +74,8 @@ class Group(NamedTuple):
     # What to look up, the likeliest first.
     titles: list[Title]
     members: list[int]
+    # The title each of them bears itself, where that of their folder is the one looked up.
+    own: dict[int, Title]
     is_bonus: bool = False
 
 
@@ -165,7 +167,7 @@ def read_places(
     for i, (place, clue) in enumerate(zip(places, clues, strict=True)):
         above = folders[place.folders]
         if place.is_bonus or extra_of(stem_of(place.name), beside[place.folder]):
-            groups.setdefault(("bonus",), Group(False, [], [], is_bonus=True)).members.append(i)
+            groups.setdefault(("bonus",), Group(False, [], [], {}, is_bonus=True)).members.append(i)
             continue
         if i in by_their_folder:
             own = _NO_TITLE
@@ -179,8 +181,10 @@ def read_places(
             own = read_title(place.name, ignored)
         by_folder = above.title.titles and (not own.titles or clue.is_series and above.has_seasons)
         key = (clue.is_series, place.folder[: above.depth + 1] if by_folder else _key(own.titles), None if clue.is_series else own.year)
-        group = groups.setdefault(key, Group(clue.is_series, _in_order(own, above, clue.is_series), []))
+        group = groups.setdefault(key, Group(clue.is_series, _in_order(own, above, clue.is_series), [], {}))
         group.members.append(i)
+        if by_folder and own.titles:
+            group.own[i] = own
     return clues, list(groups.values())
 
 

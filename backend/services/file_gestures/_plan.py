@@ -43,6 +43,7 @@ from services.path_config import is_in_trash
 from ._beside import files_beside, told_name
 from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_disk_there, is_there, mark_of
+from ._loose import find_loose
 from ._order import Part, Step, in_order, same_name
 from ._places import Places
 from ._trash import is_away, is_empty_folder, is_home
@@ -249,17 +250,23 @@ def _add_companions(lines: list[Line], wanted: Sequence[Wanted]) -> None:
         for path, name, mark in wanted[line.rank].files:
             found = mark_of(Path(path))
             if found and (mark is None or mark.fits(found)):
-                line.files.append(Carried(Path(path), main.after and main.after.with_name(name), mark))
+                # Its name holds the folder it was in, when it was not beside the video.
+                line.files.append(Carried(Path(path), main.after and main.after.parent / name, mark))
             elif found:
                 # Written again since, by a media server: nobody asked to lose that.
                 line.left.append(Path(path).name)
-    for line, own in _companions([line for line in lines if not wanted[line.rank].is_exact]):
+    asked = [line for line in lines if not wanted[line.rank].is_exact]
+    going = [(line, [(path, path.name[len(line.files[0].before.stem):]) for path in own]) for line, own in _companions(asked)]
+    loose = find_loose({line.files[0].before for line in asked}, {line.files[0].before for line in lines} | {path for _, own in going for path, _ in own})
+    for line, own in going:
         main = line.files[0]
-        if main.after:
-            line.files += [
-                Carried(path, main.after.with_name(main.after.stem + path.name[len(main.before.stem):]), mark_of(path))
-                for path in own
-            ]
+        if main.after is None:
+            continue
+        # In a folder of their own, they stay there as long as their video stays where it is.
+        stays = main.after.parent == main.before.parent
+        own += [(path, end) for path, end in loose.get(main.before, ()) if not (stays and path.parent != main.before.parent)]
+        line.files += [Carried(path, main.after.with_name(main.after.stem + end), mark_of(path)) for path, end in own]
+        line.left = [name for name in line.left if name not in {told_name(path) for path, _ in own}]
 
 
 def _why_not(line: Line, one: Wanted) -> tuple[str | None, str | None]:

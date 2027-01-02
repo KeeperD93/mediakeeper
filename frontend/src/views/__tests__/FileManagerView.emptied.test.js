@@ -50,7 +50,7 @@ describe('new media manager — emptied folders', () => {
     await sendAway()
     await click(button('Delete 2 emptied folders…'))
     expect(dialog().textContent).toContain('Delete these 2 emptied folders?')
-    expect(dialog().textContent).toContain('What remains goes with them: 2 files.')
+    expect(dialog().textContent).toContain('What remains goes too: 2 files.')
     expect(dialog().textContent).toContain('In the trash for 30 days.')
     expect(dialog().textContent).toContain('downloads › Show.S01-TEAM · proof.jpg · release.nfo')
     await answerYes()
@@ -61,6 +61,15 @@ describe('new media manager — emptied folders', () => {
     })
     // They are gone: nothing is offered twice.
     expect(bar()).not.toContain('emptied')
+  })
+
+  it('says that subtitles are among what goes too', async () => {
+    await moveLeaving(() => [{ path: `${FOLDER}/Lot`, left: ['French.srt', 'notes.nfo'] }])
+    await sendAway()
+    await click(button('Delete the emptied folder…'))
+    expect(dialog().textContent).toContain(
+      'What remains goes too: 2 files. Among them, 1 subtitle: nothing tells which video it is of.',
+    )
   })
 
   it('offers nothing after a new name', async () => {

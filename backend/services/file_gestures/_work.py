@@ -99,7 +99,8 @@ def _carry(part: Part, line: Line) -> None:
     moved: list[tuple[Path, Path]] = []
     try:
         if part in {Part.WHOLE, Part.BACK}:
-            pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
+            for folder in dict.fromkeys(target.parent for _, target in reversed(pairs)):
+                folder.mkdir(parents=True, exist_ok=True)
         for src, target in pairs:
             _sync_move(src, target, replace=False, goes_back=goes_back)
             moved.append((src, target))

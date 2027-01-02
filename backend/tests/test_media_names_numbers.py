@@ -72,3 +72,15 @@ async def test_a_word_for_no_film_is_not_surely_the_film_of_that_name(db_session
     fake_tmdb.films |= {20: ("Intro", "Intro", "2001-01-01"), 21: ("Générique", "Générique", "2001-01-01")}
     [told] = (await proposed(db_session, [name])).files
     assert told.state == state
+
+
+@pytest.mark.parametrize(("name", "state"), [
+    # Of another show, for sure.
+    ("The.Spectacle.S01E03.mkv", State.CHECK),
+    # Of this one, as its folder says it in other words, and of nobody that TMDB knows.
+    ("show.s01e03.mkv", State.SURE), ("Test.Show.2005.S01E03.mkv", State.SURE), ("tst-103.s01e03.mkv", State.SURE),
+])
+async def test_an_episode_of_another_show_is_not_surely_of_this_one(db_session, name, state):
+    """Lost in the season of a show that lacks this very number, it was given its name, ticked."""
+    [told] = (await proposed(db_session, [f"Test Show (2005)/Season 01/{name}"])).files
+    assert (told.name, told.state) == ("Test Show - S01E03 - Part 1.3.mkv", state)

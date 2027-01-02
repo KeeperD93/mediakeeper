@@ -2295,6 +2295,7 @@
       "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
     },
     "emptied": {
+      "subtitles": "Dont {n} sous-titre : rien ne dit de quelle vidéo il est. | Dont {n} sous-titres : rien ne dit de quelles vidéos ils sont.",
       "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
       "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
       "left": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichiers.",
