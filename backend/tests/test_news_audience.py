@@ -78,6 +78,8 @@ async def test_each_number_unfolds_on_its_names_the_latest_first(client, db_sess
     async def usernames(show: str) -> list[str]:
         found = await _audience(client, news, show=show)
         assert found["total"] == len(found["items"])
+        # Those of now, which the list of the news may have read a while ago.
+        assert found["stats"] == {"seen": 3, "opened": 2, "opens": 4, "reactions": {"love": 1}}
         return [item["username"] for item in found["items"]]
 
     assert await usernames("seen") == ["carol", "bob", "alice"]
@@ -128,7 +130,7 @@ async def test_the_names_come_a_page_at_a_time_and_at_the_same_cost(client, db_s
         await news_audience.list_audience(db_session, news, "seen", page=1, lang="fr")
     finally:
         event.remove(engine, "before_cursor_execute", note)
-    assert len(sent) == 3
+    assert len(sent) == 4
 
 
 async def test_an_unknown_news_or_list_is_refused(client, db_session, members):

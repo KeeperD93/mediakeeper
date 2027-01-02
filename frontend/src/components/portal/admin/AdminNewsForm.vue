@@ -67,6 +67,10 @@
           </label>
           <input :id="`${uid}-end`" v-model="form.end_at" type="datetime-local" class="pt-input" />
           <PopupSwitch v-model="form.pinned" :label="$t('portal.admin.news.pinnedLabel')" />
+          <PopupSwitch
+            v-model="form.reactions_enabled"
+            :label="$t('portal.admin.news.reactionsLabel')"
+          />
         </div>
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
         <p v-if="refusal" class="pt-form-error" role="alert">{{ refusal }}</p>

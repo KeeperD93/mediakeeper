@@ -5741,7 +5741,7 @@
         "expiredBadge": "Expirée",
         "editButton": "Modifier",
         "deleteButton": "Supprimer",
-        "confirmDelete": "Supprimer définitivement cette actualité ?",
+        "confirmDelete": "Supprimer définitivement cette actualité ? Ses vues, ses ouvertures et ses réactions partent avec elle.",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
         "count": "{n} / {max} caractères",
@@ -5772,6 +5772,31 @@
           "content_required": "Le contenu est obligatoire.",
           "content_too_long": "Le contenu est trop long : 10 000 caractères au plus, sans compter la mise en forme.",
           "not_found": "Cette actualité n'existe plus."
+        },
+        "reactionsLabel": "Les membres peuvent réagir avec un smiley",
+        "stats": {
+          "seen": "Pas encore vue | Vue par {n} membre | Vue par {n} membres",
+          "opens": "Jamais ouverte | Ouverte {n} fois | Ouverte {n} fois",
+          "openers": "par {n} membre | par {n} membres",
+          "reactions": "{n} réaction | {n} réactions",
+          "cut": "Réactions coupées",
+          "show": "Voir qui",
+          "hide": "Masquer"
+        },
+        "audience": {
+          "title": "Qui a vu cette actualité",
+          "seen": "Vue ({n})",
+          "opened": "Ouverte ({n})",
+          "reacted": "Réactions ({n})",
+          "seenOn": "Vue le {date}",
+          "openedOn": "Ouverte une fois, le {first} | Ouverte {n} fois, du {first} au {last}",
+          "reactedOn": "{name}, le {date}",
+          "none": {
+            "seen": "Personne ne l'a encore vue.",
+            "opened": "Personne ne l'a ouverte.",
+            "reacted": "Personne n'a réagi."
+          },
+          "hint": "« Ouverte » compte chaque « Lire la suite ». Deux clics à moins de dix secondes n'en font qu'un."
         }
       },
       "polls": {

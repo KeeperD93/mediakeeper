@@ -5741,7 +5741,7 @@
         "expiredBadge": "Expired",
         "editButton": "Edit",
         "deleteButton": "Delete",
-        "confirmDelete": "Permanently delete this news entry?",
+        "confirmDelete": "Delete this news item for good? Its views, its openings and its reactions go with it.",
         "editMode": "Edit news entry",
         "editSave": "Save",
         "count": "{n} / {max} characters",
@@ -5772,6 +5772,31 @@
           "content_required": "The content is required.",
           "content_too_long": "The content is too long: 10,000 characters at most, formatting not counted.",
           "not_found": "This news item no longer exists."
+        },
+        "reactionsLabel": "Members can react with a smiley",
+        "stats": {
+          "seen": "Not seen yet | Seen by {n} member | Seen by {n} members",
+          "opens": "Never opened | Opened {n} time | Opened {n} times",
+          "openers": "by {n} member | by {n} members",
+          "reactions": "{n} reaction | {n} reactions",
+          "cut": "Reactions off",
+          "show": "See who",
+          "hide": "Hide"
+        },
+        "audience": {
+          "title": "Who saw this news item",
+          "seen": "Seen ({n})",
+          "opened": "Opened ({n})",
+          "reacted": "Reactions ({n})",
+          "seenOn": "Seen on {date}",
+          "openedOn": "Opened once, on {first} | Opened {n} times, from {first} to {last}",
+          "reactedOn": "{name}, on {date}",
+          "none": {
+            "seen": "Nobody has seen it yet.",
+            "opened": "Nobody opened it.",
+            "reacted": "Nobody reacted."
+          },
+          "hint": "“Opened” counts each “Read more”. Two clicks less than ten seconds apart are one."
         }
       },
       "polls": {

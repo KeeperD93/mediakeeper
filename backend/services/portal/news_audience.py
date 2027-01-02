@@ -42,8 +42,8 @@ async def with_stats(db: AsyncSession, items: list[dict]) -> list[dict]:
 
 
 async def list_audience(db: AsyncSession, news_id: int, show: NewsAudience, *, page: int, lang: str) -> dict:
-    """The members behind one of these numbers, a page at a time. A deleted account still counts,
-    without its names."""
+    """The members behind one of these numbers, a page at a time, with the numbers as they are now. A
+    deleted account still counts, without its names."""
     if await db.scalar(select(News.id).where(News.id == news_id)) is None:
         raise NewsRefused(NEWS_NOT_FOUND)
     moment = _MOMENT_OF[show]
@@ -56,7 +56,9 @@ async def list_audience(db: AsyncSession, news_id: int, show: NewsAudience, *, p
         .where(*there).order_by(moment.desc(), NewsActivity.id.desc())
         .offset((page - 1) * AUDIENCE_PER_PAGE).limit(AUDIENCE_PER_PAGE)
     )
-    return {"total": total, "items": [_line(one, username, profile, lang) for one, username, profile in rows]}
+    items = [_line(one, username, profile, lang) for one, username, profile in rows]
+    [counted] = await with_stats(db, [{"id": news_id}])
+    return {"total": total, "items": items, "stats": counted["stats"]}
 
 
 def _line(one: NewsActivity, username: str | None, profile: UserProfile | None, lang: str) -> dict:

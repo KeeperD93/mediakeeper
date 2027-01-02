@@ -21,7 +21,7 @@ describe('AdminNewsForm, the window', () => {
     expect(dialog.attributes('aria-modal')).toBe('true')
     expect(document.getElementById(dialog.attributes('aria-labelledby')).tagName).toBe('H2')
     const fields = form.findAll('input, .pt-news-type, [role="switch"]')
-    expect(fields).toHaveLength(6)
+    expect(fields).toHaveLength(7)
     for (const field of fields) expect(field.element.labels, field.html()).toHaveLength(1)
     const text = form.get('[contenteditable="true"]')
     expect(text.attributes('role')).toBe('textbox')
