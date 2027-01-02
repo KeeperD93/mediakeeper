@@ -249,6 +249,22 @@ async def test_a_series_watched_while_it_moved_is_no_copy(db_session):
     assert await homes(db_session) == {"new"}
 
 
+async def test_a_place_that_held_two_files_in_turn_makes_no_copy_of_it(db_session):
+    """Another series had two episodes replaced twice this week, and shares a third length elsewhere by chance."""
+    def other(*lengths: float) -> dict:
+        said = held("other", NUMBERS, name="Other Series", title=histoire, seconds=lambda n: of_a_file(7) if n == 3 else 2000.7 + n)
+        for episode, length in zip(said["episodes"], lengths, strict=False):
+            episode |= {"Id": f"other-{episode['IndexNumber']}-{length}", "RunTimeTicks": round(length * 10_000_000)}
+        return said
+
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[other(of_a_file(1), of_a_file(2))])
+    await _store(db_session, *seen())
+    await an_hour(db_session, THEN, times=3, shows=[watched()], uhd=[other(2100.3, 2110.3)])
+    await an_hour(db_session, THEN + 3 * HOUR, times=3, shows=[watched()], uhd=[other(2200.3, 2210.3)])
+    await an_hour(db_session, THEN + 6 * HOUR, times=2, shows=[], uhd=[other(2200.3, 2210.3), a_copy("new", title=story)])
+    assert await homes(db_session) == {"new"}
+
+
 async def test_a_copy_in_one_of_its_two_libraries_waits(db_session):
     """A folder can be in two of them, and its copy in one."""
     await an_hour(db_session, START, times=BEFORE, shows=[watched()], family=[watched(), a_copy()])

@@ -121,7 +121,8 @@ def _agreed(episodes: Collection[tuple[Clues, Clues]]) -> list[Clues]:
 def could_be_same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
     """Whether what is seen of a series, in part or before it was made again, can be the files played: enough to wait
     for it, never to give it the plays."""
-    return len({length for now in _agreed(episodes) for length in now.measured}) >= SAME_FILES_RUNTIMES
+    shared = {length for past, now in episodes for length in past.measured & now.measured}
+    return bool(_agreed(episodes)) and len(shared) >= SAME_FILES_RUNTIMES
 
 
 def are_same_files(episodes: Collection[tuple[Clues, Clues]], played: int, *, is_akin: bool) -> bool:

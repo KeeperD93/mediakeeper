@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from enum import Enum, auto
 from itertools import batched
 from typing import cast
 
@@ -55,24 +56,37 @@ def _days_that_tell(left: Shelves, shelves: Shelves) -> Collection[datetime]:
     return elsewhere or ([] if left.keys() <= shelves.keys() else shelves.values())
 
 
+class Told(Enum):
+    """What the days say of a series that holds the files played."""
+
+    # It was there beside the one played, that can still come back.
+    COPY = auto()
+    # It may have been: the libraries forgot when what it holds left. Or it is the one played, put away little by little.
+    DOUBT = auto()
+    # Nothing says that it was.
+    NO_COPY = auto()
+
+
 @dataclass(frozen=True)
 class Departures:
     """From which libraries the titles played, and their series, left, and when, as long as these remember them: a week."""
 
     left: Mapping[str, Shelves] = field(default_factory=dict)
 
-    def is_copy(self, item_id: str, shelves: Shelves) -> bool:
-        """Whether what holds the file played was there beside it: the title played can still come back, or be on its way
-        under another id."""
-        left = self.left.get(item_id, {})
-        days = _days_that_tell(left, shelves)
-        return bool(left and days) and min(days) < max(left.values())
+    def last_of(self, group: Group) -> Shelves:
+        """When the last of its series, watched or not, left each library: what they no longer remember left by then."""
+        last: dict[str, datetime] = {}
+        for one in group.ids | group.items:
+            for library_id, day in self.left.get(one, {}).items():
+                last[library_id] = max(day, last.get(library_id, day))
+        return last
 
-    def of_series(self, group: Group) -> "Departures":
-        """What the libraries no longer remember left with the last of its series, at the latest, watched or not."""
-        remembered = [self.left[one] for one in group.ids | group.items if one in self.left]
-        last = max(remembered, key=lambda days: max(days.values()), default={})
-        return Departures({item_id: self.left.get(item_id, last) for item_id in group.items})
+
+def _was_beside(left: Shelves, shelves: Shelves) -> bool:
+    """Whether what holds the file played was there with it: the title played can still come back, or be on its way
+    under another id."""
+    days = _days_that_tell(left, shelves)
+    return bool(left and days) and min(days) < max(left.values())
 
 
 @dataclass(frozen=True)
@@ -114,14 +128,21 @@ class Library:
             if series_id in self.growing and could_be_same_files(pairs_of(group, self.growing[series_id]))
         ]
 
-    def is_copy(self, group: Group, series_id: str) -> bool:
+    def told_of(self, group: Group, series_id: str) -> Told:
         """Told by each file: an episode deleted long before, or left in the library of the copy, says nothing of the others."""
         since = {library_id: self._since(group, library_id, days) for library_id, days in self.shelves[series_id].items()}
-        departures = self.departures.of_series(group)
-        return any(
-            departures.is_copy(item_id, {library_id: days[file] for library_id, days in since.items() if file in days})
+        held = [
+            (self.departures.left.get(item_id, {}), {library_id: days[file] for library_id, days in since.items() if file in days})
             for item_id, file in group.files
-        )
+        ]
+        known = [(left, shelves) for left, shelves in held if left]
+        if any(_was_beside(left, shelves) for left, shelves in known):
+            return Told.COPY
+        last = self.departures.last_of(group)
+        # What left last came there since: the rest had been put away before.
+        if any(max(left.values()) >= max(last.values()) - _ALONG and _days_that_tell(left, shelves) for left, shelves in known):
+            return Told.NO_COPY
+        return Told.DOUBT if any(_was_beside(last, shelves) for left, shelves in held if not left) else Told.NO_COPY
 
     def _since(self, group: Group, library_id: str, days: Mapping[File, datetime]) -> Mapping[File, datetime]:
         """When the library first held the files that came on those ``days``: made again, a copy is still one, and what it
@@ -243,7 +264,7 @@ class Films:
     departures: Departures = field(default_factory=Departures)
 
     def is_copy(self, past: Past, film_id: str) -> bool:
-        return self.departures.is_copy(past.item_id, self.shelves.get(film_id, {}))
+        return _was_beside(self.departures.left.get(past.item_id, {}), self.shelves.get(film_id, {}))
 
 
 async def films_as_long(db: AsyncSession, films: Collection[Past]) -> Films:

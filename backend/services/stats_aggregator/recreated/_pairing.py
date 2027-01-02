@@ -31,6 +31,7 @@ from services.stats_aggregator.recreated._films import judge_films
 from services.stats_aggregator.recreated._known import Known
 from services.stats_aggregator.recreated._library import (
     Library,
+    Told,
     pairs_of,
     read_library,
 )
@@ -186,7 +187,10 @@ async def _by_files(server: Server, known: Known, library: Library, group: Group
         # Deleted from a series that stays: another that holds them is a copy of it.
         return None
     else:
-        if holders and not (holders := [series_id for series_id in holders if not library.is_copy(group, series_id)]):
+        told = {series_id: library.told_of(group, series_id) for series_id in holders}
+        holders = [series_id for series_id in holders if told[series_id] is not Told.COPY]
+        # One that may be the series itself: no other takes its place.
+        if told and (not holders or Told.DOUBT in told.values()):
             return None, _all_left(group, ONLY_A_COPY)
         # Two copies, or one that is still read: nothing tells which was played. A library never read whole goes on
         # holding what the server forgot.
