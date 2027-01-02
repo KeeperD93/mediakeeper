@@ -96,6 +96,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Demandes — une demande approuvée depuis une page restée ouverte, ou par deux administrateurs au même moment, prévenait le membre deux fois, ou de deux choses contraires. Une seule décision compte maintenant, et le second administrateur est averti.
 - Sous-titres — le même lot lancé deux fois au même moment téléchargeait tout en double et comptait deux fois sur le quota. Le second lancement est maintenant refusé, et un lot qui échoue au départ ne bloque plus les suivants.
 - Suivi — un épisode s'affichait « ignoré » même quand le serveur ne l'avait pas enregistré. Il revient maintenant dans la liste, avec un message.
+- Journaux — une valeur que la base de données ne peut pas enregistrer remplissait le journal d'une longue trace. Elle est maintenant refusée, avec une seule ligne.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

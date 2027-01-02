@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.xp_ledger import XpLedger
+from models.user import User
 from services.portal import daily_digest_cache
 from services.portal.admin_users_audit import record_audit
 from services.portal.admin_users_constants import (
@@ -153,7 +154,7 @@ async def admin_unlock_achievement(
 ) -> dict | None:
     """Mark an achievement unlocked for the user. Idempotent."""
     achievement = await db.get(Achievement, achievement_id)
-    if not achievement:
+    if not achievement or not await db.get(User, user_id):
         return None
 
     ua = (await db.execute(

@@ -139,8 +139,8 @@ async def write_rules(req: RulesRequest, db: AsyncSession = Depends(get_db), _: 
 
 class IgnoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    keys: List[Annotated[str, Field(max_length=512)]] = Field(max_length=1000)
-    titles: List[Annotated[str, Field(max_length=512)]] = Field(default=[], max_length=1000)
+    keys: List[Annotated[str, Field(max_length=500)]] = Field(max_length=1000)
+    titles: List[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=1000)
 
 @router.get("/ignored")
 async def list_ignored(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):

@@ -96,6 +96,7 @@ This section intentionally has no date so it is not shown to users.
 - Requests — a request approved from a page left open, or by two administrators at the same moment, told the member twice, or two opposite things. Only one decision now counts, and the second administrator is told.
 - Subtitles — the same batch started twice at the same moment downloaded everything twice and counted twice on the quota. The second start is now refused, and a batch that fails as it starts no longer blocks the next ones.
 - Watchlist — an episode showed as ignored even when the server had not saved it. It now comes back to the list, with a message.
+- Logs — a value the database cannot hold filled the log with a long trace. It is now refused, in a single line.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

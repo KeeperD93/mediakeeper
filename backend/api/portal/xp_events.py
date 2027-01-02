@@ -1,11 +1,11 @@
 """Admin endpoints for XP boost events (Christmas double-XP, etc.)."""
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import UtcDate
 from api.portal.deps import require_admin
 from core.database import get_db
 from services.portal import xp_boost as svc
@@ -36,8 +36,8 @@ class XpEventPayload(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     description: str | None = Field(None, max_length=500)
     multiplier: float = Field(2.0, gt=0, le=20)
-    starts_at: datetime
-    ends_at: datetime
+    starts_at: UtcDate
+    ends_at: UtcDate
     action_filter: str | None = Field(None, max_length=500)
     title_criteria: TitleCriteria | None = None
     enabled: bool = True
@@ -48,8 +48,8 @@ class XpEventUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     description: str | None = Field(None, max_length=500)
     multiplier: float | None = Field(None, gt=0, le=20)
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
+    starts_at: UtcDate | None = None
+    ends_at: UtcDate | None = None
     action_filter: str | None = Field(None, max_length=500)
     title_criteria: TitleCriteria | None = None
     enabled: bool | None = None

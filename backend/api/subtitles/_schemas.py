@@ -66,7 +66,7 @@ class ScanRequest(BaseModel):
 
 class ProfileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: str
+    name: str = Field(max_length=100)
     languages: list[str] = ["fre", "eng"]
     include_hi: bool = False
     include_forced: bool = True

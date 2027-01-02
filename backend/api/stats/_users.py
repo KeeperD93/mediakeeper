@@ -3,6 +3,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._recalculation import OUTSIDE_RECALCULATION
@@ -67,6 +68,8 @@ async def user_profile_query(
     logger.debug("API Request: fetching profile for user_id='%s'", user_id)
     try:
         return await get_user_profile(db, user_id=user_id)
+    except DBAPIError:  # has a handler of its own
+        raise
     except Exception as e:
         logger.exception("Error fetching profile for user_id='%s': %s", user_id, e)
         raise HTTPException(status_code=500, detail="user_profile_failed")

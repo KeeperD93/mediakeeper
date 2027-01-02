@@ -157,6 +157,7 @@
       "password_no_special": "Il manque un caractère spécial au nouveau mot de passe, par exemple ! ou ?.",
       "password_few_unique": "Le nouveau mot de passe répète trop de caractères : il en faut au moins 12 différents.",
       "user_not_found": "Utilisateur introuvable.",
+      "invalid_value": "Une des valeurs envoyées ne peut pas être enregistrée.",
       "not_authenticated": "Non authentifié.",
       "token_invalid": "Session expirée, reconnectez-vous.",
       "must_change_password": "Vous devez changer votre mot de passe avant de continuer.",

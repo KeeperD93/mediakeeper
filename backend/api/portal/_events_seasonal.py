@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import CalendarDate
 from api.portal.deps import get_current_profile, require_admin
 from core.database import get_db
 from core.datetimes import require_aware_utc
 from core.rate_limit import limiter, portal_user_or_ip_key
+from models.portal.achievement import Achievement
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import events as events_svc
@@ -21,8 +23,8 @@ class CreateEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(..., min_length=1, max_length=200)
     description: str = Field("", max_length=2000)
-    start_date: datetime
-    end_date: datetime
+    start_date: CalendarDate
+    end_date: CalendarDate
     genre_filter: Optional[list[int]] = Field(None, max_length=100)
     target_count: int = Field(10, ge=1, le=1000)
     badge_id: Optional[str] = None
@@ -44,7 +46,7 @@ class CreateParty(BaseModel):
     title: str = Field(..., min_length=1, max_length=300)
     tmdb_id: Optional[int] = None
     media_type: Optional[str] = Field(None, pattern="^(movie|tv)$")
-    scheduled_at: datetime
+    scheduled_at: CalendarDate
     max_participants: int = Field(20, ge=2, le=100)
 
     @field_validator("scheduled_at")
@@ -80,6 +82,8 @@ async def create_event(
     db: AsyncSession = Depends(get_db),
 ):
     user, _ = admin
+    if data.badge_id is not None and not await db.get(Achievement, data.badge_id):
+        raise HTTPException(status_code=404, detail="achievement_not_found")
     return await events_svc.create_seasonal_event(db, user.id, data.model_dump())
 
 

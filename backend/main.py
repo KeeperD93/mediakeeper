@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse as _JSONResponse
 
@@ -75,6 +76,7 @@ from core.rate_limit import (
     limiter,
     rate_limit_exceeded_handler,
 )
+from core.refused_values import refused_value_handler
 from core.security_headers import SecurityHeadersMiddleware
 from services.portal._html_tidy import HtmlRefused
 
@@ -117,6 +119,7 @@ class _StartupMiddleware(BaseHTTPMiddleware):
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+app.add_exception_handler(DBAPIError, refused_value_handler)
 
 app.add_middleware(LargeUploadMiddleware)
 app.add_middleware(_StartupMiddleware)

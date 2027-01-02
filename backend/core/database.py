@@ -24,7 +24,8 @@ if not _raw:
             "Check your Docker configuration."
         )
 
-_engine_kwargs = {"echo": False}
+# What a query holds stays out of the errors it raises.
+_engine_kwargs = {"echo": False, "hide_parameters": True}
 _db_ssl_enabled = os.getenv("DATABASE_SSL", "false").lower() in ("true", "1", "yes", "on")
 
 if _raw.startswith("sqlite+aiosqlite://"):
@@ -50,7 +51,8 @@ else:
 engine = create_async_engine(DATABASE_URL, **_engine_kwargs)
 # For a connection held as long as something lasts: one of its own, taken from no page.
 engine_apart = create_async_engine(
-    DATABASE_URL, poolclass=NullPool, isolation_level="AUTOCOMMIT", connect_args=_engine_kwargs.get("connect_args", {}),
+    DATABASE_URL, poolclass=NullPool, isolation_level="AUTOCOMMIT", hide_parameters=True,
+    connect_args=_engine_kwargs.get("connect_args", {}),
 )
 
 AsyncSessionLocal = async_sessionmaker(

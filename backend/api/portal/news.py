@@ -1,9 +1,8 @@
 """Portal news endpoints."""
 import logging
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +10,7 @@ from constants.portal_content import NEWS_HTML_MAX_CHARS
 from core.database import get_db
 from models.user import User
 from models.portal.profile import UserProfile
+from api._moments import CalendarDate
 from api.portal.deps import get_current_profile, require_admin
 from services.portal import news as news_svc
 from services.portal import news_audience, news_content
@@ -30,8 +30,8 @@ class CreateNews(BaseModel):
     pinned: bool = False
     notify_discord: bool = False
     reactions_enabled: bool = True
-    start_at: Optional[datetime] = None
-    end_at: Optional[datetime] = None
+    start_at: Optional[CalendarDate] = None
+    end_at: Optional[CalendarDate] = None
 
 
 class UpdateNews(BaseModel):
@@ -44,8 +44,16 @@ class UpdateNews(BaseModel):
     pinned: Optional[bool] = None
     # Left out, nothing changes: only what is sent is read.
     reactions_enabled: bool = True
-    start_at: Optional[datetime] = None
-    end_at: Optional[datetime] = None
+    start_at: Optional[CalendarDate] = None
+    end_at: Optional[CalendarDate] = None
+
+    @field_validator("title", "content", "type", "pinned")
+    @classmethod
+    def _never_emptied(cls, value: str | bool | None) -> str | bool:
+        """Left out, it stays as it is: sent empty, there would be no news left."""
+        if value is None:
+            raise ValueError("required")
+        return value
 
 
 class PreviewNews(BaseModel):

@@ -4,13 +4,13 @@ Mounted under ``/api/portal/admin/debug/full-recalc``, admin role only. Each of 
 answer: ``GET`` tells how far it is, and why it was refused if it was. Apart from the other gestures of the debug page,
 that wait for the end of a recalculation: this is the one they wait for.
 """
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import CalendarDate
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
 from constants.full_recalc import NO_SIMULATION
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/admin/debug/full-recalc", tags=["portal-admin-debug"
 
 
 # Of UTC, whatever zone it comes in: written as it is in the journal, it names the recalculation there.
-type Moment = Annotated[datetime, AfterValidator(to_utc)]
+type Moment = Annotated[CalendarDate, AfterValidator(to_utc)]
 
 
 class KeptTrophy(BaseModel):

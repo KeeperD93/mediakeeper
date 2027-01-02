@@ -157,6 +157,7 @@
       "password_no_special": "The new password is missing a special character, such as ! or ?.",
       "password_few_unique": "The new password repeats too many characters: at least 12 must be different.",
       "user_not_found": "User not found.",
+      "invalid_value": "One of the values sent cannot be saved.",
       "not_authenticated": "Not authenticated.",
       "token_invalid": "Session expired, please sign in again.",
       "must_change_password": "You must change your password before continuing.",

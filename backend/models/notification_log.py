@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime
 from datetime import datetime, timezone
-from models.base import Base
+from models.base import Base, OutsideText
 
 
 class NotificationLog(Base):
@@ -10,8 +10,8 @@ class NotificationLog(Base):
     id          = Column(Integer, primary_key=True)
     event_type  = Column(String(100), nullable=False, index=True)  # added, offline, duplicate...
     channel     = Column(String(50), default="discord")  # discord, telegram, email
-    webhook_name= Column(String(200), nullable=True)
-    title       = Column(String(500), nullable=True)
+    webhook_name= Column(OutsideText(200), nullable=True)
+    title       = Column(OutsideText(500), nullable=True)
     message     = Column(Text, nullable=True)
     status      = Column(String(20), default="sent")  # sent, failed, queued, grouped
     error       = Column(Text, nullable=True)
