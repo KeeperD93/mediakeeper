@@ -67,8 +67,10 @@ def _is_certain(play: Row, title: dict) -> bool:
         None not in spoken and spoken == {language_of(play.audio_language)}
         and bool(play.duration_ticks and play.bitrate)
         and (play.duration_ticks, play.bitrate) == (file.get("RunTimeTicks"), file.get("Bitrate"))
-        # Its first tracks, as an older version noted them: another version may have played, gone since.
-        and (play.resolution, play.video_codec, play.audio_codec) == (resolution_of(video), codec_of(video), codec_of(audio[0]))
+        # Its first tracks, as an older version noted them, by the height of the picture alone: another version may
+        # have played, gone since.
+        and (play.resolution, play.video_codec, play.audio_codec)
+        == (resolution_of({"Height": video.get("Height")}), codec_of(video), codec_of(audio[0]))
     )
 
 

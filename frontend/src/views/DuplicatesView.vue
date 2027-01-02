@@ -34,12 +34,16 @@
           </div>
         </div>
 
-        <div v-if="ignoredRead === false" class="doub-notice" role="alert">
-          {{ $t('duplicates.ignoredUnread') }}
-          <button class="doub-btn doub-btn-secondary" @click="loadIgnored">
-            {{ $t('common.retry') }}
-          </button>
-        </div>
+        <DupUnread
+          v-if="ignoredRead === false"
+          :message="$t('duplicates.ignoredUnread')"
+          @retry="loadIgnored"
+        />
+        <DupUnread
+          v-if="rulesRead === false"
+          :message="$t('duplicates.rulesUnread')"
+          @retry="loadRules"
+        />
 
         <!-- Loading / Empty -->
         <div v-if="loading && !duplicates.length" class="doub-grid">
@@ -91,7 +95,12 @@
 
       <!-- ══════ TAB: Rules ══════ -->
       <div v-show="activeTab === 'rules'" class="tab-panel">
-        <DupRulesPanel v-model="rules" @save="saveRules" />
+        <DupUnread
+          v-if="rulesRead === false"
+          :message="$t('duplicates.rulesUnread')"
+          @retry="loadRules"
+        />
+        <DupRulesPanel v-else-if="rulesRead" v-model="rules" />
       </div>
     </div>
   </div>
@@ -111,6 +120,7 @@ import DupKpiBar from '@/components/duplicates/DupKpiBar.vue'
 import DupCard from '@/components/duplicates/DupCard.vue'
 import DupHistoryList from '@/components/duplicates/DupHistoryList.vue'
 import DupRulesPanel from '@/components/duplicates/DupRulesPanel.vue'
+import DupUnread from '@/components/duplicates/DupUnread.vue'
 import { formatAgo as formatAgoUtil } from '@/utils/formatAgo'
 import '@/assets/styles/duplicates-view.css'
 
@@ -128,12 +138,13 @@ const {
   loadingMoreHistory,
   historyStats,
   rules,
+  rulesRead,
   deleting,
   lastDetection,
   activeDuplicates,
   totalReclaimable,
   rulesMatchCount,
-  saveRules,
+  loadRules,
   applyRules,
   loadDuplicates,
   loadIgnored,
@@ -161,6 +172,12 @@ function onRestoreKeys(keys) {
 }
 
 onMounted(async () => {
-  await Promise.all([loadDuplicates(), loadIgnored(), loadHistory(), loadHistoryStats()])
+  await Promise.all([
+    loadDuplicates(),
+    loadIgnored(),
+    loadRules(),
+    loadHistory(),
+    loadHistoryStats(),
+  ])
 })
 </script>

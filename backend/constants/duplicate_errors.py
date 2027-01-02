@@ -8,9 +8,12 @@ __all__ = [
     "DIFFERENT_VERSION",
     "ITEM_BUSY",
     "KEPT_ELSEWHERE",
+    "LANGUAGE_LOST",
     "NOT_FOUND",
     "NO_OTHER_COPY",
     "PATH_NOT_ALLOWED",
+    "RULES_CHANGED",
+    "SAME_FILE",
 ]
 
 NO_OTHER_COPY: Final[str] = "no_other_copy"
@@ -26,5 +29,11 @@ DIFFERENT_VERSION: Final[str] = "different_version"
 ITEM_BUSY: Final[str] = "item_busy"
 #: The same request keeps this file for another title.
 KEPT_ELSEWHERE: Final[str] = "kept_elsewhere"
+#: Spoken in this copy alone, and the user was not told so.
+LANGUAGE_LOST: Final[str] = "language_lost"
 NOT_FOUND: Final[str] = "not_found"
 PATH_NOT_ALLOWED: Final[str] = "path_not_allowed"
+#: Another administrator saved other rules since the page was opened.
+RULES_CHANGED: Final[str] = "rules_changed"
+#: The version that stays went out of sight with the copy: one film, seen by two ways.
+SAME_FILE: Final[str] = "same_file"

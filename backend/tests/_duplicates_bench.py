@@ -5,11 +5,19 @@ import os
 import sys
 from pathlib import Path
 
+from _media_helpers import single_media_root
 from _subtitle_fakes import _FakeResponse
 
+from services import duplicates
 from services.emby import library as emby_library
 
 LONG_AGO = 1_700_000_000
+
+
+def media_root(monkeypatch, tmp_path: Path) -> Path:
+    """An empty media folder, on a disk that answers at once."""
+    monkeypatch.setattr(duplicates, "LATE_NAMES_S", 0)
+    return single_media_root(monkeypatch, tmp_path)
 
 
 def copy(media: Path, folder: str, content: str | None = None, name: str = "Test Movie.mkv") -> Path:
@@ -36,10 +44,12 @@ def media_server(monkeypatch, *paths, before_answer=None) -> None:
     media_server_items(monkeypatch, [movie(i, path) for i, path in enumerate(paths)], before_answer)
 
 
-def movie(item_id, *paths, tmdb: str = "12345", minutes: int = 0) -> dict:
+def movie(item_id, *paths, tmdb: str = "12345", minutes: int = 0, audio: tuple = ()) -> dict:
+    """``audio``: the language of each track, in every file."""
+    tracks = [{"Type": "Audio", "Language": language} for language in audio]
     return {
         "Id": str(item_id), "Name": "Test Movie", "Type": "Movie", "ProviderIds": {"Tmdb": tmdb},
-        "MediaSources": [{"Path": str(path), "RunTimeTicks": minutes * 60 * 10**7} for path in paths],
+        "MediaSources": [{"Path": str(path), "RunTimeTicks": minutes * 60 * 10**7, "MediaStreams": tracks} for path in paths],
     }
 
 
@@ -65,13 +75,14 @@ async def listed(client, query: str = "") -> list[list[str]]:
     return [[source["path"] for source in item["sources"]] for item in await titles(client, query)]
 
 
-async def delete(client, path, *kept, **shown) -> dict:
-    """``shown``: what the screen adds to the path of the copy or of the kept ones."""
-    body = {
-        "path": str(path),
-        "kept": [{"path": str(other), "size_bytes": shown.get("kept_size", 0)} for other in kept],
-        "despite_difference": shown.get("despite_difference", False),
-    }
+def shown(path, **more) -> dict:
+    """A copy as the screen sends it, in a language nobody knows."""
+    return {"path": str(path), "audio": ["und"], **more}
+
+
+async def delete(client, path, *kept, kept_size: int = 0, **told) -> dict:
+    """``told``: what the screen warned the user of."""
+    body = {**shown(path), "kept": [shown(other, size_bytes=kept_size) for other in kept], **told}
     response = await client.post("/api/duplicates/delete", json={"copies": [body]})
     assert response.status_code == 200, response.text
     [result] = response.json()["results"]

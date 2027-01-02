@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
+from services.media_manager import _scratch
 
 needs_symlinks = pytest.mark.skipif(
     os.name == "nt", reason="Windows refuses these links without a privilege",
@@ -21,6 +22,7 @@ def single_media_root(monkeypatch, tmp_path: Path, *, key: str = "media") -> Pat
     """Configure one media-root category bound to a fresh tmp dir, return it."""
     media_root = tmp_path / "media"
     media_root.mkdir()
+    monkeypatch.setattr(_scratch, "_NOTES_DIR", tmp_path / "notes")
     monkeypatch.setattr(
         media_manager.categories,
         "_categories_cache",
