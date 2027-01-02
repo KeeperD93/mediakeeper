@@ -1862,7 +1862,11 @@
       "keep": "Keep its current name",
       "name": "Propose a name for it",
       "proposed": "Back to the proposed name",
-      "copy": "Copy the new name"
+      "copy": "Copy the new name",
+      "move": "Move…",
+      "delete": "Delete",
+      "deleteKey": "Del",
+      "extract": "Extract"
     },
     "state": {
       "sure": "Recognized",
@@ -1904,6 +1908,116 @@
       "name_taken": "A file of this name is already in the folder.",
       "nothing_left": "Nothing is left of the name once the replacements are made.",
       "moved": "This name was taken from another line."
+    },
+    "actions": {
+      "title": "Actions on the ticked files",
+      "together": "Open together",
+      "move": "Move…",
+      "rename": "Rename here ({n})",
+      "renameAndMove": "Rename and put away…",
+      "putAway": "Put away…"
+    },
+    "extract": {
+      "do": "Extract",
+      "title": "Extract {n} file? | Extract {n} files?",
+      "message": "To the folder that is open, subtitles included. The emptied folders stay.",
+      "stays": "To the folder that is open, subtitles included. {n} other item may stay in the folders. | To the folder that is open, subtitles included. {n} other items may stay in the folders.",
+      "nothing": "No video in these folders."
+    },
+    "delete": {
+      "title": "Delete {n} item? | Delete {n} items?",
+      "message": "This is for good: nothing can be given back.",
+      "counting": "Counting the files…",
+      "notCounted": "The files could not be counted.",
+      "inFolders": "{n} file in all, folders included. | {n} files in all, folders included.",
+      "beside": "With {n} subtitle or picture that goes with it. | With {n} subtitles and pictures that go with them.",
+      "links": "{n} shortcut: what it leads to stays. | {n} shortcuts: what they lead to stays.",
+      "left": "{n} file that starts with the same name will stay. | {n} files that start with the same name will stay.",
+      "incomplete": "Some folders could not be read in full."
+    },
+    "undo": {
+      "do": "Undo this action",
+      "title": "Undo this action?",
+      "rename": "{n} file takes its former name back. | {n} files take their former names back.",
+      "move": "{n} item goes back to where it was. | {n} items go back to where they were.",
+      "extract": "{n} file goes back to its folder. | {n} files go back to their folders."
+    },
+    "gesture": {
+      "busy": "An action is under way: wait for its end.",
+      "tooMany": "{n} files at most at a time: tick fewer of them.",
+      "stop": "Stop",
+      "going": {
+        "rename": "Renaming: {done} of {total}",
+        "move": "Moving: {done} of {total}",
+        "extract": "Extracting: {done} of {total}",
+        "delete": "Deleting: {done} of {total}",
+        "undo": "Undoing: {done} of {total}"
+      },
+      "over": {
+        "rename": "{n} file renamed. | {n} files renamed.",
+        "move": "{n} item moved. | {n} items moved.",
+        "extract": "{n} file extracted. | {n} files extracted.",
+        "delete": "{n} item deleted. | {n} items deleted.",
+        "undo": "{n} item put back. | {n} items put back."
+      },
+      "stopped": "Stopped before {n} other. | Stopped before {n} others.",
+      "failed": "{n} could not be. | {n} could not be."
+    },
+    "putAway": {
+      "title": "Put each file where it belongs",
+      "series": "New series in:",
+      "films": "New films in:",
+      "toMake": "to be made",
+      "homeless": "{n} file whose title was not found stays where it is. | {n} files whose titles were not found stay where they are.",
+      "elsewhere": "Choose another folder…",
+      "do": "Put away {n} file | Put away {n} files"
+    },
+    "where": {
+      "title": "In which folder?",
+      "recents": "Last folders",
+      "search": "Look for a folder here",
+      "paste": "Paste a path, then Enter",
+      "folders": "Folders",
+      "create": "Make a folder here",
+      "aim": "In: {path}",
+      "here": "Put it here",
+      "notInside": "This path is in none of your places."
+    },
+    "compare": {
+      "title": "This file is already there | {n} files are already there",
+      "hint": "Compare, then choose. A file that is replaced is deleted for good.",
+      "forAll": "For all:",
+      "new": "Replace",
+      "old": "Keep the old one",
+      "both": "Keep both",
+      "newOne": "The one that comes",
+      "oldOne": "The one that is there",
+      "heavier": "heavier",
+      "newer": "newer",
+      "apply": "Confirm",
+      "replace": "Replace {n} file | Replace {n} files"
+    },
+    "failures": {
+      "title": "{n} item did not move | {n} items did not move",
+      "blocker": "In the way: {name}.",
+      "beside": "With {n} file that goes with it. | With {n} files that go with it.",
+      "left": "Left in place: {names}. | Left in place: {names}.",
+      "undone": "Undone since."
+    },
+    "history": {
+      "title": "Last actions",
+      "empty": "No action yet",
+      "gone": "deleted account",
+      "forget": "Empty the list",
+      "forgetTitle": "Empty the list of actions?",
+      "forgetMessage": "The files do not move, but nobody will be able to undo these actions any more.",
+      "states": {
+        "asked": "waiting",
+        "running": "under way",
+        "partial": "{n} failed",
+        "stopped": "stopped before its end",
+        "interrupted": "cut short when MediaKeeper stopped"
+      }
     }
   },
   "settings": {

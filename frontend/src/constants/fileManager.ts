@@ -53,3 +53,32 @@ export const NAME_WHY = Object.freeze({
   NOTHING_LEFT: 'nothing_left',
   MOVED: 'moved',
 } as const)
+
+/** What is done to files, as the server knows it. */
+export const GESTURE = Object.freeze({
+  RENAME: 'rename',
+  MOVE: 'move',
+  EXTRACT: 'extract',
+  DELETE: 'delete',
+  UNDO: 'undo',
+} as const)
+
+export const GESTURE_STATUS = Object.freeze({
+  ASKED: 'asked',
+  RUNNING: 'running',
+  DONE: 'done',
+  PARTIAL: 'partial',
+  STOPPED: 'stopped',
+  INTERRUPTED: 'interrupted',
+} as const)
+
+/** How a line of a gesture ends when nothing went wrong. */
+export const LINE_OVER: readonly string[] = Object.freeze(['done', 'same'])
+/** Another file has this name there: the two can be compared. */
+export const NAME_TAKEN_THERE = 'destination_exists'
+
+/** The files of one gesture, at most. */
+export const GESTURE_LINES_MAX = 2000
+
+/** What a title is: new ones of each kind have a place of their own. */
+export const KIND = Object.freeze({ SERIES: 'series', FILMS: 'films' } as const)

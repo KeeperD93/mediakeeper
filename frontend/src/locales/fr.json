@@ -1862,7 +1862,11 @@
       "keep": "Garder son nom actuel",
       "name": "Lui proposer un nom",
       "proposed": "Revenir au nom proposé",
-      "copy": "Copier le nouveau nom"
+      "copy": "Copier le nouveau nom",
+      "move": "Déplacer…",
+      "delete": "Supprimer",
+      "deleteKey": "Suppr",
+      "extract": "Extraire"
     },
     "state": {
       "sure": "Reconnu",
@@ -1904,6 +1908,116 @@
       "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
       "nothing_left": "Il ne reste rien du nom après les remplacements.",
       "moved": "Ce nom a été pris sur une autre ligne."
+    },
+    "actions": {
+      "title": "Actions sur les fichiers cochés",
+      "together": "Ouvrir ensemble",
+      "move": "Déplacer…",
+      "rename": "Renommer ici ({n})",
+      "renameAndMove": "Renommer et ranger…",
+      "putAway": "Ranger…"
+    },
+    "extract": {
+      "do": "Extraire",
+      "title": "Extraire {n} fichier ? | Extraire {n} fichiers ?",
+      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent.",
+      "stays": "Vers le dossier ouvert, sous-titres compris. {n} autre élément peut rester dans les dossiers. | Vers le dossier ouvert, sous-titres compris. {n} autres éléments peuvent rester dans les dossiers.",
+      "nothing": "Aucune vidéo dans ces dossiers."
+    },
+    "delete": {
+      "title": "Supprimer {n} élément ? | Supprimer {n} éléments ?",
+      "message": "C'est définitif : rien ne pourra être rendu.",
+      "counting": "Compte des fichiers…",
+      "notCounted": "Les fichiers n'ont pas pu être comptés.",
+      "inFolders": "{n} fichier en tout, dossiers compris. | {n} fichiers en tout, dossiers compris.",
+      "beside": "Avec {n} sous-titre ou image qui l'accompagne. | Avec {n} sous-titres et images qui les accompagnent.",
+      "links": "{n} raccourci : ce qu'il montre reste. | {n} raccourcis : ce qu'ils montrent reste.",
+      "left": "{n} fichier qui commence par le même nom restera. | {n} fichiers qui commencent par le même nom resteront.",
+      "incomplete": "Certains dossiers n'ont pas pu être lus en entier."
+    },
+    "undo": {
+      "do": "Annuler ce geste",
+      "title": "Annuler ce geste ?",
+      "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
+      "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
+      "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers."
+    },
+    "gesture": {
+      "busy": "Un geste est en cours : attendez qu'il finisse.",
+      "tooMany": "{n} fichiers au plus à la fois : cochez-en moins.",
+      "stop": "Arrêter",
+      "going": {
+        "rename": "Renommage : {done} sur {total}",
+        "move": "Déplacement : {done} sur {total}",
+        "extract": "Extraction : {done} sur {total}",
+        "delete": "Suppression : {done} sur {total}",
+        "undo": "Annulation : {done} sur {total}"
+      },
+      "over": {
+        "rename": "{n} fichier renommé. | {n} fichiers renommés.",
+        "move": "{n} élément déplacé. | {n} éléments déplacés.",
+        "extract": "{n} fichier extrait. | {n} fichiers extraits.",
+        "delete": "{n} élément supprimé. | {n} éléments supprimés.",
+        "undo": "{n} élément remis en place. | {n} éléments remis en place."
+      },
+      "stopped": "Arrêté avant {n} autre. | Arrêté avant {n} autres.",
+      "failed": "{n} n'a pas pu l'être. | {n} n'ont pas pu l'être."
+    },
+    "putAway": {
+      "title": "Ranger chaque fichier à sa place",
+      "series": "Nouvelles séries dans :",
+      "films": "Nouveaux films dans :",
+      "toMake": "à créer",
+      "homeless": "{n} fichier sans titre trouvé reste où il est. | {n} fichiers sans titre trouvé restent où ils sont.",
+      "elsewhere": "Choisir un autre dossier…",
+      "do": "Ranger {n} fichier | Ranger {n} fichiers"
+    },
+    "where": {
+      "title": "Dans quel dossier ?",
+      "recents": "Derniers dossiers",
+      "search": "Chercher un dossier ici",
+      "paste": "Coller un chemin, puis Entrée",
+      "folders": "Dossiers",
+      "create": "Créer un dossier ici",
+      "aim": "Dans : {path}",
+      "here": "Mettre ici",
+      "notInside": "Ce chemin n'est dans aucun de vos emplacements."
+    },
+    "compare": {
+      "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
+      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon.",
+      "forAll": "Pour tous :",
+      "new": "Remplacer",
+      "old": "Garder l'ancien",
+      "both": "Garder les deux",
+      "newOne": "Celui qui arrive",
+      "oldOne": "Celui qui y est",
+      "heavier": "plus lourd",
+      "newer": "plus récent",
+      "apply": "Valider",
+      "replace": "Remplacer {n} fichier | Remplacer {n} fichiers"
+    },
+    "failures": {
+      "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
+      "blocker": "En cause : {name}.",
+      "beside": "Avec {n} fichier qui l'accompagne. | Avec {n} fichiers qui l'accompagnent.",
+      "left": "Resté sur place : {names}. | Restés sur place : {names}.",
+      "undone": "Annulé depuis."
+    },
+    "history": {
+      "title": "Derniers gestes",
+      "empty": "Aucun geste pour l'instant",
+      "gone": "compte supprimé",
+      "forget": "Vider la liste",
+      "forgetTitle": "Vider la liste des gestes ?",
+      "forgetMessage": "Les fichiers ne bougent pas, mais plus personne ne pourra annuler ces gestes.",
+      "states": {
+        "asked": "en attente",
+        "running": "en cours",
+        "partial": "{n} en échec",
+        "stopped": "arrêté avant la fin",
+        "interrupted": "coupé par un arrêt de MediaKeeper"
+      }
     }
   },
   "settings": {

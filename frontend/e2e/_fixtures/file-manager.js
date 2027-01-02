@@ -148,11 +148,77 @@ export function proposeNames({ files, title, season, start, find, replace, namin
   }
 }
 
+const GESTURES = '/api/media/gestures'
+/** The server that does what is asked to the files: each gesture is over at once, unless ``outcome`` says more. */
+function gestureServer(outcome) {
+  const all = []
+  const write = (body, more) => {
+    const total = body.lines?.length ?? 1
+    all.unshift({
+      id: body.id,
+      kind: 'undo',
+      status: 'done',
+      origin: 'person',
+      by: 'admin',
+      asked_at: new Date().toISOString(),
+      ended_at: null,
+      total,
+      done: total,
+      undoes: null,
+      undoable: body.kind === 'delete' ? 0 : total,
+      ...(body.kind && { kind: body.kind }),
+      ...more,
+      lines: (body.lines ?? []).map(line => ({
+        path: line.path,
+        after: [
+          line.folder ?? line.path.split('/').slice(0, -1).join('/'),
+          line.name ?? line.path.split('/').at(-1),
+        ].join('/'),
+        beside: 0,
+        left: [],
+        result: 'done',
+        blocker: null,
+        is_undone: false,
+        was: line.seen ?? null,
+        existing: null,
+        ...more?.line?.(line),
+      })),
+    })
+    return all[0]
+  }
+  return request => {
+    const [id, what] = new URL(request.url()).pathname.slice(GESTURES.length + 1).split('/')
+    const body = request.postDataJSON?.()
+    if (id === 'count')
+      return {
+        files: body.paths.length,
+        beside: 1,
+        folders: 0,
+        hidden: 0,
+        links: 0,
+        complete: true,
+        left: [],
+      }
+    if (!id) return request.method() === 'POST' ? write(body, outcome?.(body)) : all
+    const one = all.find(gesture => gesture.id === id)
+    if (what === 'lines') return one.lines
+    if (what === 'undo') {
+      one.undoable = 0
+      return write(body, { undoable: 0 })
+    }
+    return one
+  }
+}
+
 /**
  * Answers every call of the page and gives back what it sent, method and address first.
- * ``answers`` replaces some of them: a path, and what is answered to its request.
+ * ``answers`` replaces some of them: a path, and what is answered to its request. ``outcome`` tells how
+ * a gesture ends, when it is not done as a whole.
  */
-export async function mockFileManager(page, { version = 'new', answers = {}, locale = 'en' } = {}) {
+export async function mockFileManager(
+  page,
+  { version = 'new', answers = {}, locale = 'en', outcome } = {},
+) {
   const sent = []
   await page.addInitScript(
     ([kept, lang]) => {
@@ -169,6 +235,15 @@ export async function mockFileManager(page, { version = 'new', answers = {}, loc
     '/api/media/naming': request =>
       request.method() === 'GET' ? NAMING : request.postDataJSON().settings,
     '/api/media/naming/propose': request => proposeNames(request.postDataJSON()),
+    '/api/media/homes': request => {
+      const { titles, new_series } = request.postDataJSON()
+      const place = new_series ?? 'series'
+      return titles.map(({ season }) => {
+        const inside = `${SHOW}/Season ${two(season)}`
+        const is_there = season <= 3
+        return { place, folder: `/media/${place}/${inside}`, inside, is_there, is_known: is_there }
+      })
+    },
     '/api/media/categories': PLACES,
     '/api/media/categories/order': request => ({
       categories: request.postDataJSON().keys.map(key => PLACES.find(one => one.key === key)),
@@ -189,7 +264,11 @@ export async function mockFileManager(page, { version = 'new', answers = {}, loc
         request => {
           const query = new URL(request.url()).searchParams
           const [path, open] = [query.get('path'), query.getAll('open')]
-          if (!open.length) return LIBRARY[key][path] ?? { error: 'directory_not_found' }
+          const here = [`/media/${key}`, path].filter(Boolean).join('/')
+          if (!open.length)
+            return LIBRARY[key][path]
+              ? { ...LIBRARY[key][path], here }
+              : { error: 'directory_not_found' }
           return listing(
             open.flatMap(name =>
               (LIBRARY[key][[path, name].filter(Boolean).join('/')]?.items ?? []).map(item => ({
@@ -203,8 +282,20 @@ export async function mockFileManager(page, { version = 'new', answers = {}, loc
     ),
     ...answers,
   }
+  const gestures = gestureServer(outcome)
   await mockApi(page, {
     overrides: [
+      {
+        name: 'gestures',
+        match: url => url.pathname.startsWith(GESTURES),
+        handler: route => {
+          const request = route.request()
+          const { pathname } = new URL(request.url())
+          if (request.method() !== 'GET')
+            sent.push([request.method(), pathname, request.postDataJSON?.()])
+          return jsonResponse(gestures(request))(route)
+        },
+      },
       ...Object.entries(all).map(([path, answer]) => ({
         name: path,
         match: url => decodeURIComponent(url.pathname) === path,

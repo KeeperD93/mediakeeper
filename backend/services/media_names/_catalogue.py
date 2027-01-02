@@ -44,7 +44,13 @@ class Found(NamedTuple):
 def _letters(text: str) -> str:
     """What is left of a title once accents, signs and capitals are put aside."""
     apart = unicodedata.normalize("NFKD", text.casefold().replace("&", " and "))
-    return "".join(filter(str.isalnum, apart))
+    # A title made of signs alone keeps them.
+    return "".join(filter(str.isalnum, apart)) or apart.strip()
+
+
+def same_title(one: str, other: str) -> bool:
+    """Whether two texts are one title, however it was typed: "Test.Show", "test show"."""
+    return _letters(one) == _letters(other)
 
 
 def _year_of(result: dict) -> int | None:
@@ -58,7 +64,7 @@ def choose(results: list[dict], words: str, year: int | None) -> Found:
     """
     if not results:
         return Found(None)
-    same = [one for one in results if _letters(words) in {_letters(one["title"]), _letters(one.get("original") or "")}]
+    same = [one for one in results if same_title(words, one["title"]) or same_title(words, one.get("original") or "")]
     if year is None:
         return Found((same or results)[0], results, len(same) == 1)
     # A release may be dated by another country.

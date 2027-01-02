@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { LINES_AT_ONCE, SORT } from '@/constants/fileManager'
 
-const simple = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** A text as it is looked for: without accents nor capitals. */
+export const simple = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function useLines(folder) {
   const filter = ref('')
@@ -65,6 +66,10 @@ export function useLines(folder) {
     wasTicked.value = true
     ticked.value = new Set()
   }
+  /** As in a folder that was just opened. */
+  const letPageTick = () => {
+    wasTicked.value = false
+  }
   /** Ticked by the page, unless somebody did. */
   const tickThese = paths => {
     if (!wasTicked.value) ticked.value = new Set(paths)
@@ -99,5 +104,6 @@ export function useLines(folder) {
     tickAll,
     untick,
     tickThese,
+    letPageTick,
   }
 }

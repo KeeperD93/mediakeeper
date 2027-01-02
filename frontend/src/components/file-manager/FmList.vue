@@ -91,6 +91,7 @@ import FmLine from './FmLine.vue'
 import FmMenu from './FmMenu.vue'
 import FmTitleWindow from './FmTitleWindow.vue'
 
+const emit = defineEmits(['move'])
 const {
   places,
   arePlacesKnown,
@@ -165,6 +166,7 @@ async function editName(i) {
 const { menu, titled, openMenu } = useLineMenu({
   open,
   edit: line => editName(lines.value.indexOf(line)),
+  move: some => emit('move', some),
 })
 
 const { held, target, holdName, aim, letGo } = useNameDrag()

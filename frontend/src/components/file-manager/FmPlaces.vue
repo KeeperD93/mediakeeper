@@ -38,6 +38,9 @@
         {{ $t('fileManager.places.add') }}
       </button>
     </nav>
+    <MkButton variant="ghost" size="sm" @click="emit('show-history')">
+      {{ $t('fileManager.history.title') }}
+    </MkButton>
     <FmVersionSwitch />
     <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
     <FmPlaceAdd v-if="isAdding" @close="isAdding = false" />
@@ -48,6 +51,7 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Folder, LayoutGrid, Plus, X } from 'lucide-vue-next'
+import MkButton from '@/components/common/MkButton.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
@@ -55,6 +59,7 @@ import FmMenu from './FmMenu.vue'
 import FmPlaceAdd from './FmPlaceAdd.vue'
 import FmVersionSwitch from './FmVersionSwitch.vue'
 
+const emit = defineEmits(['show-history'])
 const { places, spot, openFolder, openAll, movePlace, forgetPlace } = useFileManager()
 const { t } = useI18n()
 const confirm = useConfirm()

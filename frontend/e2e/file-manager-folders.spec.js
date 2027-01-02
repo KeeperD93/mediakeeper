@@ -26,7 +26,7 @@ test('from a season to the next without climbing back, and back with the browser
   await page.keyboard.press('Alt+ArrowRight')
   await expect(here(page)).toHaveText('Season 03')
   // The last one: nothing after it.
-  await expect(page.getByRole('button', { name: 'Last' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Last', exact: true })).toBeDisabled()
   await page.keyboard.press('Alt+ArrowRight')
   await expect(here(page)).toHaveText('Season 03')
 
@@ -111,6 +111,8 @@ test('the places are put in order, added and taken out of the list', async ({ pa
   const sent = await mockFileManager(page)
   await page.goto('/media-manager')
   const tabs = page.locator('.fm-tab')
+  // Until the places are there, the first one is the button that adds them.
+  await expect(tabs.first()).toHaveText('Downloads')
   await tabs.first().focus()
   await page.keyboard.press('Alt+ArrowRight')
   await expect(tabs.first()).toHaveText('Series')

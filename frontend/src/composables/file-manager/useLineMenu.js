@@ -4,22 +4,36 @@ import { useI18n } from 'vue-i18n'
 import {
   Clapperboard,
   Copy,
+  FolderInput,
   FolderOpen,
+  FolderUp,
   ListPlus,
   Lock,
   Pencil,
   SkipForward,
+  Trash2,
   Undo2,
 } from 'lucide-vue-next'
 import { useCopy } from '@/composables/useCopy'
-import { NAME_STATE } from '@/constants/fileManager'
+import { NAME_STATE, SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useFileManager } from './useFileManager'
 
-/** ``open`` and ``edit`` are done by the list: opening a folder, and writing in the name of a line. */
-export function useLineMenu({ open, edit }) {
-  const { named, wishes, wish, keepName, forgetTyped, ticked, tickedLines, openTogether, spot } =
-    useFileManager()
+/** ``open``, ``edit`` and ``move`` are done by the list: a folder opened, a name written, a place chosen. */
+export function useLineMenu({ open, edit, move }) {
+  const {
+    named,
+    wishes,
+    wish,
+    keepName,
+    forgetTyped,
+    ticked,
+    tickedLines,
+    openTogether,
+    spot,
+    extract,
+    deleteThese,
+  } = useFileManager()
   const { t } = useI18n()
   const { copy } = useCopy()
   const menu = ref(null)
@@ -32,6 +46,17 @@ export function useLineMenu({ open, edit }) {
     act,
     ...more,
   })
+
+  /** Those ticked with this line, when it is one of them: what is done to one is done to all. */
+  const withTicked = line => (ticked.value.has(line.path) ? tickedLines.value : [line])
+  const forBoth = line => [
+    { isLine: true },
+    item('move', FolderInput, () => move(withTicked(line))),
+    item('delete', Trash2, () => deleteThese(withTicked(line)), {
+      keys: t('fileManager.menu.deleteKey'),
+      isDanger: true,
+    }),
+  ]
 
   function forFile(line) {
     const { path } = line
@@ -66,8 +91,12 @@ export function useLineMenu({ open, edit }) {
     const folders = tickedLines.value.filter(
       one => one.type === FILE_TYPE.FOLDER && one.place === line.place,
     )
+    const some = withTicked(line).filter(one => one.type === FILE_TYPE.FOLDER)
     return [
       item('open', FolderOpen, () => open(line)),
+      ...(spot.value.scope === SCOPE.FOLDER
+        ? [item('extract', FolderUp, () => extract(some))]
+        : []),
       ...(ticked.value.has(line.path) && folders.length > 1 && spot.value.place.key === line.place
         ? [item('together', FolderOpen, () => openTogether(folders.map(one => one.name)))]
         : []),
@@ -75,8 +104,10 @@ export function useLineMenu({ open, edit }) {
   }
 
   function openMenu({ x, y }, line) {
-    const items = line.type === FILE_TYPE.FOLDER ? forFolder(line) : forFile(line)
-    if (items.length) menu.value = { x, y, label: line.name, items }
+    const own = line.type === FILE_TYPE.FOLDER ? forFolder(line) : forFile(line)
+    // Nothing above the rule when a file has no name to change.
+    const items = own.length ? [...own, ...forBoth(line)] : forBoth(line).slice(1)
+    menu.value = { x, y, label: line.name, items }
   }
 
   return { menu, titled, openMenu }

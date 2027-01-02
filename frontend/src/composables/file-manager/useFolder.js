@@ -10,6 +10,15 @@ import { SCOPE } from '@/constants/fileManager'
 
 const EMPTY = Object.freeze({ items: [], others: [], unnamed: 0, unreadable: 0, siblings: [] })
 
+/** The folders of a path, each with its own, to climb back to any of them. */
+export function stepsOf(label, path) {
+  const names = path ? path.split('/') : []
+  return [
+    { name: label, path: '' },
+    ...names.map((name, i) => ({ name, path: names.slice(0, i + 1).join('/') })),
+  ]
+}
+
 /** Opens places and folders, with ``places`` from ``usePlaces``. */
 export function useFolder(places) {
   const route = useRoute()
@@ -100,15 +109,9 @@ export function useFolder(places) {
   const openTogether = names =>
     go({ place: spot.value.place.key, path: spot.value.path, open: names })
 
-  /** The folders of the path, each with its own, to climb back to any of them. */
   const steps = computed(() => {
     const { place, path } = spot.value
-    if (!place) return []
-    const names = path ? path.split('/') : []
-    return [
-      { name: place.label, path: '' },
-      ...names.map((name, i) => ({ name, path: names.slice(0, i + 1).join('/') })),
-    ]
+    return place ? stepsOf(place.label, path) : []
   })
   const climb = () => {
     const { scope, place, path } = spot.value

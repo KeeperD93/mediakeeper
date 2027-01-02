@@ -1,7 +1,7 @@
 """What is done to the files from the new media manager: asked as a whole, followed, stopped and taken back."""
 import asyncio
 from datetime import datetime
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,7 +9,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import admin_at_the_files, get_current_user
-from constants.file_gestures import LINES_MAX, OPEN_STATUSES, Kind, Status
+from constants.file_gestures import (
+    DESTINATION_EXISTS,
+    LINES_MAX,
+    OPEN_STATUSES,
+    Kind,
+    Status,
+)
 from core.database import get_db, release_connection
 from models.user import User
 from services import file_gestures as gestures
@@ -34,6 +40,10 @@ class SeenFile(_Strict):
 
     def mark(self) -> gestures.Mark:
         return gestures.Mark(self.size, self.mtime)
+
+    @classmethod
+    def of(cls, mark: gestures.Mark | None) -> Self | None:
+        return mark and cls(size=mark.size, mtime=mark.mtime)
 
 
 class AskedLine(_Strict):
@@ -77,6 +87,20 @@ class ToldLine(BaseModel):
     result: str | None
     blocker: str | None
     is_undone: bool
+    # The file as it was, and the one that has its place there: to compare them, and replace the second.
+    was: SeenFile | None
+    existing: SeenFile | None
+
+    @classmethod
+    def of(cls, line: gestures.Line, is_undone: bool) -> Self:
+        main = line.main
+        after = main and main.after
+        return cls(
+            path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
+            result=line.result, blocker=line.blocker, is_undone=is_undone, was=SeenFile.of(main and main.was),
+            # A whole folder is never replaced.
+            existing=SeenFile.of(gestures.mark_of(after)) if after and line.result == DESTINATION_EXISTS and not line.is_folder else None,
+        )
 
 
 class ToldGesture(BaseModel):
@@ -150,14 +174,9 @@ async def one(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = De
 @router.get("/{gesture_id}/lines")
 async def lines(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)) -> list[ToldLine]:
     """What became of each file."""
-    return [
-        ToldLine(
-            path=line.asked, after=str(line.files[0].after) if line.files and line.files[0].after else None,
-            beside=max(0, len(line.files) - 1), left=line.left, result=line.result, blocker=line.blocker,
-            is_undone=undone_at is not None,
-        )
-        for line, undone_at in await gestures.read_lines(db, str(gesture_id))
-    ]
+    found = await gestures.read_lines(db, str(gesture_id))
+    await release_connection(db)
+    return await asyncio.to_thread(lambda: [ToldLine.of(line, undone_at is not None) for line, undone_at in found])
 
 
 @router.post("/{gesture_id}/stop")

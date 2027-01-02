@@ -74,9 +74,17 @@ export function held(answer) {
   ]
 }
 
+/** A server that says no, with a code. */
+export const refusal = (status, detail) =>
+  new Response(JSON.stringify({ detail }), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+
 /**
  * ``answers`` maps an address to what it answers, or to a function of the query and the body; an
- * ``Error`` is a server that fails. ``sent`` lists what the page asked to change.
+ * ``Error`` is a server that fails, a ``TypeError`` one whose answer is lost. ``server``: these answers,
+ * to change them later. ``sent`` lists what the page asked to change.
  */
 export async function openFileManager(answers, query = {}) {
   const sent = []
@@ -94,6 +102,8 @@ export async function openFileManager(answers, query = {}) {
       if (method !== 'GET') sent.push([method, url.pathname, parsed])
       const answer = all[`${method} ${url.pathname}`] ?? all[url.pathname] ?? {}
       const given = typeof answer === 'function' ? await answer(url.searchParams, parsed) : answer
+      if (given instanceof TypeError) throw given
+      if (given instanceof Response) return given
       if (given instanceof Error) return new Response('{"detail":"boom"}', { status: 500 })
       return new Response(JSON.stringify(given), {
         headers: { 'content-type': 'application/json' },
@@ -131,6 +141,7 @@ export async function openFileManager(answers, query = {}) {
   await flushPromises()
   return {
     sent,
+    server: all,
     router,
     async go(to) {
       await router.push({ path: '/media-manager', query: to })

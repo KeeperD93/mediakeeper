@@ -122,4 +122,5 @@ def view_folder(folder_key: str, path: str, opened: Sequence[str]) -> dict:
         return {"error": "list_failed"}
     # By the way the page came, where a link would have brothers of its own.
     above = _ensure_within_media_roots(str(wanted.parent)) if path.strip("/") else None
-    return told | {"siblings": _beside(above / wanted.name) if above else []}
+    # ``here``: what to send a file to this folder with.
+    return told | {"here": str(folder), "siblings": _beside(above / wanted.name) if above else []}

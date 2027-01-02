@@ -9,6 +9,7 @@ from . import (
     _categories,
     _folder,
     _gestures,
+    _homes,
     _metadata,
     _move,
     _names,
@@ -30,5 +31,6 @@ router.include_router(_release_tags.router)
 router.include_router(_names.router)
 router.include_router(_folder.router)
 router.include_router(_gestures.router)
+router.include_router(_homes.router)
 
 __all__ = ["router"]

@@ -1,0 +1,293 @@
+/** What is done to the files in the new media manager: asked once, followed, told, and taken back. */
+import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import i18n from '@/i18n'
+import {
+  answerYes,
+  bar,
+  dialog,
+  ended,
+  FOLDER,
+  gestures,
+  open,
+  POST,
+  ROUTE,
+  seconds,
+  server,
+  told,
+  useGestureBench,
+} from './fileManagerGestures'
+import {
+  button,
+  click,
+  file,
+  folder,
+  held,
+  line,
+  listing,
+  messages,
+  names,
+  press,
+  refusal,
+  tickedNames,
+} from './fileManagerPage'
+
+useGestureBench()
+
+describe('new media manager — gestures', () => {
+  it('renames the ticked files that change name, as they were seen', async () => {
+    await open({
+      'a.mkv': 'Show - 01.mkv',
+      'Show - 02.mkv': 'Show - 02.mkv',
+      'c.mkv': 'Show - 03.mkv',
+    })
+    await click(button('Rename here (2)'))
+    const [[, , body]] = gestures()
+    expect(body).toMatchObject({
+      kind: 'rename',
+      lines: [
+        { path: `${FOLDER}/a.mkv`, name: 'Show - 01.mkv', seen: { size: 1024, mtime: 1 } },
+        { path: `${FOLDER}/c.mkv`, name: 'Show - 03.mkv', seen: { size: 1024, mtime: 1 } },
+      ],
+    })
+    expect(body.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+    expect(bar()).toContain('2 files renamed.')
+  })
+
+  it('does not give a name typed for a file to the one that takes its place', async () => {
+    const files = { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Show - 02.mkv' }
+    await open(files)
+    const input = line('a.mkv').querySelector('.fm-new-input')
+    input.focus()
+    input.value = 'Mine'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await click(button('Rename here (2)'))
+    await seconds(0.3)
+    expect(line('a.mkv').querySelector('.fm-new-input').value).toBe('Show - 01')
+  })
+
+  it('follows a long gesture to its end, and stops it when asked', async () => {
+    let at = { status: 'running', done: 1, undoable: 0 }
+    let asked
+    await open(
+      { 'a.mkv': 'A.mkv', 'b.mkv': 'B.mkv', 'c.mkv': 'C.mkv' },
+      {
+        [POST]: (_, body) => {
+          asked = body
+          server()[`${ROUTE}/${body.id}`] = () => told(asked, at)
+          server()[`POST ${ROUTE}/${body.id}/stop`] = { is_stopping: true }
+          server()[`${ROUTE}/${body.id}/lines`] = asked.lines.map(({ path }, i) =>
+            ended(path, { result: i < 2 ? 'done' : 'not_done' }),
+          )
+          return told(asked, at)
+        },
+      },
+    )
+    await click(button('Rename here (3)'))
+    expect(bar()).toContain('Renaming: 1 of 3')
+    await click(button('Stop'))
+    at = { status: 'stopped', done: 2 }
+    await seconds(1)
+    expect(bar()).toContain('2 files renamed. Stopped before 1 other.')
+    expect(document.querySelector('.fm-gl').textContent).toContain('c.mkv')
+    expect(gestures().map(([method, address]) => `${method} ${address}`)).toEqual([
+      POST,
+      `POST ${ROUTE}/${asked.id}/stop`,
+    ])
+  })
+
+  it('looks for a gesture whose answer was lost, and never sends it twice', async () => {
+    let looks = 0
+    await open(
+      { 'a.mkv': 'A.mkv' },
+      {
+        [POST]: (_, body) => {
+          // It gets there a second later.
+          server()[`${ROUTE}/${body.id}`] = () =>
+            ++looks < 2 ? refusal(404, 'gesture_not_found') : told(body)
+          return new TypeError('Failed to fetch')
+        },
+      },
+    )
+    await click(button('Rename here (1)'))
+    await seconds(1)
+    expect(bar()).toContain('1 file renamed.')
+    expect(gestures()).toHaveLength(1)
+  })
+
+  it('says that the answer was lost when the server never heard of it', async () => {
+    await open(
+      { 'a.mkv': 'A.mkv' },
+      {
+        [POST]: (_, { id }) => {
+          server()[`${ROUTE}/${id}`] = () => refusal(404, 'gesture_not_found')
+          return new TypeError('Failed to fetch')
+        },
+      },
+    )
+    await click(button('Rename here (1)'))
+    await seconds(10)
+    expect(messages().join()).toContain(i18n.global.t('mediaManager.errors.no_answer'))
+    expect(button('Rename here (1)')).toBeTruthy()
+  })
+
+  it('says what could not be done, and why', async () => {
+    await open(
+      { 'a.mkv': 'A.mkv', 'b.mkv': 'B.mkv' },
+      {
+        [POST]: (_, body) => {
+          server()[`${ROUTE}/${body.id}/lines`] = [
+            ended(`${FOLDER}/a.mkv`, { after: `${FOLDER}/A.mkv` }),
+            ended(`${FOLDER}/b.mkv`, {
+              after: `${FOLDER}/B.mkv`,
+              result: 'destination_exists',
+              blocker: 'B.srt',
+            }),
+          ]
+          return told(body, { status: 'partial', done: 1 })
+        },
+      },
+    )
+    await click(button('Rename here (2)'))
+    const shown = document.querySelector('.fm-gl').textContent
+    expect(shown).toContain('b.mkv')
+    expect(shown).toContain('In the way: B.srt.')
+    expect(shown).not.toContain('a.mkv')
+    expect(bar()).toContain('1 file renamed. 1 could not be.')
+  })
+
+  it('takes the videos out of a folder, once they were shown', async () => {
+    const inside = ['one', 'two'].map(name => ({
+      ...file(`${FOLDER}/Show/${name}.mkv`),
+      folder: 'Show',
+    }))
+    let after = []
+    await open(
+      { 'one.mkv': 'Show - 01.mkv' },
+      {
+        '/api/media/folder/downloads': query =>
+          query.getAll('open').length
+            ? listing(inside, { others: [{ name: 'x.txt', path: '', size: 1 }] })
+            : listing([folder(`${FOLDER}/Show`), ...after], { here: FOLDER }),
+      },
+    )
+    // Ticked by hand: the page ticks nothing more by itself, until the files are out.
+    await click(line('Show'))
+    await click(line('Show').querySelector('.fm-extract button'))
+    expect(dialog().textContent).toContain('Extract 2 files?')
+    expect(dialog().textContent).toContain('Show/one.mkv')
+    expect(dialog().textContent).toContain('1 other item may stay')
+    after = [file(`${FOLDER}/one.mkv`)]
+    await answerYes()
+    expect(gestures()[0][2]).toMatchObject({
+      kind: 'extract',
+      lines: [
+        { path: `${FOLDER}/Show/one.mkv`, folder: FOLDER },
+        { path: `${FOLDER}/Show/two.mkv`, folder: FOLDER },
+      ],
+    })
+    await seconds(0.3)
+    expect(tickedNames()).toEqual(['one.mkv'])
+  })
+
+  it('leaves alone what somebody unticked', async () => {
+    const files = { 'a.mkv': 'A.mkv', 'b.mkv': 'B.mkv' }
+    await open(files)
+    await click(line('b.mkv').querySelector('.fm-box'))
+    delete files['a.mkv']
+    await click(button('Rename here (1)'))
+    await seconds(0.3)
+    expect(names()).toEqual(['b.mkv'])
+    expect(tickedNames()).toEqual([])
+  })
+
+  it('deletes only after a yes, and only what was counted', async () => {
+    const counted = {
+      files: 3,
+      beside: 2,
+      folders: 0,
+      hidden: 0,
+      links: 0,
+      complete: true,
+      left: ['a.nfo.bak'],
+    }
+    await open({ 'a.mkv': 'a.mkv' }, { [`POST ${ROUTE}/count`]: counted })
+    await click(line('a.mkv'))
+    await press('Delete')
+    expect(dialog().textContent).toContain('With 2 subtitles and pictures')
+    expect(dialog().textContent).toContain('1 file that starts with the same name will stay')
+    await click(document.querySelector('.mk-confirm-btn-cancel'))
+    expect(gestures().map(([, address]) => address)).toEqual([`${ROUTE}/count`])
+    await press('Delete')
+    await answerYes()
+    expect(gestures().at(-1)[2]).toMatchObject({
+      kind: 'delete',
+      expected_files: 3,
+      lines: [{ path: `${FOLDER}/a.mkv` }],
+    })
+  })
+
+  it('takes the last gesture back with Ctrl and Z, after a yes', async () => {
+    await open({ 'a.mkv': 'A.mkv' })
+    await click(button('Rename here (1)'))
+    const { id } = gestures()[0][2]
+    server()[`POST ${ROUTE}/${id}/undo`] = (_, body) =>
+      told({ ...body, kind: 'undo', lines: [1] }, { undoes: id, undoable: 0 })
+    await press('z', { ctrlKey: true }, document.body)
+    expect(dialog().textContent).toContain('1 file takes its former name back.')
+    await answerYes()
+    expect(bar()).toContain('1 item put back.')
+    expect(button('Undo this action')).toBeUndefined()
+  })
+
+  it('lists the last gestures, with what became of each file', async () => {
+    const one = told({ id: 'x', kind: 'move', lines: [1, 2] }, { by: null })
+    await open(
+      {},
+      {
+        [`GET ${ROUTE}`]: [one],
+        [`${ROUTE}/x/lines`]: [
+          ended('/media/downloads/a.mkv', { after: '/media/series/a.mkv', is_undone: true }),
+        ],
+        [`DELETE ${ROUTE}`]: { forgotten: 1 },
+      },
+    )
+    await click(button('Last actions'))
+    expect(document.querySelector('.fm-his').textContent).toContain('deleted account')
+    await click(document.querySelector('.fm-his-open'))
+    expect(document.querySelector('.fm-gl').textContent).toContain('Undone since.')
+    server()[`GET ${ROUTE}`] = []
+    await click(button('Empty the list'))
+    await answerYes()
+    expect(document.querySelector('.fm-window').textContent).toContain('No action yet')
+  })
+
+  it('shows a gesture that began before the page was opened, and refuses another meanwhile', async () => {
+    const one = told(
+      { id: 'x', kind: 'move', lines: [1, 2] },
+      { status: 'running', done: 1, undoable: 0 },
+    )
+    let now = one
+    await open({ 'a.mkv': 'A.mkv' }, { [`GET ${ROUTE}`]: [one], [`${ROUTE}/x`]: () => now })
+    expect(bar()).toContain('Moving: 1 of 2')
+    await press('Delete')
+    expect(dialog()).toBeNull()
+    expect(messages()).toContain('An action is under way: wait for its end.')
+    now = { ...one, status: 'done', done: 2 }
+    await seconds(1)
+    expect(bar()).toContain('2 items moved.')
+    expect(names()).toEqual(['a.mkv'])
+  })
+
+  it('refuses what was being prepared when another gesture is found under way', async () => {
+    const one = told({ id: 'x', kind: 'move', lines: [1, 2] }, { status: 'running' })
+    const [late, release] = held([one])
+    await open({ 'a.mkv': 'A.mkv' }, { [`GET ${ROUTE}`]: late, [`${ROUTE}/x`]: one })
+    await click(button('Move…'))
+    await release()
+    await click(button('Put it here'))
+    expect(gestures()).toEqual([])
+    expect(messages()).toContain('An action is under way: wait for its end.')
+  })
+})

@@ -1,0 +1,165 @@
+<template>
+  <FmWindow
+    :title="$t('fileManager.compare.title', { n: lines.length }, lines.length)"
+    is-wide
+    @close="close"
+  >
+    <p class="fm-cmp-hint">{{ $t('fileManager.compare.hint') }}</p>
+    <div v-if="lines.length > 1" class="fm-cmp-all">
+      <b>{{ $t('fileManager.compare.forAll') }}</b>
+      <button
+        v-for="one in CHOICES"
+        :key="one"
+        type="button"
+        class="fm-cmp-choice"
+        @click="chosen = lines.map(() => one)"
+      >
+        {{ $t(`fileManager.compare.${one}`) }}
+      </button>
+    </div>
+    <ul class="fm-cmp-list">
+      <li v-for="(line, i) in lines" :key="line.path">
+        <b>{{ nameOf(line.after) }}</b>
+        <span class="fm-cmp-sides">
+          <span>{{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}</span>
+          <span>{{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}</span>
+        </span>
+        <span class="fm-cmp-choices" role="radiogroup" :aria-label="nameOf(line.after)">
+          <button
+            v-for="one in CHOICES"
+            :key="one"
+            type="button"
+            role="radio"
+            class="fm-cmp-choice"
+            :class="{ on: chosen[i] === one }"
+            :aria-checked="chosen[i] === one"
+            @click="chosen[i] = one"
+          >
+            {{ $t(`fileManager.compare.${one}`) }}
+          </button>
+        </span>
+      </li>
+    </ul>
+    <template #actions>
+      <MkButton variant="ghost" @click="close">{{ $t('common.cancel') }}</MkButton>
+      <MkButton :variant="nReplaced ? 'danger' : 'primary'" @click="apply">
+        {{
+          nReplaced
+            ? $t('fileManager.compare.replace', { n: nReplaced }, nReplaced)
+            : $t('fileManager.compare.apply')
+        }}
+      </MkButton>
+    </template>
+  </FmWindow>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import MkButton from '@/components/common/MkButton.vue'
+import { useFileManager } from '@/composables/file-manager/useFileManager'
+import { extensionOf } from '@/composables/file-manager/useNames'
+import { formatBytes } from '@/utils/bytes'
+import { localizedDateTime } from '@/utils/datetime'
+import FmWindow from './FmWindow.vue'
+
+/** The file that comes takes the place of the other, stays where it is, or comes under another name. */
+const CHOICES = ['new', 'old', 'both']
+const { toCompare, run } = useFileManager()
+const { t } = useI18n()
+const { gesture, lines } = toCompare.value
+// Nothing is replaced unless somebody says so.
+const chosen = ref(lines.map(() => 'old'))
+const nReplaced = computed(() => chosen.value.filter(one => one === 'new').length)
+
+const nameOf = path => path.split('/').at(-1)
+function about(one, other) {
+  const marks = [
+    one.size > other.size && t('fileManager.compare.heavier'),
+    one.mtime > other.mtime && t('fileManager.compare.newer'),
+  ].filter(Boolean)
+  return [formatBytes(one.size), localizedDateTime(one.mtime * 1000), ...marks].join(' · ')
+}
+const close = () => (toCompare.value = null)
+
+function apply() {
+  const asked = lines.flatMap((line, i) => {
+    if (chosen.value[i] === 'old') return []
+    const at = line.after.lastIndexOf('/')
+    const [folder, name] = [line.after.slice(0, at), line.after.slice(at + 1)]
+    const extension = extensionOf(name)
+    const both = `${name.slice(0, name.length - extension.length)} (2)${extension}`
+    return [
+      {
+        path: line.path,
+        folder,
+        seen: line.was,
+        ...(chosen.value[i] === 'new' ? { name, replaces: line.existing } : { name: both }),
+      },
+    ]
+  })
+  close()
+  if (asked.length) run(gesture.kind, asked)
+}
+</script>
+
+<style scoped>
+.fm-cmp-hint {
+  margin: 0 0 var(--space-3);
+}
+
+.fm-cmp-all,
+.fm-cmp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.fm-cmp-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-cmp-list li {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-card);
+}
+
+.fm-cmp-list b {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.fm-cmp-sides {
+  display: grid;
+  color: var(--text-muted);
+}
+
+.fm-cmp-choice {
+  height: 30px;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  background: var(--surface-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+}
+
+.fm-cmp-choice.on {
+  color: var(--text-primary);
+  border-color: var(--accent-400);
+}
+
+.fm-cmp-choice:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+</style>

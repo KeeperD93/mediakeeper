@@ -1,5 +1,5 @@
 """The names of media files: read what one tells, and write the one it should bear."""
-from ._catalogue import Catalogue
+from ._catalogue import Catalogue, same_title
 from ._proposal import Asked, Proposal
 from ._propose import propose
 from ._read import (
@@ -49,6 +49,7 @@ __all__ = [
     "propose",
     "read_name",
     "read_title",
+    "same_title",
     "save_naming",
     "season_folder_name",
     "season_of_folder",

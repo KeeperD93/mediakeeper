@@ -1,7 +1,12 @@
 <template>
   <div
     class="fm-line"
-    :class="{ on: isTicked, 'fm-line--names': hasNames, 'fm-line--target': isTarget }"
+    :class="{
+      on: isTicked,
+      'fm-line--names': hasNames && !isFolder,
+      'fm-line--folder': isFolder,
+      'fm-line--target': isTarget,
+    }"
     role="row"
     :aria-selected="isTicked"
     :tabindex="isFirstStop ? 0 : -1"
@@ -43,6 +48,17 @@
         @go="emit('go', $event)"
       />
     </template>
+    <span v-if="isFolder" role="gridcell" class="fm-extract">
+      <button
+        v-if="canExtract"
+        type="button"
+        tabindex="-1"
+        @click.stop="extract([line])"
+        @dblclick.stop
+      >
+        {{ $t('fileManager.extract.do') }}
+      </button>
+    </span>
     <span role="gridcell" class="fm-size">{{ isFolder ? '' : formatBytes(line.size) }}</span>
     <span role="gridcell">
       <button
@@ -77,10 +93,12 @@ const props = defineProps({
   isTarget: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open', 'tick', 'menu', 'hold', 'go'])
-const { spot, ticked, named } = useFileManager()
+const { spot, ticked, named, extract } = useFileManager()
 
 const isFolder = computed(() => props.line.type === FILE_TYPE.FOLDER)
 const isTicked = computed(() => ticked.value.has(props.line.path))
+// Its files go to the folder that is open: of every place at once, there is none.
+const canExtract = computed(() => spot.value.scope === SCOPE.FOLDER)
 const isNewFile = computed(
   () => !isFolder.value && Date.now() - props.line.mtime * 1000 < NEW_FILE_MS,
 )
@@ -140,8 +158,26 @@ defineExpose({ edit: () => newName.value?.edit() })
   border-color: var(--accent-400);
 }
 
-.fm-line--names > .fm-name:has(+ .fm-size) {
-  grid-column: 2 / 6; /* a folder has no new name here */
+.fm-line--folder {
+  grid-template-columns: 20px minmax(0, 1fr) auto 72px 28px;
+}
+
+.fm-extract button {
+  height: 26px;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  background: var(--surface-3);
+  border: 0;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fm-extract button:hover {
+    color: var(--text-primary);
+    background: rgb(var(--accent-rgb), 0.3);
+  }
 }
 
 .fm-arrow {

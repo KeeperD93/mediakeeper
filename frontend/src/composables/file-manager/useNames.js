@@ -109,6 +109,9 @@ export function useNames(folder, lines, proposing) {
   }
   const typeName = (path, stem) => changed(typed, all => all.set(path, stem))
   const forgetTyped = path => changed(typed, all => all.delete(path))
+  /** What was decided by hand for these files: another one may come under the name they leave. */
+  const forgetNames = paths =>
+    [typed, kept].forEach(source => changed(source, all => paths.forEach(one => all.delete(one))))
   const keepName = (path, isKept = true) =>
     changed(kept, all => (isKept ? all.add(path) : all.delete(path)))
 
@@ -164,6 +167,7 @@ export function useNames(folder, lines, proposing) {
     toCheck,
     typeName,
     forgetTyped,
+    forgetNames,
     keepName,
     moveName,
     isChangedByHand,

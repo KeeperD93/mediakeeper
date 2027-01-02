@@ -1,5 +1,5 @@
 """What is done to the files of the media from the file manager: planned as a whole, written down, and taken back."""
-from ._line import Mark
+from ._line import Line, Mark, mark_of
 from ._runner import ask_to_stop, count_going, settle_interrupted, start, stop_all
 from ._store import (
     forget_all,
@@ -13,6 +13,7 @@ from ._undo import to_take_back
 from ._wanted import Wanted
 
 __all__ = [
+    "Line",
     "Mark",
     "Wanted",
     "ask_to_stop",
@@ -20,6 +21,7 @@ __all__ = [
     "forget_all",
     "left_to_undo",
     "list_gestures",
+    "mark_of",
     "read_gesture",
     "read_lines",
     "settle_interrupted",
