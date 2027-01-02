@@ -12,6 +12,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ### Action
 - Confidentialité — MediaKeeper enregistre maintenant qui a vu et ouvert une actualité, et avec quel smiley chacun y a réagi. Si le texte de confidentialité de l'installation a été modifié, l'y ajouter.
+- Actualités et sondages — les actualités terminées et les résultats de sondages déjà montrés redeviennent visibles pour les membres, même ceux arrivés depuis. Avant la mise à jour, supprimer ce qui ne doit plus être lu, comme un code ou un lien.
 
 ### Added
 - Actualités — rien ne disait si une actualité était lue. Chaque ligne montre maintenant combien de membres l'ont vue et ouverte, et leurs réactions ; un clic donne les noms et les dates.
