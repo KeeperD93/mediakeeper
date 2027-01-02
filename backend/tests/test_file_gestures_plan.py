@@ -326,3 +326,26 @@ async def test_deleting_the_old_version_keeps_the_subtitles_of_the_new_one(media
         write(media / name)
     lines = await run([Wanted(str(media / "Movie.avi"))], delete=True)
     assert (tree(media).keys(), lines["Movie.avi"].left) == ({"Movie.mkv", "Movie.fr.srt"}, ["Movie.fr.srt"])
+
+
+async def test_a_file_asked_for_along_with_its_video_goes_where_its_own_line_says(media):
+    """In two lines, it would be told as moved by both."""
+    for name in ("a.mkv", "a.fr.srt", "a.nfo"):
+        write(media / name)
+    (media / "away").mkdir()
+    lines = await run([*rename(media, ("a.mkv", "b.mkv")), Wanted(str(media / "a.nfo"), str(media / "away"))])
+    assert results(lines) == {"a.mkv": DONE, "a.nfo": DONE}
+    assert [len(line.files) for line in lines.values()] == [2, 1]
+    assert tree(media).keys() == {"b.mkv", "b.fr.srt", "away/a.nfo"}
+
+
+async def test_what_two_versions_have_in_common_goes_where_its_own_line_says(media):
+    for name in ("Movie.avi", "Movie.mkv", "Movie.fr.srt"):
+        write(media / name)
+    (media / "Films").mkdir()
+    lines = await run([
+        *(Wanted(str(media / name), str(media / "Films")) for name in ("Movie.avi", "Movie.mkv")),
+        Wanted(str(media / "Movie.fr.srt"), name="Other.srt"),
+    ])
+    assert set(results(lines).values()) == {DONE}
+    assert tree(media).keys() == {"Films/Movie.avi", "Films/Movie.mkv", "Other.srt"}

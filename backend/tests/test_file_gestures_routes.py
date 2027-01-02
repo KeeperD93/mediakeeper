@@ -8,7 +8,15 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from constants.file_gestures import CONTENTS_CHANGED, DESTINATION_EXISTS, DONE, FILE_REPLACED, NOT_DONE, Status
+from constants.file_gestures import (
+    CONTENTS_CHANGED,
+    DESTINATION_EXISTS,
+    DONE,
+    FILE_REPLACED,
+    NOT_DONE,
+    OPEN_STATUSES,
+    Status,
+)
 from core import database
 from models.file_gesture import FileGesture, FileGestureLine
 from models.portal.audit import AdminAuditLog
@@ -150,12 +158,13 @@ async def test_a_long_gesture_is_answered_before_its_end(authed_client, media, m
 
     monkeypatch.setattr(_runner, "_do_claimed", waits)
     told = await _ask(authed_client, "rename", {"path": str(media / "a.mkv"), "name": "b.mkv"})
-    assert (told["status"], told["undoable"]) == ("running", 0)
+    # On a busy machine, it may not even have begun.
+    assert told["status"] in OPEN_STATUSES and told["undoable"] == 0
     assert (await _undo(authed_client, told)).json()["detail"] == "gesture_running"
     assert (await authed_client.delete(ROUTE)).json() == {"forgotten": 0}
     release.set()
     async with asyncio.timeout(5):
-        while (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["status"] == "running":
+        while (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["status"] in OPEN_STATUSES:
             await asyncio.sleep(0.01)
     assert tree(media).keys() == {"b.mkv"}
 

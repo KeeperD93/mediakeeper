@@ -167,6 +167,9 @@ def _companions(lines: Sequence[Line]) -> Iterator[tuple[Line, list[Path]]]:
     given: set[Path] = set()
     for line in lines:
         own, shared, left = beside[line.files[0].before]
+        # One that has a line of its own goes where that line says.
+        own = [file for file in own if file not in leaving]
+        shared = [(file, versions) for file, versions in shared if file not in leaving]
         common = []
         for file, versions in shared:
             # All of them leave, and go by one name.
