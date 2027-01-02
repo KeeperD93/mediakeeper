@@ -31,13 +31,17 @@ export function useDailyDigest() {
   // News whose whole text the window showed without « Read more »: read on close.
   const seenNews = new Set()
   let viewRequest = 0
+  let latestLoad = 0
 
+  /** Returns whether its answer is the one shown: read again meanwhile, it makes way for the next. */
   async function load({ force = false } = {}) {
+    const request = ++latestLoad
     loading.value = true
     error.value = false
     const viewRequestAtStart = viewRequest
     try {
       const data = await apiGet(force ? `${DIGEST_URL}?force=true` : DIGEST_URL)
+      if (request !== latestLoad) return false
       dismissed.value = !!data?.dismissed
       // A switch made while loading wins over the view the answer remembers.
       if (viewRequest === viewRequestAtStart) compact.value = !!data?.compact
@@ -47,10 +51,10 @@ export function useDailyDigest() {
       seenNews.clear()
       return true
     } catch {
-      error.value = true
+      if (request === latestLoad) error.value = true
       return false
     } finally {
-      loading.value = false
+      if (request === latestLoad) loading.value = false
     }
   }
 

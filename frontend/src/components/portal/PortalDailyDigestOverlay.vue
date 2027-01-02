@@ -141,6 +141,7 @@ useFocusTrap({
   onEscape: dismissToday,
 })
 
-if (props.auto) openAuto()
+// Asked for as the page opens, it is already being read.
+if (props.auto && !props.open) openAuto()
 else emit('settled')
 </script>

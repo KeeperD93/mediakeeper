@@ -86,6 +86,26 @@ describe('useDailyDigest', () => {
     expect(api.compact.value).toBe(true)
   })
 
+  it.each([
+    ['answers first', ['kept', 'fresh']],
+    ['answers last', ['fresh', 'kept']],
+  ])('shows the digest asked last, when the one before it %s', async (_, order) => {
+    const api = await setup(null)
+    const answers = {}
+    for (const name of ['kept', 'fresh']) {
+      apiGet.mockImplementationOnce(() => new Promise(resolve => (answers[name] = resolve)))
+    }
+    const readings = { kept: api.load(), fresh: api.load({ force: true }) }
+    for (const name of order) {
+      answers[name]({ dismissed: false, compact: false, digest: { news: [], name } })
+      await readings[name]
+      // Until it came, the window waits: it never shows one, then the other.
+      expect(api.loading.value).toBe(name === 'kept' && order[0] === 'kept')
+    }
+    expect(api.digest.value.name).toBe('fresh')
+    expect(await readings.kept).toBe(false)
+  })
+
   it('takes the view the account keeps when nothing was switched meanwhile', async () => {
     const api = await setup()
     apiGet.mockResolvedValueOnce({ dismissed: false, compact: true, digest: { news: [] } })

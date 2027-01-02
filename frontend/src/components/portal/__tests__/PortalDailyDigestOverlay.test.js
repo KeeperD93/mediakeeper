@@ -257,6 +257,33 @@ describe('PortalDailyDigestOverlay.vue', () => {
     expect(postedUrls()).toEqual(['/api/portal/news/7/seen', DISMISS])
   })
 
+  it('opened by a notification while it reads by itself, sees and reads the newest item', async () => {
+    const answers = []
+    apiGet.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    wrapper = mount(PortalDailyDigestOverlay, { props: { open: false, auto: true } })
+    await wrapper.setProps({ open: true })
+    const items = [news(8, { is_new: true }), news(7)]
+    // The one kept for the hour, which the page asks by itself, does not know the item yet.
+    for (const [place, list] of [items.slice(1), items].entries()) {
+      answers[place]({ dismissed: false, compact: false, digest: digest({ news: list }) })
+      await flushPromises()
+    }
+    expect(wrapper.get('.dd-news-title').text()).toBe('Test news 8')
+
+    await wrapper.find('.dd-cta').trigger('click')
+    expect(postedUrls()).toEqual([
+      '/api/portal/news/8/seen',
+      '/api/portal/news/read/8?dismissed=true',
+      DISMISS,
+    ])
+  })
+
+  it('reads once when it is asked for as the page opens', async () => {
+    await open({ digest: digest() }, { open: true, auto: true })
+    expect(apiGet.mock.calls).toEqual([['/api/portal/daily-digest?force=true']])
+    expect(wrapper.emitted('settled')).toHaveLength(1)
+  })
+
   it('leaves a smiley on the item pressed, kept from one view to the other', async () => {
     const none = () => ({ reactions: { counts: {}, mine: null } })
     const items = [news(7, none()), news(8, { ...none(), is_new: true }), news(9)]
