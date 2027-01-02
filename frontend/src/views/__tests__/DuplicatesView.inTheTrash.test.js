@@ -48,7 +48,7 @@ describe('duplicates page — in the trash', () => {
   it.each([
     ['here', { replaced: false }, 'it will not be deleted on its own', ['Put back', 'Delete now']],
     ['returning', {}, 'it can be started again', ['Put back', 'Delete now']],
-    ['leaving', {}, 'it will end on its own', ['Delete now']],
+    ['leaving', {}, 'it will be tried again at the next run', ['Delete now']],
     ['missing', {}, 'without MediaKeeper', ['Remove from the list']],
     ['unknown', { title: '' }, 'Unknown origin', ['Put back', 'Delete now']],
   ])(

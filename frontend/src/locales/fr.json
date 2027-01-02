@@ -982,7 +982,7 @@
       "states": {
         "last": "La version gardée n'a pas été retrouvée telle quelle : ce fichier attend, il ne sera pas supprimé tout seul.",
         "returning": "Remise en place interrompue : elle peut être relancée.",
-        "leaving": "Suppression inachevée : elle se terminera toute seule, ou peut être relancée.",
+        "leaving": "Suppression inachevée : elle reprendra au prochain passage, ou peut être relancée tout de suite.",
         "missing": "Introuvable : ce fichier a quitté la corbeille sans passer par MediaKeeper.",
         "unknown": "Origine inconnue : il reviendrait en haut de son dossier de médias. Il n'est jamais supprimé tout seul."
       },

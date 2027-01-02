@@ -5,14 +5,23 @@ from typing import NamedTuple
 
 from ._cards import next_day, read_card, read_days, write_days
 from ._gestures import drop_empty
-from ._trash import LEAVING, Kept, content_of, entries, id_of, is_back, kept_for
+from ._trash import (
+    LEAVING,
+    RETURNING,
+    Kept,
+    content_of,
+    entries,
+    id_of,
+    is_back,
+    kept_for,
+)
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
 
 class Due(NamedTuple):
-    """An entry that has waited long enough. ``kept``: the versions that must still stand for it, all of them or one
-    at least (``every``), ``None`` when its deletion was asked for and cut short."""
+    """An entry that has waited long enough, or whose deletion was cut short. ``kept``: the versions that must still
+    stand for it, all of them or one at least (``every``), ``None`` when nothing of it is left but its card."""
 
     trash: Path
     entry_id: str
@@ -22,7 +31,10 @@ class Due(NamedTuple):
 
 def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
     found, before = entries(trash), read_days(trash)
-    days = {entry.name: next_day(before.get(entry.name), chosen, now) for entry in found if entry.name == id_of(entry)}
+    days = {
+        id_of(entry): next_day(before.get(id_of(entry)), chosen, now)
+        for entry in found if not entry.name.endswith(RETURNING)
+    }
     if days != before:
         try:
             write_days(trash, days)
@@ -31,7 +43,7 @@ def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
             logger.warning("[DUPLICATES] Days not written in %r: %r", str(trash), exc)
     due = []
     for entry in found:
-        counted = days.get(entry.name)
+        counted = days.get(id_of(entry))
         try:
             due += _due(entry, counted is not None and counted.days >= counted.limit)
         except OSError as exc:
@@ -40,14 +52,17 @@ def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
 
 
 def _due(entry: Path, waited_enough: bool) -> list[Due]:
-    if entry.name.endswith(LEAVING):
-        return [Due(entry.parent, id_of(entry))]
+    if cut_short := entry.name.endswith(LEAVING):
+        if not content_of(entry):
+            return [Due(entry.parent, id_of(entry))]
+        # Begun again from the start: the version kept that stood for it then may have gone since.
+        entry = entry.rename(entry.with_name(id_of(entry)))
     card = read_card(entry)
     if card is None:  # nobody knows where it comes from: it only goes by hand
         return []
     if not content_of(entry) and is_back(entry, card):
         drop_empty(entry)
         return []
-    if not waited_enough:
+    if not (waited_enough or cut_short):
         return []
     return [Due(entry.parent, id_of(entry), kept_for(entry, card), card.every)]

@@ -982,7 +982,7 @@
       "states": {
         "last": "The version that was kept was not found as it was: this file waits, it will not be deleted on its own.",
         "returning": "Put back halfway: it can be started again.",
-        "leaving": "Deleted halfway: it will end on its own, or can be started again.",
+        "leaving": "Deleted halfway: it will be tried again at the next run, or can be started again now.",
         "missing": "Not found: this file left the trash without MediaKeeper.",
         "unknown": "Unknown origin: it would come back at the top of its media folder. It is never deleted on its own."
       },

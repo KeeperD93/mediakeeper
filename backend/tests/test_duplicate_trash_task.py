@@ -185,13 +185,13 @@ async def test_a_rule_that_kept_two_versions_needs_them_both(media, db_session, 
     assert [entry["folder"] for entry in waiting(media)] == ["A"]
 
 
-async def test_a_deletion_cut_short_is_ended_whatever_is_kept(media, db_session, days_pass):
-    entry_id = put_id(media, copy(media, "A"))
+async def test_a_deletion_cut_short_is_ended_without_waiting_for_its_days(media, db_session, days_pass):
+    entry_id = put_id(media, copy(media, "A"), copy(media, "Kept"))
     (media / TRASH / entry_id).rename(media / TRASH / f"{entry_id}.leaving")
 
     await days_pass(1)
 
-    assert seen(media) == {}
+    assert seen(media) == {"Kept/Test Movie.mkv": "Kept"}
     assert await gone(db_session) == [("deleted", "Test Movie.mkv", 1)]
 
 

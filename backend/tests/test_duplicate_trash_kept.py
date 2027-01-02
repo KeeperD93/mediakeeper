@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from _duplicates_bench import LONG_AGO, copy, media_root, shown
 from _media_helpers import needs_symlinks
-from _trash_bench import A_DAY, daily_task, put, waiting
+from _trash_bench import A_DAY, TRASH, daily_task, put, put_id, seen, waiting
 
-from services.duplicate_trash import _task, list_trash
+from services.duplicate_trash import _gestures, _task, _trash, list_trash
 from services.duplicates import Told, delete_copy
 from services.media_manager import apply_rename
 from services.settings import set_setting
@@ -47,6 +47,39 @@ async def test_a_version_kept_that_goes_during_the_passage_no_longer_stands(medi
 
     left = [entry["folder"] for entry in waiting(media)]
     assert sorted(left + [name for name, version in kept.items() if version.exists()]) == ["A", "B", "C"]
+
+
+async def test_a_deletion_cut_short_ends_only_while_a_version_kept_stands(media, db_session, monkeypatch, days_pass):
+    """Begun while it stood, taken up again days later: what it left may be the last copy by then."""
+    kept = copy(media, "Kept")
+    entry_id = put_id(media, copy(media, "A", "the film"), kept)
+    await days_pass(2)
+
+    def refused(_path):
+        raise PermissionError("read only")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_gestures, "_sync_delete", refused)
+        await days_pass(1)
+    assert waiting(media)[0]["state"] == "leaving"
+    kept.unlink()
+    await days_pass(2)
+
+    # Among those that wait, with the days it had: it can be put back.
+    [entry] = (await list_trash(db_session))["items"]
+    assert (entry["state"], entry["left"], entry["replaced"]) == ("here", 0, False)
+    assert _gestures.give_back(media / TRASH, entry_id).name == "Test Movie.mkv"
+    assert seen(media) == {"A/Test Movie.mkv": "the film"}
+
+
+async def test_a_deletion_that_only_left_its_card_ends_whatever_is_kept(media, days_pass):
+    entry_id = put_id(media, copy(media, "A"))
+    leaving = (media / TRASH / entry_id).rename(media / TRASH / f"{entry_id}.leaving")
+    (leaving / "content" / "Test Movie.mkv").unlink()
+
+    await days_pass(1)
+
+    assert _trash.entries(media / TRASH) == []
 
 
 @pytest.mark.parametrize("told", [0, 6500], ids=["weighed here", "weighed by the media server"])
