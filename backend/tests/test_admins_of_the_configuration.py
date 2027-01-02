@@ -11,9 +11,13 @@ from core.security import hash_password
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
-from services.portal.account_state import has_a_way_in
+from services.portal import account_state
+from services.portal.notification_audience import (
+    open_accounts_by_role,
+    portal_admins,
+)
 from services.portal.push._store import ready_devices
-from tests._session_tokens import session_claims, session_token
+from tests._session_tokens import session_claims
 from tests._signin_media_server_helpers import (
     ADMIN_PASSWORD,
     accepted,
@@ -97,6 +101,18 @@ async def test_a_name_put_back_on_the_list_opens_the_portal_again(client, db_ses
     assert (await sign_in(client, "bob", ADMIN_PASSWORD)).status_code == 200
 
 
+async def test_a_name_taken_off_the_list_is_no_longer_counted_nor_told(db_session, bob, listed):
+    """Who may answer a poll, and who has a request to settle: only those who can open the portal."""
+    user_id = bob[0].id
+    assert user_id in await portal_admins(db_session)
+    before = (await open_accounts_by_role(db_session))["admin"]
+
+    listed("admin")
+
+    assert user_id not in await portal_admins(db_session)
+    assert (await open_accounts_by_role(db_session))["admin"] == before - 1
+
+
 async def test_a_member_made_administrator_was_never_on_the_list(client, db_session, listed):
     """The media server signs them in, before and after."""
     carol = await add_member(db_session, "carol", emby_id="emby-id-c", role="admin")
@@ -119,7 +135,7 @@ async def test_an_account_has_a_way_in_as_long_as_somebody_can_sign_in(client, d
     await db_session.commit()
     listed("admin", *["member-a"] * on_the_list)
     profile = await db_session.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
-    expected = has_a_way_in(profile, "member-a")
+    expected = account_state.has_a_way_in(profile, "member-a")
 
     signed_in = (await sign_in(client, "member-a", ADMIN_PASSWORD)).status_code == 200
     with media_server(accepted("member-a", "emby-id-a")):

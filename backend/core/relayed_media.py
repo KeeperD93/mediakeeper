@@ -11,7 +11,7 @@ PICTURE_TYPES: Final[frozenset[str]] = frozenset({"image/jpeg", "image/png", "im
 # Some servers still use this name for a JPEG.
 _ANNOUNCED_PICTURES = PICTURE_TYPES | {"image/jpg"}
 # Nothing said, or "some bytes": a file whose extension the server does not know.
-_UNKNOWN = frozenset({"", "application/octet-stream"})
+_UNKNOWN = frozenset({"", "application/octet-stream", "binary/octet-stream"})
 # Whole: several types in one header would leave the choice to the browser.
 _VIDEO = re.compile(r"video/[a-z0-9.+-]+")
 

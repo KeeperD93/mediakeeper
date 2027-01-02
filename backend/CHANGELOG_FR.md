@@ -47,7 +47,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 - Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
-- Administrateurs — la liste des administrateurs de la configuration du serveur s'applique maintenant aussi au portail. Un nom retiré y est déconnecté, comme il l'est du tableau de bord ; un membre promu depuis la page « Utilisateurs » garde son accès.
+- Administrateurs — la liste des administrateurs de la configuration du serveur s'applique maintenant aussi au portail. Un administrateur sans compte Emby y est déconnecté quand son nom en est retiré, comme il l'est du tableau de bord. Un compte relié à Emby garde le rôle qu'il a dans la page « Utilisateurs », où il se change.
 
 ### Fixed
 - Statistiques — une série recréée par Emby pouvait recevoir les lectures d'une autre du même nom, et un seul épisode celles de tout un import. MediaKeeper compare maintenant leurs numéros quand il les connaît, et laisse un tel import de côté.

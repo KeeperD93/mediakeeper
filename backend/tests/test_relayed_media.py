@@ -65,6 +65,7 @@ async def test_what_is_not_a_picture_is_no_picture(member, tmp_path, address, co
     (GIF, "image/gif", "image/gif"), (AVIF, "image/avif", "image/avif"),
     # Emby says nothing, or that it does not know; an older name; a type that the bytes contradict.
     (PNG, None, "image/png"), (JPEG, "application/octet-stream", "image/jpeg"), (JPEG, "image/jpg", "image/jpeg"),
+    (PNG, "binary/octet-stream", "image/png"),
     (WEBP, "Image/JPEG; q=1", "image/webp"),
 ])
 @pytest.mark.parametrize("address", RELAYS)
@@ -106,7 +107,7 @@ async def test_an_image_that_tmdb_could_not_give_is_asked_for_again(member):
 
 @pytest.mark.parametrize(("announced", "status", "told"), [
     ("video/webm", 200, "video/webm"), ("video/x-matroska; codecs=a", 200, "video/x-matroska"),
-    (None, 200, "video/mp4"), ("application/octet-stream", 200, "video/mp4"),
+    (None, 200, "video/mp4"), ("application/octet-stream", 200, "video/mp4"), ("binary/octet-stream", 200, "video/mp4"),
     ("text/html", 404, None), ("image/svg+xml", 404, None), ("video/mp4, text/html", 404, None), ("video/", 404, None),
 ])
 async def test_a_trailer_is_passed_on_as_a_video_only(member, announced, status, told):
