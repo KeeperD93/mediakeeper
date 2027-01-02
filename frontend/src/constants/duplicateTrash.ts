@@ -8,6 +8,8 @@ export const TRASH_STATE = Object.freeze({
 })
 
 export const TRASH_SETTINGS_CHANGED = 'trash_settings_changed'
+/** In no trash that could be read. A disk unplugged with its own gives the same answer. */
+export const ALREADY_DONE = 'already_done'
 export const TRASH_DAYS_MAX = 365
 
 /** What the history says became of a file. */

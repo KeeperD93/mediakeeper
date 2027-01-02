@@ -926,7 +926,7 @@
       "summary": "{count} file, {size} | {count} files, {size}",
       "hint": "These files still take up space. A file leaves Emby, or comes back to it, at the next library scan.",
       "empty": "The trash is empty",
-      "emptyHint": "A file deleted from Duplicates waits here, and can be put back.",
+      "emptyHint": "A file deleted from Duplicates waits here, and can be put back. An unplugged disk takes its trash with it, and brings it back.",
       "emptyOff": "The trash is off: a deleted file is gone for good. It can be turned back on in the Rules tab.",
       "offNotEmpty": "The trash is off: a deleted file is now gone for good. Those that are here will leave at the end of their time.",
       "unread": "The trash could not be read.",
@@ -945,7 +945,7 @@
       "forgetNamed": "Remove from the list: {title}",
       "left": "Will be deleted at the next run | Will be deleted in {n} day | Will be deleted in {n} days",
       "states": {
-        "last": "The version that was kept is no longer at its place, or has changed: this file waits, it will not be deleted on its own.",
+        "last": "The version that was kept was not found as it was: this file waits, it will not be deleted on its own.",
         "returning": "Put back halfway: it can be started again.",
         "leaving": "Deleted halfway: it will end on its own, or can be started again.",
         "missing": "Not found: this file left the trash without MediaKeeper.",
@@ -956,6 +956,7 @@
       "restored": "{name}: put back",
       "restoredAs": "The original name was taken: the file came back as \"{name}\".",
       "deleted": "{n} file deleted | {n} files deleted",
+      "alreadyGone": "{count} file is no longer in the trash: put back, deleted, or its disk is unplugged. | {count} files are no longer in the trash: put back, deleted, or their disk is unplugged.",
       "notDone": "{count} file stays in the trash. {reason} | {count} files stay in the trash. {reason}",
       "noAnswer": "The server did not answer in time, it may go on. The trash was read again: check what is left.",
       "settingsTitle": "Trash",
@@ -1044,7 +1045,6 @@
       "trash_full": "The disk is full, even for the trash: tick \"Delete right away\".",
       "trash_refused": "No trash is possible on this disk. Add this folder to the media folders, or tick \"Delete right away\".",
       "trash_settings_changed": "Another administrator changed this setting meanwhile: here is theirs.",
-      "already_done": "Already put back, or already deleted.",
       "restore_failed": "Check the access rights of the original folder.",
       "no_answer": "A media folder does not answer."
     }

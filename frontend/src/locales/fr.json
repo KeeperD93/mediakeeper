@@ -926,7 +926,7 @@
       "summary": "{count} fichier, {size} | {count} fichiers, {size}",
       "hint": "Ces fichiers prennent encore de la place. Un fichier quitte Emby, ou y revient, à la prochaine analyse de la bibliothèque.",
       "empty": "La corbeille est vide",
-      "emptyHint": "Un fichier supprimé depuis Doublons attend ici, et peut être remis en place.",
+      "emptyHint": "Un fichier supprimé depuis Doublons attend ici, et peut être remis en place. Un disque débranché emporte sa corbeille, et la ramène avec lui.",
       "emptyOff": "La corbeille est désactivée : un fichier supprimé l'est pour de bon. Elle se réactive dans l'onglet Règles.",
       "offNotEmpty": "La corbeille est désactivée : un fichier supprimé l'est maintenant pour de bon. Ceux qui sont ici partiront à la fin de leur délai.",
       "unread": "La corbeille n'a pas pu être lue.",
@@ -945,7 +945,7 @@
       "forgetNamed": "Retirer de la liste : {title}",
       "left": "Sera supprimé au prochain passage | Sera supprimé dans {n} jour | Sera supprimé dans {n} jours",
       "states": {
-        "last": "La version gardée n'est plus à sa place, ou a changé : ce fichier attend, il ne sera pas supprimé tout seul.",
+        "last": "La version gardée n'a pas été retrouvée telle quelle : ce fichier attend, il ne sera pas supprimé tout seul.",
         "returning": "Remise en place interrompue : elle peut être relancée.",
         "leaving": "Suppression inachevée : elle se terminera toute seule, ou peut être relancée.",
         "missing": "Introuvable : ce fichier a quitté la corbeille sans passer par MediaKeeper.",
@@ -956,6 +956,7 @@
       "restored": "{name} : remis en place",
       "restoredAs": "Le nom d'origine était repris : le fichier est revenu sous « {name} ».",
       "deleted": "{n} fichier supprimé | {n} fichiers supprimés",
+      "alreadyGone": "{count} fichier n'est plus dans la corbeille : remis en place, supprimé, ou son disque est débranché. | {count} fichiers ne sont plus dans la corbeille : remis en place, supprimés, ou leur disque est débranché.",
       "notDone": "{count} fichier reste dans la corbeille. {reason} | {count} fichiers restent dans la corbeille. {reason}",
       "noAnswer": "Le serveur n'a pas répondu à temps, il peut continuer. La corbeille a été relue : vérifiez ce qu'il reste.",
       "settingsTitle": "Corbeille",
@@ -1044,7 +1045,6 @@
       "trash_full": "Le disque est plein, même pour la corbeille : cochez « Supprimer tout de suite ».",
       "trash_refused": "Aucune corbeille possible sur ce disque. Ajoutez ce dossier aux dossiers de médias, ou cochez « Supprimer tout de suite ».",
       "trash_settings_changed": "Un autre administrateur a changé ce réglage entre-temps : voici le sien.",
-      "already_done": "Déjà remis en place, ou déjà supprimé.",
       "restore_failed": "Vérifiez les droits d'accès du dossier d'origine.",
       "no_answer": "Un dossier de médias ne répond pas."
     }

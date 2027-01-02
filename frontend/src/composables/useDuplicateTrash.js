@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { resolveApiError, resolveScopedError, useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
-import { TRASH_SETTINGS_CHANGED, TRASH_STATE } from '@/constants/duplicateTrash'
+import { ALREADY_DONE, TRASH_SETTINGS_CHANGED, TRASH_STATE } from '@/constants/duplicateTrash'
 import { TOAST_TYPE } from '@/constants/toast'
 import { formatBytes } from '@/utils/bytes'
 
@@ -121,6 +121,10 @@ export function useDuplicateTrash({ afterGesture }) {
     loadTrash()
     afterGesture()
     for (const [code, count] of failures) {
+      if (code === ALREADY_DONE) {
+        showToast(t('duplicates.trash.alreadyGone', { count }, count), TOAST_TYPE.WARN)
+        continue
+      }
       const reason = resolveScopedError('duplicates.errors', code, 'duplicates.errors.failed')
       showToast(t('duplicates.trash.notDone', { count, reason }, count), TOAST_TYPE.ERR)
     }
