@@ -8,6 +8,7 @@ from typing import Final, NamedTuple
 from cachetools import TTLCache
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.media_names import UNTITLED
 from services.tmdb import (
     get_season_episodes,
     get_tv_seasons,
@@ -22,6 +23,8 @@ from ._read import Title
 # A page asks again at each change made to it, and what TMDB says of a title hardly moves.
 _ANSWERS: TTLCache[tuple, list[dict]] = TTLCache(maxsize=4_000, ttl=3_600)
 _AT_ONCE: Final[int] = 4
+# "Part 2", "CD 1": a file of something, and no film of that name.
+_PART_RE: Final[re.Pattern[str]] = re.compile(r"(?:partie|part|cd|dis[ck]|disque|[eé]pisode|chapitre|chapter)\s*\d{1,3}", re.IGNORECASE)
 # What a page can wait for: the rest is asked when it calls again.
 _QUESTIONS_MAX: Final[int] = 60
 # The other orders of a series that are looked into: a long one can have a dozen.
@@ -73,7 +76,8 @@ def choose(results: list[dict], words: str, year: int | None) -> Found:
         return Found(None)
     same = [one for one in results if bears(one, words)]
     if year is None:
-        return Found((same or results)[0], results, len(same) == 1)
+        is_told = words.casefold() not in UNTITLED and not _PART_RE.fullmatch(words)
+        return Found((same or results)[0], results, len(same) == 1 and is_told)
     # A release may be dated by another country.
     near = [one for one in same if abs((_year_of(one) or 0) - year) <= 1]
     near.sort(key=lambda one: _year_of(one) != year)

@@ -37,7 +37,7 @@ def _cut_after(monkeypatch, moves: int) -> None:
         real(src, target, **kwargs)
 
     monkeypatch.setattr(_work, "_sync_move", move)
-    monkeypatch.setattr(_work, "_bring_back", lambda _: None)
+    monkeypatch.setattr(_work, "_bring_back", lambda _: [])
     monkeypatch.setattr(_work, "remove_empty", lambda _: None)
 
 

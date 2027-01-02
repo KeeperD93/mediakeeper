@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 const REFUSED = vi.hoisted(() => 'Restore refused.')
 
 vi.mock('@/i18n', () => ({
+  getLocale: () => 'en',
   default: {
     global: { t: key => (key === 'common.apiError.backup_key_mismatch' ? REFUSED : key) },
   },
@@ -30,6 +31,8 @@ vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => async () => true 
 
 import { useParamsBackup } from '@/composables/useParamsBackup'
 
+const BACKUP = { filename: 'mediakeeper_backup_x.zip', components: { settings: true } }
+
 describe('useParamsBackup — restore refused for its encryption key', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -38,7 +41,7 @@ describe('useParamsBackup — restore refused for its encryption key', () => {
   })
 
   it('keeps the message until dismissed after a restore from the list', async () => {
-    await useParamsBackup().restoreBackup('mediakeeper_backup_x.zip')
+    await useParamsBackup().restoreBackup(BACKUP)
 
     expect(mocks.showToast.mock.calls).toEqual([[REFUSED, TOAST_TYPE.ERR, 0]])
   })
@@ -66,7 +69,7 @@ describe('useParamsBackup — restore that skipped unreadable secrets', () => {
   it('says how many were skipped', async () => {
     mocks.apiFetch.mockResolvedValue(answer({ settings: 'ok', secrets_skipped: 2 }))
 
-    await useParamsBackup().restoreBackup('mediakeeper_backup_x.zip')
+    await useParamsBackup().restoreBackup(BACKUP)
 
     expect(mocks.t).toHaveBeenCalledWith('backup.restoreSecretsSkipped', { n: 2 }, 2)
     expect(mocks.showToast).toHaveBeenCalledWith(
@@ -79,7 +82,7 @@ describe('useParamsBackup — restore that skipped unreadable secrets', () => {
   it('stays silent when none was skipped', async () => {
     mocks.apiFetch.mockResolvedValue(answer({ settings: 'ok' }))
 
-    await useParamsBackup().restoreBackup('mediakeeper_backup_x.zip')
+    await useParamsBackup().restoreBackup(BACKUP)
 
     expect(mocks.t).not.toHaveBeenCalledWith(
       'backup.restoreSecretsSkipped',

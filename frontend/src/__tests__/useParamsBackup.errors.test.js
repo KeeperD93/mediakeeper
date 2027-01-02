@@ -20,6 +20,7 @@ const MESSAGES = vi.hoisted(() => ({
 const t = (key, named) => key + (named ? JSON.stringify(named) : '')
 
 vi.mock('@/i18n', () => ({
+  getLocale: () => 'en',
   default: {
     global: { t: (key, named) => MESSAGES[key]?.replace('{status}', named?.status) ?? key },
   },
@@ -34,6 +35,7 @@ vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => async () => true 
 
 import { useParamsBackup } from '@/composables/useParamsBackup'
 
+const BACKUP = { filename: 'mediakeeper_backup_x.zip', components: { settings: true } }
 const sentDays = () => JSON.parse(mocks.apiFetch.mock.calls.at(-1)[1].body).days
 const lastToast = () => mocks.showToast.mock.calls.at(-1)
 
@@ -228,7 +230,7 @@ describe('useParamsBackup — failed actions', () => {
     mocks.apiFetch.mockRejectedValue(new Error('http_500'))
     const b = useParamsBackup()
 
-    await b.restoreBackup('mediakeeper_backup_x.zip')
+    await b.restoreBackup(BACKUP)
 
     expect(lastToast()).toEqual(['common.apiError.backup_restore_failed', TOAST_TYPE.ERR])
     expect(b.backupRestoring.value).toBeNull()
@@ -258,7 +260,7 @@ describe('useParamsBackup — restore results', () => {
       restored({ settings: 'ok', preferences: 'skipped', scheduler: 'ok', watchlist: 'skipped' }),
     )
 
-    await useParamsBackup().restoreBackup('mediakeeper_backup_x.zip')
+    await useParamsBackup().restoreBackup(BACKUP)
 
     expect(mocks.showToast.mock.calls).toEqual([
       ['backup.restoredParts{"parts":"backup.compSettings, backup.compScheduler"}', TOAST_TYPE.OK],
@@ -298,7 +300,7 @@ describe('useParamsBackup — session expired (no answer)', () => {
     await b.changeBackupDir('/data/elsewhere')
     await b.createBackup()
     await b.deleteBackup('mediakeeper_backup_x.zip')
-    await b.restoreBackup('mediakeeper_backup_x.zip')
+    await b.restoreBackup(BACKUP)
     await b.uploadRestore(event)
 
     expect(mocks.showToast).not.toHaveBeenCalled()

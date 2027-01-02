@@ -238,7 +238,7 @@ async def test_a_gesture_an_error_cut_short_is_over_all_the_same(authed_client, 
     wanted = [{"path": str(media / f"{name}.mkv"), "name": f"{name}2.mkv"} for name in "ab"]
     with monkeypatch.context() as patch:
         if breaks == "plan":
-            def went(_):
+            def went(*_):
                 raise FileNotFoundError("a folder went meanwhile")
             patch.setattr(_runner, "plan_moves", went)
         else:

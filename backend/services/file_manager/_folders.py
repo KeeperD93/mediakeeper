@@ -6,13 +6,20 @@ from pathlib import Path
 from constants.video_files import BONUS_ENDING
 from services.media_manager._paths import VIDEO_EXTENSIONS
 from services.media_manager.files import _has_listable_name, by_name
-from services.media_names import is_season_folder, read_name, read_title, same_title
+from services.media_names import (
+    bare_episodes,
+    is_season_folder,
+    read_name,
+    read_title,
+    same_title,
+)
 from services.path_config import is_path_within_backup_dir
 
 # How many of the titles of a place are looked into to learn how things are named there.
 NEIGHBOURS = 12
 # A day, or a number between brackets, where no episode is read: "Show.2024.01.05", "Show [01]".
 _LIKE_EPISODES_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}[ ._-]\d{2}[ ._-]\d{2}(?!\d)|[\[(]\s*\d{1,3}\s*[\])]")
+_PADDED_RE = re.compile(r"(?<!\d)0\d")
 WITH_ITS_YEAR_RE = re.compile(r"\((?:19|20)\d{2}\)$")
 # "[tmdbid-1]", "{imdb-tt1}": what media servers read there.
 IDENTIFIERS_RE = re.compile(r"\[[^\[\]]*\]|\{[^{}]*\}")
@@ -38,6 +45,11 @@ def videos_in(folder: Path) -> list[str]:
 
 def tell_episodes(videos: Sequence[str]) -> bool:
     return any(read_name(name).first is not None or _LIKE_EPISODES_RE.search(name) for name in videos)
+
+
+def tell_bare_episodes(videos: Sequence[str]) -> bool:
+    """"Show - 001", "Show - 002", in a folder that is known to be that of a show: a film in parts is numbered so too."""
+    return any(_PADDED_RE.search(name) for name in videos) and bare_episodes(videos, lambda _: True) is not None
 
 
 def seasons_in(show: Path, ignored: Sequence[str]) -> list[str]:

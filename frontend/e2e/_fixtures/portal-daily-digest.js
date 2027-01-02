@@ -130,7 +130,11 @@ export const DIGEST = {
 // replaces some of what the digest holds.
 export async function openDigest(page, compact, changes = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
+  await page.addInitScript(() => {
+    window.localStorage.setItem('mediakeeper_locale', 'fr')
+    // The greeting follows the hour and pushes the news down a phone: always the longest one.
+    Date.prototype.getHours = () => 3
+  })
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
     pageHandlers: portalListsHandlers(),

@@ -38,7 +38,7 @@
             class="backup-item-btn"
             :disabled="backupRestoring === b.filename"
             :title="$t('common.restore')"
-            @click="emit('restore', b.filename)"
+            @click="emit('restore', b)"
           >
             <RefreshCw :size="13" />
           </button>

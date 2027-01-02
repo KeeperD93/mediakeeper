@@ -37,6 +37,18 @@
         />
         <span class="backup-retention-unit">{{ $t('backup.retentionCountUnit') }}</span>
       </template>
+      <label v-if="retentionMode !== BACKUP_RETENTION_MODE.OFF" class="backup-retention-keep">
+        <input
+          type="checkbox"
+          class="backup-retention-keep-box"
+          :checked="keepLastComplete"
+          @change="emit('update:keepLastComplete', $event.target.checked)"
+        />
+        <span>
+          {{ $t('backup.keepLastComplete') }}
+          <span class="backup-retention-keep-hint">{{ $t('backup.keepLastCompleteHint') }}</span>
+        </span>
+      </label>
       <button type="button" class="backup-retention-save" @click="emit('save')">
         {{ $t('common.save') }}
       </button>
@@ -55,8 +67,15 @@ defineProps({
   retentionMode: { type: String, default: BACKUP_RETENTION_MODE.DAYS },
   retentionDays: { type: Number, default: 30 },
   retentionCount: { type: Number, default: 10 },
+  keepLastComplete: { type: Boolean, default: true },
 })
-const emit = defineEmits(['mode-change', 'update:retentionDays', 'update:retentionCount', 'save'])
+const emit = defineEmits([
+  'mode-change',
+  'update:retentionDays',
+  'update:retentionCount',
+  'update:keepLastComplete',
+  'save',
+])
 </script>
 
 <style scoped>
@@ -125,6 +144,31 @@ const emit = defineEmits(['mode-change', 'update:retentionDays', 'update:retenti
   cursor: pointer;
   font-family: inherit;
   margin-left: auto;
+}
+.backup-retention-keep {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: var(--touch-target);
+  padding-top: 10px;
+  border-top: 0.5px solid var(--border);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.backup-retention-keep-box {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  accent-color: var(--accent-500);
+  cursor: pointer;
+}
+.backup-retention-keep-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
 }
 @media (hover: hover) {
   .backup-retention-save:hover {

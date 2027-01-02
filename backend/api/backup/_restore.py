@@ -4,7 +4,6 @@ File work (upload copy, archive checks, reads) runs off the event loop.
 """
 import asyncio
 import json
-import zipfile
 from pathlib import Path
 from uuid import uuid4
 
@@ -30,7 +29,11 @@ from services.backup import (
     restore_backup,
     restore_json_backup,
 )
-from services.backup.restore import BackupRestoreError, InvalidBackupArchiveError
+from services.backup.restore import (
+    BackupRestoreError,
+    InvalidBackupArchiveError,
+    open_archive,
+)
 from services.backup.restore_secrets import BackupKeyMismatchError
 
 from ._schemas import RestoreRequest
@@ -58,7 +61,7 @@ def _validate_uploaded_backup_archive(zip_path: Path) -> None:
         with zip_path.open("rb") as handle:
             magic_prefix = handle.read(ZIP_MAGIC_PREFIX_BYTES)
         validate_zip_magic_bytes(magic_prefix)
-        with zipfile.ZipFile(zip_path) as zf:
+        with open_archive(zip_path) as zf:
             validate_zip_not_empty(zf)
             validate_zip_namelist(
                 zf,
@@ -72,7 +75,7 @@ def _validate_uploaded_backup_archive(zip_path: Path) -> None:
             )
     except InvalidArchiveError as exc:
         raise HTTPException(status_code=400, detail=exc.code) from None
-    except zipfile.BadZipFile:
+    except InvalidBackupArchiveError:
         raise HTTPException(
             status_code=400, detail="invalid_archive_format"
         ) from None

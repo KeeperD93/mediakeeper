@@ -97,6 +97,12 @@ if [ -z "$MEDIAKEEPER_ENCRYPTION_KEY" ] && [ ! -f "$ENCRYPTION_KEY_FILE" ]; then
     chown mkuser:users "$ENCRYPTION_KEY_FILE"
 fi
 
+# PostgreSQL writes its log beside the others, unless its account cannot (a share, a USB drive).
+choose_pg_log() {
+    { touch "$PG_LOG" && chown postgres:postgres "$PG_LOG"; } 2>/dev/null || true
+    su -s /bin/bash postgres -c "test -w $PG_LOG" || PG_LOG="$PG_DATA/postgresql.log"
+}
+
 # 2. Initialise the PG cluster if missing
 if [ ! -f "$PG_DATA/PG_VERSION" ]; then
     echo ">> Initialising the PostgreSQL cluster..."
@@ -112,8 +118,7 @@ if [ ! -f "$PG_DATA/PG_VERSION" ]; then
     sed -i "s/#port = 5432/port = 5432/" "$PG_DATA/postgresql.conf"
 
     # Start temporarily to create the user + db
-    touch "$PG_LOG"
-    chown postgres:postgres "$PG_LOG"
+    choose_pg_log
     su - postgres -c "$PG_BIN/pg_ctl -D $PG_DATA -l $PG_LOG start -w"
 
     su - postgres -c "$PG_BIN/psql -c \"CREATE USER mediakeeper WITH PASSWORD '$PG_PASSWORD';\""
@@ -129,8 +134,7 @@ chown -R postgres:postgres "$PG_DATA"
 # Clean up any leftover PID file (previous crash)
 rm -f "$PG_DATA/postmaster.pid"
 # The PG log file must be writable by the postgres user
-touch "$PG_LOG"
-chown postgres:postgres "$PG_LOG"
+choose_pg_log
 echo ">> Starting PostgreSQL..."
 su - postgres -c "$PG_BIN/pg_ctl -D $PG_DATA -l $PG_LOG start -w"
 
@@ -146,8 +150,13 @@ done
 # 4. Environment variables for FastAPI
 export DATABASE_URL="postgresql://mediakeeper:${PG_PASSWORD}@127.0.0.1:5432/mediakeeper_db"
 
-# Logs and backups dir permissions
-chown -R mkuser:users /data/logs /data/backups
+# Logs and backups dir permissions. A network share or a USB drive mounted there can refuse
+# the change and still be writable: say so only when it is not.
+for folder in /data/logs /data/backups; do
+    chown -R mkuser:users "$folder" 2>/dev/null || true
+    su -s /bin/bash mkuser -c "test -w $folder" ||
+        echo ">> ⚠  MediaKeeper cannot write in $folder: give UID $(id -u mkuser) write access to it on the host."
+done
 
 # 4b. Apply Alembic migrations (idempotent)
 # Alembic stores the current revision in ``alembic_version``, so running

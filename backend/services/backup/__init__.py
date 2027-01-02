@@ -16,9 +16,11 @@ from ._state import (
     COMPONENTS_ADAPTER,
     DEFAULT_COMPONENTS,
     DEFAULT_RETENTION,
+    KEEP_LAST_COMPLETE_KEY,
     RETENTION_DAYS_KEY,
     ComponentName,
     get_retention_days,
+    keeps_last_complete,
     resolve_backup_dir,
 )
 from .attempts import replace_incomplete_attempts
@@ -39,6 +41,7 @@ __all__ = [
     "COMPONENTS_ADAPTER",
     "DEFAULT_COMPONENTS",
     "DEFAULT_RETENTION",
+    "KEEP_LAST_COMPLETE_KEY",
     "RETENTION_DAYS_KEY",
     "BackupResult",
     "ComponentName",
@@ -50,6 +53,7 @@ __all__ = [
     "delete_backup",
     "get_backup_path",
     "get_retention_days",
+    "keeps_last_complete",
     "list_available_backup_dirs",
     "list_backups",
     "replace_incomplete_attempts",

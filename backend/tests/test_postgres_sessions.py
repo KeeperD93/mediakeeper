@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 from sqlalchemy import select, text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth._media_server import SIGN_INS_AT_ONCE
@@ -297,6 +298,29 @@ async def test_a_sign_out_wins_over_a_renewal_at_the_same_moment(client, admin_u
         assert (await client.get("/api/auth/me")).status_code == 401
 
 
+def _sql_of_the_restore_guide(*, in_a_step: bool) -> str:
+    """The lines it gives to ``psql``: those of a numbered step, or those that stand alone."""
+    guide = (BACKEND_ROOT.parent / "docs/operations/backup-restore.md").read_text(encoding="utf-8")
+    margin = " +" if in_a_step else ""
+    [command] = re.findall(rf"^{margin}docker exec -i mediakeeper psql [^\n]*<<'SQL'\n(.*?)\n{margin}SQL$", guide, flags=re.S | re.M)
+    return command
+
+
+async def test_the_erasure_of_the_restore_guide_wants_real_numbers(db_session):
+    """Pasted as it is written, it would otherwise erase whoever bears the numbers of the example."""
+    await make_portal_user(db_session, username="alice")
+    bob = (await make_portal_user(db_session, username="bob"))[0].id
+    command = _sql_of_the_restore_guide(in_a_step=True)
+    with pytest.raises(ProgrammingError):
+        await db_session.execute(text(command))
+    await db_session.rollback()
+
+    await db_session.execute(text(command.replace("<number>, <number>", str(bob))))
+
+    asked = await db_session.scalars(select(User.id).where(User.pending_deletion_at.is_not(None)))
+    assert asked.all() == [bob]
+
+
 async def test_the_command_of_the_restore_guide_signs_everyone_out(client, db_session):
     """Copied by hand from the guide, it has to work as it is written there. An account nobody
     ever let in keeps no date: the sign-in page would tell its password is right."""
@@ -304,10 +328,8 @@ async def test_the_command_of_the_restore_guide_signs_everyone_out(client, db_se
     never_let_in = await add_member(db_session, "bob", active=True, account_active=False)
     client.cookies.set("rq_token", session_token("alice", "portal"))
     assert (await client.get(ME)).status_code == 200
-    guide = (BACKEND_ROOT.parent / "docs/operations/backup-restore.md").read_text(encoding="utf-8")
-    [command] = re.findall(r"<<'SQL'\n(.*?)\nSQL\n", guide, flags=re.S)
 
-    for statement in command.split(";"):
+    for statement in _sql_of_the_restore_guide(in_a_step=False).split(";"):
         if statement.strip():
             await db_session.execute(text(statement))
     await db_session.commit()

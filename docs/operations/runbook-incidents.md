@@ -162,7 +162,10 @@ If — and only if — a ZIP from an off-site target is available:
 
 1. Provision a new host (replacement NAS, temporary Docker server,
    spare hardware) and install MediaKeeper on it as
-   [`README.md`](../../README.md) says.
+   [`README.md`](../../README.md) says, with the compose file you kept
+   beside the backups. Without that file, set again the folders, the
+   proxy and `MK_ADMIN_USERS`, when your administrator is not called
+   `admin`, before the first start.
 2. Retrieve the most recent off-site ZIP onto the new host, treat it
    as a secret (see
    [`backup-restore.md` §3 warning](backup-restore.md)).
@@ -193,7 +196,8 @@ new address and its proxy, when you set them.
 - The frontend renders blank or shows a JS error referencing a route
   that no longer exists.
 - `alembic upgrade head` fails at boot, and the container exits:
-  `Alembic migrations failed — aborting` in the logs.
+  `Alembic migrations failed — aborting` in the logs. The shipped
+  compose file starts it again and again: stop it while you decide.
 - The migrations passed but a table is missing (`Incomplete DB schema`
   in the logs): with `MK_DB_SCHEMA_MODE=validate`, the application stays
   closed.
@@ -214,8 +218,12 @@ new address and its proxy, when you set them.
    source-built deployment, look for the last known-good commit with
    `git log --oneline origin/main`.
 3. **Decide between three rollback paths** before touching anything
-   else. A migration that ran shows as `Running upgrade` in the logs of
-   the first start after the update:
+   else. Look at how the first start after the update ends. If it ends
+   with `Alembic migrations failed`, nothing was written, however many
+   `Running upgrade` lines it shows: this is Case A. Unless it says
+   `Can't locate revision`: this image is older than the database. Put
+   the newer one back, or go to Case B. If it goes on to `Starting
+   MediaKeeper`, each `Running upgrade` line is a migration that ran:
    - **Case A — code only.** No migration ran. Re-deploy the previous
      version.
    - **Case B — code + database.** A migration ran: the previous version

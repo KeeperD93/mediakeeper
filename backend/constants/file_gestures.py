@@ -65,6 +65,8 @@ SAME_FILE: Final[str] = "same_file"
 # The line that was to free its place was not done.
 PLACE_NOT_FREED: Final[str] = "place_not_freed"
 VOLUME_AWAY: Final[str] = "volume_away"
+# The same of the place a file goes to for the first time.
+PLACE_AWAY: Final[str] = "place_away"
 # What is to come back is no longer there: put back, or deleted for good since.
 NOT_IN_TRASH: Final[str] = "not_in_trash"
 # The same of the one a file had taken the place of: that file, itself, is back.

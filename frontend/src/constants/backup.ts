@@ -15,5 +15,11 @@ export const BACKUP_RETENTION_MODE = Object.freeze({
 
 export type BackupRetentionMode = (typeof BACKUP_RETENTION_MODE)[keyof typeof BACKUP_RETENTION_MODE]
 
+/** The parts a restore puts back (`restore_backup` on the server): neither the database nor the logs. */
+export const BACKUP_RESTORED_PARTS = ['settings', 'preferences', 'scheduler', 'watchlist'] as const
+
 /** Refusal code of a restore whose secrets this installation's key cannot read. */
 export const BACKUP_KEY_MISMATCH = 'backup_key_mismatch'
+
+/** Refusal code of every action on the backups while no folder is set for them. */
+export const BACKUP_DIRECTORY_MISSING = 'backup_directory_missing'

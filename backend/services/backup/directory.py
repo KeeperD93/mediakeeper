@@ -3,7 +3,12 @@ import logging
 import os
 from pathlib import Path
 
-from services.path_config import get_existing_path_roots, is_backup_dir_locked, validate_path_in_roots
+from services.path_config import (
+    BackupDirectoryMissing,
+    get_existing_path_roots,
+    is_backup_dir_locked,
+    validate_path_in_roots,
+)
 
 logger = logging.getLogger("mediakeeper.backup")
 
@@ -58,6 +63,8 @@ def set_backup_directory(new_path: str):
             p = candidate
             path_error = None
     if path_error:
+        if path_error == "no_roots_configured":  # no folder is a good one until the compose file names some
+            raise BackupDirectoryMissing
         if path_error == "path_outside_configured_zones":
             raise ValueError("MEDIAKEEPER_PATH_ROOTS or BACKUP_PATH forbids this path")
         if path_error == "parent_directory_not_found":
