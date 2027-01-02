@@ -96,10 +96,12 @@ async def test_a_line_is_taken_back_once_all_its_files_are():
 
 
 @needs_symlinks
-async def test_a_link_takes_the_place_of_no_file(authed_client, media):  # noqa: F811
+@pytest.mark.parametrize(("leads", "refusal"), [("elsewhere.mkv", "link_over_file"), ("films/a.mkv", "same_file")])
+async def test_a_link_takes_the_place_of_no_file(authed_client, media, leads, refusal):  # noqa: F811
     old = write(media / "films/a.mkv", "old")
+    write(media / "elsewhere.mkv", "another one")
     (media / "new").mkdir()
-    (media / "new/a.mkv").symlink_to(old)
+    (media / "new/a.mkv").symlink_to(media / leads)
     line = {"path": str(media / "new/a.mkv"), "folder": str(media / "films"), "replaces": {"size": 3, "mtime": old.stat().st_mtime}}
     [told] = await _lines(authed_client, await _ask(authed_client, "move", line))
-    assert (told["result"], old.read_text(), in_trash(media)) == ("link_over_file", "old", [])
+    assert (told["result"], old.read_text(), in_trash(media)) == (refusal, "old", [])
