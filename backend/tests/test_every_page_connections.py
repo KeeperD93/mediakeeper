@@ -3,11 +3,14 @@ has fifteen, and a few visitors would leave every other page without one.
 
 Every GET of the API is opened here, a new one as well: it fails until it calls
 ``release_connection`` between what it reads and what it asks."""
+import json
 import re
 from collections.abc import Iterator
 
 import main
+from core.database import AsyncSessionLocal
 from core.rate_limit import limiter
+from services.settings import set_notification_channel, set_settings_map
 from tests._slow_services import alice, forget, services, site  # noqa: F401 -- fixtures
 
 # Where the description of the API would lead nowhere: a name it cannot guess, one of several branches.
@@ -60,3 +63,18 @@ async def test_no_page_waits_with_a_connection_in_hand(services, alice, forget, 
 
     assert services.held == set()
     assert len(services.asked) >= 85  # or the pages no longer reach what they ask, and nothing is proved
+
+
+async def test_no_page_says_a_key_or_a_password(services, alice, forget, monkeypatch):
+    """Not even to an administrator: a form only says that one is kept."""
+    monkeypatch.setattr(limiter, "enabled", False)
+    async with AsyncSessionLocal() as db:
+        await set_settings_map(db, {key: f"made-up-{key}" for key in (
+            "emby.api_key", "tmdb.api_key", "opensubtitles.api_key", "opensubtitles.password", "bug_report.webhook_url",
+        )})
+        webhook = {"id": "w1", "name": "Test", "url": "https://discord.com/api/webhooks/1/made-up-webhook"}
+        await set_notification_channel(db, "discord", json.dumps({"webhooks": [webhook]}))
+        await set_notification_channel(db, "imgur", json.dumps({"client_id": "1", "client_secret": "made-up-imgur"}))
+    forget()
+
+    assert [page for page in _pages() if "made-up-" in (await alice.get(page)).text] == []
