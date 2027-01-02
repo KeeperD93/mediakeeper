@@ -1,7 +1,8 @@
 """The folders a gesture took the last video of, and what is still in them: somebody may want them gone."""
 import logging
 import os
-from collections.abc import Sequence
+import re
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -11,7 +12,7 @@ from constants.file_gestures import DONE
 from constants.video_files import BONUS_ENDING, BONUS_FOLDERS, VIDEO_SUFFIXES
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _entry_within_media_roots, _must_stay
-from services.media_names import is_season_folder
+from services.media_names import is_season_folder, read_title
 
 from ._beside import is_text
 from ._line import Line
@@ -21,6 +22,8 @@ logger = logging.getLogger("mediakeeper.file_gestures")
 # Heavier, a file is worth a look whatever it is; with one of these endings, a download is not over.
 _LIGHT_BYTES: Final[int] = 50 * 1024**2
 _UNFINISHED: Final[frozenset[str]] = frozenset({".!qb", ".!ut", ".aria2", ".bc!", ".crdownload", ".part", ".partial"})
+# "CD1", "Disc 2": the folders of one film.
+_DISC_RE: Final[re.Pattern[str]] = re.compile(r"(?:cd|dvd|dis[ck]|disque)[ ._-]?\d{1,2}", re.IGNORECASE)
 
 
 class Emptied(BaseModel):
@@ -30,19 +33,33 @@ class Emptied(BaseModel):
 
 
 def find_emptied(lines: Sequence[Line]) -> list[Emptied]:
-    """Those the files of these lines left, each with that of its show when it held nothing else."""
+    """Those the files of these lines left, each with the one above when it was for it alone."""
     found: dict[Path, list[str]] = {}
     for folder in dict.fromkeys(Path(line.asked).parent for line in lines if line.result == DONE):
-        outermost = None
-        while (left := left_in(folder)) is not None:
-            outermost = folder, left
-            # Above the folder of a season, that of its show. Above any other, nobody knows what it is kept for.
-            if not is_season_folder(folder.name, ()) or len(list(folder.parent.iterdir())) > 1:
-                break
-            folder = folder.parent
-        if outermost:
-            found[outermost[0]] = outermost[1]
-    return [Emptied(path=str(one), left=left) for one, left in found.items() if not found.keys() & set(one.parents)]
+        if (left := left_in(folder)) is not None:
+            found[folder] = left
+    for folder in list(found):
+        while _was_for(above := folder.parent, found) and (left := left_in(above)) is not None:
+            found[above] = left
+            folder = above
+    return [Emptied(path=str(one), left=left) for one, left in sorted(found.items()) if not found.keys() & set(one.parents)]
+
+
+def _was_for(above: Path, emptied: Collection[Path]) -> bool:
+    """Whether a folder holds these and nothing else, and was made for them: the show of these seasons, the film of
+    these discs. The one downloads arrive in, or where somebody sorts films, may hold a single one for now: it stays."""
+    try:
+        inside = list(above.iterdir())
+    except OSError:
+        return False
+    titles = read_title(above.name, ()).titles
+
+    def is_part(folder: Path) -> bool:
+        if is_season_folder(folder.name, ()) or _DISC_RE.fullmatch(folder.name):
+            return True
+        return any(title.casefold().startswith(own.casefold()) for own in read_title(folder.name, ()).titles for title in titles)
+
+    return bool(inside) and all(one in emptied and is_part(one) for one in inside)
 
 
 def left_in(folder: Path) -> list[str] | None:

@@ -51,7 +51,7 @@ describe('new media manager — emptied folders', () => {
     await click(button('Delete 2 emptied folders…'))
     expect(dialog().textContent).toContain('Delete these 2 emptied folders?')
     expect(dialog().textContent).toContain('for good: 2 files.')
-    expect(dialog().textContent).toContain('Show.S01-TEAM · proof.jpg · release.nfo')
+    expect(dialog().textContent).toContain('downloads › Show.S01-TEAM · proof.jpg · release.nfo')
     await answerYes()
     expect(gestures().findLast(([method]) => method === 'POST')[2]).toMatchObject({
       kind: 'delete',

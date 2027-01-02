@@ -14,10 +14,10 @@ const STEPS = Object.freeze({
 
 /** ``list``: the element that holds the lines. ``open``, ``edit`` and ``tell`` are done by it, to one of them. */
 export function useListKeys(list, { open, edit, tell }) {
-  const { spot, filter, lines, shown, showMore, ticked, tick, tickAll, untick, climb } =
-    useFileManager()
+  const { spot, filter, hidesSettled, lines, shown, showMore } = useFileManager()
+  const { ticked, tick, tickAll, untick, climb } = useFileManager()
   const stop = ref(0)
-  watch([spot, filter], () => (stop.value = 0))
+  watch([spot, filter, hidesSettled], () => (stop.value = 0))
 
   async function focusLine(i) {
     const at = Math.max(0, Math.min(i, lines.value.length - 1))

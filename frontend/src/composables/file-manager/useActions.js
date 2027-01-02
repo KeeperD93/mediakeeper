@@ -185,7 +185,10 @@ export function useActions(folder, lines, names, shared) {
       message: nLeft
         ? t('fileManager.emptied.left', { n: nLeft }, nLeft)
         : t('fileManager.emptied.nothing'),
-      items: some.map(({ path, left }) => [path.split('/').at(-1), ...left].join(' · ')),
+      // With the folder it is in: "Season 1" alone says nothing.
+      items: some.map(({ path, left }) =>
+        [path.split('/').slice(-2).join(' › '), ...left].join(' · '),
+      ),
       confirmLabel: t('common.delete'),
       variant: 'danger',
     })

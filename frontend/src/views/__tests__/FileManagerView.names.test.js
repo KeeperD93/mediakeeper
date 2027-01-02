@@ -268,6 +268,11 @@ describe('new media manager — names', () => {
     expect(names()).toEqual(['c.mkv'])
     await click(button('Only those to change (1)'))
     expect(names()).toEqual(['a.mkv', 'b.mkv', 'c.mkv'])
+    // Shorter all at once, the list still has a line the Tab key stops at.
+    line('c.mkv').focus()
+    await press('End', {}, line('c.mkv'))
+    await click(button('Only those to change (1)'))
+    expect(line('c.mkv').tabIndex).toBe(0)
   })
 
   it('leaves in the list the line that is being typed, were its name the present one for a while', async () => {

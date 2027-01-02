@@ -48,6 +48,12 @@ async def test_on_one_disk_nothing_is_copied_so_nothing_is_refused(root, monkeyp
     assert "error" not in await media_manager.move_file(str(source), str(root / "Movies"))
 
 
+async def test_a_disk_that_says_nothing_of_its_size_is_trusted_too(root, two_volumes, monkeypatch):  # noqa: F811
+    source = write_file(root / "Downloads" / "a.mkv", "x")
+    _free(monkeypatch, 0, total=0)
+    assert "error" not in await media_manager.move_file(str(source), str(root / "Movies"))
+
+
 async def test_a_disk_that_does_not_say_is_trusted(root, two_volumes, monkeypatch):  # noqa: F811
     source = write_file(root / "Downloads" / "a.mkv", "x")
 

@@ -1906,7 +1906,7 @@
       "moved": "Nom déplacé"
     },
     "whyLong": {
-      "not_a_title": "Ce dossier ne contient ni vidéo ni saison : aucun titre ne peut lui être donné.",
+      "not_a_title": "Aucun film ni aucune série reconnus dans ce dossier : aucun titre ne peut lui être donné.",
       "several_titles": "Ce dossier range plusieurs titres : aucun d'eux ne lui donne son nom. Tapez-le si vous voulez le changer.",
       "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
@@ -1919,7 +1919,7 @@
       "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
       "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
-      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, et le titre d'épisode que dit déjà son nom.",
       "other_order": "TMDB numérote cette saison autrement : le titre vient d'un autre de ses découpages. Vérifiez-le.",
       "same_name": "Un autre élément de la liste porterait le même nom.",
       "name_taken": "Un élément de ce nom est déjà dans le dossier.",
@@ -2185,7 +2185,7 @@
     "emptied": {
       "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
       "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
-      "left": "Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
+      "left": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
       "nothing": "Il ne reste rien dedans."
     },
     "already": {

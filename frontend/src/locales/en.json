@@ -1906,7 +1906,7 @@
       "moved": "Name moved"
     },
     "whyLong": {
-      "not_a_title": "This folder holds no video nor season: no title can be given to it.",
+      "not_a_title": "No film nor series was recognised in this folder: no title can be given to it.",
       "several_titles": "This folder keeps several titles: none of them gives it its name. Type it if you want to change it.",
       "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
@@ -1919,7 +1919,7 @@
       "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
       "no_number": "No number was found, and no episode is left.",
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
-      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, without an episode title.",
+      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, and the episode title its name already says.",
       "other_order": "TMDB numbers this season otherwise: the title comes from another of its orders. Please check it.",
       "same_name": "Another item of the list would have the same name.",
       "name_taken": "An item of this name is already in the folder.",
@@ -2185,7 +2185,7 @@
     "emptied": {
       "do": "Delete the emptied folder… | Delete {n} emptied folders…",
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
-      "left": "There is no video left in it. What remains goes too, for good: {n} file. | There is no video left in them. What remains goes too, for good: {n} files.",
+      "left": "There is no film nor episode left in it. What remains goes too, for good: {n} file. | There is no film nor episode left in them. What remains goes too, for good: {n} files.",
       "nothing": "Nothing is left inside."
     },
     "already": {
