@@ -27,6 +27,7 @@ const KEYS = [
   'range',
   'all',
   'name',
+  'info',
   'cut',
   'paste',
   'undo',

@@ -184,17 +184,17 @@ export function _parseFileName(name) {
 
   const langTags = []
   const langPatterns = [
-    { re: /\bMULTI\b/i, v: 'MULTI (FR+OV)' },
-    { re: /\bVOSTFR\b/i, v: 'VOSTFR (Original with FR subs)' },
-    { re: /\bVOSTA\b/i, v: 'VOSTA (Original with EN subs)' },
-    { re: /\bVFF\b/i, v: 'VFF (Full French)' },
-    { re: /\bVFI\b/i, v: 'VFI (Full French intl.)' },
-    { re: /\bVF\b/i, v: 'VF (French dub)' },
-    { re: /\bVO\b/i, v: 'VO (Original Version)' },
+    { re: /\bMULTI\b/i, v: 'MULTI' },
+    { re: /\bVOSTFR\b/i, v: 'VOSTFR' },
+    { re: /\bVOSTA\b/i, v: 'VOSTA' },
+    { re: /\bVFF\b/i, v: 'VFF' },
+    { re: /\bVFI\b/i, v: 'VFI' },
+    { re: /\bVF\b/i, v: 'VF' },
+    { re: /\bVO\b/i, v: 'VO' },
     { re: /\bFRENCH\b/i, v: 'FRENCH' },
     { re: /\bENGLiSH\b/i, v: 'ENGLISH' },
-    { re: /\bDUAL\.?AUDIO\b/i, v: 'Dual Audio' },
-    { re: /\bTRiLiNGUAL\b/i, v: 'Trilingual' },
+    { re: /\bDUAL\.?AUDIO\b/i, v: 'DUAL AUDIO' },
+    { re: /\bTRiLiNGUAL\b/i, v: 'TRILINGUAL' },
   ]
   for (const { re, v } of langPatterns) {
     if (re.test(n)) langTags.push(v)
@@ -204,15 +204,15 @@ export function _parseFileName(name) {
   const subTags = []
   if (/\bVOSTFR\b/i.test(n)) subTags.push('FR')
   if (/\bVOSTA\b/i.test(n)) subTags.push('EN')
-  if (/\bSUBS?\b/i.test(n)) subTags.push('included')
-  if (/\bNOSUBS?\b/i.test(n)) subTags.push('none')
+  if (/\bSUBS?\b/i.test(n)) subTags.push('SUBS')
+  if (/\bNOSUBS?\b/i.test(n)) subTags.push('NOSUBS')
   if (subTags.length) result.sous_titres = subTags.join(', ')
 
   const yearM = n.match(/\b((?:19|20)\d{2})\b/)
   if (yearM) result.annee = yearM[1]
 
   const seM = n.match(SEASON_EPISODE)
-  if (seM) result.episode = `Season ${seM[1]} · Episode ${seM[2]}`
+  if (seM) result.episode = seM[0].toUpperCase()
 
   const edM = n.match(
     /\b(Extended|Director'?s\.?Cut|Unrated|Theatrical|Remastered|Anniversary|Ultimate|Redux|Special\.Edition)\b/i,

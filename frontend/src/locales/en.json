@@ -1840,6 +1840,8 @@
       "moveName": "Drag this name to another line"
     },
     "menu": {
+      "info": "Details",
+      "infoKey": "I",
       "open": "Open",
       "together": "Open the ticked folders together",
       "rename": "Write the name",
@@ -2076,6 +2078,10 @@
         "key": "F2",
         "does": "Write the name of the file, or rename the folder"
       },
+      "info": {
+        "key": "I",
+        "does": "Details of the file: picture, sound, subtitles"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Cut what is ticked"
@@ -2100,6 +2106,60 @@
         "key": "F5",
         "does": "Read the folder again"
       }
+    },
+    "tour": {
+      "start": "Guided tour",
+      "at": "{n} of {total}",
+      "skip": "Skip",
+      "previous": "Previous",
+      "next": "Next",
+      "welcome": {
+        "title": "Welcome to the new media manager",
+        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can always be undone."
+      },
+      "places": {
+        "title": "Your places",
+        "text": "One tab for each folder of your library. \"Show all\" brings them together. A file dropped on a tab is moved there."
+      },
+      "path": {
+        "title": "Moving around",
+        "text": "A double click opens a folder. The arrows go to the season or the folder beside, and each part of the path takes you back to it."
+      },
+      "bar": {
+        "title": "Finding and ticking",
+        "text": "Filter, sort, tick all. Shift and Ctrl tick several lines, and so does a rectangle drawn with the mouse."
+      },
+      "names": {
+        "title": "The title recognized",
+        "text": "It appears here as soon as a folder holds videos. Change the title, the season, the model of names or the language: every name follows."
+      },
+      "list": {
+        "title": "A new name for each file",
+        "text": "The current name on the left, the new one beside it, changed with a click. A name marked \"Recognized\" is ticked by itself, one marked \"To check\" never is. A right click shows all that can be done."
+      },
+      "actions": {
+        "title": "Renaming and putting away",
+        "text": "What is ticked is used here: rename on the spot, or put each file in the folder of its title. Subtitles and pictures follow their video."
+      },
+      "duo": {
+        "title": "Two folders side by side",
+        "text": "Open a second folder facing the first, then drag files from one to the other, or cut and paste them."
+      },
+      "history": {
+        "title": "Going back",
+        "text": "\"Last actions\" keeps all that was done, file by file. \"Undo this action\" puts names and files back in their place. A deletion cannot be undone."
+      },
+      "version": {
+        "title": "The previous version is still there",
+        "text": "This button goes back to it, another one brings you here again. The question mark starts this tour whenever you want."
+      }
+    },
+    "sheet": {
+      "title": "Details of the file",
+      "previous": "Previous",
+      "next": "Next",
+      "silent": "This file has no audio track.",
+      "notMulti": "The name announces several languages, but the file holds only one."
     }
   },
   "settings": {

@@ -13,7 +13,7 @@
     @drop="dropIn($event, listing.here)"
   >
     <slot />
-    <FmPath @rename="renaming = openFolder" @create="isCreating = true" />
+    <FmPath data-tour="path" @rename="renaming = openFolder" @create="isCreating = true" />
     <div
       class="fm-pane-names"
       @dragover="heldFiles && $event.preventDefault()"
@@ -21,7 +21,7 @@
     >
       <FmNames />
     </div>
-    <FmBar ref="bar" />
+    <FmBar ref="bar" data-tour="bar" />
     <FmList ref="list" @move="emit('move', $event)" @rename-folder="renaming = $event" />
     <FmFolderName
       v-if="renaming"

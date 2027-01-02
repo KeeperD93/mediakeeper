@@ -140,7 +140,7 @@ describe('new media manager — folders', () => {
   it('tells the keys of the page', async () => {
     await opened()
     await click(button('Keyboard shortcuts'))
-    expect(document.querySelectorAll('.fm-keys kbd')).toHaveLength(14)
+    expect(document.querySelectorAll('.fm-keys kbd')).toHaveLength(15)
     expect(document.querySelector('.fm-keys').textContent).not.toContain('fileManager.')
   })
 })

@@ -220,15 +220,17 @@ function gestureServer(outcome) {
  */
 export async function mockFileManager(
   page,
-  { version = 'new', answers = {}, locale = 'en', outcome } = {},
+  { version = 'new', answers = {}, locale = 'en', outcome, isNewcomer = false } = {},
 ) {
   const sent = []
   await page.addInitScript(
-    ([kept, lang]) => {
+    ([kept, lang, isShown]) => {
       window.localStorage.setItem('mediakeeper_locale', lang)
       if (kept) window.localStorage.setItem('mk_file_manager', kept)
+      // The guided tour would stand in the way of every other test.
+      if (isShown) window.localStorage.setItem('mk_file_manager_tour', 'true')
     },
-    [version, locale],
+    [version, locale, !isNewcomer],
   )
   const all = {
     '/api/auth/me': ADMIN_SIGN_IN_ANSWER,

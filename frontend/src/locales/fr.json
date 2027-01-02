@@ -1840,6 +1840,8 @@
       "moveName": "Glissez ce nom sur une autre ligne"
     },
     "menu": {
+      "info": "Informations",
+      "infoKey": "I",
       "open": "Ouvrir",
       "together": "Ouvrir ensemble les dossiers cochés",
       "rename": "Écrire le nom",
@@ -2076,6 +2078,10 @@
         "key": "F2",
         "does": "Écrire le nom du fichier, ou renommer le dossier"
       },
+      "info": {
+        "key": "I",
+        "does": "Informations du fichier : image, son, sous-titres"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Couper ce qui est coché"
@@ -2100,6 +2106,60 @@
         "key": "F5",
         "does": "Relire le dossier"
       }
+    },
+    "tour": {
+      "start": "Visite guidée",
+      "at": "{n} sur {total}",
+      "skip": "Passer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "welcome": {
+        "title": "Bienvenue dans le nouveau Gestionnaire",
+        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer peuvent toujours s'annuler."
+      },
+      "places": {
+        "title": "Vos emplacements",
+        "text": "Un onglet par dossier de votre médiathèque. « Tout voir » les réunit. Un fichier glissé sur un onglet y est déplacé."
+      },
+      "path": {
+        "title": "Se déplacer",
+        "text": "Un double-clic ouvre un dossier. Les flèches passent à la saison ou au dossier d'à côté, et chaque partie du chemin vous y ramène."
+      },
+      "bar": {
+        "title": "Trouver et cocher",
+        "text": "Filtrez, triez, cochez tout. Maj et Ctrl cochent plusieurs lignes, et un rectangle tracé à la souris aussi."
+      },
+      "names": {
+        "title": "Le titre reconnu",
+        "text": "Il apparaît ici dès qu'un dossier contient des vidéos. Changez le titre, la saison, le modèle de nom ou la langue : tous les noms suivent."
+      },
+      "list": {
+        "title": "Un nouveau nom par fichier",
+        "text": "Le nom actuel à gauche, le nouveau en face, modifiable d'un clic. Un nom « Reconnu » est coché d'office, un nom « À vérifier » ne l'est jamais. Un clic droit montre tout ce qui est possible."
+      },
+      "actions": {
+        "title": "Renommer et ranger",
+        "text": "Ce qui est coché s'utilise ici : renommer sur place, ou ranger chaque fichier dans le dossier de son titre. Les sous-titres et les images suivent leur vidéo."
+      },
+      "duo": {
+        "title": "Deux dossiers côte à côte",
+        "text": "Ouvrez un second dossier en face du premier, puis glissez les fichiers de l'un à l'autre, ou coupez et collez-les."
+      },
+      "history": {
+        "title": "Revenir en arrière",
+        "text": "« Derniers gestes » garde tout ce qui a été fait, fichier par fichier. « Annuler ce geste » remet les noms et les fichiers à leur place. Une suppression, elle, ne s'annule pas."
+      },
+      "version": {
+        "title": "L'ancienne version reste là",
+        "text": "Ce bouton y ramène, un autre vous fait revenir ici. Le point d'interrogation relance cette visite quand vous voulez."
+      }
+    },
+    "sheet": {
+      "title": "Informations du fichier",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "silent": "Ce fichier n'a aucune piste audio.",
+      "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
     }
   },
   "settings": {

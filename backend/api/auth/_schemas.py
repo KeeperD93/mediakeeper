@@ -87,6 +87,8 @@ class PreferencesRequest(BaseModel):
     glow:              float = 1.0
     # Which version of the media manager opens.
     file_manager:      Literal["classic", "new"] = "classic"
+    # Whether its new version was shown around: once by itself, then when asked for.
+    file_manager_tour: bool = False
 
 
 class LocaleRequest(BaseModel):

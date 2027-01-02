@@ -21,6 +21,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
 - Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
 - Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
+- Nouveau Gestionnaire — une visite guidée présente la page la première fois, avec des bulles sur chaque partie. Un bouton en forme de point d'interrogation la relance.
+- Nouveau Gestionnaire — la fiche d'un fichier montre son image, ses pistes audio et ses sous-titres, et passe au fichier suivant sans se refermer. Elle prévient quand un nom annonce plusieurs langues et que le fichier n'en contient qu'une.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».

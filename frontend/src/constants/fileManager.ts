@@ -23,6 +23,20 @@ export const USUAL_MODELS = Object.freeze({
   movie: '{title} ({year})',
 } as const)
 
+/** What the guided tour shows, in order: each is the ``data-tour`` of a part of the page. */
+export const TOUR_STEPS = Object.freeze([
+  'welcome',
+  'places',
+  'path',
+  'bar',
+  'names',
+  'list',
+  'actions',
+  'duo',
+  'history',
+  'version',
+] as const)
+
 /** How the letters of every new name are written. */
 export const NAME_CASE = Object.freeze({
   AS_IS: 'as_is',
