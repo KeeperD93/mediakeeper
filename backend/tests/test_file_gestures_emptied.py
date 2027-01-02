@@ -106,6 +106,7 @@ async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_
     # A season, or a disc, alone in the folder the downloads arrive in, and a film whose letters begin its name.
     (("complete/Season 1/Show.S01E01.mkv",), (), ["complete/Season 1"]),
     (("complete/CD1/Film.2019.avi",), (), ["complete/CD1"]),
+    (("complete/Season 1/a.mkv", "complete/Season 2/b.mkv"), (), ["complete/Season 1", "complete/Season 2"]),
     (("usenet/Us.2019.1080p-TEAM/Us.2019.mkv",), (), ["usenet/Us.2019.1080p-TEAM"]),
     (("Kids/Kids.1995.1080p-TEAM/Kids.1995.mkv",), (), ["Kids/Kids.1995.1080p-TEAM"]),
     (("Film (2019)/Film.2019.1080p-TEAM/Film.2019.mkv",), (), ["Film (2019)"]),

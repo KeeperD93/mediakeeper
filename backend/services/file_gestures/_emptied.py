@@ -26,6 +26,11 @@ _LIGHT_BYTES: Final[int] = 50 * 1024**2
 _UNFINISHED: Final[frozenset[str]] = frozenset({".!qb", ".!ut", ".aria2", ".bc!", ".crdownload", ".part", ".partial"})
 # "CD1", "Disc 2": the folders of one film.
 _DISC_RE: Final[re.Pattern[str]] = re.compile(r"(?:cd|dvd|dis[ck]|disque)[ ._-]?\d{1,2}", re.IGNORECASE)
+# Where downloads arrive, as the programs that bring them name it.
+_ARRIVALS: Final[frozenset[str]] = frozenset({
+    "complete", "completed", "done", "download", "downloaded", "downloads", "finished", "incoming", "incomplete", "nzb", "seeding",
+    "temp", "tmp", "torrent", "torrents", "téléchargement", "téléchargements", "usenet",
+})
 _WORD_RE: Final[re.Pattern[str]] = re.compile(r"\w+")
 
 
@@ -68,8 +73,9 @@ def _was_for(above: Path, emptied: Collection[Path], gone: Mapping[Path, list[st
 
     def is_part(folder: Path) -> bool:
         if is_season_folder(folder.name, ()) or _DISC_RE.fullmatch(folder.name):
-            # A single one tells nothing: what was in it does.
-            return len(inside) > 1 or any(map(is_of_it, gone.get(folder, ())))
+            # A single one tells nothing, nor do several where downloads arrive: what was in them does.
+            is_told = len(inside) > 1 and above.name.casefold() not in _ARRIVALS
+            return is_told or any(map(is_of_it, gone.get(folder, ())))
         has_its_year = title.year is not None and title.year == read_title(folder.name, ()).year
         return is_of_it(folder.name) and (has_its_year or season_of_folder(folder.name) is not None)
 

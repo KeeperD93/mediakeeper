@@ -2001,7 +2001,7 @@
       "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
       "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
-      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, et le titre d'épisode que dit déjà son nom.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, et son titre d'épisode s'il en a un.",
       "other_order": "TMDB numérote cette saison autrement : le titre vient d'un autre de ses découpages. Vérifiez-le.",
       "same_name": "Un autre élément de la liste porterait le même nom.",
       "name_taken": "Un élément de ce nom est déjà dans le dossier.",

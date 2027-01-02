@@ -2001,7 +2001,7 @@
       "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
       "no_number": "No number was found, and no episode is left.",
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
-      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, and the episode title its name already says.",
+      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, and its episode title if it has one.",
       "other_order": "TMDB numbers this season otherwise: the title comes from another of its orders. Please check it.",
       "same_name": "Another item of the list would have the same name.",
       "name_taken": "An item of this name is already in the folder.",
