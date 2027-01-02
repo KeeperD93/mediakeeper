@@ -18,6 +18,7 @@ from ._store import (
     read_lines,
     write_asked,
 )
+from ._trash import is_gone
 from ._undo import to_take_back
 from ._wanted import Wanted
 
@@ -31,6 +32,7 @@ __all__ = [
     "count_going",
     "find_emptied",
     "forget_all",
+    "is_gone",
     "left_to_undo",
     "list_gestures",
     "mark_of",

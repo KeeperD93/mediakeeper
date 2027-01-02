@@ -287,6 +287,29 @@ describe('new media manager — gestures', () => {
     expect(button('Undo this action')).toBeUndefined()
   })
 
+  it('says what an undo cannot take out of the trash any more', async () => {
+    await open(
+      { 'a.mkv': 'a.mkv' },
+      {
+        [`GET ${ROUTE}`]: [told({ id: 'one', kind: 'trash', lines: [1, 2] })],
+        [`${ROUTE}/one/lines`]: [
+          ended(`${FOLDER}/b.mkv`),
+          ended(`${FOLDER}/c.mkv`, { lost: ['c.mkv'] }),
+        ],
+        [`POST ${ROUTE}/one/undo`]: (_, body) =>
+          told({ ...body, kind: 'undo', lines: [1] }, { undoes: 'one', undoable: 0 }),
+      },
+    )
+    await click(button('Last actions'))
+    await click(button('Undo this action'))
+    expect(dialog().textContent).toContain('1 item comes back from the trash, to its place.')
+    expect(dialog().textContent).toContain(
+      '1 item does not come back: it is no longer in the trash.',
+    )
+    await answerYes()
+    expect(bar()).toContain('1 item put back.')
+  })
+
   const BESIDE = [{ name: 'A.fr.srt', size: 1, mtime: 3 }]
   /** A name that is taken until what bears it is agreed to. ``lost``: what was replaced for good. */
   const openOnTaken = (taken, lost = []) =>
@@ -418,6 +441,7 @@ describe('new media manager — gestures', () => {
         [`GET ${ROUTE}`]: [one],
         [`${ROUTE}/x/lines`]: [
           ended('/media/downloads/a.mkv', { after: '/media/series/a.mkv', is_undone: true }),
+          ended('/media/downloads/b.mkv', { returns: true, left: ['b-poster.jpg'] }),
         ],
         [`DELETE ${ROUTE}`]: { forgotten: 1 },
       },
@@ -426,6 +450,9 @@ describe('new media manager — gestures', () => {
     expect(document.querySelector('.fm-his').textContent).toContain('deleted account')
     await click(document.querySelector('.fm-his-open'))
     expect(document.querySelector('.fm-gl').textContent).toContain('Undone since.')
+    expect(document.querySelector('.fm-gl').textContent).toContain(
+      'Left in the trash: b-poster.jpg.',
+    )
     server()[`GET ${ROUTE}`] = []
     expect(document.querySelector('.fm-his-trash')).toBeNull()
     await click(button('Empty the list'))

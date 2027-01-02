@@ -961,7 +961,7 @@
       "summary": "{count} file, {size} | {count} files, {size}",
       "hint": "These files still take up space. A file leaves Emby, or comes back to it, at the next library scan.",
       "empty": "The trash is empty",
-      "emptyHint": "A file deleted from Duplicates or from the media manager waits here, and can be put back. An unplugged disk takes its trash with it, and brings it back.",
+      "emptyHint": "What is deleted from Duplicates, or deleted and replaced from the new media manager, waits here and can be put back. An unplugged disk takes its trash with it, and brings it back.",
       "emptyOff": "The trash is off: a deleted file is gone for good. It can be turned back on in the Rules tab.",
       "offNotEmpty": "The trash is off: a deleted file is now gone for good. Those that are here will leave at the end of their time.",
       "unread": "The trash could not be read.",
@@ -1000,7 +1000,7 @@
       "notDone": "{count} file stays in the trash. {reason} | {count} files stay in the trash. {reason}",
       "noAnswer": "The server did not answer in time, it may go on. The trash was read again: check what is left.",
       "settingsTitle": "Trash",
-      "settingsHint": "A file deleted from Duplicates waits in the trash before it is gone for good. It still takes up space meanwhile. These settings are the same for every administrator.",
+      "settingsHint": "What is deleted from Duplicates, or deleted and replaced from the new media manager, waits in the trash before it is gone for good. It still takes up space meanwhile. These settings are the same for every administrator.",
       "enable": "Keep deleted files in the trash",
       "days": "Number of days (1 to {max})",
       "daysShorter": "This also applies to the files already in the trash: {count} file will be deleted at the next run. | This also applies to the files already in the trash: {count} files will be deleted at the next run.",
@@ -1008,7 +1008,7 @@
       "saved": "Trash setting saved",
       "notSaved": "The setting was not saved: try again in a moment.",
       "folderReading": "Reading the trash of this folder…",
-      "folderUnread": "The trash of this folder could not be read. It may still hold files deleted from Duplicates: they will stay there, neither shown nor deleted.",
+      "folderUnread": "The trash of this folder could not be read. It may still hold deleted files: they will stay there, neither shown nor deleted.",
       "folderRemoved": "Its trash still holds {count} deleted file: it will stay there, neither shown nor deleted. | Its trash still holds {count} deleted files: they will stay there, neither shown nor deleted."
     },
     "historyActions": {
@@ -2044,7 +2044,8 @@
       "extract": "{n} file goes back to its folder. | {n} files go back to their folders.",
       "trash": "{n} item comes back from the trash, to its place. | {n} items come back from the trash, to their places.",
       "kept": "{n} replaced file comes back from the trash too. | {n} replaced files come back from the trash too.",
-      "lost": "{n} replaced file does not come back: it was deleted for good. | {n} replaced files do not come back: they were deleted for good."
+      "lost": "{n} replaced file does not come back: it is not in the trash. | {n} replaced files do not come back: they are not in the trash.",
+      "gone": "{n} item does not come back: it is no longer in the trash. | {n} items do not come back: they are no longer in the trash."
     },
     "gesture": {
       "busy": "An action is under way: wait for its end.",
@@ -2602,7 +2603,7 @@
       "log_cleanup": "Log cleanup & collection",
       "notifications": "Send notifications",
       "duplicates_scan": "Duplicate detection",
-      "duplicates_trash": "Empty the trash of the duplicates",
+      "duplicates_trash": "Empty the trash",
       "emby_refresh": "Refresh Emby library",
       "emby_recent_scan": "Emby Recently Added Scan",
       "emby_full_scan": "Emby Full Library Scan",
@@ -2628,7 +2629,7 @@
     "log_rotation": "Log rotation and Emby log collection.",
     "notifications": "Checks and sends scheduled notifications (Discord…).",
     "duplicates": "Detects duplicate files in the Emby media library.",
-    "duplicates_trash": "Deletes for good the files that spent the chosen number of days in the trash of the duplicates, as long as a version that was kept is still there. Each run counts one day at most.",
+    "duplicates_trash": "Deletes for good the files that spent the chosen number of days in the trash. A duplicate only leaves if a version that was kept is still there; what comes from the new media manager leaves in any case. Each run counts one day at most.",
     "library_scan": "Runs a full scan of the Emby media library.",
     "emby_recent_scan": "Indexes the latest items added to Emby so their availability shows within minutes.",
     "emby_full_scan": "Reconciles the whole Emby/TMDB availability index (detects removals, fills missing matches).",

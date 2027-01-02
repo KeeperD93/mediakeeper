@@ -1,4 +1,4 @@
-"""The trash of the Duplicates page: what it removes waits there, and can be put back."""
+"""The trash: what the Duplicates page and the media manager remove waits there, and can be put back."""
 from ._gestures import Done, give_back, put, put_asked
 from ._history import remember
 from ._page import (

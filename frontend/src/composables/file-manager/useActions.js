@@ -244,13 +244,16 @@ export function useActions(folder, lines, names, shared) {
       line => LINE_OVER.includes(line.result) && !line.is_undone,
     )
     const lost = done.flatMap(line => line.lost).length
-    const kept = done.flatMap(line => line.replaced).length - lost
+    const replaced = done.flatMap(line => line.replaced).length
+    const isDeletion = one.kind === GESTURE.TRASH
+    const back = isDeletion ? one.undoable - lost : one.undoable
+    const kept = isDeletion ? 0 : replaced - lost
     const isAgreed = await confirm({
       title: t('fileManager.undo.title'),
       message: [
-        t(`fileManager.undo.${one.kind}`, { n: one.undoable }, one.undoable),
+        back && t(`fileManager.undo.${one.kind}`, { n: back }, back),
         kept && t('fileManager.undo.kept', { n: kept }, kept),
-        lost && t('fileManager.undo.lost', { n: lost }, lost),
+        lost && t(`fileManager.undo.${isDeletion ? 'gone' : 'lost'}`, { n: lost }, lost),
       ]
         .filter(Boolean)
         .join(' '),

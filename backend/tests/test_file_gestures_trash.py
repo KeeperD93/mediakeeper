@@ -229,8 +229,10 @@ async def test_what_could_not_follow_its_video_out_of_the_trash_is_told(authed_c
 
 async def test_an_old_one_deleted_since_is_told_and_no_longer_waited_for(authed_client, media):  # noqa: F811
     _, told = await _replaced(authed_client, media, 1)
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [[]]
     [entry] = read_trash(media / TRASH)
     assert (await authed_client.post(f"{URL}/delete", json={"ids": [entry["id"]]})).json()["results"][0]["success"]
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [["0.mkv"]]
     [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
     assert (line["result"], tree(media)) == (OLD_NOT_BACK, {"new/0.mkv": "new 0"})
     assert (await _undo(authed_client, told)).status_code == 409
@@ -282,6 +284,10 @@ async def test_put_back_from_the_other_page_it_is_no_longer_there_to_take_back(a
     before = in_trash(media)
     [entry] = read_trash(media / TRASH)
     assert (await authed_client.post(f"{URL}/restore", json={"ids": [entry["id"]]})).json()["results"][0]["success"]
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [[]]
+    (media / "films/Movie.mkv").rename(media / "elsewhere.mkv")
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [["Movie.mkv"]]
+    (media / "elsewhere.mkv").rename(media / "films/Movie.mkv")
     [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
     assert line["result"] == SAME
     assert sorted(tree(media)) == sorted(f"films/{name}" for name, _ in before)

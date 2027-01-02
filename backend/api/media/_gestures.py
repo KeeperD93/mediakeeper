@@ -103,7 +103,7 @@ class ToldLine(BaseModel):
     # It came out of the trash: what stayed is in there.
     returns: bool
     replaced: list[str]
-    # Of these, the ones that are not in the trash.
+    # Of these, or of a deletion, what an undo cannot give back: it is not in the trash, or no longer.
     lost: list[str]
     result: str | None
     blocker: str | None
@@ -122,10 +122,12 @@ class ToldLine(BaseModel):
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
         replaced = line.replaced if line.result == DONE else []
+        from_trash = [main] if main and main.trashed and after is None and line.result == DONE else replaced
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
             returns=line.returns,
-            replaced=[one.before.name for one in replaced], lost=[one.before.name for one in replaced if not one.trashed],
+            replaced=[one.before.name for one in replaced],
+            lost=[one.before.name for one in from_trash if not is_undone and gestures.is_gone(one)],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],

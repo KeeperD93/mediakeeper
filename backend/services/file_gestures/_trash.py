@@ -27,7 +27,7 @@ from services.duplicate_trash import (
 from services.media_manager._io import MoveStopped
 
 from ._beside import told_name
-from ._line import Carried, Line, is_there
+from ._line import Carried, Line, is_there, mark_of
 from ._order import same_name
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -69,6 +69,14 @@ def take_out(line: Line) -> str:
 def is_out_of_reach(place: Path) -> bool:
     """Whether the disk of this place looks away: what is not found is not lost for that."""
     return not (place.parent.is_dir() or has_trash(place))
+
+
+def is_gone(one: Carried) -> bool:
+    """Whether nothing can give this file its place back: it never went to the trash, or left it and is not home."""
+    if one.trashed is None:
+        return True
+    is_home = one.was.fits(mark_of(one.before)) if one.was else is_there(one.before)
+    return not (is_home or where_is(one.before, one.trashed) or is_out_of_reach(one.before))
 
 
 def _take_out(place: Path, entry_id: str) -> str:
@@ -145,4 +153,4 @@ def is_place_empty(line: Line) -> bool:
     return any(old.trashed and not is_there(old.before) for old in line.replaced)
 
 
-__all__ = ["bring_home", "give_way", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+__all__ = ["bring_home", "give_way", "is_gone", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]
