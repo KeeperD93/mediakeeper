@@ -98,10 +98,9 @@ async def test_a_silent_disk_is_not_waited_for_at_every_question(media, stuck):
     assert asked == [folder]
 
     released.set()
+    await _folders.ask(folder, lambda: None, seconds=None)  # anything it gives is enough
 
-    async with asyncio.timeout(SIDE_BY_SIDE_S):
-        while await _folders.ask_each([folder], work) != {folder: []}:
-            await asyncio.sleep(0.01)
+    assert await _folders.ask_each([folder], work) == {folder: []}
 
 
 async def test_a_silent_disk_is_asked_again_after_a_while(media, monkeypatch, stuck):
