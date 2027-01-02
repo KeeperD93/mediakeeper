@@ -94,11 +94,11 @@ it.each([
 it.each([
   [
     'fr',
-    "Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque, bien plus tard sinon.",
+    "Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque ou vient d'arriver, bien plus tard sinon.",
   ],
   [
     'en',
-    'A copy of the same files, under another name, can receive the history of a title that is gone: right away when it is in the same library, much later otherwise.',
+    'A copy of the same files, under another name, can receive the history of a title that is gone: right away when it is in the same library or has just come, much later otherwise.',
   ],
 ])('says what a copy can receive, in %s', async (locale, said) => {
   i18n.global.locale.value = locale

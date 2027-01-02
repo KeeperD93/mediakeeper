@@ -839,7 +839,7 @@
     },
     "recreated": {
       "title": "Titres recréés par le serveur média",
-      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement. Si une série rattachée a changé de nom à cette occasion, son historique prend le nouveau ; si les épisodes vus suffisent à la reconnaître, il suit aussi les changements suivants. Des épisodes laissés de côté, car effacés depuis, peuvent prendre ce nom aussi. Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque, bien plus tard sinon. Ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
+      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement. Si une série rattachée a changé de nom à cette occasion, son historique prend le nouveau ; si les épisodes vus suffisent à la reconnaître, il suit aussi les changements suivants. Des épisodes laissés de côté, car effacés depuis, peuvent prendre ce nom aussi. Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque ou vient d'arriver, bien plus tard sinon. Ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
       "look": "Vérifier",
       "relink": "Rattacher l'historique",
       "found": "{n} épisode ou film à rattacher | {n} épisodes et films à rattacher",

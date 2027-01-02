@@ -19,6 +19,8 @@ from services.stats_aggregator.recreated._played import Group, Past
 
 # The media server can show a title under its new id a little before it drops the former.
 _ALONG = timedelta(hours=2)
+# What is put away shows in its other library soon after it left the first one.
+_IN_ITS_STEAD = timedelta(hours=6)
 # The libraries a title is in, and when each saw it first.
 type Shelves = Mapping[str, datetime]
 
@@ -48,6 +50,13 @@ def was_beside(left: Shelves, shelves: Shelves) -> bool:
     return bool(left and days) and min(days) < max(left.values())
 
 
+def _came_in_its_stead(left: Shelves, shelves: Shelves) -> bool:
+    """Whether the file came after the last time it was seen where it left, and soon after. Any sooner or later, it can be
+    a copy that somebody has just completed."""
+    days, gone = _days_that_tell(left, shelves), max(left.values())
+    return bool(days) and gone + _ALONG < min(days) <= gone + _IN_ITS_STEAD
+
+
 @dataclass(frozen=True)
 class Departures:
     """From which libraries the titles played left, and when, as long as these remember them: a week."""
@@ -71,8 +80,8 @@ class Departures:
         if any(was_beside(left, shelves) for left, shelves in known):
             return Told.COPY
         last = self.last_of(group)
-        # What left last came there since: the rest had been put away before.
-        if any(max(left.values()) >= max(last.values()) - _ALONG and _days_that_tell(left, shelves) for left, shelves in known):
+        # What left last came there in its stead: the rest had been put away before.
+        if any(max(left.values()) >= max(last.values()) - _ALONG and _came_in_its_stead(left, shelves) for left, shelves in known):
             return Told.NO_COPY
         return Told.DOUBT if any(was_beside(last, shelves) for shelves in forgotten) else Told.NO_COPY
 
@@ -80,6 +89,11 @@ class Departures:
 def _keep_last(last: dict[str, datetime], days: Shelves) -> None:
     for library_id, day in days.items():
         last[library_id] = max(day, last.get(library_id, day))
+
+
+def _still_read(days: Shelves, read: Collection[str]) -> Shelves:
+    """Nothing is made again in a library that is no more: it only tells of what was nowhere else."""
+    return {library_id: day for library_id, day in days.items() if library_id in read} or days
 
 
 async def read_departures(db: AsyncSession, pasts: Collection[Past]) -> Departures:
@@ -123,5 +137,5 @@ async def read_departures(db: AsyncSession, pasts: Collection[Past]) -> Departur
                 watched[item_id] = max(day, watched.get(item_id, day))
     # Whatever its library says, it was there when it was last watched.
     return Departures({
-        item_id: {library_id: max(day, watched.get(item_id, day)) for library_id, day in days.items()} for item_id, days in left.items()
-    }, of_name)
+        item_id: {library_id: max(day, watched.get(item_id, day)) for library_id, day in _still_read(days, read).items()} for item_id, days in left.items()
+    }, {key: _still_read(days, read) for key, days in of_name.items()})

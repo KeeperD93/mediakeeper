@@ -118,3 +118,19 @@ async def test_the_very_files_played_do_not_say_no(db_session, seen_since):
     await an_hour(db_session, THEN, times=2, shows=[_seasons("old", 2)], uhd=[a_copy()])
     await an_hour(db_session, THEN + 2 * HOUR, times=SETTLED_READINGS + 2, shows=[_seasons("again", 2)], uhd=[a_copy()])
     assert {one.rsplit("-", 1)[0] for one in await homes(db_session)} == {"old"}
+
+
+@pytest.mark.parametrize("received", [-3, 30], ids=["three hours before", "the day after"])
+async def test_a_copy_that_receives_the_rest_while_the_series_is_away_is_still_one(db_session, received):
+    """Its first season left more than a week ago, and its copy holds it since long before."""
+    copy = {"name": TRANSLATED, "original": "Test Series"}
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2)], uhd=[_seasons("copy", 1, **copy)])
+    db_session.add_all(_plays())
+    await an_hour(db_session, THEN, times=SETTLED_READINGS + 2, shows=[_seasons("old", 2)], uhd=[_seasons("copy", 1, **copy)])
+    at = FORGOTTEN + 2 * HOUR
+    for hour in range(36):
+        await an_hour(
+            db_session, at + hour * HOUR, shows=[_seasons("old", 2)] if hour < 4 else [], uhd=[_seasons("copy", *((1, 2) if hour >= 4 + received else (1,)), **copy)],
+        )
+    await an_hour(db_session, at + 36 * HOUR, times=2, shows=[_seasons("new", 2)], uhd=[_seasons("copy", 1, 2, **copy)])
+    assert {one.rsplit("-", 1)[0] for one in await homes(db_session)} == {"old", "new"}

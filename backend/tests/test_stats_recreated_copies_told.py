@@ -296,3 +296,14 @@ async def test_the_copy_of_a_film_in_one_of_its_two_libraries_waits(db_session):
     await _store(db_session, film_seen())
     out = await an_hour(db_session, THEN, films=[], films_family=[a_film("copy")])
     assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "only_a_copy", "kind": "movie", "count": 1}]
+
+
+async def test_a_library_that_is_no_more_is_not_waited_for(db_session):
+    """It showed them all. Made again since, under another name, they cannot be there any more."""
+    await an_hour(
+        db_session, START, times=BEFORE, shows=[watched()], family=[watched()], films=[a_film("old", "Test Movie")], films_family=[a_film("old", "Test Movie")],
+    )
+    db_session.add_all([*seen(), film_seen()])
+    await an_hour(db_session, THEN, times=24, shows=[watched()], films=[a_film("old", "Test Movie")])
+    await an_hour(db_session, THEN + 24 * HOUR, times=2, shows=[a_copy("new")], films=[a_film("new")])
+    assert await homes(db_session) == {"new"}
