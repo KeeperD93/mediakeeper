@@ -19,7 +19,11 @@ from core.url_safety import UnsafeOutboundURL
 from models.notification_log import NotificationLog
 from services.discord import send
 from services.notification_engine import _classify, added_media
-from services.settings import get_notification_channel, set_notification_channel
+from services.settings import (
+    get_notification_channel,
+    set_notification_channel,
+    set_setting,
+)
 
 START = datetime(2027, 1, 1, 20, tzinfo=UTC)
 MAIN, OTHER = "https://discord.com/api/webhooks/1/secret", "https://discord.com/api/webhooks/2/secret"
@@ -126,7 +130,8 @@ async def test_what_arrives_while_discord_is_away_is_told_when_it_is_back(db_ses
     world.answer = lambda _webhook: 204
     await world.passes(HOUR)
     assert _each_once(world, *range(6))
-    assert await _history(db_session) == {f"Test Movie {n}": ["failed", "sent"] for n in range(6)}
+    # Late is not failed: the page showed a failure for each, then the same title as sent.
+    assert await _history(db_session) == {f"Test Movie {n}": ["sent"] for n in range(6)}
 
 
 async def test_more_than_discord_takes_at_once_goes_on_at_the_next_pass(db_session, world):
@@ -140,10 +145,69 @@ async def test_more_than_discord_takes_at_once_goes_on_at_the_next_pass(db_sessi
     assert _each_once(world, *range(45))
 
 
-async def test_more_than_one_page_of_arrivals_is_told_whole(db_session, world):
+async def test_a_whole_library_read_again_is_not_told_title_by_title(db_session, world):
     world.arrive(*range(120))
     await world.passes(5 * MINUTE)
-    assert _each_once(world, *range(120))
+    assert _each_once(world, *range(70, 120))
+
+
+def _three_seasons_arrive(world) -> None:
+    episode = {"Type": "Episode", "SeriesId": "series", "SeriesName": "Test Series"}
+    for season in (1, 2, 3):
+        world.arrive(*range(season * 100, season * 100 + 40), **episode, ParentIndexNumber=season)
+
+
+async def test_more_than_one_page_of_episodes_makes_one_message_for_each_season(db_session, world):
+    _three_seasons_arrive(world)
+    world.arrive(1)
+    await world.passes(5 * MINUTE)
+    assert world.heard == {("1", "Test Series 40"): 3, ("1", "Test Movie 1"): 1}
+
+
+async def test_an_emby_too_busy_for_the_long_list_is_asked_again(db_session, world, monkeypatch):
+    """It reads the new files at that moment: the date of the newest was kept, and the others never told."""
+    short = world.latest
+
+    async def busy(db, limit):
+        return await short(db, limit) if limit <= 50 else []
+
+    monkeypatch.setattr(added_media, "get_latest_items", busy)
+    _three_seasons_arrive(world)
+    await world.passes(5 * MINUTE)
+    assert not world.heard
+    monkeypatch.setattr(added_media, "get_latest_items", short)
+    await world.passes(5 * MINUTE)
+    assert world.heard == {("1", "Test Series 40"): 3}
+
+
+async def test_switched_on_again_the_announcements_start_from_the_last_day(db_session, world):
+    """Everything that had come meanwhile was told at once, three months of it."""
+    world.answer = lambda _webhook: 503
+    world.arrive(1)
+    await world.passes()
+    await world.listen()
+    for day in range(1, 31):
+        world.now = START + timedelta(days=day)
+        world.arrive(day + 100)
+        await world.passes()
+    world.answer = lambda _webhook: 204
+    world.now += timedelta(hours=1)
+    await world.listen(MAIN)
+    await world.passes(HOUR)
+    assert _each_once(world, 130)
+    assert await _history(db_session) == {"Test Movie 1": ["failed"], "Test Movie 130": ["sent"]}
+
+
+async def test_nothing_is_asked_about_what_waits_for_the_end_of_the_night(db_session, world, monkeypatch):
+    asked = AsyncMock(side_effect=world.item_by_id)
+    monkeypatch.setattr(added_media, "fetch_item_by_id", asked)
+    monkeypatch.setattr(added_media, "_is_dnd", AsyncMock(return_value=True))
+    world.arrive(1, 2)
+    await world.passes(HOUR)
+    assert asked.await_count == 0
+    monkeypatch.setattr(added_media, "_is_dnd", AsyncMock(return_value=False))
+    await world.passes()
+    assert _each_once(world, 1, 2)
 
 
 @pytest.mark.parametrize("sent_before", [0, 1, 6])
@@ -194,6 +258,7 @@ async def test_a_title_waits_a_day_and_no_more(db_session, world):
     await world.passes()
     assert _each_once(world, 2)
     assert json.loads(await get_notification_channel(db_session, "queue")) == []
+    assert await _history(db_session) == {"Test Movie 1": ["failed"], "Test Movie 2": ["sent"]}
 
 
 async def test_the_episodes_of_a_season_wait_together(db_session, world):
@@ -214,6 +279,21 @@ async def test_a_file_dated_years_ahead_does_not_hush_what_arrives_after_it(db_s
     world.arrive(3)
     await world.passes()
     assert _each_once(world, 2, 3)
+
+
+async def test_a_page_of_files_dated_years_ahead_hides_nothing(db_session, world):
+    world.arrive(*range(100, 180), DateCreated=(START + timedelta(days=5000)).isoformat())
+    world.arrive(1, 2)
+    await world.passes()
+    assert _each_once(world, 1, 2)
+
+
+async def test_a_last_date_kept_from_a_clock_ahead_hushes_nothing(db_session, world):
+    await set_setting(db_session, added_media.LAST_DATE_SETTING, (START + timedelta(days=5000)).isoformat())
+    await world.passes()
+    world.arrive(1)
+    await world.passes()
+    assert _each_once(world, 1)
 
 
 async def test_what_was_queued_under_a_clock_ahead_does_not_wait_for_that_date(db_session, world):

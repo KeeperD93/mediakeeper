@@ -199,5 +199,11 @@ def get_backup_dir() -> Path:
     return (PROJECT_ROOT / "backups").resolve(strict=False)
 
 
+def locked_backup_dir() -> Path | None:
+    """``BACKUP_PATH`` as it is written: resolving it reads the disk, and waits for a share that froze."""
+    raw = os.getenv(BACKUP_PATH_ENV, "").strip()
+    return Path(raw).expanduser() if raw else None
+
+
 def is_backup_dir_locked() -> bool:
     return bool(os.getenv(BACKUP_PATH_ENV, "").strip())

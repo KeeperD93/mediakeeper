@@ -1,7 +1,8 @@
 """Detection des new ajouts Emby + file queue + grouping + envoi.
 
 A title leaves the queue once Discord took it, or refused it for good. While Discord does not
-answer it stays there for a day, and each webhook hears of it once.
+answer it stays there for a day, and each webhook hears of it once. The history has one line
+for each: sent, refused, or given up after that day.
 """
 import asyncio
 import json
@@ -36,11 +37,15 @@ logger = logging.getLogger("mediakeeper.notifications")
 # de fichier sans correspondance TMDB).
 MAX_FETCH_RETRIES = 5
 
-# How long a title waits for a Discord that does not answer.
+# How long an arrival is news: a title waits no longer for a Discord that does not answer, and
+# those that came before are left out when the announcements are switched on again.
 KEEP_TRYING_SECONDS = 86400
 LAST_DATE_SETTING = "notifications.last_emby_date"
 # The newest titles asked for at each pass, then how many when they are all new: more came at once.
 _A_FEW, _MANY = 50, 500
+# Announced of one pass, the episodes of a season counting for one. Beyond, a library was read
+# again rather than filled, and a message that left cannot be taken back.
+_MOST_AT_ONCE = 50
 # Later than that, a date is not when a title arrived: that of a file, or a clock set wrong. Kept as
 # the last one, it would hush every title until then.
 _LONGEST_CLOCK_GAP = timedelta(days=1)
@@ -93,9 +98,10 @@ async def _detect_new_items(db: AsyncSession, now: datetime) -> tuple[list[dict]
     """Compare DateCreated Emby with le last pointer saved. The new ones, and the pointer to save with
     them in the queue: saved apart, a stop between the two would lose them."""
     last_dt = _parse_date(await get_setting(db, LAST_DATE_SETTING) or "")
-    if not last_dt:
+    if not last_dt or last_dt > now + _LONGEST_CLOCK_GAP:
         await set_setting(db, LAST_DATE_SETTING, now.isoformat())
         return [], ""
+    last_dt = max(last_dt, now - timedelta(seconds=KEEP_TRYING_SECONDS))
 
     def arrived_since(items: list[dict] | None) -> list[tuple[datetime, dict]]:
         dated = [(_parse_date(item.get("DateCreated") or ""), item) for item in items or []]
@@ -103,9 +109,20 @@ async def _detect_new_items(db: AsyncSession, now: datetime) -> tuple[list[dict]
 
     latest = await get_latest_items(db, limit=_A_FEW) or []
     new = arrived_since(latest)
-    if len(latest) == _A_FEW and arrived_since(latest[-1:]):
-        new = arrived_since(await get_latest_items(db, limit=_MANY)) or new
-    return [item for _, item in new], max((at for at, _ in new), default=last_dt).isoformat()
+    oldest = _parse_date(latest[-1].get("DateCreated") or "") if latest else None
+    if len(latest) == _A_FEW and oldest and oldest > last_dt:
+        # Without an answer none is taken: the date of the newest would leave out those not read yet.
+        new = arrived_since(await get_latest_items(db, limit=_MANY))
+    last_date = max((at for at, _ in new), default=last_dt).isoformat()
+    return _the_newest(new) if len(new) > _MOST_AT_ONCE else [item for _, item in new], last_date
+
+
+def _the_newest(new: list[tuple[datetime, dict]]) -> list[dict]:
+    cards = group_entries([{"item": item, "at": at} for at, item in new])
+    cards.sort(key=lambda card: max(entry["at"] for entry in card[1]), reverse=True)
+    if len(cards) > _MOST_AT_ONCE:
+        logger.warning("[NOTIFICATIONS] %s announcements at once, only the %s newest are made", len(cards), _MOST_AT_ONCE)
+    return [entry["item"] for _, entries in cards[:_MOST_AT_ONCE] for entry in entries]
 
 
 def _is_item_metadata_complete(item: dict) -> bool:
@@ -130,69 +147,62 @@ def _mark(webhook: dict) -> str | None:
     return None
 
 
+def _line_of_history(item: dict, webhook: dict) -> dict[str, str]:
+    return {
+        "event_type": f"added_{item.get('Type', 'Movie').lower()}",
+        "webhook_name": webhook.get("name", ""),
+        "title": item.get("SeriesName") or item.get("Name", ""),
+        "message": item.get("Name", ""),
+    }
+
+
 async def _send_item(
     db, item, webhooks, emby_url, emby_api_key, imgur_id, imgur_secret, *,
-    told: Collection[str] = (), silent: set[str] | None = None, was_late: bool = False,
+    told: Collection[str] = (), silent: set[str] | None = None,
 ) -> tuple[set[str], bool]:
     """Send an item to every webhook enabled for 'added', but those ``told`` already. Returns those it is
     over with, and whether another still waits for it. ``silent``: those that do not answer, left alone
-    until the next pass. ``was_late``: the history says already that it did not leave at once."""
+    until the next pass."""
     silent = set() if silent is None else silent
     over, is_owed = set(told), False
     for wh in webhooks:
         mark = _mark(wh)
         if not mark or mark in told:
             continue
-        is_silent = mark in silent
-        item_type = item.get("Type", "Movie")
-        event_type = f"added_{item_type.lower()}"
-        webhook_name = wh.get("name", "")
-        title = item.get("SeriesName") or item.get("Name", "")
+        if mark in silent:
+            is_owed = True
+            continue
+        line = _line_of_history(item, wh)
         try:
-            sent = None
-            if not is_silent:
-                payload = await build_discord_payload(
-                    item, wh, emby_url, emby_api_key, imgur_id, imgur_secret, db=db,
-                )
-                sent = await deliver_to_discord(wh.get("url"), payload)
+            payload = await build_discord_payload(
+                item, wh, emby_url, emby_api_key, imgur_id, imgur_secret, db=db,
+            )
+            sent = await deliver_to_discord(wh.get("url"), payload)
             if sent is None:
                 silent.add(mark)
                 is_owed = True
             else:
                 over.add(mark)
-            if sent:
-                await log_sent(
-                    db,
-                    event_type=event_type,
-                    webhook_name=webhook_name,
-                    title=title,
-                    message=item.get("Name", ""),
-                )
-                logger.info("[NOTIFICATIONS] History saved: %s (%s)", title, item_type)
-            elif sent is False or not was_late:
-                logger.warning("[NOTIFICATIONS] Discord rejected delivery for %s (%s)", title, item_type)
-                await log_failed(
-                    db,
-                    event_type=event_type,
-                    webhook_name=webhook_name,
-                    title=title,
-                    message=item.get("Name", ""),
-                    error="discord_rejected" if sent is False else "discord_unreachable",
-                )
+                if sent:
+                    await log_sent(db, **line)
+                    logger.info("[NOTIFICATIONS] History saved: %s (%s)", line["title"], line["event_type"])
+                else:
+                    logger.warning("[NOTIFICATIONS] Discord rejected delivery for %s (%s)", line["title"], line["event_type"])
+                    await log_failed(db, **line, error="discord_rejected")
         except Exception as e:
             logger.error("[NOTIFICATIONS] Error envoi: %s", e)
-            await log_failed(
-                db,
-                event_type=event_type,
-                webhook_name=webhook_name,
-                title=item.get("Name", ""),
-                message="",
-                error=str(e),
-            )
+            await log_failed(db, **line, error=str(e))
             over.add(mark)
-        if not is_silent:
-            await asyncio.sleep(0.5)
+        await asyncio.sleep(0.5)
     return over, is_owed
+
+
+async def _give_up(db: AsyncSession, old: list[dict], webhooks: list[dict]) -> None:
+    for item, entries in group_entries(old):
+        for webhook in webhooks:
+            mark = _mark(webhook)
+            if mark and mark not in entries[0].get("told", ()):
+                await log_failed(db, **_line_of_history(item, webhook), error="discord_unreachable")
 
 
 async def _process_notifications(db: AsyncSession):
@@ -223,15 +233,23 @@ async def _process_notifications(db: AsyncSession):
         await set_notification_channel(db, "queue", json.dumps(queue), commit=False)
         await set_setting(db, LAST_DATE_SETTING, last_date)
 
-    ready, remaining_queue = await _ready_entries(db, queue, now, max(0, int(config.get("delay", 10))))
-    if await _is_dnd(db, rules):
+    if await _is_dnd(db, rules):  # before Emby is asked about each of them, every minute of the night
         logger.info("[NOTIFICATIONS] DND active — media additions not sent")
-        remaining_queue.extend(ready)
-    else:
-        await _announce(db, ready, remaining_queue, now, webhooks, (emby_url, emby_api_key, imgur_id, imgur_secret))
+        return
+
+    queue, old = _split_by_age(queue, now)
+    await _give_up(db, old, webhooks)
+    ready, remaining_queue = await _ready_entries(db, queue, now, max(0, int(config.get("delay", 10))))
+    await _announce(db, ready, remaining_queue, webhooks, (emby_url, emby_api_key, imgur_id, imgur_secret))
 
     await db.commit()
     await set_notification_channel(db, "queue", json.dumps(remaining_queue))
+
+
+def _split_by_age(queue: list[dict], now: datetime) -> tuple[list[dict], list[dict]]:
+    """Those that are still news, then those that are not any more."""
+    oldest = now.timestamp() - KEEP_TRYING_SECONDS
+    return [q for q in queue if q["queued_at"] > oldest], [q for q in queue if q["queued_at"] <= oldest]
 
 
 async def _ready_entries(
@@ -275,7 +293,7 @@ async def _ready_entries(
 
 
 async def _announce(
-    db: AsyncSession, ready: list[dict], remaining_queue: list[dict], now: datetime,
+    db: AsyncSession, ready: list[dict], remaining_queue: list[dict],
     webhooks: list[dict], services: tuple[str, str, str, str],
 ) -> None:
     """Send them, and put in ``remaining_queue`` those that still wait for a webhook."""
@@ -285,14 +303,10 @@ async def _announce(
         if not listening <= silent:  # Emby is asked nothing about what cannot leave
             await promote_grouped_items([item], db)
         told, is_owed = await _send_item(
-            db, item, webhooks, *services,
-            told=entries[0].get("told", ()), silent=silent, was_late=all(entry.get("late") for entry in entries),
+            db, item, webhooks, *services, told=entries[0].get("told", ()), silent=silent,
         )
         if is_owed:
-            remaining_queue.extend(
-                {**entry, "told": sorted(told), "late": True} for entry in entries
-                if now.timestamp() - entry["queued_at"] < KEEP_TRYING_SECONDS
-            )
+            remaining_queue.extend({**entry, "told": sorted(told), "late": True} for entry in entries)
         # After each one: whatever stops the pass, what Discord took is never sent again.
         to_come = [entry for _, later in announced[place:] for entry in later]
         await set_notification_channel(db, "queue", json.dumps(remaining_queue + to_come))

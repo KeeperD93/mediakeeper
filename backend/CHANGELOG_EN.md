@@ -82,9 +82,10 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — a task that no longer answered, on a frozen network drive for example, blocked all the next ones. It is now stopped after one hour or six depending on the task, and the others go on.
 - Users — an access that had come to its end stayed open for as long as a long scan of the library was running. It now closes without waiting for the scan to end.
 - Scheduler — when Emby was off or refused the key of MediaKeeper, almost every task was shown as successful. The page now says why Emby is unavailable, and the tasks start again on their own when it is back.
-- Monitoring — a database that was cut sent some fifteen messages, and an outage of Emby was not named. Each outage now has a single message, which says what is missing, then another one when it is back.
+- Monitoring — a database that was cut sent some fifteen messages, and an outage of Emby was not named. Each outage now has a single message, which says what is missing, then another one when it is back, even after a restart.
 - Library — when TMDB no longer answered, the scan waited title by title, sometimes for more than half an hour, and requests were no longer marked available. It now stops after a few tries, keeps what was known and tries again later.
 - Discord notifications — films and series that arrived while Discord was down, or more than thirty at once, were never announced. They now wait for up to a day, and leave as soon as Discord answers.
+- Discord notifications — switched on again after weeks, they announced dozens of titles that had long been there. Only those of the last day are announced now.
 - Discord notifications — a restart while the additions were being sent sent again those that had already left. It now goes on where it stopped.
 - Feedback — a report accepted just before a restart could disappear without having been sent. It now comes back to the list to handle.
 

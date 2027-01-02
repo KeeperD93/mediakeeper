@@ -6,7 +6,13 @@ database are.
 """
 # ruff: noqa: F811 -- the channel is a fixture, imported
 import asyncio
+import os
+import subprocess
+import sys
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -18,20 +24,40 @@ from constants.emby_errors import EMBY_UNREACHABLE
 from models.scheduler_task import SchedulerTask, TaskStatus
 from services import background_tasks, media_server_status, outage_watch
 from services.background_tasks import BackgroundTaskManager
+from services.backup import resolve_backup_dir
+from services.media_manager import load_categories
 from services.monitoring import AlertType
+from services.opensubtitles import _get_local_path_roots
 from services.outage_watch import (
     WATCH_INTERVAL_SEC,
     DiskWatch,
     Watch,
     watch_media_server,
 )
+from services.path_config import BACKUP_PATH_ENV, PATH_ROOTS_ENV
 from services.scheduler import TASK_DEFINITIONS, _scheduler
 from services.scheduler._scheduler import Scheduler
 from tests._monitoring_channel import DAY, HOUR, MINUTE, channel  # noqa: F401 -- fixture
 
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
 GIB = 1024**3
 DOWN, BACK = "Database unavailable", "Database recovered"
 WAIT_SECONDS = 20
+
+
+@contextmanager
+def disk_reads_of_the_loop() -> Iterator[list[Path]]:
+    """What is looked at on a disk by the thread of the tasks, and not by one of its own."""
+    read, loop = [], threading.get_ident()
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("resolve", "exists", "is_dir"):
+            def noted(self, *args, _real=getattr(Path, name), **kwargs):
+                if threading.get_ident() == loop:
+                    read.append(self)
+                return _real(self, *args, **kwargs)
+
+            patch.setattr(Path, name, noted)
+        yield read
 
 
 @pytest.fixture
@@ -41,7 +67,7 @@ def emby(monkeypatch):
 
     async def get(url, **_kwargs):
         emby.asked += 1
-        assert url == "http://emby.test/System/Info"
+        assert url in ("http://emby.test/System/Info", "http://emby.test/Items")
         if isinstance(emby.answers, Exception):
             raise emby.answers
         return SimpleNamespace(status_code=emby.answers, is_success=emby.answers == 200)
@@ -127,6 +153,21 @@ async def test_an_outage_of_emby_is_told_with_its_reason_then_its_end(monkeypatc
     await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 200, answer, answer, 200)
     assert channel.titles == ["Emby unavailable", "Emby recovered"]
     assert channel.about("reason") == [reason]
+
+
+async def test_an_outage_that_ends_with_a_restart_has_its_end_told(monkeypatch, channel, emby, db_session):
+    """To start everything again is how most of them end: the alert stayed the last word."""
+    await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 401)
+    await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 200)
+    await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 200)
+    assert channel.titles == ["Emby unavailable", "Emby recovered"]
+    assert channel.about("after_failures") == []
+
+
+async def test_an_outage_that_outlives_a_restart_is_told_once(monkeypatch, channel, emby, db_session):
+    await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 401)
+    await _hours_of_emby(monkeypatch, channel, emby, db_session.bind, 401, 200)
+    assert channel.titles == ["Emby unavailable", "Emby recovered"]
 
 
 async def test_an_emby_taken_off_the_settings_has_not_come_back(monkeypatch, channel, emby, db_session):
@@ -226,7 +267,7 @@ async def test_a_database_that_refuses_to_write_makes_one_alert_for_every_task(c
     for _ in range(3):
         await tasks.run()
         channel.now += HOUR
-    assert len(channel.told) == 1
+    assert channel.about("task") == ["none can start, the database refuses to write"]
     assert channel.about("error") == ["OSError"]
 
     monkeypatch.setattr(_scheduler, "_mark_running", AsyncMock())
@@ -270,7 +311,7 @@ async def test_the_monitor_watches_the_database_and_the_disks(channel, db_sessio
 
 @pytest.fixture
 def disks(monkeypatch, db_session, workspace_tmp_path):
-    """The folder of the backups on a disk of its own, unless ``same``. ``free`` in gigabytes."""
+    """The folder of the backups on a larger disk, unless ``same``. ``free`` in gigabytes."""
     disks = SimpleNamespace(free={"data": 100.0, "backups": 100.0}, same=False, asked=0)
     folders = {"data": workspace_tmp_path / "data", "backups": workspace_tmp_path / "backups"}
 
@@ -281,8 +322,9 @@ def disks(monkeypatch, db_session, workspace_tmp_path):
         if isinstance(free, threading.Event):
             free.wait(WAIT_SECONDS)
             free = 100.0
-        return None if free is None else (1 if disks.same or name == "data" else 2, int(free * GIB))
+        return None if free is None else ((100 if disks.same or name == "data" else 200) * GIB, int(free * GIB))
 
+    monkeypatch.delenv(BACKUP_PATH_ENV, raising=False)
     monkeypatch.setattr(outage_watch, "LOG_DIR", folders["data"])
     monkeypatch.setattr(outage_watch, "resolve_backup_dir", AsyncMock(return_value=folders["backups"]))
     monkeypatch.setattr(outage_watch, "_room_left", room_left)
@@ -338,6 +380,43 @@ async def test_a_share_that_does_not_answer_holds_neither_the_monitor_nor_a_seco
         await asyncio.wait(disks.watch._questions.values(), timeout=WAIT_SECONDS)
 
 
+async def test_the_folder_of_the_backups_is_read_by_nobody_but_its_thread(channel, disks, monkeypatch, workspace_tmp_path):
+    """Resolving BACKUP_PATH waits for the share it is on: every task stopped until the share was back."""
+    monkeypatch.setattr(outage_watch, "resolve_backup_dir", resolve_backup_dir)
+    monkeypatch.setenv(BACKUP_PATH_ENV, str(workspace_tmp_path / "backups"))
+    disks.free["backups"] = 1.0
+    with disk_reads_of_the_loop() as read:
+        await _looks(channel, disks, times=1)
+    assert channel.about("holds") == ["backups"]
+    assert read == []
+
+
+@pytest.mark.parametrize("ask", [resolve_backup_dir, load_categories, _get_local_path_roots])
+async def test_the_tasks_ask_for_their_folders_without_holding_the_others(db_session, monkeypatch, workspace_tmp_path, ask):
+    """A limit of time cuts a task that waits, never one that holds the whole program."""
+    monkeypatch.setenv(BACKUP_PATH_ENV, str(workspace_tmp_path))
+    monkeypatch.setenv(PATH_ROOTS_ENV, str(workspace_tmp_path))
+    with disk_reads_of_the_loop() as read:
+        await ask(db_session)
+    assert read == []
+
+
+def test_a_share_that_froze_does_not_hold_the_end_of_the_program(tmp_path):
+    """The container would be killed after ten seconds, the database with it."""
+    program = tmp_path / "program.py"
+    program.write_text(
+        "import asyncio, time\nfrom pathlib import Path\nfrom services import outage_watch\n"
+        "outage_watch._room_left = lambda folder: time.sleep(60)\n"
+        "async def main():\n    outage_watch._ask_apart(Path('x'))\n    await asyncio.sleep(0.1)\n"
+        "asyncio.run(main())\nprint('over')\n", encoding="utf-8",
+    )
+    ended = subprocess.run(
+        [sys.executable, str(program)], cwd=BACKEND_ROOT, env={**os.environ, "PYTHONPATH": str(BACKEND_ROOT)},
+        capture_output=True, text=True, timeout=50, check=False,
+    )
+    assert ended.stdout.strip().endswith("over"), ended.stderr
+
+
 async def test_a_folder_that_is_not_there_says_nothing(channel, disks):
     disks.free = {"data": 100.0, "backups": None}
     await _looks(channel, disks)
@@ -345,7 +424,6 @@ async def test_a_folder_that_is_not_there_says_nothing(channel, disks):
 
 
 def test_the_room_left_is_that_of_the_disk_of_the_folder(workspace_tmp_path):
-    disk, free = outage_watch._room_left(workspace_tmp_path)
-    assert disk == workspace_tmp_path.stat().st_dev
-    assert free > 0
+    size, free = outage_watch._room_left(workspace_tmp_path)
+    assert size > free > 0
     assert outage_watch._room_left(workspace_tmp_path / "none") is None

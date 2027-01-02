@@ -39,8 +39,12 @@ async def ask_media_server(source: dict | None, timeout: float = _PAGE_TIMEOUT_S
     url, api_key = (source.get("url") or "").rstrip("/"), source.get("api_key") or ""
     if not url or not api_key:
         return MISCONFIGURED
+    client, headers = get_internal_client(), {"X-Emby-Token": api_key}
     try:
-        response = await get_internal_client().get(f"{url}/System/Info", headers={"X-Emby-Token": api_key}, timeout=timeout)
+        response = await client.get(f"{url}/System/Info", headers=headers, timeout=timeout)
+        if not response.is_success:
+            # A proxy in front of it can hide that address alone: it is away when it refuses what the tasks read too.
+            response = await client.get(f"{url}/Items", params={"Limit": 0}, headers=headers, timeout=timeout)
     except Exception as exc:
         # The class only: the message can hold the address.
         logger.warning("The media server does not answer: %s", type(exc).__name__)

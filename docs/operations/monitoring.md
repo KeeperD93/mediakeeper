@@ -31,8 +31,8 @@ A task, or the hourly pass over the libraries, that fails while the
 database or Emby is away sends no alert of its own: the outage has one
 already. A backup that fails while Emby is away is still announced, since
 it asks Emby nothing. When the database answers but refuses to write, as
-on a full disk, a single `scheduler_task_crashed` stands for all the
-tasks that cannot start.
+on a full disk, a single `scheduler_task_crashed` says that none of the
+tasks can start.
 
 Out of scope on purpose:
 
@@ -121,6 +121,11 @@ thing still failing. This is intentional:
 - Avoiding persistent storage keeps the alert path completely
   independent of the database — which is what makes it possible to
   alert on database outages.
+
+An outage of Emby is the exception: the database remembers that it was
+announced. Restarting during it sends no second alert, and its end is
+announced even when the restart is what ended it. An outage of the
+database that ends with a restart has no `db_recovered`.
 
 If you need to test the chain repeatedly, restart the container between
 tries to clear the debounce state.

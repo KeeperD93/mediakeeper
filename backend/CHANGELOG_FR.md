@@ -82,9 +82,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — une tâche qui ne répondait plus, par exemple sur un disque réseau figé, bloquait toutes les suivantes. Elle est maintenant arrêtée au bout d'une heure ou de six selon la tâche, et les autres reprennent.
 - Utilisateurs — un accès arrivé à sa fin restait ouvert tant qu'une longue analyse de la bibliothèque tournait. Il se ferme maintenant sans attendre la fin de l'analyse.
 - Planificateur — quand Emby était éteint ou refusait la clé de MediaKeeper, presque toutes les tâches s'affichaient comme réussies. La page dit maintenant pourquoi Emby est indisponible, et les tâches repartent toutes seules à son retour.
-- Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour.
+- Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour, même après un redémarrage.
 - Bibliothèque — quand TMDB ne répondait plus, l'analyse attendait titre par titre, parfois plus d'une demi-heure, et les demandes ne passaient plus « Disponible ». Elle s'arrête maintenant après quelques essais, garde ce qui était connu et réessaie plus tard.
 - Notifications Discord — les films et séries arrivés pendant une panne de Discord, ou à plus de trente d'un coup, n'étaient jamais annoncés. Ils attendent maintenant jusqu'à un jour et partent dès que Discord répond.
+- Notifications Discord — rallumées après plusieurs semaines, elles annonçaient des dizaines de titres arrivés depuis longtemps. Seuls ceux de la dernière journée sont maintenant annoncés.
 - Notifications Discord — un redémarrage pendant l'envoi des ajouts renvoyait ceux qui étaient déjà partis. L'envoi reprend maintenant où il s'était arrêté.
 - Remontées — un signalement accepté juste avant un redémarrage pouvait disparaître sans avoir été envoyé. Il revient maintenant dans la liste à traiter.
 

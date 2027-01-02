@@ -140,7 +140,8 @@ class Scheduler:
             logger.error("[scheduler] Task error %s: %s", key, e, exc_info=not isinstance(e, EmbyUnavailable))
             # Once per outage: the retries that fail add none, nor what fails for want of the database or of Emby.
             if not await told_by_its_watch(self._engine, asks_emby=defn.get("asks_emby", False)):
-                await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, subject, {"task": key, "error": error})
+                what = "none can start, the database refuses to write" if subject == _START else key
+                await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, subject, {"task": what, "error": error})
         else:
             outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         await self._write_end(key, error)

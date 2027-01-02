@@ -1,4 +1,5 @@
 """Constants, what makes a backup complete, backup destination directory resolution."""
+import asyncio
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
@@ -56,7 +57,6 @@ async def resolve_backup_dir(db: AsyncSession) -> Path:
     # BACKUP_PATH always wins: when the directory is env-locked, ignore any
     # stale DB override (a value persisted before the lock was added) so backups
     # never land somewhere other than the operator-pinned path.
-    if is_backup_dir_locked():
-        return get_backup_dir()
-    saved = await get_setting(db, "backup.directory")
-    return Path(saved).expanduser() if saved else get_backup_dir()
+    saved = "" if is_backup_dir_locked() else await get_setting(db, "backup.directory")
+    # BACKUP_PATH is resolved on its disk: a share that froze would hold the whole program.
+    return Path(saved).expanduser() if saved else await asyncio.to_thread(get_backup_dir)

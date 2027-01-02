@@ -1,8 +1,9 @@
 """Media category management (cache + dynamic MEDIA_FOLDERS proxy)."""
-import os
-import re
+import asyncio
 import json
 import logging
+import os
+import re
 
 from services.path_config import get_existing_path_roots, is_path_within_backup_dir
 
@@ -123,7 +124,8 @@ async def load_categories(db) -> list[dict]:
                 return cats
         except Exception:  # noqa: S110 -- intentional best-effort fallback, silently degrades to default behaviour
             pass
-    defaults = _get_default_categories()
+    # They are looked at on their disks: a share that froze would hold the whole program.
+    defaults = await asyncio.to_thread(_get_default_categories)
     _categories_cache.clear()
     _categories_cache.extend(defaults)
     return list(defaults)
