@@ -86,6 +86,8 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
 - Media manager — videos in .ts, .m2ts, .webm or .mpg were missing from the list. They are now there.
 - Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
+- Statistics — starting an import again while it was still at work could freeze the whole application for minutes. The second one now waits for the first, then says the plays are already here.
+- Statistics — from a page left open, "Merge" could send the plays of a member to another one erased meanwhile. It is now refused.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

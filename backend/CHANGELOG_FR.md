@@ -86,6 +86,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — un fichier dont TMDB n'a pas l'épisode, comme la seconde moitié d'un épisode double, pouvait recevoir le nom d'un autre. Il garde maintenant son numéro, et sa ligne dit « Absent de TMDB ».
 - Gestionnaire de médias — les vidéos en .ts, .m2ts, .webm ou .mpg n'apparaissaient pas dans la liste. Elles y sont maintenant.
 - Gestionnaire de médias — changer seulement les majuscules d'un nom pouvait être refusé, comme si un autre fichier le portait. Le changement se fait maintenant.
+- Statistiques — relancer un import qui travaillait encore pouvait bloquer toute l'application pendant des minutes. Le second attend maintenant la fin du premier, puis dit que les lectures sont déjà là.
+- Statistiques — depuis une page restée ouverte, « Fusionner » pouvait envoyer les lectures d'un membre vers un autre effacé entre-temps. C'est maintenant refusé.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

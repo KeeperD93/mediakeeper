@@ -13,7 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-from models.base import Base, OutsideText
+from models.base import Base, OutsideNumber, OutsideText
 
 
 class LibraryCache(Base):
@@ -68,8 +68,8 @@ class PlaybackSession(Base):
     # again by its name has one of ours, that the media server does not know: see
     # ``services.portal.named_ids``.
     series_id     = Column(String(100), nullable=True)
-    season_number = Column(Integer, nullable=True)
-    episode_number= Column(Integer, nullable=True)
+    season_number = Column(OutsideNumber, nullable=True)
+    episode_number= Column(OutsideNumber, nullable=True)
     # The played file, without its folders: what a folder rename never changes,
     # so the history of a title the server recreated can be paired back onto it.
     # Empty on the plays recorded before it was kept.
@@ -91,7 +91,7 @@ class PlaybackSession(Base):
     video_codec   = Column(OutsideText(50), nullable=True)
     audio_codec   = Column(OutsideText(50), nullable=True)
     resolution    = Column(String(20), nullable=True)  # ex: 1080p, 4K
-    bitrate       = Column(Integer, nullable=True)      # bits per second
+    bitrate       = Column(OutsideNumber, nullable=True)      # bits per second
     audio_language    = Column(OutsideText(50), nullable=True)   # ex: fre, eng, jpn
     subtitle_language = Column(OutsideText(50), nullable=True)   # ex: fre, eng
     # Only on a play without a file name: it bears the language of the first track of its file,
@@ -189,8 +189,8 @@ class PlaybackCompletion(Base):
     series_name     = Column(OutsideText(500), nullable=True)
     # The series by its id, as on the session this completion comes from.
     series_id       = Column(String(100), nullable=True)
-    season_number   = Column(Integer, nullable=True)
-    episode_number  = Column(Integer, nullable=True)
+    season_number   = Column(OutsideNumber, nullable=True)
+    episode_number  = Column(OutsideNumber, nullable=True)
     library_name    = Column(OutsideText(200), nullable=True)
     # The library's own id, as on the session this completion comes from.
     library_id      = Column(String(100), nullable=True)

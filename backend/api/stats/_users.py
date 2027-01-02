@@ -17,6 +17,7 @@ from services.stats import (
     merge_user_stats,
     unhide_user,
 )
+from services.stats_aggregator.users_admin import is_somebody
 
 logger = logging.getLogger("mediakeeper.api.stats")
 router = APIRouter()
@@ -117,6 +118,9 @@ async def merge_user_endpoint(
     """Merge one user's data into another."""
     if user_id == req.target_user_id:
         raise HTTPException(status_code=400, detail="cannot_merge_self")
+    # A page left open can name somebody erased since: their plays would go to nobody, with no way back.
+    if not await is_somebody(db, req.target_user_id):
+        raise HTTPException(status_code=404, detail="user_not_found")
     merged = await merge_user_stats(
         db, source_user_id=user_id, target_user_id=req.target_user_id, admin_user_id=_.id,
     )

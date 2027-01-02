@@ -10,6 +10,7 @@ from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, Playba
 from models.portal.finished_series import FinishedSeries
 from models.user import User
 from services.portal.erased_plays import note_erased_plays
+from services.portal.playback_owner import Holding, holding_of
 from services.portal.user_import import find_account_for_emby_user
 
 
@@ -90,6 +91,13 @@ async def merge_user_stats(
         await _hand_over(db, await _proved_by(db, reader, moved), target)
     await db.commit()
     return len(moved)
+
+
+async def is_somebody(db: AsyncSession, emby_user_id: str) -> bool:
+    """Whether an account or a play bears this id of the media server. An imported play can bear none."""
+    if not emby_user_id.strip():
+        return False
+    return await holding_of(db, emby_user_id) is not Holding.NOBODY or await _name_of(db, emby_user_id) is not None
 
 
 async def _name_of(db: AsyncSession, emby_user_id: str) -> str | None:

@@ -9,7 +9,7 @@ from models.playback_stats import PlaybackSession
 from services.portal.gdpr_erased import is_erased
 from services.stats_collector import history_measure
 
-from ._activity import LONGEST, _parse_date
+from ._activity import LONGEST, _parse_date, seconds_told
 from ._already_here import HoursRecorded, breathe
 
 logger = logging.getLogger("mediakeeper.stats.import")
@@ -84,7 +84,7 @@ async def _import_plugin_reporting(
             )
             item_type = item_type or ("Episode" if series_name else "Movie")
 
-            duration_sec = max(int(entry.get("PlayDuration") or 0), 0)
+            duration_sec = seconds_told(entry.get("PlayDuration"))
             position_ticks = duration_sec * 10_000_000
 
             started_at = _parse_date(entry.get("DateCreated") or "", now)
@@ -126,15 +126,15 @@ async def _import_plugin_reporting(
             batch.append(row)
             existing_keys.add(session_key)
             report["plugin_imported"] += 1
-
-            if len(batch) >= 500:
-                db.add_all(batch)
-                await db.flush()
-                batch = []
-
         except Exception as e:
             logger.warning("Error import plugin reporting: %s", e)
             report["plugin_errors"] += 1
+
+        # Out of the ``try``, as for the first list.
+        if len(batch) >= 500:
+            db.add_all(batch)
+            await db.flush()
+            batch = []
 
     if batch:
         db.add_all(batch)
