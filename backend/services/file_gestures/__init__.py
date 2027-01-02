@@ -1,4 +1,5 @@
 """What is done to the files of the media from the file manager: planned as a whole, written down, and taken back."""
+from ._emptied import Emptied, find_emptied
 from ._line import Line, Mark, mark_of, seen_at
 from ._merge import can_join, spread
 from ._runner import (
@@ -21,12 +22,14 @@ from ._undo import to_take_back
 from ._wanted import Wanted
 
 __all__ = [
+    "Emptied",
     "Line",
     "Mark",
     "Wanted",
     "ask_to_stop",
     "can_join",
     "count_going",
+    "find_emptied",
     "forget_all",
     "left_to_undo",
     "list_gestures",

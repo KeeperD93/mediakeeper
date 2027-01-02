@@ -1,0 +1,83 @@
+"""The folders a gesture leaves without any video: offered to be deleted, never when something in them is worth keeping."""
+from pathlib import Path
+
+import pytest
+
+from tests._gestures_bench import tree, write
+from tests._media_helpers import link_folder
+from tests.test_file_gestures_routes import ROUTE, _ask, _undo, media  # noqa: F401
+
+pytestmark = pytest.mark.asyncio
+
+
+async def _emptied(client, told: dict) -> list[dict]:
+    answer = await client.get(f"{ROUTE}/{told['id']}/emptied")
+    assert answer.status_code == 200
+    return answer.json()
+
+
+async def _take_out(client, media: Path, *names: str, kind: str = "move") -> dict:  # noqa: F811
+    (media / "series").mkdir(exist_ok=True)
+    return await _ask(client, kind, *({"path": str(media / name), "folder": str(media / "series")} for name in names))
+
+
+async def test_the_folder_of_a_release_is_told_with_what_it_still_holds(authed_client, media):  # noqa: F811
+    for name in ("a.mkv", "a.fr.srt", "release.nfo", "Sample/sample.mkv", "Proof/p.jpg", "@eaDir/thumb.jpg"):
+        write(media / "downloads/Release" / name)
+    write(media / "downloads/other.mkv")
+    told = await _take_out(authed_client, media, "downloads/Release/a.mkv")
+    assert await _emptied(authed_client, told) == [
+        {"path": str(media / "downloads/Release"), "left": ["p.jpg", "release.nfo", "sample.mkv"]},
+    ]
+    gone = await _ask(authed_client, "delete", {"path": str(media / "downloads/Release")}, expected_files=3)
+    assert (gone["status"], tree(media).keys()) == ("done", {"downloads/other.mkv", "series/a.mkv", "series/a.fr.srt"})
+    assert await _emptied(authed_client, told) == []
+
+
+@pytest.mark.parametrize("kept", ["b.mkv", "CD2/b.avi", "b.mkv.!qB", "b.part", "disc.iso"])
+async def test_a_folder_with_something_to_keep_is_not_told(authed_client, media, kept):  # noqa: F811
+    write(media / "downloads/Release/a.mkv")
+    write(media / "downloads/Release" / kept)
+    write(media / "downloads/other.mkv")
+    assert await _emptied(authed_client, await _take_out(authed_client, media, "downloads/Release/a.mkv")) == []
+
+
+async def test_nor_one_with_a_heavy_file_or_a_link(authed_client, media, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("services.file_gestures._emptied._LIGHT_BYTES", 10)
+    for name in ("Heavy/a.mkv", "Linked/b.mkv", "elsewhere/x.txt"):
+        write(media / "downloads" / name, "1")
+    write(media / "downloads/Heavy/archive.rar", "x" * 11)
+    link_folder(media / "downloads/Linked/more", media / "downloads/elsewhere")
+    told = await _take_out(authed_client, media, "downloads/Heavy/a.mkv", "downloads/Linked/b.mkv")
+    assert await _emptied(authed_client, told) == []
+
+
+async def test_nor_one_with_a_name_that_cannot_be_told(authed_client, media):  # noqa: F811
+    write(media / "downloads/Release/a.mkv")
+    write(media / "downloads/other.mkv")
+    try:
+        write(media / "downloads/Release/\udce9.txt", "x")
+    except (OSError, UnicodeError):
+        pytest.skip("this disk takes no such name")
+    assert await _emptied(authed_client, await _take_out(authed_client, media, "downloads/Release/a.mkv")) == []
+
+
+async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_client, media):  # noqa: F811
+    for name in ("Show/Season 1/a.mkv", "Show/Season 2/b.mkv", "Pack/In/c.mkv"):
+        write(media / "downloads" / name)
+    told = await _take_out(authed_client, media, "downloads/Show/Season 1/a.mkv", "downloads/Pack/In/c.mkv")
+    # A whole place of the media never goes, nor a folder beside which something stays.
+    assert [Path(one["path"]).relative_to(media).as_posix() for one in await _emptied(authed_client, told)] == [
+        "downloads/Show/Season 1", "downloads/Pack",
+    ]
+
+
+async def test_nothing_is_told_of_what_came_back_nor_of_a_new_name(authed_client, media):  # noqa: F811
+    write(media / "downloads/Release/a.mkv")
+    write(media / "downloads/other.mkv")
+    told = await _take_out(authed_client, media, "downloads/Release/a.mkv")
+    assert len(await _emptied(authed_client, told)) == 1
+    await _undo(authed_client, told)
+    assert await _emptied(authed_client, told) == []
+    told = await _ask(authed_client, "rename", {"path": str(media / "downloads/Release/a.mkv"), "name": "b.mkv"})
+    assert await _emptied(authed_client, told) == []

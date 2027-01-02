@@ -1920,7 +1920,7 @@
     "extract": {
       "do": "Extract",
       "title": "Extract {n} file? | Extract {n} files?",
-      "message": "To the folder that is open, subtitles included. The emptied folders stay.",
+      "message": "To the folder that is open, subtitles included. The emptied folders stay: the page will then offer to delete them.",
       "stays": "To the folder that is open, subtitles included. {n} other item may stay in the folders. | To the folder that is open, subtitles included. {n} other items may stay in the folders.",
       "nothing": "No video in these folders."
     },
@@ -2162,6 +2162,12 @@
       "next": "Next",
       "silent": "This file has no audio track.",
       "notMulti": "The name announces several languages, but the file holds only one."
+    },
+    "emptied": {
+      "do": "Delete the emptied folder… | Delete {n} emptied folders…",
+      "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
+      "left": "There is no video left in it. What remains goes too, for good: {n} file. | There is no video left in them. What remains goes too, for good: {n} files.",
+      "nothing": "Nothing is left inside."
     }
   },
   "settings": {

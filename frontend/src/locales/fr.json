@@ -1920,7 +1920,7 @@
     "extract": {
       "do": "Extraire",
       "title": "Extraire {n} fichier ? | Extraire {n} fichiers ?",
-      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent.",
+      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent : la page proposera ensuite de les supprimer.",
       "stays": "Vers le dossier ouvert, sous-titres compris. {n} autre élément peut rester dans les dossiers. | Vers le dossier ouvert, sous-titres compris. {n} autres éléments peuvent rester dans les dossiers.",
       "nothing": "Aucune vidéo dans ces dossiers."
     },
@@ -2162,6 +2162,12 @@
       "next": "Suivant",
       "silent": "Ce fichier n'a aucune piste audio.",
       "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
+    },
+    "emptied": {
+      "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
+      "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
+      "left": "Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de vidéo dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
+      "nothing": "Il ne reste rien dedans."
     }
   },
   "settings": {

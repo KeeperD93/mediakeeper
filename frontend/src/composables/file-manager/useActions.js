@@ -174,6 +174,24 @@ export function useActions(folder, lines, names, shared) {
     )
   }
 
+  /** Delete the folders the last gesture emptied, once the person has read what is still in them. */
+  async function deleteEmptied() {
+    const some = shared.emptied.value
+    const nLeft = some.reduce((sum, one) => sum + one.left.length, 0)
+    const isAgreed = await confirm({
+      title: t('fileManager.emptied.title', { n: some.length }, some.length),
+      message: nLeft
+        ? t('fileManager.emptied.left', { n: nLeft }, nLeft)
+        : t('fileManager.emptied.nothing'),
+      items: some.map(({ path, left }) => [path.split('/').at(-1), ...left].join(' · ')),
+      confirmLabel: t('common.delete'),
+      variant: 'danger',
+    })
+    if (!isAgreed) return null
+    const lines = some.map(({ path }) => ({ path }))
+    return shared.run(GESTURE.DELETE, lines, { expected_files: nLeft })
+  }
+
   function sentenceOf({ files, beside, folders, hidden, links, complete, left }) {
     return [
       folders && t('fileManager.delete.inFolders', { n: files, hidden }, files),
@@ -219,6 +237,7 @@ export function useActions(folder, lines, names, shared) {
     extract,
     deleteThese,
     deleteTicked,
+    deleteEmptied,
     undoGesture,
     tickedFolders,
     toPutAway,

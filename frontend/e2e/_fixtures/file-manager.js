@@ -149,8 +149,11 @@ export function proposeNames({ files, title, season, start, find, replace, namin
 }
 
 const GESTURES = '/api/media/gestures'
-/** The server that does what is asked to the files: each gesture is over at once, unless ``outcome`` says more. */
-function gestureServer(outcome) {
+/**
+ * The server that does what is asked to the files: each gesture is over at once, unless ``outcome`` says more.
+ * ``emptied`` gives the folders one of them took the last video of.
+ */
+function gestureServer(outcome, emptied = () => []) {
   const all = []
   const write = (body, more) => {
     const total = body.lines?.length ?? 1
@@ -206,6 +209,7 @@ function gestureServer(outcome) {
     if (!id) return request.method() === 'POST' ? write(body, outcome?.(body)) : all
     const one = all.find(gesture => gesture.id === id)
     if (what === 'lines') return one.lines
+    if (what === 'emptied') return emptied(one)
     if (what === 'undo') {
       one.undoable = 0
       return write(body, { undoable: 0 })
@@ -221,7 +225,7 @@ function gestureServer(outcome) {
  */
 export async function mockFileManager(
   page,
-  { version = 'new', answers = {}, locale = 'en', outcome, isNewcomer = false } = {},
+  { version = 'new', answers = {}, locale = 'en', outcome, emptied, isNewcomer = false } = {},
 ) {
   const sent = []
   await page.addInitScript(
@@ -288,7 +292,7 @@ export async function mockFileManager(
     ),
     ...answers,
   }
-  const gestures = gestureServer(outcome)
+  const gestures = gestureServer(outcome, emptied)
   await mockApi(page, {
     overrides: [
       {

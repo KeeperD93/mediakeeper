@@ -219,6 +219,19 @@ async def lines(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = 
     return await asyncio.to_thread(lambda: [ToldLine.of(line, undone_at is not None) for line, undone_at in found])
 
 
+@router.get("/{gesture_id}/emptied")
+async def emptied(
+    gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> list[gestures.Emptied]:
+    """The folders it took the last video of, with what is still in them."""
+    told = await _told(db, str(gesture_id))
+    if told.status in OPEN_STATUSES or told.kind not in {Kind.MOVE, Kind.EXTRACT}:
+        return []
+    found = [line for line, undone_at in await gestures.read_lines(db, told.id) if undone_at is None]
+    await release_connection(db)
+    return await asyncio.to_thread(gestures.find_emptied, found)
+
+
 @router.post("/{gesture_id}/stop")
 async def stop(gesture_id: UUID, _: User = Depends(admin_at_the_files)) -> dict[str, bool]:
     """Stop between two files: a copy under way goes to its end."""

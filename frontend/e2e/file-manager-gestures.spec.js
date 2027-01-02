@@ -134,3 +134,24 @@ test('deleting says what goes, and waits for a yes', async ({ page }) => {
   await expect(actions(page)).toContainText('6 items deleted.')
   await expect(actions(page).getByRole('button', { name: 'Undo this action' })).toHaveCount(0)
 })
+
+test('the folders a move emptied are offered to be deleted, with what they still hold', async ({
+  page,
+}) => {
+  const folder = '/media/downloads/Test.Show.S02.1080p-TEAM'
+  const sent = await open(page, {
+    emptied: ({ kind }) => (kind === 'move' ? [{ path: folder, left: ['release.nfo'] }] : []),
+  })
+  await page.getByRole('button', { name: 'Rename and put away…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Put away 6 files' }).click()
+  await page.getByRole('button', { name: 'Delete the emptied folder…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete this emptied folder?' })
+  await expect(dialog).toContainText('Test.Show.S02.1080p-TEAM · release.nfo')
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect(actions(page)).not.toContainText('emptied')
+  expect(gestures(sent).at(-1)).toMatchObject({
+    kind: 'delete',
+    lines: [{ path: folder }],
+    expected_files: 1,
+  })
+})
