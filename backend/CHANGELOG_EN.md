@@ -64,6 +64,7 @@ This section intentionally has no date so it is not shown to users.
 - Backups — after a long stop of the server, the first successful backup deleted all the older ones. The last three complete ones now always stay, and a box allows not keeping them.
 - Backups — without a backup folder, the page showed "Failed to load", and creating a backup failed without saying why. It now explains what to add to your docker-compose file, and so does the Scheduler.
 - Backups — restoring a damaged archive showed a general error. The message now says that the archive is invalid, so that you can pick another one.
+- Backups — "Import & restore" replaced your settings as soon as a file was chosen, and "Restore" did not say what it replaced. A window now names the backup, what it will replace and what will not change, before anything is modified.
 - Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — renaming removed the comma of a title, such as "One day, one night", and glued together the words around a slash. The comma now stays, and the slash becomes a space.
 - Media Manager — in "Configuration", the name format, the replacement rules and the profiles were saved but changed no name. They now apply, and are the same for every administrator.

@@ -51,6 +51,10 @@ CANNOT_BE_READ = {
 }
 
 
+def _in_the_folder(data: bytes) -> None:
+    Path(NAME).write_bytes(data)
+
+
 @pytest.fixture(autouse=True)
 def backup_folder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -64,7 +68,7 @@ async def _restore(client, data: bytes, *, upload: bool):
             files={"file": ("backup.zip", data, "application/zip")},
             data={"components": '{"settings": true}'},
         )
-    Path(NAME).write_bytes(data)
+    _in_the_folder(data)
     return await client.post("/api/backup/restore", json={"filename": NAME, "components": {"settings": True}})
 
 
@@ -87,8 +91,8 @@ async def test_the_log_says_why_without_the_settings(authed_client, caplog):
     assert "private" not in caplog.text
 
 
-async def test_a_disk_that_fails_is_not_blamed_on_the_archive(tmp_path, monkeypatch):
-    Path(NAME).write_bytes(_archive())
+def test_a_disk_that_fails_is_not_blamed_on_the_archive(tmp_path, monkeypatch):
+    _in_the_folder(_archive())
 
     def read(*_args):
         raise OSError(5, "Input/output error")

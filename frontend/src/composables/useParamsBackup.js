@@ -2,7 +2,11 @@ import { ref, computed } from 'vue'
 import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { BACKUP_DIRECTORY_MISSING, BACKUP_KEY_MISMATCH } from '@/constants/backup'
+import {
+  BACKUP_DIRECTORY_MISSING,
+  BACKUP_KEY_MISMATCH,
+  BACKUP_RESTORED_PARTS,
+} from '@/constants/backup'
 import { useI18n } from 'vue-i18n'
 import { useBackupRetention } from '@/composables/useBackupRetention'
 import { useConfirm } from '@/composables/useConfirm'
@@ -163,13 +167,29 @@ export function useParamsBackup() {
     }
   }
 
-  async function restoreBackup(filename) {
-    const ok = await mkConfirm({
+  const tickedParts = () => BACKUP_RESTORED_PARTS.filter(part => selectedComponents.value[part])
+
+  // Ask before these parts are replaced, named under the message. Without any, say so.
+  async function confirmRestore(parts, key, source) {
+    if (!parts.length) {
+      showRestoreResult({})
+      return false
+    }
+    return mkConfirm({
       title: t('common.confirmTitle.restore'),
-      message: t('backup.restoreConfirm'),
+      message: t(key, { ...source, limits: t('backup.restoreLimits') }),
+      items: parts.map(part => COMPONENT_LABELS.value[part]),
       variant: 'warn',
+      confirmLabel: t('common.restore'),
     })
-    if (!ok) return
+  }
+
+  async function restoreBackup({ filename, created_at, size_bytes, components = {} }) {
+    // An archive that cannot be read lists nothing: the server says so.
+    const isListed = Object.keys(components).length > 0
+    const parts = tickedParts().filter(part => !isListed || components[part])
+    const source = { date: formatBackupDate(created_at), size: formatBytes(size_bytes) }
+    if (!(await confirmRestore(parts, 'backup.restoreConfirm', source))) return
     backupRestoring.value = filename
     try {
       const res = await apiFetch('/api/backup/restore', {
@@ -187,11 +207,13 @@ export function useParamsBackup() {
   async function uploadRestore(e) {
     const file = e.target.files[0]
     if (!file) return
+    const source = { name: file.name, size: formatBytes(file.size) }
     const isJson = file.name.endsWith('.json')
     const fd = new FormData()
     fd.append('file', file)
     fd.append('components', JSON.stringify(selectedComponents.value))
     try {
+      if (!(await confirmRestore(tickedParts(), 'backup.importConfirm', source))) return
       const endpoint = isJson ? '/api/backup/upload-restore-json' : '/api/backup/upload-restore'
       const res = await apiFetch(endpoint, { method: 'POST', body: fd })
       if (!res) return
