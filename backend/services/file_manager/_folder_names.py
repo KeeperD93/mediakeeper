@@ -39,6 +39,7 @@ from services.media_names import (
 from services.media_names._catalogue import AskLater
 
 from ._home import _NEIGHBOURS, _as_habit, _folders_in, _habit_in
+from ._view import _is_one_thing
 
 logger = logging.getLogger("mediakeeper.file_manager")
 
@@ -69,6 +70,8 @@ class _Seen(NamedTuple):
     # The folders of the other seasons beside it, and how the shows around name theirs.
     beside: list[str]
     habit: str | None
+    # Extras, or a disc: media servers know it by its name.
+    is_one_thing: bool
 
 
 async def name_folders(paths: Sequence[str], catalogue: Catalogue, ignored: Sequence[str], language: str) -> list[NamedFolder]:
@@ -131,7 +134,8 @@ def _look(
     except OSError as exc:
         logger.warning("[FOLDERS] Not read: %r (%s)", str(folder), exc)
         return None
-    return _Seen(folder, sorted(videos), bool(has_seasons), beside, next((habit for one, habit in around if one != show), None))
+    habit = next((habit for one, habit in around if one != show), None)
+    return _Seen(folder, sorted(videos), bool(has_seasons), beside, habit, _is_one_thing(folder))
 
 
 async def _untold(path: str, why: Why | None, state: State = State.UNKNOWN) -> NamedFolder:
@@ -140,6 +144,8 @@ async def _untold(path: str, why: Why | None, state: State = State.UNKNOWN) -> N
 
 async def _name(one: _Seen, catalogue: Catalogue, ignored: Sequence[str], language: str) -> NamedFolder:
     path, current = str(one.path), one.path.name
+    if one.is_one_thing:
+        return await _untold(path, Why.BONUS)
     season = season_of_folder(current)
     if season is not None and is_season_folder(current, ignored):
         return _told(path, current, _name_of_season(one, season, ignored, language), None)

@@ -34,11 +34,20 @@ async def _over() -> None:
         await asyncio.wait([_afterwards._Look.task], timeout=30)
 
 
-async def test_one_look_for_all_the_gestures_in_a_row(authed_client, media, looks):  # noqa: F811
+async def test_one_look_for_all_the_gestures_in_a_row(authed_client, media, looks, monkeypatch):  # noqa: F811
+    # However slow this machine is, the calm is not over between two of them.
+    monkeypatch.setattr(_afterwards, "_CALM_S", 60)
     for name in "ab":
         write(media / f"{name}.mkv")
     told = [await _ask(authed_client, "rename", {"path": str(media / f"{name}.mkv"), "name": f"{name}2.mkv"}) for name in "ab"]
     await _undo(authed_client, told[0])
+    assert looks == []
+    await _afterwards.look_before_leaving()
+    assert looks == [1]
+
+
+async def test_the_look_comes_by_itself_after_a_while(looks):
+    _afterwards.look_again_soon()
     assert looks == []
     await _over()
     assert looks == [1]

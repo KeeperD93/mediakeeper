@@ -69,10 +69,18 @@ def files_beside(videos: Iterable[Path]) -> dict[Path, Beside]:
     }
 
 
+def _is_file(entry: os.DirEntry) -> bool:
+    """A link that goes round in circles, or to a share that fell, is none: it must not stop the others."""
+    try:
+        return entry.is_file()
+    except OSError:
+        return False
+
+
 def _in_folder(folder: Path, videos: list[Path]) -> dict[Path, Beside]:
     found = {video: Beside([], [], []) for video in videos}
     with os.scandir(folder) as entries:
-        entries = [entry for entry in entries if entry.is_file()]
+        entries = [entry for entry in entries if _is_file(entry)]
     # A link stands for a file of another folder: it goes with a video that is one itself, and is told beside another.
     is_linked = {Path(entry.path) for entry in entries if entry.is_symlink()}
     takes_links = any(video in is_linked for video in videos)

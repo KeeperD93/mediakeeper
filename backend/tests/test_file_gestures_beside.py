@@ -57,6 +57,15 @@ def test_a_link_belongs_to_another_folder(tmp_path):
 
 
 @needs_symlinks
+def test_a_link_that_leads_nowhere_stops_nothing(tmp_path):
+    for name in ("Movie.mkv", "Movie.fr.srt"):
+        (tmp_path / name).write_text("")
+    os.symlink(tmp_path / "Movie.en.srt", tmp_path / "Movie.en.srt")
+    own, _, left = files_beside([tmp_path / "Movie.mkv"])[tmp_path / "Movie.mkv"]
+    assert ([path.name for path in own], left) == (["Movie.fr.srt"], [])
+
+
+@needs_symlinks
 def test_in_a_library_of_links_the_subtitle_of_a_video_is_one_too(tmp_path):
     (tmp_path / "store").mkdir()
     for name in ("Movie.mkv", "Movie.fr.srt"):

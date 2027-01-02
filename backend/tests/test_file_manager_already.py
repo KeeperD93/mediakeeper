@@ -31,6 +31,15 @@ async def test_an_episode_that_is_there_under_another_name(authed_client, media,
     assert told == ([there] if is_it else [])
 
 
+async def test_the_very_name_a_folder_above_is_told_too(authed_client, media):  # noqa: F811
+    """Nothing is in the way there: nobody would hear of it, and there would be two."""
+    _fill(media, "series/Test Show/Test Show - S02E05.mkv", "films/Test Movie (2019).mkv")
+    name = "Test Show - S02E05.mkv"
+    assert await _already(authed_client, media, "series/Test Show/Season 2", SHOW, name=name, first=5) == [name]
+    name = "Test Movie (2019).mkv"
+    assert await _already(authed_client, media, "films/Test Movie (2019)", FILM, name=name) == [name]
+
+
 async def test_bare_numbers_are_read_together(authed_client, media):  # noqa: F811
     _fill(media, *(f"series/Test Show/Season 2/0{n}.mkv" for n in (4, 5, 6)))
     assert await _already(authed_client, media, "series/Test Show/Season 2", SHOW, first=5, last=6) == ["05.mkv", "06.mkv"]

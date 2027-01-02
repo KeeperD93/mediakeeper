@@ -59,6 +59,14 @@ async def test_a_season_keeps_the_name_it_has_and_gives_it_to_no_other(authed_cl
     ]
 
 
+@pytest.mark.parametrize("folder", ["Trailers", "backdrops", "Deleted Scenes", "BDMV"])
+async def test_the_extras_of_a_show_keep_the_name_they_are_known_by(authed_client, media, fake_tmdb, folder):  # noqa: F811
+    """One film bears this name on TMDB, and only one: it would be certain."""
+    fake_tmdb.films[30] = (folder, folder, "2015-01-01")
+    _fill(media, f"series/Test Show/{folder}/{folder}.mkv", "series/Test Show/Season 1/a.mkv")
+    assert await _named(authed_client, media, f"series/Test Show/{folder}") == [(None, "unknown", "bonus")]
+
+
 async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypatch):  # noqa: F811
     shows = [f"Show {n}" for n in range(30)]
     _fill(media, *(f"series/{one}/Season {n}/a.mkv" for one in shows for n in (1, 2)))

@@ -74,8 +74,8 @@ def find_already(arriving: Sequence[Arriving], ignored: Sequence[str]) -> list[l
 
 
 def _is_compared(home: Path, folder: Path, name: str, there: str) -> bool:
-    """Whether the gesture itself finds this one in the way. Some disks keep apart two names by their capitals alone."""
-    return name == there or name.casefold() == there.casefold() and (home / name).exists() and folder == home
+    """Whether the gesture itself finds this one in the way: in the very folder, as its disk tells names apart."""
+    return folder == home and name.casefold() == there.casefold() and (home / name).exists()
 
 
 def _is_whole(one: Arriving, there: Sequence[Told]) -> bool:
