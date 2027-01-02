@@ -53,6 +53,12 @@ class Departures:
         left = self.left.get(item_id, {})
         return bool(left and shelves) and left.keys().isdisjoint(shelves) and min(shelves.values()) < max(left.values())
 
+    def of_series(self, item_ids: Collection[str]) -> "Departures":
+        """What the libraries no longer remember left with the last of its series, at the latest."""
+        remembered = [self.left[item_id] for item_id in item_ids if item_id in self.left]
+        last = max(remembered, key=lambda days: max(days.values()), default={})
+        return Departures({item_id: self.left.get(item_id, last) for item_id in item_ids})
+
 
 @dataclass(frozen=True)
 class Former:
@@ -104,8 +110,9 @@ class Library:
     def is_copy(self, group: Group, series_id: str) -> bool:
         """Told by each file: an episode deleted long before, or left in the library of the copy, says nothing of the others."""
         since = {library_id: self._since(group, library_id, days) for library_id, days in self.shelves[series_id].items()}
+        departures = self.departures.of_series(group.items)
         return any(
-            self.departures.is_copy(item_id, {library_id: days[file] for library_id, days in since.items() if file in days})
+            departures.is_copy(item_id, {library_id: days[file] for library_id, days in since.items() if file in days})
             for item_id, file in group.files
         )
 

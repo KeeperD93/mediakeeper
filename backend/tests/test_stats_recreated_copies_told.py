@@ -2,6 +2,7 @@
 there. The libraries are read for real, hour after hour."""
 import pytest
 
+from constants.libraries import SETTLED_READINGS
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.removed_title import RemovedTitle
 from tests._library_inventory_helpers import HOUR, START
@@ -56,6 +57,38 @@ async def test_a_play_left_behind_in_the_library_of_the_copy_says_nothing_of_the
 
     out = await an_hour(db_session, THEN + 5 * HOUR, shows=[], uhd=[a_copy()])
     assert (out["paired"], out["skipped_titles"]) == (0, WAITS)
+
+
+def _longer(number: int) -> float:
+    return 1900.3 + 3.7 * number
+
+
+def _season_two(series_id: str) -> dict:
+    return held(series_id, range(1, 4), season=2, seconds=_longer)
+
+
+@pytest.mark.parametrize(("better", "late"), [(False, False), (True, False), (False, True)], ids=["deleted", "better files came", "before the copy came"])
+async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_latest(db_session, better, late):
+    """Only the copy still has its files, and only the series watched has the next season: nothing else says that the two
+    were there together."""
+    one, two = held("old", NUMBERS, seconds=of_a_file), _season_two("old-two")
+    since = held("better", NUMBERS, seconds=lambda n: of_a_file(n) + 40) if better else {"episodes": []}
+    first = [] if late else [a_copy()]
+    await an_hour(db_session, START, times=BEFORE, shows=[one | {"episodes": one["episodes"] + two["episodes"]}], uhd=first)
+    await _store(
+        db_session, *plays_of("old", NUMBERS, series_id="old", seconds=of_a_file),
+        *plays_of("old-two", range(1, 4), series_id="old", season=2, seconds=_longer),
+    )
+    await an_hour(db_session, THEN, times=SETTLED_READINGS, shows=[one | {"episodes": since["episodes"] + two["episodes"]}], uhd=first)
+    at = THEN + SETTLED_READINGS * HOUR
+    # Another episode leaves the hour the copy can come: the last ones tell.
+    await an_hour(db_session, at, times=5, shows=[one | {"episodes": since["episodes"] + two["episodes"][1:]}], uhd=[a_copy()])
+
+    at += 5 * HOUR
+    out = await an_hour(db_session, at, shows=[], uhd=[a_copy()])
+    assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
+    await an_hour(db_session, at + HOUR, times=2, shows=[_season_two("new")], uhd=[a_copy()])
+    assert await homes(db_session) == {"old", "new"}
 
 
 @pytest.mark.parametrize("parts", [1, 2], ids=["at once", "in two parts"])
