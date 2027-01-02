@@ -42,8 +42,9 @@ async def test_a_season_of_130_episodes_is_renamed_to_the_last(authed_client, mo
 
 
 @pytest.mark.parametrize("route", [
-    "api.duplicates.add_history",
     "api.duplicates.delete_copies",
+    "api.duplicates_trash.delete_entries",
+    "api.duplicates_trash.restore_entries",
     "api.media._move.move",
     "api.media._move.move_overwrite",
     "api.media._rename.build_movie",

@@ -93,9 +93,13 @@ export function readBareNumbers(told, names, isEpisode) {
 /**
  * The file each name is for: the one that bears its numbers, else the next one down the list, never
  * of another season. Once some were told by their numbers, a file that says its own takes no other.
+ * ``known`` holds the numbers of the names that may not show them: a model can leave them out.
  */
-export function filesFor(names, files) {
-  const wanted = names.map(numbersInName)
+export function filesFor(names, files, known = []) {
+  const wanted = names.map((name, i) => {
+    const shown = numbersInName(name)
+    return shown.season === null && known[i] ? known[i] : shown
+  })
   const seasons = [...new Set(wanted.map(one => one.season))].filter(n => n !== null)
   const only = seasons.length === 1 ? seasons[0] : null
   const told = files.map(({ name, path }) => {

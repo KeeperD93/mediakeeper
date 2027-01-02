@@ -11,5 +11,5 @@ class DoublonCleanup(Base):
     title       = Column(String(500), nullable=True)
     filename    = Column(String(1000), nullable=True)
     size_bytes  = Column(BigInteger, default=0)
-    action      = Column(String(50), default="deleted")  # deleted, kept
+    action      = Column(String(50), default="deleted")  # constants/duplicate_trash.py
     created_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

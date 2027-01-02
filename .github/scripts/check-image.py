@@ -61,10 +61,11 @@ for line in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
 """
 
 # The migration in the middle of the update stops there, once: a sequence keeps counting when
-# its transaction is rolled back. Each statement is on one line, for "postgres --single".
+# its transaction is rolled back. But not when it is cut before any other one was written: the
+# only migration of an update would stop there again, hence the switch, which writes what was
+# counted and asks for the rights of the owner. One statement by line, for "postgres --single".
 PAUSE = """CREATE SEQUENCE pause_steps
-GRANT USAGE ON SEQUENCE pause_steps TO mediakeeper
-CREATE FUNCTION pause_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF nextval('pause_steps') = {step} THEN PERFORM pg_sleep(3600); END IF; RETURN NEW; END $$
+CREATE FUNCTION pause_update() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN IF nextval('pause_steps') = {step} THEN PERFORM pg_switch_wal(); PERFORM pg_sleep(3600); END IF; RETURN NEW; END $$
 CREATE TRIGGER pause_update BEFORE UPDATE ON alembic_version FOR EACH ROW EXECUTE FUNCTION pause_update()
 """
 

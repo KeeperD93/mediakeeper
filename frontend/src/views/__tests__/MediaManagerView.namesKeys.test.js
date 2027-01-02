@@ -172,7 +172,7 @@ describe('MediaManagerView — Delete outside the column, names still proposed',
       [
         'their generation failed',
         async () => {
-          answers['build/movie'] = () => Promise.reject(new Error('network'))
+          answers['naming/write'] = () => Promise.reject(new Error('network'))
           state.searchType.value = 'movie'
           await expect(doMatch()).rejects.toThrow()
         },

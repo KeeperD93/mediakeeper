@@ -169,9 +169,13 @@ function _loadAnomalyRules() {
   }
 }
 export const anomalyRules = ref(_loadAnomalyRules())
-/** The language titles are looked up in: the one chosen here, else that of the interface. */
+
+// ─── NAMING SETTINGS (shared by every administrator, persisted server-side) ───
+// ``null`` until they are read.
+export const namingSettings = ref(null)
+/** The language titles are looked up in: the one chosen for all, else that of the interface. */
 export const titleLang = computed(
-  () => anomalyRules.value._tmdbLang || (getLocale() === 'fr' ? 'fr-FR' : 'en-US'),
+  () => namingSettings.value?.language || (getLocale() === 'fr' ? 'fr-FR' : 'en-US'),
 )
 export const showAnomalyConfigModal = ref(false)
 
@@ -194,64 +198,11 @@ export const pendingMoveDest = ref('')
 // Threshold new file (24h)
 export const newFileThresholdMs = 24 * 60 * 60 * 1000
 
-// ─── PROFILS DE RENOMMAGE ───
-export const DEFAULT_PROFILES = [
-  {
-    id: 'default-fr',
-    name: 'FR Standard',
-    builtin: true,
-    config: { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}', lang: 'fr-FR' },
-  },
-  {
-    id: 'default-vostfr',
-    name: 'VOSTFR',
-    builtin: true,
-    config: { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t} VOSTFR', lang: 'fr-FR' },
-  },
-  {
-    id: 'default-en',
-    name: 'EN Original',
-    builtin: true,
-    config: { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}', lang: 'en-US' },
-  },
-]
-export const renameProfiles = ref([])
-try {
-  renameProfiles.value = JSON.parse(localStorage.getItem('mk_rename_profiles') || '[]')
-} catch {
-  renameProfiles.value = []
-}
-export function _saveProfiles() {
-  try {
-    localStorage.setItem('mk_rename_profiles', JSON.stringify(renameProfiles.value))
-  } catch {
-    /* silent: localStorage quota/privacy mode */
-  }
-}
-
-// ─── CUSTOM RENAME RULES ───
-export const customRules = ref([])
-try {
-  customRules.value = JSON.parse(localStorage.getItem('mk_custom_rules') || '[]')
-} catch {
-  customRules.value = []
-}
-export function _saveCustomRules() {
-  try {
-    localStorage.setItem('mk_custom_rules', JSON.stringify(customRules.value))
-  } catch {
-    /* silent: localStorage quota/privacy mode */
-  }
-}
-
 // ─── RELEASE TAGS (admin-editable, persisted server-side) ───
 export const releaseTags = ref([])
 export const releaseTagsDefaults = ref([])
 export const releaseTagsLoaded = ref(false)
 
-// ─── ADVANCED FEATURES MODAL ───
-export const showAdvancedModal = ref(false)
-export const advancedTab = ref('profiles')
 export const crossCatDuplicates = ref([])
 export const checkingDuplicates = ref(false)
 

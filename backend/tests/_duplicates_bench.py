@@ -80,10 +80,15 @@ def shown(path, **more) -> dict:
     return {"path": str(path), "audio": ["und"], **more}
 
 
-async def delete(client, path, *kept, kept_size: int = 0, **told) -> dict:
+def leaving(path, *kept, **told) -> dict:
+    """A copy as the screen asks for its deletion, ``kept`` being the versions it says will stay."""
+    return {**shown(path), "title": "Test Movie", "kept": [shown(other) for other in kept], **told}
+
+
+async def delete(client, path, *kept, kept_size: int = 0, for_good: bool = True, **told) -> dict:
     """``told``: what the screen warned the user of."""
-    body = {**shown(path), "kept": [shown(other, size_bytes=kept_size) for other in kept], **told}
-    response = await client.post("/api/duplicates/delete", json={"copies": [body]})
+    body = leaving(path, **{"kept": [shown(other, size_bytes=kept_size) for other in kept], **told})
+    response = await client.post("/api/duplicates/delete", json={"copies": [body], "for_good": for_good})
     assert response.status_code == 200, response.text
     [result] = response.json()["results"]
     return result

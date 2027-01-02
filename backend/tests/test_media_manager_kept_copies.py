@@ -50,8 +50,11 @@ async def test_a_new_version_dated_like_the_old_one_is_seen(root, two_volumes, d
     date = movie.stat().st_mtime_ns
 
     def newer_version():
-        fresh = write_file(root / "Downloads" / "fresh", "version 2")
+        fresh, touched = write_file(root / "Downloads" / "fresh", "version 2"), movie.stat().st_ctime_ns
         os.utime(fresh, ns=(date, date))
+        # Linux only looks at the clock a few hundred times a second: a real copy takes longer than that.
+        while os.name != "nt" and fresh.stat().st_ctime_ns == touched:
+            os.utime(fresh, ns=(date, date))
         movie.unlink()
         fresh.rename(movie)
 

@@ -45,6 +45,7 @@ const {
   renameHistory,
   loadCategories,
   loadReleaseTags,
+  loadNaming,
 } = useMediaManager()
 
 const { t } = useI18n()
@@ -58,7 +59,7 @@ const tmdbPanelComp = ref(null)
 const configPanelsComp = ref(null)
 const showConfigPanel = ref(false)
 
-function openConfig(tab = 'format') {
+function openConfig(tab = 'naming') {
   configPanelsComp.value?.openConfigPanel(tab)
 }
 
@@ -136,6 +137,7 @@ onMounted(async () => {
   document.addEventListener('keydown', onKeyDown)
   purgeOldHistory()
   loadReleaseTags()
+  loadNaming()
   await loadCategories()
   loadFiles()
 })

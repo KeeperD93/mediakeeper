@@ -65,8 +65,10 @@ async def test_everything_copied_reaches_the_disk_before_the_source_goes(root, t
     monkeypatch.setattr(os, "unlink", unlink)
 
     assert (await media_manager.move_file(str(show), str(root / "Movies")))["success"] is True
-    # The two episodes, the two seasons, the show under its passing name, then the folder it lands in.
-    assert sorted(before_it[:-1]) == ["S01", "S02", "a file", "a file", "content"]
+    # The note of the copy. Then the two episodes, the two seasons, the show under its passing name, and last the
+    # folder it lands in.
+    assert before_it[:2] == ["a file", "notes"]
+    assert sorted(before_it[2:-1]) == ["S01", "S02", "a file", "a file", "content"]
     assert before_it[-1] == "Movies"
 
 

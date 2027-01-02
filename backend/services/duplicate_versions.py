@@ -104,12 +104,20 @@ def read_parts(name: str) -> tuple[int, ...]:
     )
 
 
+def cuts_in(name: str) -> list[tuple[str, str]]:
+    """The cuts a file name announces in its order, each with the words that say it."""
+    return [(match.lastgroup, match[0]) for match in _CUT_RE.finditer(_composed(name)) if match.lastgroup]
+
+
 def read_cuts(name: str) -> list[str]:
-    """The cuts a file name announces, each as often as it does: "Test 3D" is a title, and its version
+    """The same as they are compared, each as often as it is said: "Test 3D" is a title, and its version
     in 3D says it once more."""
-    found = ((match.lastgroup, match[0].lower()) for match in _CUT_RE.finditer(_composed(name)))
-    # Any other by its own name: a "Producer's Cut" is no "Rogue Cut".
-    return sorted("".join(filter(str.isalpha, words)) if cut == "other" else cut for cut, words in found if cut)
+    return sorted(key_of_cut(cut, words) for cut, words in cuts_in(name))
+
+
+def key_of_cut(cut: str, words: str) -> str:
+    """Any other by its own name: a "Producer's Cut" is no "Rogue Cut"."""
+    return "".join(filter(str.isalpha, words.lower())) if cut == "other" else cut
 
 
 def languages_of(tracks: Iterable[str | None]) -> list[str]:

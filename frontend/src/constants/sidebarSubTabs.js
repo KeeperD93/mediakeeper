@@ -23,6 +23,7 @@ import {
   Ban,
   Copy,
   Settings,
+  Trash2,
   FileText,
   Search,
   History,
@@ -63,6 +64,7 @@ export const SIDEBAR_SUB_TABS = {
     { id: 'duplicates', labelKey: 'duplicates.detectionsTab', icon: markRaw(Copy) },
     { id: 'ignored', labelKey: 'duplicates.ignoredTab', icon: markRaw(Ban) },
     { id: 'history', labelKey: 'duplicates.historyTab', icon: markRaw(Clock) },
+    { id: 'trash', labelKey: 'duplicates.trashTab', icon: markRaw(Trash2) },
     { id: 'rules', labelKey: 'duplicates.rulesTab', icon: markRaw(Settings) },
   ],
   '/health': [

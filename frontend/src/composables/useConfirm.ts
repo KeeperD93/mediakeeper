@@ -39,9 +39,14 @@ export interface ConfirmOptions {
    * accepted before it is there. ``text`` must not fail.
    */
   detail?: { pending: string; text: Promise<string> } | null
-  /** A box to tick under the question: ``checked`` says, once answered, how it was left. */
-  option?: { label: string; checked: boolean } | null
+  /**
+   * A box to tick under the question: ``checked`` says, once answered, how it was left.
+   * ``ticked``: what the question says instead while it is, when ticking it changes the answer.
+   */
+  option?: { label: string; checked: boolean; ticked?: TickedQuestion } | null
 }
+
+type TickedQuestion = Pick<ConfirmOptions, 'title' | 'message' | 'items' | 'confirmLabel'>
 
 interface ConfirmState {
   open: boolean
@@ -55,6 +60,7 @@ interface ConfirmState {
   pending: boolean
   option: string
   optionChecked: boolean
+  ticked: TickedQuestion
 }
 
 // Module-scope singleton state (shared across all useConfirm() callers)
@@ -70,6 +76,7 @@ const state = ref<ConfirmState>({
   pending: false,
   option: '',
   optionChecked: false,
+  ticked: {},
 })
 
 interface PendingConfirm {
@@ -108,6 +115,7 @@ function render(opts: ConfirmOptions): void {
     pending: Boolean(opts.detail),
     option: opts.option?.label || '',
     optionChecked: Boolean(opts.option?.checked),
+    ticked: opts.option?.ticked || {},
   }
   opts.detail?.text.then(detail => {
     if (current?.opts === opts) state.value = { ...state.value, detail, pending: false }

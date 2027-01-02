@@ -28,7 +28,7 @@ export const adminRoutes = [
   {
     path: 'media-manager',
     name: 'media-manager',
-    component: () => import('@/views/MediaManagerView.vue'),
+    component: () => import('@/views/MediaManagerHome.vue'),
     meta: { titleKey: 'mediaManager.title', subtitleKey: 'pageMeta.mediaManager' },
   },
   {

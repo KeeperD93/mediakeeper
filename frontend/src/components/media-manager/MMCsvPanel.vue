@@ -9,10 +9,7 @@
         @click="exportRenameCsv(newNames)"
       >
         <Download :size="12" />
-        <span v-if="useCountSuffix">
-          {{ $t('mediaManager.exportCsvCount', { count: newNames.length }) }}
-        </span>
-        <span v-else>{{ $t('mediaManager.exportLabel') }} ({{ newNames.length }})</span>
+        {{ $t('mediaManager.exportLabel') }} ({{ newNames.length }})
       </button>
     </div>
     <div class="mm-action-row">
@@ -58,12 +55,6 @@
 import { useMediaManager } from '@/composables/useMediaManager'
 import { useMMConfigPanels } from '@/composables/useMMConfigPanels'
 import { Check, Download, Upload } from 'lucide-vue-next'
-
-// `useCountSuffix` picks the i18n key used for the export button label:
-// Advanced modal uses the count-suffix variant ("Export CSV (3 lines)"),
-// Config modal uses the plain variant. Both paths keep the same button
-// otherwise.
-defineProps({ useCountSuffix: { type: Boolean, default: false } })
 
 const { newNames, exportRenameCsv } = useMediaManager()
 const { csvDragOver, csvPreview, dropCsv, pickCsvFile, applyCsvImport, downloadCsvTemplate } =

@@ -1,7 +1,7 @@
 """Pydantic schemas for the authentication endpoints."""
 import re
 import unicodedata
-from typing import LiteralString
+from typing import Literal, LiteralString
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from pydantic_core import PydanticCustomError
@@ -85,6 +85,10 @@ class PreferencesRequest(BaseModel):
     radius:            int = 12
     particles:         bool = True
     glow:              float = 1.0
+    # Which version of the media manager opens.
+    file_manager:      Literal["classic", "new"] = "classic"
+    # Whether its new version was shown around: once by itself, then when asked for.
+    file_manager_tour: bool = False
 
 
 class LocaleRequest(BaseModel):

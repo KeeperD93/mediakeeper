@@ -74,3 +74,36 @@ it('the box under the question is read with the answer', async () => {
 
   expect([await asked, option.checked]).toEqual([true, true])
 })
+
+it('the question says something else once the box under it is ticked', async () => {
+  const ticked = {
+    title: 'Delete?',
+    message: 'Gone for good.',
+    items: ['B'],
+    confirmLabel: 'Delete',
+  }
+  const option = { label: 'Right away', checked: false, ticked }
+  confirm({
+    title: 'To the trash?',
+    message: '30 days.',
+    items: ['A'],
+    confirmLabel: 'To it',
+    option,
+  })
+  await flushPromises()
+  const box = document.querySelector('.mk-confirm-option input')
+  const said = () =>
+    ['title', 'message', 'items', 'btn-confirm'].map(part =>
+      document.querySelector(`.mk-confirm-${part}`).textContent.trim(),
+    )
+  const before = ['To the trash?', '30 days.', 'A', 'To it']
+  expect(said()).toEqual(before)
+
+  box.click()
+  await flushPromises()
+  expect(said()).toEqual(['Delete?', 'Gone for good.', 'B', 'Delete'])
+
+  box.click()
+  await flushPromises()
+  expect(said()).toEqual(before)
+})

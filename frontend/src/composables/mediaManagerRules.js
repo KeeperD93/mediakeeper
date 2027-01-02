@@ -11,11 +11,6 @@ import {
   anomalyRules,
   namingIssues,
   analysisActive,
-  renameProfiles,
-  DEFAULT_PROFILES,
-  _saveProfiles,
-  customRules,
-  _saveCustomRules,
   releaseTags,
   releaseTagsDefaults,
   releaseTagsLoaded,
@@ -24,16 +19,17 @@ import {
   checkingDuplicates,
 } from './mediaManagerState'
 import { NAMING_PATTERNS } from './mediaManagerState'
+import { checksToKeep } from './file-manager/browserNaming'
 import { applyFilter } from './mediaManagerNavigation'
 import { fetchListing } from './mediaManagerListing'
 import { TOAST_TYPE } from '@/constants/toast'
-import { FILE_TYPE, RULE_TYPE } from '@/constants/mediaManager'
+import { FILE_TYPE } from '@/constants/mediaManager'
 
 // ─── ANOMALIES ───
 export function saveAnomalyRules(rules) {
   anomalyRules.value = { ...rules }
   try {
-    localStorage.setItem('mk_anomaly_rules', JSON.stringify(rules))
+    localStorage.setItem('mk_anomaly_rules', checksToKeep(rules))
   } catch {
     /* silent: localStorage quota/privacy mode */
   }
@@ -80,48 +76,6 @@ export function clearAnalysis() {
   namingIssues.value = {}
   analysisActive.value = false
   applyFilter()
-}
-
-// ─── PROFILES ───
-export function getAllProfiles() {
-  return [...DEFAULT_PROFILES, ...renameProfiles.value]
-}
-export function saveProfile(name, config) {
-  const id = 'profile-' + Date.now()
-  renameProfiles.value.push({ id, name, builtin: false, config })
-  _saveProfiles()
-  showToast(_t('mediaManager.profileSaved', { name }), TOAST_TYPE.OK)
-}
-export function deleteProfile(id) {
-  renameProfiles.value = renameProfiles.value.filter(p => p.id !== id)
-  _saveProfiles()
-}
-export function applyProfile(profile) {
-  return profile.config
-}
-
-// ─── CUSTOM RULES ───
-export function addCustomRule(rule) {
-  customRules.value.push({ id: Date.now(), ...rule })
-  _saveCustomRules()
-}
-export function deleteCustomRule(id) {
-  customRules.value = customRules.value.filter(r => r.id !== id)
-  _saveCustomRules()
-}
-export function applyCustomRules(name) {
-  let result = name
-  for (const rule of customRules.value) {
-    if (!rule.enabled) continue
-    try {
-      if (rule.type === RULE_TYPE.REPLACE) result = result.split(rule.from).join(rule.to)
-      else if (rule.type === RULE_TYPE.REGEX)
-        result = result.replace(new RegExp(rule.from, rule.flags || 'gi'), rule.to)
-    } catch {
-      /* silent: invalid user regex → skip this rule */
-    }
-  }
-  return result
 }
 
 // ─── RELEASE TAGS (admin-managed list, persisted server-side) ───
