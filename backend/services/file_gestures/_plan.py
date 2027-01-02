@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from constants.file_gestures import (
+    CONTENTS_CHANGED,
     DESTINATION_EXISTS,
     FILE_REPLACED,
     INTO_ITSELF,
@@ -39,6 +40,7 @@ from services.media_manager.naming import sanitize_filename
 from services.path_config import is_in_trash
 
 from ._beside import files_beside, told_name
+from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
 from ._wanted import Wanted
@@ -64,6 +66,9 @@ def plan_deletions(wanted: Sequence[Wanted], *, to_trash: bool = False) -> tuple
     for rank, one in enumerate(wanted):
         line, src = Line(rank, asked=one.path), _entry_within_media_roots(one.path, roots)
         line.result = _why_not_read(src, one)
+        if src is not None and line.result is None and one.left is not None and left_in(src) != sorted(one.left):
+            # A video came since, or anything else that nobody was told of.
+            line.result = CONTENTS_CHANGED
         if src is not None and line.result is None:
             line.is_folder = src.is_dir() and not _is_link(src)
             line.files = [Carried(src, None, mark_of(src), trashed=uuid4().hex if to_trash else None)]

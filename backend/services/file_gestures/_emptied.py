@@ -11,6 +11,7 @@ from constants.file_gestures import DONE
 from constants.video_files import BONUS_ENDING, BONUS_FOLDERS, VIDEO_SUFFIXES
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _entry_within_media_roots, _must_stay
+from services.media_names import is_season_folder
 
 from ._beside import is_text
 from ._line import Line
@@ -29,13 +30,14 @@ class Emptied(BaseModel):
 
 
 def find_emptied(lines: Sequence[Line]) -> list[Emptied]:
-    """Those the files of these lines left, each with the folders above that hold nothing else."""
+    """Those the files of these lines left, each with that of its show when it held nothing else."""
     found: dict[Path, list[str]] = {}
     for folder in dict.fromkeys(Path(line.asked).parent for line in lines if line.result == DONE):
         outermost = None
-        while (left := _left_in(folder)) is not None:
+        while (left := left_in(folder)) is not None:
             outermost = folder, left
-            if len(list(folder.parent.iterdir())) > 1:
+            # Above the folder of a season, that of its show. Above any other, nobody knows what it is kept for.
+            if not is_season_folder(folder.name, ()) or len(list(folder.parent.iterdir())) > 1:
                 break
             folder = folder.parent
         if outermost:
@@ -43,7 +45,7 @@ def find_emptied(lines: Sequence[Line]) -> list[Emptied]:
     return [Emptied(path=str(one), left=left) for one, left in found.items() if not found.keys() & set(one.parents)]
 
 
-def _left_in(folder: Path) -> list[str] | None:
+def left_in(folder: Path) -> list[str] | None:
     """The files of a folder that may go, ``None`` as soon as one of them is a reason to keep it."""
     inside = _entry_within_media_roots(str(folder))
     if inside is None or _must_stay(inside) or _is_link(inside) or not inside.is_dir():

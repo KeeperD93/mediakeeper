@@ -223,7 +223,7 @@ export function useActions(folder, lines, names, shared) {
       items: some.map(({ path, left }) => [path.split('/').at(-1), ...left].join(' · ')),
     })
     if (!kind) return null
-    const lines = some.map(({ path }) => ({ path }))
+    const lines = some.map(({ path, left }) => ({ path, left }))
     return shared.run(kind, lines, { expected_files: nLeft })
   }
 

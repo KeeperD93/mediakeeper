@@ -57,6 +57,28 @@ describe('new media manager — names of folders', () => {
     })
   })
 
+  it('asks for a whole library by parts, and fills each in its place', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => `Movie.${i}`)
+    const asked = []
+    await open(
+      {},
+      {
+        '/api/media/folder/downloads': listing(
+          many.map(name => folder(`${FOLDER}/${name}`)),
+          { here: FOLDER },
+        ),
+        [NAMES]: (_, { paths }) => {
+          asked.push(paths.length)
+          return paths.map(path => ({ path, name: `${path.split('.')[1]}`, state: 'sure' }))
+        },
+      },
+    )
+    await click(button('Tick all'))
+    await click(button('Rename the folders…'))
+    expect(asked).toEqual([50, 50, 20])
+    expect(rows().map(row => typed(row).value)).toEqual(many.map((_, i) => String(i)))
+  })
+
   it('still lets them be typed when the server cannot tell', async () => {
     await openWindow(() => Promise.reject(new TypeError('Failed to fetch')))
     expect(document.querySelector('.fm-fn-error').textContent.trim()).not.toBe('')

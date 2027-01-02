@@ -3,7 +3,8 @@ import asyncio
 import logging
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
@@ -20,11 +21,15 @@ from services.media_manager.files import _has_listable_name
 from services.media_manager.naming import build_movie_name, build_series_folder_name
 from services.media_names import (
     Catalogue,
+    Title,
+    Told,
     audio_in,
+    fill_bare_numbers,
     is_season_folder,
     mark_with,
     read_name,
     read_title,
+    same_title,
     season_folder_name,
     season_of_folder,
     stem_of,
@@ -36,6 +41,11 @@ from ._home import _as_habit, _folders_in
 logger = logging.getLogger("mediakeeper.file_manager")
 
 # "[tmdbid-1]", "{imdb-tt1}": what tells a media server the very title. It is kept.
+# "Season 1 - The House": the season has a name of its own after its number.
+_OWN_NAME_RE = re.compile(r"(?<=\d)[ ._]*[-–:][ ._]*(?P<words>[^\W\d_].*)$")
+# "Movie CD1", "Movie - part 2": one film in several files.
+_PART_RE = re.compile(r"[ ._-]*(?:cd|dis[ck]|dvd|part|pt)[ ._-]?\d+$", re.IGNORECASE)
+_A_YEAR = 1900
 _IDENTIFIER_RE = re.compile(r"\[(?:tmdb|tvdb|imdb)(?:id)?[-=][^\[\]]+\]|\{(?:tmdb|tvdb|imdb)-[^{}]+\}", re.IGNORECASE)
 
 
@@ -58,27 +68,36 @@ class _Seen(NamedTuple):
 
 async def name_folders(paths: Sequence[str], catalogue: Catalogue, ignored: Sequence[str], language: str) -> list[NamedFolder]:
     """The name of each of these folders, in the same order. One that is no title nor season is given none."""
-    seen = await asyncio.to_thread(lambda: [_look(path, ignored) for path in paths])
+    def look_at_all() -> list[_Seen | None]:
+        @cache
+        def seasons_in(folder: Path) -> list[str]:
+            return [one.name for one in _folders_in(folder) if is_season_folder(one.name, ignored)]
+
+        return [_look(path, ignored, seasons_in) for path in paths]
+
+    seen = await asyncio.to_thread(look_at_all)
     return list(await asyncio.gather(*(
         _name(one, catalogue, ignored, language) if one else _untold(path, None) for path, one in zip(paths, seen, strict=True)
     )))
 
 
-def _look(path: str, ignored: Sequence[str]) -> _Seen | None:
+def _look(path: str, ignored: Sequence[str], seasons_in: Callable[[Path], list[str]]) -> _Seen | None:
     folder = _entry_within_media_roots(path)
     if folder is None or _must_stay(folder) or not folder.is_dir():
         return None
     try:
-        inside = _folders_in(folder)
-        beside = [one.name for one in _folders_in(folder.parent) if one != folder and is_season_folder(one.name, ignored)]
+        is_season = is_season_folder(folder.name, ignored)
+        # Read for a season alone: the folder around a show can hold thousands of them.
+        beside = [name for name in seasons_in(folder.parent) if name != folder.name] if is_season else []
         videos = [
             one.name for one in folder.iterdir()
             if one.suffix.lower() in VIDEO_EXTENSIONS and _has_listable_name(one.name) and not BONUS_ENDING.search(one.stem)
         ]
+        has_seasons = seasons_in(folder)
     except OSError as exc:
         logger.warning("[FOLDERS] Not read: %r (%s)", str(folder), exc)
         return None
-    return _Seen(folder, sorted(videos), any(is_season_folder(one.name, ignored) for one in inside), beside)
+    return _Seen(folder, sorted(videos), bool(has_seasons), beside)
 
 
 async def _untold(path: str, why: Why | None, state: State = State.UNKNOWN) -> NamedFolder:
@@ -89,37 +108,83 @@ async def _name(one: _Seen, catalogue: Catalogue, ignored: Sequence[str], langua
     path, current = str(one.path), one.path.name
     season = season_of_folder(current)
     if season is not None and is_season_folder(current, ignored):
-        return _told(path, current, _name_of_season(one, season, language), None)
-    is_show = one.has_seasons or any(read_name(name).first is not None for name in one.videos)
+        return _told(path, current, _name_of_season(one, season, ignored, language), None)
+    told = [read_name(name) for name in one.videos]
+    is_numbered = any(episode.first is not None for episode in told)
+    # "01.mkv", "02.mkv": the episodes of a show, or films that only have a number.
+    is_guess = not (one.has_seasons or is_numbered) and _have_bare_numbers(told, one.videos)
+    is_show = one.has_seasons or is_numbered or is_guess
     if not is_show and not one.videos:
         # "Animation", "To watch": a folder of folders.
         return await _untold(path, Why.NOT_A_TITLE)
     if season is not None and not one.has_seasons:
         # "Show.S02.1080p": under the name of the show, its files would be of no season.
         return await _untold(path, Why.ONE_SEASON)
-    titles = [title for title in (read_title(current, ignored), *(read_title(name, ignored) for name in one.videos[:1])) if title.titles]
+    own, inside = read_title(current, ignored), [] if is_guess else _titles_of(one.videos, ignored)
+    if len(inside) > 1 and not own.year:
+        # "4K", "To watch", "Saga": several titles are kept in it, and the first of them does not name it.
+        return await _untold(path, Why.NOT_A_TITLE)
     try:
-        found = await catalogue.find(titles, is_show)
+        found = await catalogue.find([title for title in (own, *inside[:1]) if title.titles], is_show)
+        # Its own name says it, were it confirmed by what it holds. The same questions: TMDB is not asked again.
+        is_sure = found.is_sure and not is_guess and len(inside) < 2 and (await catalogue.find([own], is_show)).is_sure
     except AskLater:
         return await _untold(path, None, State.WAITING)
     if not found.best:
         return await _untold(path, Why.TMDB_SILENT if found.is_silent else Why.TITLE_UNKNOWN)
     build = build_series_folder_name if is_show else build_movie_name
-    told = [build(found.best["title"], str(found.best.get("year") or "")), *_IDENTIFIER_RE.findall(current)]
-    return _told(path, current, " ".join(told), None if found.is_sure else Why.TITLE_UNSURE)
+    name = [build(found.best["title"], str(found.best.get("year") or "")), *_IDENTIFIER_RE.findall(current)]
+    return _told(path, current, " ".join(name), None if is_sure else Why.TITLE_UNSURE)
 
 
-def _name_of_season(one: _Seen, season: int, language: str) -> str:
+def _have_bare_numbers(told: Sequence[Told], videos: Sequence[str]) -> bool:
+    """Whether these are the files of a show numbered without a word. Alone, a number can be a title: "9"."""
+    filled, _ = fill_bare_numbers(told, videos, lambda _season, number: number < _A_YEAR)
+    return len(videos) > 1 and all(one.first is not None for one in filled)
+
+
+def _titles_of(videos: Sequence[str], ignored: Sequence[str]) -> list[Title]:
+    """The titles these files are of: one for those that only differ by their version, or that are parts of one film."""
+    found: list[Title] = []
+    for name in videos:
+        title = read_title(_PART_RE.sub("", stem_of(name)), ignored)
+        if title.titles and not any(_is_same(title, other) for other in found):
+            found.append(title)
+    return found
+
+
+def _is_same(one: Title, other: Title) -> bool:
+    near = not (one.year and other.year) or abs(one.year - other.year) <= 1
+    return near and any(same_title(words, others) for words in one.titles for others in other.titles)
+
+
+def _own_name(name: str, ignored: Sequence[str]) -> str:
+    """What a season is called after its number, from the sign that comes before it: " - The House"."""
+    found = _OWN_NAME_RE.search(name)
+    return found[0] if found and read_title(found["words"], ignored).titles else ""
+
+
+def _shape(name: str) -> str:
+    """How a season is written, whatever its number and its language."""
+    return re.sub(r"\d+", "0", mark_with(name, "MULTI"))
+
+
+def _name_of_season(one: _Seen, season: int, ignored: Sequence[str], language: str) -> str:
     """That of most of the other seasons, with the mark of its own language where they bear one. Alone, in the language
-    of the titles, and its mark is kept."""
+    of the titles, and its mark is kept. What a season is called is its own: never given to another, never lost."""
+    own = _own_name(one.path.name, ignored)
+    beside = [name.removesuffix(_own_name(name, ignored)) for name in one.beside]
     audio = next(filter(None, (audio_in(stem_of(name)) for name in one.videos)), "")
-    habits = Counter(re.sub(r"\d+", "0", mark_with(name, "MULTI")) for name in one.beside if season_of_folder(name))
-    if not habits or not season:
+    habits = Counter(_shape(name) for name in beside if season_of_folder(name))
+    if not season or own and not habits:
+        return one.path.name
+    if not habits:
         mark = re.search(r"[(\[][^()\[\]]*[)\]]$", one.path.name)
-        return " ".join(filter(None, (season_folder_name(season, language), mark and mark[0]))) if season else one.path.name
-    usual = habits.most_common(1)[0][0]
-    habit = next(name for name in one.beside if re.sub(r"\d+", "0", mark_with(name, "MULTI")) == usual)
-    return mark_with(_as_habit(habit, season), audio or audio_in(f"S01 {one.path.name}"))
+        return " ".join(filter(None, (season_folder_name(season, language), mark and mark[0])))
+    # Of two habits as frequent, its own.
+    usual = max(habits, key=lambda shape: (habits[shape], shape == _shape(one.path.name.removesuffix(own))))
+    habit = next(name for name in beside if _shape(name) == usual)
+    return mark_with(_as_habit(habit, season), audio or audio_in(f"S01 {one.path.name}")) + own
 
 
 def _told(path: str, current: str, name: str, why: Why | None) -> NamedFolder:
