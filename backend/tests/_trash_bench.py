@@ -5,9 +5,11 @@ import errno
 import json
 import os
 import re
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from services.duplicate_trash import _gestures, _sweep, _trash
+from services import media_manager
+from services.duplicate_trash import _gestures, _sweep, _task, _trash, empty_trash
 from services.media_manager import categories
 from services.media_manager.move import _sync_delete_unless
 
@@ -51,6 +53,21 @@ def days_pass(media: Path, number: int, *, start: int = 0, limit: int = 30) -> l
             assert not isinstance(_gestures.erase(media / TRASH, due.entry_id, by_hand=False), str)
             gone.append(day)
     return gone
+
+
+def daily_task(monkeypatch, db) -> Callable[[int], Awaitable[None]]:
+    """The task, once a day for so many days, each from the day after the last."""
+    day = 0
+
+    async def days_pass(number: int) -> None:
+        nonlocal day
+        await media_manager.save_categories(db, categories._categories_cache[:])
+        for _ in range(number):
+            monkeypatch.setattr(_task.time, "time", lambda now=START + day * A_DAY: now)
+            await empty_trash(db)
+            day += 1
+
+    return days_pass
 
 
 def full_disk(monkeypatch) -> None:

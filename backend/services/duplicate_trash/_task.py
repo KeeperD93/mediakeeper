@@ -28,6 +28,8 @@ from ._trash import media_folders
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
+# A disk at rest may take longer to wake than a page waits. This task is often what wakes it, every day anew.
+WAKE_TIMEOUT_S = 120
 # Eighty gigabytes may take a while to leave a slow disk, and the other tasks wait meanwhile.
 ERASE_TIMEOUT_S = 600
 A_DAY_S = 86400
@@ -37,9 +39,9 @@ async def empty_trash(db: AsyncSession) -> None:
     await load_categories(db)  # the folders as they are today: this program keeps those of its start
     days = await chosen_days(db)
     await release_connection(db)
-    due = await ask_each(media_folders(), _count, days, time.time())
+    due = await ask_each(media_folders(), _count, days, time.time(), patience=WAKE_TIMEOUT_S)
     kept = (version for found in due.values() for one in found or () for version in one.kept or ())
-    there = await still_there(kept, due)
+    there = await still_there(kept, due, patience=WAKE_TIMEOUT_S)
     for folder, found in due.items():
         for one in found or ():
             # Nothing stands for it any more: it may be the last one, and only goes by hand.

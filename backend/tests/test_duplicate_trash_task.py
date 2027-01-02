@@ -14,6 +14,7 @@ from _trash_bench import (
     A_DAY,
     START,
     TRASH,
+    daily_task,
     media_folders,
     put,
     put_id,
@@ -49,18 +50,7 @@ def media(monkeypatch, tmp_path) -> Path:
 
 @pytest.fixture
 def days_pass(monkeypatch, db_session, media):
-    """The task, once a day for so many days, each from the day after the last."""
-    day = 0
-
-    async def passages(number: int) -> None:
-        nonlocal day
-        await media_manager.save_categories(db_session, categories._categories_cache[:])
-        for _ in range(number):
-            monkeypatch.setattr(_task.time, "time", lambda now=START + day * A_DAY: now)
-            await empty_trash(db_session)
-            day += 1
-
-    return passages
+    return daily_task(monkeypatch, db_session)
 
 
 async def gone(db) -> list[tuple]:

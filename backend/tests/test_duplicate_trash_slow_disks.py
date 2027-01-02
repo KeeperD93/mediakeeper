@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 from _duplicates_bench import copy, media_root
-from _trash_bench import START, put
+from _trash_bench import START, daily_task, media_folders, put, waiting
 
 from services.duplicate_trash import _cards, _disks, _folders, _page, _task
+from services.settings import set_setting
 
 # One file in less than the patience a disk is given, ten of them in more.
 PATIENCE_S, A_FILE_S, FILES = 0.5, 0.1, 10
@@ -132,3 +133,29 @@ async def test_what_nobody_waits_for_any_more_never_begins(media, monkeypatch):
     await _folders.ask(folder, lambda: None, seconds=None)
 
     assert begun == []
+
+
+@pytest.mark.parametrize("question, held, kept", [
+    (_task._count, "Asleep", "Awake"), (_folders._standing, "Awake", "Asleep"),
+], ids=["the trash", "the version kept"])
+async def test_a_disk_only_the_daily_task_wakes_empties_in_time(media, db_session, monkeypatch, question, held, kept):
+    """It answers each day once a page would have given up: no day is lost, and none counts twice."""
+    held, kept = media / held, media / kept
+    media_folders(monkeypatch, held, kept)
+    put(copy(held, "A"), copy(kept, "Kept"))
+    read = _disks._read
+
+    def wakes(folder, work, *args):
+        if Path(folder).name == "Asleep" and work is question:
+            time.sleep(0.3)
+        return read(folder, work, *args)
+
+    monkeypatch.setattr(_disks, "_read", wakes)
+    monkeypatch.setattr(_folders, "ANSWER_TIMEOUT_S", 0.05)
+    await set_setting(db_session, "duplicates.trash_days", "3")
+    days_pass, counted = daily_task(monkeypatch, db_session), []
+    for _ in range(4):
+        await days_pass(1)
+        counted.append([entry["counted"] for entry in waiting(held)])
+
+    assert counted == [[0], [1], [2], []]
