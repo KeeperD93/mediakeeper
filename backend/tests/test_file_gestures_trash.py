@@ -24,7 +24,7 @@ from services.file_gestures._store import read_lines
 from services.file_gestures._wanted import Wanted
 from services.file_gestures._work import do
 from services.media_manager import _transfer
-from tests._gestures_bench import in_trash, run, tree, write
+from tests._gestures_bench import as_a_disk, in_trash, run, tree, unplugged, write
 from tests._media_volumes import root, two_volumes  # noqa: F401
 from tests._power_bench import every_stop, watched_power
 from tests.test_file_gestures_routes import (  # noqa: F401
@@ -153,6 +153,7 @@ async def test_an_old_one_that_could_not_come_back_is_asked_again(authed_client,
 @pytest.mark.parametrize("is_cut", [False, True])
 async def test_an_old_one_that_could_not_have_its_place_back_is_told(authed_client, media, db_session, monkeypatch, is_cut):  # noqa: F811
     """The disk turns read-only between the two renames, or is away when MediaKeeper starts again after a stop there."""
+    as_a_disk(monkeypatch, media)
     old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
     before = tree(media)
     put = _transfer._put_in_place
@@ -174,31 +175,27 @@ async def test_an_old_one_that_could_not_have_its_place_back_is_told(authed_clie
     [line] = await _lines(authed_client, told)
     assert (line["result"], told["undoable"], in_trash(media)) == (LEFT_IN_TRASH, 1, [("a.mkv", "old")])
     # Asked before its disk is back: nothing is lost by it.
-    (media / "films").rename(media / "films away")
-    (media / TRASH).rename(media / "trash away")
-    [away] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    with unplugged(media):
+        [away] = await _lines(authed_client, (await _undo(authed_client, told)).json())
     assert away["result"] == VOLUME_AWAY
-    (media / "films away").rename(media / "films")
-    (media / "trash away").rename(media / TRASH)
     assert (await _undo(authed_client, told)).json()["status"] == "done"
     assert (tree(media), in_trash(media)) == (before, [])
     assert (await _undo(authed_client, told)).status_code == 409
 
 
 async def test_a_disk_that_goes_as_its_files_come_back_does_not_lose_them(authed_client, media, monkeypatch):  # noqa: F811
+    as_a_disk(monkeypatch, media)
     told = await _ask(authed_client, "trash", {"path": str(write(media / "films/a.mkv", "a"))})
     out = _work.take_out
 
     def gone_first(line):
-        (media / "films").rmdir()
-        (media / TRASH).rename(media / "trash away")
-        return out(line)
+        with unplugged(media):
+            return out(line)
 
     with monkeypatch.context() as broken:
         broken.setattr(_work, "take_out", gone_first)
         [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
     assert line["result"] == VOLUME_AWAY
-    (media / "trash away").rename(media / TRASH)
     assert (await _undo(authed_client, told)).json()["status"] == "done"
     assert tree(media) == {"films/a.mkv": "a"}
 

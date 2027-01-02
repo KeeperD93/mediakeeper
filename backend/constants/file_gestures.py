@@ -69,6 +69,8 @@ VOLUME_AWAY: Final[str] = "volume_away"
 NOT_IN_TRASH: Final[str] = "not_in_trash"
 # The same of the one a file had taken the place of: that file, itself, is back.
 OLD_NOT_BACK: Final[str] = "old_not_back"
+# The file to take back was no longer there, and the one it had taken the place of is back all the same.
+OLD_BACK_ALONE: Final[str] = "old_back_alone"
 # The new file never came, and the one it was to replace could not be given its place back: to be undone as well.
 LEFT_IN_TRASH: Final[str] = "left_in_trash"
 # What an undo has something to put back of.

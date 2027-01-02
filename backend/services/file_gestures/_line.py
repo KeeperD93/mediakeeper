@@ -1,6 +1,7 @@
 """A line of a gesture: one file, or one folder, with all that goes with it, from where to where."""
 import os
 import stat
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +53,8 @@ class Carried:
     now: Mark | None = None
     # The entry of the trash that takes it, or gives it back: written before anything is done.
     trashed: str | None = None
+    # Of a file to replace, the numbers of the folders around it: whether its disk, and its trash, are still there.
+    around: tuple[int, ...] = ()
 
 
 @dataclass
@@ -125,8 +128,8 @@ class Line:
                 for one in self.files
             ],
             "is_folder": self.is_folder, "is_husk": self.is_husk, "returns": self.returns, "left": self.left,
-            "replaced": [[str(one.before), told(one.was), one.trashed] for one in self.replaced],
-            "give_way": [[str(one.before), one.trashed] for one in self.give_way],
+            "replaced": [[str(one.before), told(one.was), one.trashed, one.around] for one in self.replaced],
+            "give_way": [[str(one.before), told(one.was), one.trashed, one.around] for one in self.give_way],
             "made": [str(path) for path in self.made], "around": self.around, "blocker": self.blocker, "asked": self.asked, "of_rank": self.of_rank,
             "leaves": [str(path) for path in self.leaves],
         }
@@ -139,6 +142,10 @@ class Line:
         def mark(one: list | None) -> Mark | None:
             return Mark(*one) if one else None
 
+        def old(at: str, was: list | None, trashed: str | None = None, around: Sequence[int] = ()) -> Carried:
+            # A line written before the trash was there has nothing of it.
+            return Carried(Path(at), None, mark(was), trashed=trashed, around=tuple(around))
+
         return cls(
             rank=rank, result=result, is_folder=told["is_folder"], is_husk=told["is_husk"], returns=told.get("returns", False), left=told["left"], blocker=told["blocker"], asked=told["asked"],
             of_rank=told["of_rank"], leaves=[Path(one) for one in told["leaves"]],
@@ -146,11 +153,20 @@ class Line:
                 Carried(Path(one["before"]), path(one["after"]), mark(one["was"]), path(one["via"]), mark(one["now"]), one.get("trashed"))
                 for one in told["files"]
             ],
-            give_way=[Carried(Path(one), None, None, trashed=entry_id) for one, entry_id in told.get("give_way", ())],
-            # A line written before the trash was there has nothing of it.
-            replaced=[Carried(Path(one), None, mark(was), trashed=next(iter(rest), None)) for one, was, *rest in told["replaced"]],
+            give_way=[old(*one) for one in told.get("give_way", ())], replaced=[old(*one) for one in told["replaced"]],
             made=[Path(one) for one in told["made"]], around=told["around"],
         )
+
+
+def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
+    """Whether the disk this folder was on is mounted: an empty mount point looks like a folder to fill, and the
+    disk mounted later would hide what went there. ``around``: the numbers of the folder and of those above it, as
+    far as that disk went."""
+    top = [folder, *folder.parents][len(around) - 1]
+    try:
+        return top.stat().st_ino == around[-1]
+    except OSError:
+        return False
 
 
 def is_as_agreed(old: Carried) -> bool:

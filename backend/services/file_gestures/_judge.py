@@ -17,10 +17,16 @@ from services.duplicate_trash import where_is
 from services.media_manager._io import _is_link
 from services.media_manager._transfer import _sync_move
 
-from ._line import Carried, Line, is_there, mark_of
+from ._line import Carried, Line, is_disk_there, is_there, mark_of
 from ._order import same_name
-from ._plan import is_disk_there
-from ._trash import bring_home, is_place_empty, judge_return, note_left, room_of
+from ._trash import (
+    bring_home,
+    give_way,
+    is_place_empty,
+    judge_return,
+    note_left,
+    room_of,
+)
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -35,8 +41,10 @@ def judge(line: Line) -> str:
     if main.after is None:
         return _judge_deletion(line)
     ended = _judge_move(line, main)
+    if ended == DONE and line.give_way:
+        return give_way(line)
     # What left its place for another file that never came has it back.
-    for old in (*line.replaced, *line.give_way):
+    for old in line.replaced:
         bring_home(old)
     return LEFT_IN_TRASH if ended != DONE and is_place_empty(line) else ended
 

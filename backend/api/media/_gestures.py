@@ -123,12 +123,14 @@ class ToldLine(BaseModel):
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
         replaced = line.replaced if line.result in ARRIVED else []
-        from_trash = [main] if main and main.trashed and after is None and line.result == DONE else replaced
+        gone = [
+            (main, line.around)
+        ] if main and main.trashed and after is None and line.result == DONE else [(one, one.around) for one in replaced]
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
             returns=line.returns,
             replaced=[one.before.name for one in replaced],
-            lost=[one.before.name for one in from_trash if not is_undone and gestures.is_gone(one)],
+            lost=[one.before.name for one, around in gone if not is_undone and gestures.is_gone(one, around)],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],

@@ -41,9 +41,9 @@ from services.path_config import is_in_trash
 
 from ._beside import files_beside, told_name
 from ._emptied import left_in
-from ._line import Carried, Line, is_as_seen, is_there, mark_of
+from ._line import Carried, Line, is_as_seen, is_disk_there, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
-from ._trash import is_empty_folder, is_out_of_reach
+from ._trash import is_away, is_empty_folder
 from ._wanted import Wanted
 
 
@@ -100,12 +100,11 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     if one.entry_id:
         return _read_return(rank, one, one.entry_id, roots)
     line = Line(rank, asked=one.path, of_rank=one.of_rank, leaves=[Path(path) for path in one.made])
-    line.give_way = [Carried(Path(place), None, None, trashed=entry_id) for place, entry_id in one.gives_back]
+    line.give_way = [Carried(Path(old.place), None, old.was, trashed=old.entry_id, around=old.around) for old in one.gives_back]
     src = _entry_within_media_roots(one.path, roots)
     line.result = _why_not_read(src, one)
-    if line.result in {SOURCE_NOT_FOUND, FILE_REPLACED} and line.give_way and (place := _back_already(one, roots)):
-        # Stopped half way: what it had taken the place of is all that is left to do.
-        line.files, line.result = [Carried(place, place, mark_of(place))], None
+    if line.give_way and (only := _when_gone(one, src, line.result, roots)):
+        line.files, line.result = [only], None
         return line
     if src is None or line.result:
         return line
@@ -137,20 +136,29 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
 def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Line:
     """What comes back from the trash, to the very place it had."""
     line, place = Line(rank, asked=one.path, of_rank=one.of_rank, returns=True), _entry_within_media_roots(one.path, roots)
+    line.around = list(one.around)
     if place is None:
         line.result = PATH_NOT_ALLOWED
-    elif one.around and not is_disk_there(place.parent, one.around):
-        line.result = VOLUME_AWAY
     elif entry := where_is(place, entry_id):
         line.files = [Carried(entry, place, None, trashed=entry_id)]
     elif one.seen and one.seen.fits(mark_of(place)):
         # Put back from the other page since, or it never left.
         line.files, line.result = [Carried(place, place, one.seen)], SAME
-    elif is_out_of_reach(place):
+    elif is_away(place, one.around):
         line.result = VOLUME_AWAY
     else:
         line.result = NOT_IN_TRASH
     return line
+
+
+def _when_gone(one: Wanted, src: Path | None, result: str | None, roots: list[Path]) -> Carried | None:
+    """What stands for a file to take back when those it had replaced are all that is left to do: it is home already,
+    stopped half way, or it was deleted or put elsewhere since, and its place is free all the same."""
+    if src is None or result not in {SOURCE_NOT_FOUND, FILE_REPLACED}:
+        return None
+    if home := _back_already(one, roots):
+        return Carried(home, home, mark_of(home))
+    return Carried(src, src, None) if result == SOURCE_NOT_FOUND else None
 
 
 def _back_already(one: Wanted, roots: list[Path]) -> Path | None:
@@ -178,17 +186,6 @@ def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
         line.result = next(filter(None, (_validate_name(path.name) for path in missing)), None)
     line.made = missing[::-1]
     return None if line.result else folder
-
-
-def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
-    """Whether the disk this folder was on is mounted: an empty mount point looks like a folder to fill, and the
-    disk mounted later would hide what went there. ``around``: the numbers of the folder and of those above it, as
-    far as that disk went."""
-    top = [folder, *folder.parents][len(around) - 1]
-    try:
-        return top.stat().st_ino == around[-1]
-    except OSError:
-        return False
 
 
 def _name(line: Line, one: Wanted, own: str) -> str | None:
@@ -292,7 +289,8 @@ def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None
         if place and seen and is_there(place):
             if not is_as_seen(place, seen):
                 return TARGET_CHANGED, place.name
-            line.replaced.append(Carried(place, None, mark_of(place), trashed=None if one.for_good else uuid4().hex))
+            entry_id = None if one.for_good else uuid4().hex
+            line.replaced.append(Carried(place, None, mark_of(place), trashed=entry_id, around=tuple(folders_around(place))))
     return None, None
 
 

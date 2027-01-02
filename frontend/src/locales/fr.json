@@ -1752,6 +1752,7 @@
       "trash_refused": "Aucune corbeille n'est possible à cet endroit : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
       "trash_full": "Le disque est plein, même pour la corbeille : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
       "not_in_trash": "Il n'est plus dans la corbeille : il a été remis en place ou supprimé depuis.",
+      "old_back_alone": "Ce fichier n'était plus à cet endroit. Celui dont il avait pris la place, lui, est revenu.",
       "old_not_back": "Ce fichier est reparti, mais celui dont il avait pris la place n'est plus dans la corbeille : il a été remis en place ou supprimé depuis.",
       "left_in_trash": "Le nouveau fichier n'a pas pu prendre la place, et l'ancien est resté dans la corbeille. « Annuler ce geste » le remet."
     }

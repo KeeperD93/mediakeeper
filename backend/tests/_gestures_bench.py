@@ -1,10 +1,12 @@
 """Files on a disk, moved by a gesture as the server plans and does it, without a page or a database."""
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from zlib import crc32
 
 from constants.duplicate_trash import TRASH_FOLDER
+from services.file_gestures import _plan
 from services.file_gestures._line import Line, Mark, mark_of
 from services.file_gestures._order import Part, Step, same_name
 from services.file_gestures._plan import plan_deletions, plan_moves
@@ -39,6 +41,27 @@ def in_trash(folder: Path) -> list[tuple[str, str]]:
     """What waits in the trash of a folder: the name of each file, with what it holds."""
     held = (path for path in (folder / TRASH_FOLDER).glob("*/content/**/*") if path.is_file())
     return sorted((path.name, path.read_text(encoding="utf-8")) for path in held)
+
+
+def as_a_disk(monkeypatch, top: Path) -> None:
+    """Make a folder the mount point of a disk: the numbers of the folders around a file stop there."""
+    def around(path: Path) -> list[int]:
+        return [one.stat().st_ino for one in path.parents if one == top or top in one.parents]
+
+    monkeypatch.setattr(_plan, "folders_around", around)
+
+
+@contextmanager
+def unplugged(top: Path) -> Iterator[None]:
+    """That disk is away: its mount point is there, and empty."""
+    away = top.with_name(f"{top.name} away")
+    top.rename(away)
+    top.mkdir()
+    try:
+        yield
+    finally:
+        top.rmdir()
+        away.rename(top)
 
 
 def rename(folder: Path, *names: tuple[str, str], **more) -> list[Wanted]:

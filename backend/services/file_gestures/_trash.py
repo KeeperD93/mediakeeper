@@ -2,7 +2,7 @@
 import contextlib
 import logging
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -14,13 +14,13 @@ from constants.file_gestures import (
     NOT_DONE,
     NOT_IN_TRASH,
     NOT_KNOWN,
+    OLD_BACK_ALONE,
     OLD_NOT_BACK,
     VOLUME_AWAY,
 )
 from services.duplicate_trash import (
     content_of,
     give_back,
-    has_trash,
     put_asked,
     where_is,
 )
@@ -32,7 +32,7 @@ from services.media_manager._io import (
 )
 
 from ._beside import told_name
-from ._line import Carried, Line, is_there, mark_of
+from ._line import Carried, Line, is_disk_there, is_there, mark_of
 from ._order import same_name
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -64,7 +64,7 @@ def take_out(line: Line) -> str:
     if is_there(one.after) and not _gave_way(one.after):
         line.blocker = one.after.name
         return DESTINATION_EXISTS
-    ended = _take_out(one.after, one.trashed)
+    ended = _take_out(one.after, one.trashed, line.around)
     if ended == DONE and (entry := where_is(one.after, one.trashed)):
         # The video came first: what went with it and could not follow is still to be taken out, from the other page.
         line.left += [path.name for path in content_of(entry)]
@@ -87,22 +87,24 @@ def _gave_way(there: Path) -> bool:
         return False
 
 
-def is_out_of_reach(place: Path) -> bool:
-    """Whether the disk of this place looks away: what is not found is not lost for that."""
-    return not (place.parent.is_dir() or has_trash(place))
+def is_away(place: Path, around: Sequence[int]) -> bool:
+    """Whether the disk of this place, and its trash with it, are away: what is not found there is not lost for that."""
+    return bool(around) and not is_disk_there(place.parent, around)
 
 
-def is_gone(one: Carried) -> bool:
+def _is_home(one: Carried) -> bool:
+    """Whether what is at its place is this very file, and not another one that took it since."""
+    return one.was.fits(mark_of(one.before)) if one.was else is_there(one.before)
+
+
+def is_gone(one: Carried, around: Sequence[int]) -> bool:
     """Whether nothing can give this file its place back: it never went to the trash, or left it and is not home."""
-    if one.trashed is None:
-        return True
-    is_home = one.was.fits(mark_of(one.before)) if one.was else is_there(one.before)
-    return not (is_home or where_is(one.before, one.trashed) or is_out_of_reach(one.before))
+    return one.trashed is None or not (_is_home(one) or where_is(one.before, one.trashed) or is_away(one.before, around))
 
 
-def _take_out(place: Path, entry_id: str) -> str:
+def _take_out(place: Path, entry_id: str, around: Sequence[int]) -> str:
     entry = where_is(place, entry_id)
-    if entry is None and is_out_of_reach(place):
+    if entry is None and is_away(place, around):
         return VOLUME_AWAY
     told = give_back(entry.parent, entry_id) if entry else ALREADY_DONE
     if isinstance(told, str):
@@ -112,17 +114,21 @@ def _take_out(place: Path, entry_id: str) -> str:
 
 def give_way(line: Line) -> str:
     """The file left the place it had taken: those that had it, and that of what went with it, come back there."""
-    ended = [_come_back(old.before, old.trashed, line) for old in line.give_way if old.trashed]
-    return next((one for one in ended if one != DONE), DONE)
+    ended = [_come_back(old, old.trashed, line) for old in line.give_way if old.trashed]
+    # It was no longer there to be taken back.
+    is_alone = line.is_back and line.files[0].was is None
+    return next((one for one in ended if one != DONE), OLD_BACK_ALONE if is_alone else DONE)
 
 
-def _come_back(place: Path, entry_id: str, line: Line) -> str:
-    if where_is(place, entry_id) is None:
-        return DONE if is_there(place) else OLD_NOT_BACK
-    if is_there(place):
-        line.blocker = place.name
+def _come_back(old: Carried, entry_id: str, line: Line) -> str:
+    if where_is(old.before, entry_id) is None:
+        if _is_home(old):
+            return DONE
+        return VOLUME_AWAY if is_away(old.before, old.around) else OLD_NOT_BACK
+    if is_there(old.before):
+        line.blocker = old.before.name
         return DESTINATION_EXISTS
-    return _take_out(place, entry_id)
+    return _take_out(old.before, entry_id, old.around)
 
 
 def judge_return(line: Line) -> str:
@@ -174,4 +180,4 @@ def is_place_empty(line: Line) -> bool:
     return any(old.trashed and not is_there(old.before) for old in line.replaced)
 
 
-__all__ = ["bring_home", "give_way", "is_empty_folder", "is_gone", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+__all__ = ["bring_home", "give_way", "is_away", "is_empty_folder", "is_gone", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]

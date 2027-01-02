@@ -14,7 +14,7 @@ from ._settings import (
     would_keep_longer,
 )
 from ._task import empty_trash, why_it_does_not_empty
-from ._trash import content_of, has_trash, size_of, where_is
+from ._trash import content_of, size_of, where_is
 
 __all__ = [
     "Done",
@@ -25,7 +25,6 @@ __all__ = [
     "forget_in_trash",
     "get_trash_settings",
     "give_back",
-    "has_trash",
     "list_trash",
     "put",
     "put_asked",

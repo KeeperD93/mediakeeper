@@ -5,7 +5,7 @@ from datetime import datetime
 from constants.file_gestures import DONE, LEFT_IN_TRASH
 
 from ._line import Carried, Line
-from ._wanted import Wanted
+from ._wanted import GivenBack, Wanted
 
 
 def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
@@ -16,14 +16,14 @@ def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
     return [
         *(_back(line) for line in done if line.files[0].after),
         *(
-            _out_of_trash(line.files[0], around=tuple(line.around), of_rank=line.rank)
+            _out_of_trash(line.files[0], tuple(line.around), of_rank=line.rank)
             for line in done if not line.files[0].after and line.files[0].trashed
         ),
-        *(_out_of_trash(old, around=(), of_rank=line.rank) for line in left for old in line.replaced if old.trashed),
+        *(_out_of_trash(old, old.around, of_rank=line.rank) for line in left for old in line.replaced if old.trashed),
     ]
 
 
-def _out_of_trash(one: Carried, *, around: tuple[int, ...], of_rank: int) -> Wanted:
+def _out_of_trash(one: Carried, around: tuple[int, ...], *, of_rank: int) -> Wanted:
     return Wanted(str(one.before), seen=one.was, is_exact=True, entry_id=one.trashed, around=around, of_rank=of_rank)
 
 
@@ -33,5 +33,5 @@ def _back(line: Line) -> Wanted:
         str(main.after), str(main.before.parent), main.before.name, seen=main.now, is_exact=True,
         files=tuple((str(one.after), one.before.name, one.now) for one in line.files[1:]),
         around=tuple(line.around), made=tuple(map(str, line.made)), of_rank=line.rank,
-        gives_back=tuple((str(old.before), old.trashed) for old in line.replaced if old.trashed),
+        gives_back=tuple(GivenBack(str(old.before), old.trashed, old.was, old.around) for old in line.replaced if old.trashed),
     )
