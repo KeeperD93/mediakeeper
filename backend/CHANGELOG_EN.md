@@ -29,6 +29,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — libraries kept by letter, by year, by genre or by collection stay that way. A title that is already there is found in its subfolder, and a new one goes to its letter or its year.
 - New media manager — a title that has no folder yet goes to the place chosen for its kind: series, anime, documentary or film. That choice is kept for the next ones, and can be changed when putting away.
 - New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — subtitles follow their video even under another name, as "French.srt" or those of a "Subs" folder. They take the name of the video and keep their language.
+- New media manager — when the disk of a place is no longer plugged in, only its folder is left, empty. Nothing is sent there: these files would be hidden once the disk is back.
 - New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
 - New media manager — when a file is already there, the two are compared: picture, languages, duration, size and date. Neither is replaced unless asked to.

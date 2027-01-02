@@ -4,8 +4,12 @@ import unicodedata
 from collections.abc import Callable, Collection, Sequence
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 from typing import NamedTuple
 
+from cachetools import TTLCache
+
+from constants.video_files import BONUS_FOLDERS, LISTED_SUFFIXES, VIDEO_SUFFIXES
 from services.media_names import is_season_folder, read_title, same_title, stem_of
 
 from ._folders import (
@@ -25,6 +29,15 @@ _NUMBERS_RE = re.compile(r"0(?:\s*[-–]\s*9)?|123|#")
 _NUMBERS = "0-9"
 # Some keep "The Show" with the titles in S.
 _ARTICLE_RE = re.compile(r"(?:(?:the|an?|les?|la|une?|der|das|el|los|las|il|lo)\s+|l['’]\s*)(?=\w)", re.IGNORECASE)
+
+
+_ENDS_WITH_NUMBER_RE = re.compile(r"(?:\s-)?\s\d{1,4}$")
+# What the folder of a film or of a show may hold beside it.
+_OF_A_FILM = BONUS_FOLDERS | {"making of", "featurette", "subs", "subtitles"}
+# How many videos of a folder tell whose it is.
+_LOOKED_INTO = 3
+_KNOWN: TTLCache[tuple[str, int, tuple[str, ...]], "Shelf | None"] = TTLCache(maxsize=20_000, ttl=60)
+_KNOWN_LOCK = Lock()
 
 
 class Span(NamedTuple):
@@ -70,6 +83,31 @@ def _mark_of(name: str, year: int | None, *, of_years: bool, skips_article: bool
     return _letter_of(_ARTICLE_RE.sub("", name, count=1) if skips_article else name)
 
 
+def _is_of_a_title(folder: Path, ignored: Sequence[str]) -> bool:
+    """Whether a folder is that of a title, and not of a part of one: its year, its seasons, or videos that bear its name."""
+    if WITH_ITS_YEAR_RE.search(folder.name) or seasons_in(folder, ignored):
+        return True
+    own = read_title(folder.name, ignored).titles
+    # "Show - 001" without its number too: nothing tells it from the title.
+    names = [text for name in videos_in(folder)[:_LOOKED_INTO] for text in (stem_of(name), _ENDS_WITH_NUMBER_RE.sub("", stem_of(name)))]
+    return any(same_title(one, other) for name in names for one in read_title(name, ignored).titles for other in own)
+
+
+def _shelf_of(folder: Path, ignored: Sequence[str]) -> Shelf | None:
+    """The same, kept a little while: a place may have thousands of folders, and each is opened to know."""
+    try:
+        key = str(folder), folder.stat().st_mtime_ns, tuple(ignored)
+    except OSError:
+        return None
+    with _KNOWN_LOCK:
+        if key in _KNOWN:
+            return _KNOWN[key]
+    shelf = _read_shelf(folder, ignored)
+    with _KNOWN_LOCK:
+        _KNOWN[key] = shelf
+    return shelf
+
+
 def _read_shelf(folder: Path, ignored: Sequence[str]) -> Shelf | None:
     """A folder as a shelf, unless it is that of a title. Its name tells, or what it holds: several titles, which bear
     their year or hold their seasons. A title that has its seasons or its video straight in its folder is none."""
@@ -77,8 +115,12 @@ def _read_shelf(folder: Path, ignored: Sequence[str]) -> Shelf | None:
     if span is None and (WITH_ITS_YEAR_RE.search(folder.name) or not is_tidy(folder.name, ignored)):
         return None
     try:
-        inside = folders_in(folder)
+        inside = [one for one in folders_in(folder) if one.name.lower() not in _OF_A_FILM]
+        holds_its_disc = any(one.suffix.lower() in VIDEO_SUFFIXES - LISTED_SUFFIXES and same_title(one.stem, folder.name) for one in folder.iterdir())
     except OSError:
+        return None
+    if holds_its_disc:
+        # "2012/2012.iso": the page does not list it, and it is a film all the same.
         return None
     if any(is_season_folder(one.name, ignored) for one in inside):
         return None
@@ -99,9 +141,7 @@ def _read_shelf(folder: Path, ignored: Sequence[str]) -> Shelf | None:
         # Two cuts of one film are no shelf.
         if films and len({titles[-1].casefold() for titles in dated if titles}) < 2:
             return None
-        sure = len(dated) + sum(
-            1 for one in inside if is_tidy(one.name, ignored) and (WITH_ITS_YEAR_RE.search(one.name) or seasons_in(one, ignored))
-        )
+        sure = len(dated) + sum(1 for one in inside if is_tidy(one.name, ignored) and _is_of_a_title(one, ignored))
     if 2 * sure <= len(names):
         return None
     return Shelf(folder, span, [one for one in inside if is_tidy(one.name, ignored) or split_season(one.name, ignored)], films)
@@ -115,7 +155,7 @@ class Shelves:
         self._root = root
         top = folders_in(root)
         around = {*places, *(above for place in places for above in place.parents)}
-        self.all = [shelf for shelf in (_read_shelf(one, ignored) for one in top if one not in around) if shelf]
+        self.all = [shelf for shelf in (_shelf_of(one, ignored) for one in top if one not in around) if shelf]
         here = {one.folder for one in self.all}
         self.beside = [one for one in top if one not in here]
 

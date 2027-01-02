@@ -94,6 +94,9 @@ export function useFolder(places, names = FIRST) {
   let turn = 0
   // Whether the list goes up from a folder that is gone: told once, however many are.
   let isClimbing = false
+  // The open folder is being given another name: whoever does it opens it under that one.
+  let isKept = false
+  const keepOpen = isOn => (isKept = isOn)
 
   async function read({ key, label }, path, opened = []) {
     const query = new URLSearchParams({ path })
@@ -145,7 +148,7 @@ export function useFolder(places, names = FIRST) {
       isClimbing = false
     } catch (e) {
       if (mine !== turn) return
-      if (e.code === GONE && path) return leave(place, path)
+      if (e.code === GONE && path) return isKept ? undefined : leave(place, path)
       console.error('[useFolder.reload]', e)
       listing.value = EMPTY
       error.value = e.code ? mediaManagerErrorMessage(e.code) : mediaManagerFailureMessage(e)
@@ -210,5 +213,6 @@ export function useFolder(places, names = FIRST) {
     openTogether,
     climb,
     openSibling,
+    keepOpen,
   }
 }

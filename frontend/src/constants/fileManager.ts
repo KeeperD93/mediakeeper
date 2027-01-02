@@ -101,6 +101,8 @@ export const GESTURE_STATUS = Object.freeze({
 
 /** How a line of a gesture ends when nothing went wrong. */
 export const LINE_OVER: readonly string[] = Object.freeze(['done', 'same'])
+/** The gesture was stopped, or cut short, before this line. */
+export const LINE_NOT_DONE = 'not_done'
 /** Another file has this name there: the two can be compared. */
 export const NAME_TAKEN_THERE = 'destination_exists'
 

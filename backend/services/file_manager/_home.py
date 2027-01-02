@@ -40,6 +40,7 @@ from ._folders import (
     is_tidy,
     seasons_in,
     split_season,
+    tell_bare_episodes,
     tell_episodes,
     videos_in,
 )
@@ -111,8 +112,17 @@ class _Place:
         ]
         exact = [folder for folder, year in found if year == title.year]
         unsaid = [folder for folder, year in found if year is None or title.year is None]
-        either = exact + unsaid
+        either = exact + unsaid or self._in_parts(title, season)
         return next(iter([one for one in either if title.is_alone_in(one.name)] or either), None)
+
+    def _in_parts(self, title: Title, season: int | None) -> list[Path]:
+        """"Show", which holds "First Arc (2005)" and "Second Arc (2007)": a show in parts, and no shelf of several titles."""
+        if season is not None or not title.is_series:
+            return []
+        return [
+            shelf.folder for shelf in self.shelves.all if shelf.span is None and title.is_alone_in(shelf.folder.name)
+            and not any(self.seasons_in(one) or any(map(title.is_named, read_title(one.name, self.ignored).titles)) for one in shelf.titles)
+        ]
 
     def _is_of_the_other(self, title: Title, folder: Path) -> bool:
         """A film and a show can bear one title: whether a folder of this name is that of the other one."""
@@ -190,10 +200,14 @@ class _Place:
         return bool(videos) and not has_seasons and not has_episodes
 
     @cached_property
+    def _loose_films_here(self) -> int:
+        """How many videos stand straight in the place."""
+        return sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
+
+    @property
     def keeps_films_apart(self) -> bool:
         """Whether each film has a folder of its own here, as most of its neighbours do."""
-        loose = sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
-        return len(self.folders) >= loose + len(self.shelves.films)
+        return len(self.folders) >= self._loose_films_here + len(self.shelves.films)
 
     def season_name(self, season: int, show: Path | None, audio: str) -> str:
         """That of most of the other seasons of the show, else of the shows beside it, else in the language of the
@@ -212,17 +226,22 @@ class _Place:
         return None
 
     def _keeps_it_flat(self, show: Path, season: int) -> bool:
-        """Whether the episodes of a show stand straight in its folder: those of this season, or any where no show has
-        folders for its seasons."""
+        """Whether the episodes of a show stand straight in its folder: those of this season, which is the first
+        when they tell none as "Show - 01", or any where no show has folders for its seasons."""
         videos = [] if self.seasons_in(show) else self.videos_in(show)
-        return any(read_name(one).season == season for one in videos) or tell_episodes(videos) and not self.has_habits
+        told = {read_name(one).season for one in videos}
+        tells = tell_episodes(videos) or tell_bare_episodes(videos)
+        return season in told or tells and (season == 1 and None in told or not self.has_habits)
 
-    def home_of(self, title: Title) -> tuple[Path, bool]:
-        """The folder of a title, and whether it is there."""
+    def home_of(self, title: Title, *, is_here: bool) -> tuple[Path, bool]:
+        """The folder of a title, and whether it is there. ``is_here``: its files are in this place already."""
         own = self.folder_of(title)
         if not title.is_series:
             if own is None and not self.keeps_films_apart:
-                shelf = self.shelves.of_film(partial(self._is_film, title)) or self.shelves.for_new(title.title, title.year)
+                # Seen in the only folder of a place whose films are side by side, it is the very one to put away.
+                is_waiting = is_here and len(self.shelves.all) == 1 and bool(self._loose_films_here)
+                there = None if is_waiting else self.shelves.of_film(partial(self._is_film, title))
+                shelf = there or self.shelves.for_new(title.title, title.year)
                 return shelf, shelf.is_dir()
             target = own or self.shelves.for_new(title.title, title.year) / build_movie_name(title.title, str(title.year or ""))
             return target, target.is_dir()
@@ -347,13 +366,15 @@ def _is_kept_in(
 def _usual(places: Mapping[str, _Place], kinds: Kinds, here: str, *, series: bool) -> str:
     """The place where titles of a kind are kept: where the media server finds them, then as far as its folders tell.
     Rather another one than ``here``."""
-    def likeness(key: str) -> tuple[bool, int, int, bool]:
+    def likeness(key: str) -> tuple[bool, int, int, int, bool]:
         try:
             place = places[key]
             flat = place.count_flat_shows() if series else 0
-            return _is_read_for(kinds, key, series=series), place.signs_of(series=series), flat, key != here
+            # Of two that hold none of this kind, rather the one that is empty than that of the other kind.
+            other_kind = max(0, place.signs_of(series=not series))
+            return _is_read_for(kinds, key, series=series), place.signs_of(series=series), flat, -other_kind, key != here
         except OSError:
-            return False, 0, 0, False
+            return False, 0, 0, 0, False
 
     return max(places, key=likeness, default=here)
 
@@ -373,7 +394,7 @@ def _home(places: Mapping[str, _Place], kinds: Kinds, title: Title, here: str, n
     if place is None:
         return None
     try:
-        folder, is_there = place.home_of(title)
+        folder, is_there = place.home_of(title, is_here=place is arrival)
     except OSError as exc:
         logger.warning("[HOMES] Not read: %r (%s)", place.root, exc)
         return None

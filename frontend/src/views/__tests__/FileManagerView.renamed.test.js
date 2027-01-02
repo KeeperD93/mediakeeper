@@ -12,7 +12,17 @@ import {
   told,
   useGestureBench,
 } from './fileManagerGestures'
-import { button, click, file, folder, line, listing, messages, press } from './fileManagerPage'
+import {
+  button,
+  click,
+  file,
+  folder,
+  held,
+  line,
+  listing,
+  messages,
+  press,
+} from './fileManagerPage'
 
 useGestureBench()
 const POST = `POST ${ROUTE}`
@@ -67,6 +77,26 @@ describe('new media manager — folders', () => {
     await click(button('Rename this folder'))
     await writeName('Show: 2005')
     expect(page.router.currentRoute.value.query.path).toBe('Show 2005')
+  })
+
+  it('the open folder stays open though its former name is gone before the new one is known', async () => {
+    let isRenamed = false
+    const page = await opened({}, { place: 'downloads', path: 'Show' })
+    const [lines, sayLines] = held([ended(SHOW, { after: `${FOLDER}/New` })])
+    const read = server()['/api/media/folder/downloads']
+    server()['/api/media/folder/downloads'] = asked =>
+      isRenamed && asked.get('path') === 'Show' ? { error: 'directory_not_found' } : read(asked)
+    server()[POST] = (_, body) => {
+      isRenamed = true
+      server()[`${ROUTE}/${body.id}/lines`] = lines
+      return told(body)
+    }
+    await click(button('Rename this folder'))
+    await writeName('New')
+    await seconds(0.3)
+    await sayLines()
+    expect(page.router.currentRoute.value.query.path).toBe('New')
+    expect(messages()).toEqual([])
   })
 
   it('a folder is made in the one that is open, and a refusal is told', async () => {

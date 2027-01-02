@@ -29,6 +29,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — les médiathèques rangées par lettre, par année, par genre ou par collection gardent leur rangement. Un titre déjà là est retrouvé dans son sous-dossier, et un nouveau va à sa lettre ou à son année.
 - Nouveau Gestionnaire — un titre qui n'a pas encore de dossier va à l'emplacement choisi pour son genre : série, animé, documentaire ou film. Ce choix est retenu pour les suivants, et se change au moment de ranger.
 - Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — les sous-titres suivent leur vidéo même sous un autre nom, comme « French.srt » ou ceux d'un dossier « Subs ». Ils prennent le nom de la vidéo et gardent leur langue.
+- Nouveau Gestionnaire — quand le disque d'un emplacement n'est plus branché, il ne reste que son dossier, vide. Rien n'y est envoyé : ces fichiers seraient cachés au retour du disque.
 - Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
 - Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés : image, langues, durée, taille et date. Aucun n'est remplacé sans l'avoir demandé.

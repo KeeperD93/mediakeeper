@@ -1751,6 +1751,7 @@
       "name_too_long": "This name is too long for this disk, subtitles included: make it shorter.",
       "place_not_freed": "The file that was to leave it its place did not move: nothing was done.",
       "volume_away": "The disk it came from is not there: plug it in again, then undo once more.",
+      "place_away": "The disk of this place does not seem to be plugged in: its folder is empty or gone, and something was in it. If that is as it should be, make a folder in it, then try again.",
       "done_twice": "It is in both places: the move was cut short. Compare the two, then delete the one too many.",
       "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
       "half_deleted": "MediaKeeper was stopped during this action: this folder is still there, but may have lost some of its files. Check it.",
@@ -2255,7 +2256,7 @@
       "next": "Next",
       "welcome": {
         "title": "Welcome to the new media manager",
-        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can always be undone."
+        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can be undone, as long as the file has not changed since."
       },
       "places": {
         "title": "Your places",
@@ -2302,11 +2303,12 @@
       "notMulti": "The name announces several languages, but the file holds only one."
     },
     "emptied": {
+      "subtitles": "Among them, {n} subtitle that could not follow a video. | Among them, {n} subtitles that could not follow a video.",
       "do": "Delete the emptied folder… | Delete {n} emptied folders…",
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
-      "left": "There is no film nor episode left in it. What remains goes with it: {n} file. | There is no film nor episode left in them. What remains goes with them: {n} files.",
+      "left": "There is no film nor episode left. What remains goes too: {n} file. | There is no film nor episode left. What remains goes too: {n} files.",
       "nothing": "Nothing is left inside.",
-      "leftForGood": "There is no film nor episode left in it. What remains goes too, for good: {n} file. | There is no film nor episode left in them. What remains goes too, for good: {n} files."
+      "leftForGood": "There is no film nor episode left. What remains goes too, for good: {n} file. | There is no film nor episode left. What remains goes too, for good: {n} files."
     },
     "already": {
       "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",

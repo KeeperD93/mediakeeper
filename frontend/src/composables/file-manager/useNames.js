@@ -128,6 +128,7 @@ export function useNames(folder, lines, proposing) {
   /** What was decided by hand for these files: another one may come under the name they leave. */
   const forgetNames = paths => {
     ;[typed, kept].forEach(source => changed(source, all => paths.forEach(one => all.delete(one))))
+    paths.forEach(one => byTyping.delete(one))
     proposing.forgetFiles(paths)
   }
   const keepName = (path, isKept = true) =>
