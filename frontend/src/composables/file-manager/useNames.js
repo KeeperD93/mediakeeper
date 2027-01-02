@@ -93,7 +93,12 @@ export function useNames(folder, lines, proposing) {
   /** The files whose names are as they should be, or are left alone: those that may be put out of sight. */
   const settled = computed(() => {
     const isSettled = ({ state }) => [NAME_STATE.DONE, NAME_STATE.KEPT].includes(state)
-    return new Set([...named.value].filter(([, one]) => isSettled(one)).map(([path]) => path))
+    // A name being typed passes by the present one: its line stays, and the keyboard with it.
+    return new Set(
+      [...named.value]
+        .filter(([path, one]) => isSettled(one) && !typed.value.has(path))
+        .map(([path]) => path),
+    )
   })
 
   const changed = (source, change) => {

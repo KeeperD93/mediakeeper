@@ -50,6 +50,14 @@ async function nameSeason(addMode) {
 }
 
 describe('MediaManagerView — how files are named', () => {
+  it('says that no name could be made when the server does not answer', async () => {
+    answers['naming/write'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    state.checked.value = new Set([0, 1])
+    await expect(nameSeason()).rejects.toThrow()
+    expect(names()).toEqual([])
+    expect(messages()).toHaveLength(1)
+  })
+
   it('asks the server for the names, with all it knows of each file', async () => {
     state.checked.value = new Set([0, 1])
     await nameSeason()

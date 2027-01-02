@@ -55,7 +55,8 @@ def left_in(folder: Path) -> list[str] | None:
     for root, folders, names in os.walk(inside, onerror=unreadable.append):
         place = Path(root)
         folders[:] = [name for name in folders if name not in _REBUILT_BY_THE_SYSTEM]
-        if unreadable or any(_is_link(place / name) for name in folders):
+        if unreadable or any(_is_link(place / name) or os.path.ismount(place / name) for name in folders):
+            # What another disk holds there is not what was left.
             return None
         for name in names:
             if name in _REBUILT_BY_THE_SYSTEM:

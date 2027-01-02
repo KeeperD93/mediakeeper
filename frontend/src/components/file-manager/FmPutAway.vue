@@ -14,14 +14,6 @@
     </label>
     <p v-if="error" role="alert" class="fm-pa-error">{{ error }}</p>
     <MkSpinner v-else-if="isReading" size="sm" />
-    <ul v-else class="fm-pa-list">
-      <li v-for="one in going" :key="one.folder">
-        <Folder :size="15" aria-hidden="true" />
-        <span>{{ shown(one) }}</span>
-        <i v-if="!one.is_there">{{ $t('fileManager.putAway.toMake') }}</i>
-        <small>{{ $t('fileManager.path.files', { n: one.lines.length }, one.lines.length) }}</small>
-      </li>
-    </ul>
     <section v-if="alreadyThere.length && !isReading && !error" class="fm-pa-already">
       <b>
         {{ $t('fileManager.already.title', { n: alreadyThere.length }, alreadyThere.length) }}
@@ -41,6 +33,14 @@
         {{ $t(`fileManager.already.${one}`, alreadyThere.length) }}
       </label>
     </section>
+    <ul v-if="!isReading && !error" class="fm-pa-list">
+      <li v-for="one in going" :key="one.folder">
+        <Folder :size="15" aria-hidden="true" />
+        <span>{{ shown(one) }}</span>
+        <i v-if="!one.is_there">{{ $t('fileManager.putAway.toMake') }}</i>
+        <small>{{ $t('fileManager.path.files', { n: one.lines.length }, one.lines.length) }}</small>
+      </li>
+    </ul>
     <p v-if="isUnsure && !isReading && !error" class="fm-pa-note">
       {{ $t('fileManager.already.unsure') }}
     </p>
