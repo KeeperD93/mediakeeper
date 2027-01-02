@@ -27,6 +27,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — certaines saisons, souvent d'animés, n'existent pas sur TMDB sous le même numéro. Le titre de l'épisode est alors cherché dans ses autres numérotations et reste à vérifier, sinon celui qui est déjà dans le nom est gardé.
 - Nouveau Gestionnaire — avant de ranger, la page dit quels épisodes ou films vous avez déjà sous un autre nom, avec les deux tailles. Ces fichiers restent où ils sont, sauf si vous demandez à garder les deux.
 - Nouveau Gestionnaire — Emby relit la médiathèque tout seul, une minute après le dernier geste, pour montrer les nouveaux noms et les nouvelles places. Un clic droit sur un emplacement le demande tout de suite.
+- Nouveau Gestionnaire — « À changer seulement » ne montre que les fichiers dont le nom n'est pas encore bon, pour voir d'un coup d'œil ce qu'il reste à faire dans un dossier.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».

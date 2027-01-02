@@ -1702,6 +1702,7 @@
       "files": "{n} file | {n} files"
     },
     "bar": {
+      "toChange": "Only those to change ({n}) | Only those to change ({n})",
       "filter": "Filter",
       "order": "Sort by",
       "by": {
@@ -1717,6 +1718,7 @@
       "hideOthers": "Hide the other items"
     },
     "list": {
+      "allSettled": "All the names are right here",
       "title": "Files and folders",
       "new": "New",
       "retry": "Try again",

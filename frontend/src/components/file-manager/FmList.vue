@@ -21,7 +21,7 @@
   <MkEmptyState
     v-else-if="!error && !lines.length && !showsOthers"
     :icon="FolderOpen"
-    :title="$t(filter ? 'fileManager.list.noMatch' : 'fileManager.list.empty')"
+    :title="$t(`fileManager.list.${whyEmpty}`)"
   />
   <div
     v-else
@@ -114,6 +114,8 @@ const {
   error,
   unreadPlaces,
   filter,
+  hidesSettled,
+  settled,
   lines,
   shown,
   showMore,
@@ -134,6 +136,10 @@ const {
 } = useFileManager()
 const { t } = useI18n()
 
+const whyEmpty = computed(() => {
+  if (filter.value) return 'noMatch'
+  return hidesSettled.value && settled.value.size ? 'allSettled' : 'empty'
+})
 // Read again, the list stays: only the first time has nothing to show.
 const isWaiting = computed(
   () => !arePlacesKnown.value || (isLoading.value && !listing.value.items.length),

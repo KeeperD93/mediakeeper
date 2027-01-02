@@ -10,6 +10,7 @@ import {
   line,
   listing,
   messages,
+  names,
   NAMING,
   openFileManager,
   press,
@@ -258,6 +259,18 @@ describe('new media manager — names', () => {
     await settle()
     expect(asked).toHaveLength(calls)
     expect(state('c.mkv')).toBe('Unknown')
+  })
+
+  it('shows only the names that are to change, once asked to', async () => {
+    const done = ['a.mkv', 'done'] // as it is already
+    await open(proposal({ ...ABC, 'a.mkv': done }))
+    await click(button('Only those to change (2)'))
+    expect(names()).toEqual(['b.mkv', 'c.mkv'])
+    // One that is renamed leaves the list, as one that is left alone.
+    await choose('b.mkv', 'Keep its current name')
+    expect(names()).toEqual(['c.mkv'])
+    await click(button('Only those to change (1)'))
+    expect(names()).toEqual(['a.mkv', 'b.mkv', 'c.mkv'])
   })
 
   it('an answer for the folder just left is not shown in this one', async () => {

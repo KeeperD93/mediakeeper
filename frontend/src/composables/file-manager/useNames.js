@@ -90,6 +90,12 @@ export function useNames(folder, lines, proposing) {
       ).length,
   )
 
+  /** The files whose names are as they should be, or are left alone: those that may be put out of sight. */
+  const settled = computed(() => {
+    const isSettled = ({ state }) => [NAME_STATE.DONE, NAME_STATE.KEPT].includes(state)
+    return new Set([...named.value].filter(([, one]) => isSettled(one)).map(([path]) => path))
+  })
+
   const changed = (source, change) => {
     const next = source.value instanceof Map ? new Map(source.value) : new Set(source.value)
     change(next)
@@ -152,6 +158,7 @@ export function useNames(folder, lines, proposing) {
     named,
     toRename,
     toCheck,
+    settled,
     typeName,
     forgetTyped,
     forgetNames,
