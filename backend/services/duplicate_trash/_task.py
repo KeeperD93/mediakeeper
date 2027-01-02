@@ -40,13 +40,14 @@ async def empty_trash(db: AsyncSession) -> None:
     days = await chosen_days(db)
     await release_connection(db)
     due = await ask_each(media_folders(), _count, days, time.time(), patience=WAKE_TIMEOUT_S)
-    kept = (version for found in due.values() for one in found or () for version in one.kept or ())
-    there = await still_there(kept, due, patience=WAKE_TIMEOUT_S)
     for folder, found in due.items():
         for one in found or ():
-            # Nothing stands for it any more: it may be the last one, and only goes by hand.
-            if one.kept is not None and not is_replaced(one.kept, one.every, there):
-                continue
+            if one.kept is not None:
+                # Asked for each, just before it goes: a version kept may leave while the others do.
+                there = await still_there(one.kept, due, patience=WAKE_TIMEOUT_S)
+                # Nothing stands for it any more: it may be the last one, and only goes by hand.
+                if not is_replaced(one.kept, one.every, there):
+                    continue
             try:
                 done = await ask(
                     folder, partial(erase, by_hand=False), one.trash, one.entry_id, seconds=ERASE_TIMEOUT_S,
