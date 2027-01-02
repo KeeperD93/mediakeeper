@@ -32,6 +32,10 @@
     :aria-rowcount="lines.length"
     aria-multiselectable="true"
     @keydown="onKeydown"
+    @pointerdown="rectangle.start"
+    @pointermove="rectangle.move"
+    @pointerup="rectangle.stop"
+    @pointercancel="rectangle.stop"
   >
     <div v-if="hasNames" class="fm-heads" role="row">
       <span />
@@ -48,16 +52,17 @@
       :line="line"
       :has-names="hasNames"
       :is-first-stop="i === stop"
-      :is-target="target === line.path"
+      :is-target="target === line.path || over === line.path"
       @focusin="stop = i"
       @open="open(line)"
       @tick="tick(line.path, $event)"
       @menu="openMenu($event, line)"
+      @drag="holdFiles($event, ticked.has(line.path) ? tickedLines : [line])"
       @hold="holdName($event, line.path)"
       @go="editName(i + $event)"
-      @dragover="aim($event, line)"
-      @drop="letGo($event, line)"
-      @dragend="held = target = null"
+      @dragover="isOnFolder(line) ? overFolder($event, line.path) : aim($event, line)"
+      @drop="isOnFolder(line) ? dropIn($event, line.path) : letGo($event, line)"
+      @dragend="letAllGo"
     />
     <div v-if="shown.length < lines.length" ref="more" class="fm-more"><MkSpinner /></div>
     <template v-if="showsOthers">
@@ -70,12 +75,13 @@
       </p>
     </template>
   </div>
+  <div v-if="box" class="fm-rectangle" :style="box" />
   <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
   <FmTitleWindow v-if="titled" :paths="titled" @close="titled = null" />
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderOpen, FolderPlus } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -84,8 +90,11 @@ import MkSpinner from '@/components/common/MkSpinner.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { useEndless } from '@/composables/file-manager/useEndless'
 import { useLineMenu } from '@/composables/file-manager/useLineMenu'
+import { useListKeys } from '@/composables/file-manager/useListKeys'
 import { useNameDrag } from '@/composables/file-manager/useNameDrag'
+import { useRectangle } from '@/composables/file-manager/useRectangle'
 import { formatBytes } from '@/utils/bytes'
 import FmLine from './FmLine.vue'
 import FmMenu from './FmMenu.vue'
@@ -106,14 +115,18 @@ const {
   showMore,
   showsOthers,
   ticked,
+  tickedLines,
   tick,
-  tickAll,
-  untick,
   openFolder,
-  climb,
   reload,
   files,
   waitsForConsent,
+  heldFiles,
+  over,
+  holdFiles,
+  overFolder,
+  letFilesGo,
+  dropIn,
 } = useFileManager()
 const { t } = useI18n()
 
@@ -138,23 +151,12 @@ function open(line) {
   openFolder(line.place, above + line.name)
 }
 
-// One line at a time takes the Tab key; the arrows go from one to the next.
 const list = ref(null)
-const stop = ref(0)
-watch([spot, filter], () => (stop.value = 0))
-
-const lineAt = i => list.value?.querySelectorAll('.fm-line')[i]
-async function focusLine(i) {
-  const at = Math.max(0, Math.min(i, lines.value.length - 1))
-  while (at >= shown.value.length) showMore()
-  await nextTick()
-  stop.value = at
-  lineAt(at)?.focus()
-}
 // The new names, beside the files once there are any to name.
 const hasNames = computed(() => files.value.length > 0 && !waitsForConsent.value)
 const drawnLines = ref([])
 async function editName(i) {
+  if (!hasNames.value) return
   // The folders, above, have none.
   const at = Math.max(i, lines.value.length - files.value.length)
   if (at >= lines.value.length) return
@@ -163,6 +165,7 @@ async function editName(i) {
   drawnLines.value.find(one => one.$props.line.path === path)?.edit()
 }
 
+const { stop, focusLine, onKeydown } = useListKeys(list, { open, edit: editName })
 const { menu, titled, openMenu } = useLineMenu({
   open,
   edit: line => editName(lines.value.indexOf(line)),
@@ -171,61 +174,19 @@ const { menu, titled, openMenu } = useLineMenu({
 
 const { held, target, holdName, aim, letGo } = useNameDrag()
 
-const holdsFocus = () => Boolean(list.value?.contains(document.activeElement))
-
-const PAGE = 15
-function onKeydown(event) {
-  // In the name of a file, a key writes.
-  if (event.target.closest('input') || event.altKey) return
-  const isCtrl = event.ctrlKey || event.metaKey
-  const steps = {
-    ArrowDown: 1,
-    ArrowUp: -1,
-    PageDown: PAGE,
-    PageUp: -PAGE,
-    Home: -Infinity,
-    End: Infinity,
-  }
-  const line = lines.value[stop.value]
-  let act
-  if (event.key in steps) act = () => goBy(steps[event.key], event.shiftKey)
-  else if (event.key === ' ') act = () => tick(line.path, { isRange: event.shiftKey })
-  else if (event.key === 'Enter') act = () => open(line)
-  else if (event.key === 'Escape') act = untick
-  else if (event.key === 'F2' && hasNames.value) act = () => editName(stop.value)
-  else if (event.key === 'Backspace') act = climb
-  else if (isCtrl && event.key.toLowerCase() === 'a') act = tickAll
-  if (!act) return
-  event.preventDefault()
-  event.stopPropagation()
-  act()
+/** A folder takes files, a file takes the name of another one. */
+const isOnFolder = line => heldFiles.value !== null && line.type === FILE_TYPE.FOLDER
+function letAllGo() {
+  held.value = target.value = null
+  letFilesGo()
 }
-async function goBy(by, isRange) {
-  const start = lines.value[stop.value].path
-  if (isRange && !ticked.value.has(start)) tick(start)
-  await focusLine(stop.value + by)
-  if (isRange) tick(lines.value[stop.value].path, { isRange: true })
-}
+const rectangle = useRectangle(list)
+const { box } = rectangle
 
-// The rest is drawn as the end of the list comes near.
 const more = ref(null)
-const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && showMore(), {
-  rootMargin: '600px',
-})
-watch(more, element => {
-  watcher.disconnect()
-  if (element) watcher.observe(element)
-})
-watch(shown, async () => {
-  // Still in sight once drawn: nothing crosses the edge again to ask for more.
-  await nextTick()
-  if (more.value) {
-    watcher.unobserve(more.value)
-    watcher.observe(more.value)
-  }
-})
-onBeforeUnmount(() => watcher.disconnect())
+useEndless(more, shown, showMore)
 
+const holdsFocus = () => Boolean(list.value?.contains(document.activeElement))
 defineExpose({ focusLine, holdsFocus })
 </script>
 
@@ -234,7 +195,16 @@ defineExpose({ focusLine, holdsFocus })
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-1);
+  margin-inline: calc(-1 * var(--fm-gutter)); /* a rectangle is drawn from beside the lines */
+  padding: var(--space-1) var(--fm-gutter);
+}
+
+.fm-rectangle {
+  position: fixed;
+  z-index: var(--z-modal);
+  background: rgb(var(--accent-rgb), 0.16);
+  border: 1px solid var(--accent-400);
+  pointer-events: none;
 }
 
 .fm-heads {

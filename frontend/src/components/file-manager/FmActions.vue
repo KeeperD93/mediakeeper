@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="tickedLines.length || gesture"
+    v-if="ticked.length || cut.length || gesture"
     class="fm-actions"
     role="region"
     :aria-label="$t('fileManager.actions.title')"
@@ -30,27 +30,43 @@
         />
       </template>
     </div>
-    <div v-if="tickedLines.length && !isBusy" class="fm-can">
-      <strong>
-        {{ $t('fileManager.bar.ticked', { n: tickedLines.length }, tickedLines.length) }}
-      </strong>
+    <div v-if="cut.length && !isBusy" class="fm-going">
+      <span role="status">{{ $t('fileManager.cut.told', { n: cut.length }, cut.length) }}</span>
       <MkButton
-        v-if="tickedFolders.length && isOnePlace"
+        size="sm"
+        :disabled="!hereOf(active)"
+        aria-keyshortcuts="Control+V"
+        @click="active.paste()"
+      >
+        {{ $t('fileManager.cut.paste') }}
+      </MkButton>
+      <MkButton
+        variant="icon"
+        size="sm"
+        icon="x"
+        :aria-label="$t('fileManager.cut.forget')"
+        @click="uncut"
+      />
+    </div>
+    <div v-if="ticked.length && !isBusy" class="fm-can">
+      <strong>{{ $t('fileManager.bar.ticked', { n: ticked.length }, ticked.length) }}</strong>
+      <MkButton
+        v-if="folders.length && isOnePlace"
         variant="ghost"
         size="sm"
-        @click="openTogether(tickedFolders.map(one => one.name))"
+        @click="active.openTogether(folders.map(one => one.name))"
       >
         {{ $t('fileManager.actions.together') }}
       </MkButton>
       <MkButton
-        v-if="tickedFolders.length && isOnePlace"
+        v-if="folders.length && isOnePlace"
         variant="ghost"
         size="sm"
-        @click="extract()"
+        @click="active.extract()"
       >
         {{ $t('fileManager.extract.do') }}
       </MkButton>
-      <MkButton variant="ghost" size="sm" @click="emit('move')">
+      <MkButton variant="ghost" size="sm" @click="emit('move', ticked)">
         {{ $t('fileManager.actions.move') }}
       </MkButton>
       <MkButton
@@ -58,9 +74,17 @@
         size="sm"
         class="fm-delete"
         aria-keyshortcuts="Delete"
-        @click="deleteThese()"
+        @click="active.deleteThese()"
       >
         {{ $t('common.delete') }}
+      </MkButton>
+      <MkButton
+        v-if="facing"
+        size="sm"
+        :disabled="!canCross"
+        @click="active.moveTo(hereOf(facing))"
+      >
+        {{ $t('fileManager.duo.across', { n: ticked.length }, ticked.length) }}
       </MkButton>
       <MkButton v-if="toRename.length" size="sm" @click="renameHere">
         {{ $t('fileManager.actions.rename', { n: toRename.length }, toRename.length) }}
@@ -82,26 +106,23 @@ import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { GESTURE_STATUS, SCOPE } from '@/constants/fileManager'
 
 const emit = defineEmits(['move', 'put-away'])
-const {
-  spot,
-  tickedLines,
-  tickedFolders,
-  toRename,
-  toPutAway,
-  openTogether,
-  gesture,
-  isBusy,
-  stopGesture,
-  putAside,
-  renameHere,
-  extract,
-  deleteThese,
-  undoGesture,
-} = useFileManager()
+const { active, facing, gesture, isBusy, stopGesture, putAside, undoGesture, cut, uncut } =
+  useFileManager()
+// Files are only named in the first list, and when it is alone.
+const { toRename, toPutAway, renameHere } = useFileManager()
 const { t } = useI18n()
 
+// What is ticked in the folder that is being used.
+const ticked = computed(() => active.value.tickedLines.value)
+const folders = computed(() => active.value.tickedFolders.value)
 // Folders of several places are not opened, nor emptied, together.
-const isOnePlace = computed(() => spot.value.scope === SCOPE.FOLDER)
+const isOnePlace = computed(() => active.value.spot.value.scope === SCOPE.FOLDER)
+/** Its path on the disk. Several folders opened together have none. */
+const hereOf = pane => pane.listing.value.here
+const canCross = computed(() => {
+  const there = hereOf(facing.value)
+  return Boolean(there) && there !== hereOf(active.value)
+})
 const told = computed(() => {
   const { kind, status, done, total } = gesture.value
   if (isBusy.value) return t(`fileManager.gesture.going.${kind}`, { done, total })

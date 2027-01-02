@@ -19,7 +19,8 @@ const AS_READ = Object.freeze({
   case: NAME_CASE.AS_IS,
 })
 
-export function useProposal(folder, naming) {
+/** ``isOff``: where files are only moved, none of them is given a name. */
+export function useProposal(folder, naming, isOff) {
   const { apiPost } = useApi()
   // What is asked of them all, then what was decided for some, by path.
   const wanted = ref({ ...AS_READ })
@@ -31,7 +32,7 @@ export function useProposal(folder, naming) {
   const isAskedFor = ref(false)
 
   const files = computed(() =>
-    folder.listing.value.items.filter(one => one.type === FILE_TYPE.FILE),
+    isOff.value ? [] : folder.listing.value.items.filter(one => one.type === FILE_TYPE.FILE),
   )
   const isTooLong = computed(
     () => folder.spot.value.scope === SCOPE.ALL || files.value.length > NAMED_AT_ONCE,

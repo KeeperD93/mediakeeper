@@ -16,7 +16,8 @@ const isFolder = line => line.type === FILE_TYPE.FOLDER
 /** The file as it is shown: another one that took its place since is left alone. */
 const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: line.mtime } })
 
-export function useActions(folder, lines, names, gestures) {
+/** ``shared``: the gestures, and what was cut, the same for every list of the page. */
+export function useActions(folder, lines, names, shared) {
   const { apiGet } = useApi()
   const { showToast } = useToast()
   const { t } = useI18n()
@@ -29,7 +30,7 @@ export function useActions(folder, lines, names, gestures) {
 
   /** The ticked files that would change name, each with the name it shows. */
   const renameHere = () =>
-    gestures.run(
+    shared.run(
       GESTURE.RENAME,
       names.toRename.value.map(line => ({
         path: line.path,
@@ -40,7 +41,7 @@ export function useActions(folder, lines, names, gestures) {
 
   /** Put these files and folders in another folder, with their new names when asked to. */
   const moveTo = (target, some = lines.tickedLines.value, { withNames = false } = {}) =>
-    gestures.run(
+    shared.run(
       GESTURE.MOVE,
       some.map(line => ({
         path: line.path,
@@ -50,9 +51,22 @@ export function useActions(folder, lines, names, gestures) {
       })),
     )
 
+  /** Move here what was cut, or in this folder. What could not even be asked stays cut. */
+  async function paste(target = folder.listing.value.here) {
+    const some = shared.cut.value
+    if (!target || !some.length) return
+    if (await moveTo(target, some)) shared.uncut()
+  }
+
+  /** The files held by the mouse are let go on this folder. */
+  function dropIn(event, target) {
+    const some = shared.takeFiles(event, target)
+    if (some) moveTo(target, some)
+  }
+
   /** Put each file in the folder found for it, under its new name. */
   const putAwayAt = homes =>
-    gestures.run(
+    shared.run(
       GESTURE.MOVE,
       homes.flatMap(home =>
         home.lines.map(line => ({
@@ -66,7 +80,7 @@ export function useActions(folder, lines, names, gestures) {
 
   /** Take the files out of these folders, beside them. What is no video stays, and is told. */
   async function extract(some = tickedFolders.value) {
-    if (gestures.isRefused()) return null
+    if (shared.isRefused()) return null
     const { here, place, path } = { here: folder.listing.value.here, ...folder.spot.value }
     const query = new URLSearchParams({ path })
     some.forEach(line => query.append('open', line.name))
@@ -84,7 +98,7 @@ export function useActions(folder, lines, names, gestures) {
         confirmLabel: t('fileManager.extract.do'),
       })
       if (!isAgreed) return null
-      return gestures.run(
+      return shared.run(
         GESTURE.EXTRACT,
         found.items.map(line => ({ path: line.path, folder: here, ...seenOf(line) })),
       )
@@ -95,10 +109,10 @@ export function useActions(folder, lines, names, gestures) {
 
   /** Delete for good, once the person has read how many files go. */
   async function deleteThese(some = lines.tickedLines.value) {
-    if (!some.length || gestures.isRefused()) return null
+    if (!some.length || shared.isRefused()) return null
     const paths = some.map(line => line.path)
     let counted
-    const count = gestures.countGoing(paths).then(
+    const count = shared.countGoing(paths).then(
       found => {
         counted = found
         return sentenceOf(found)
@@ -117,7 +131,7 @@ export function useActions(folder, lines, names, gestures) {
       variant: 'danger',
     })
     if (!isAgreed) return null
-    return gestures.run(
+    return shared.run(
       GESTURE.DELETE,
       some.map(line => ({ path: line.path, ...seenOf(line) })),
       counted ? { expected_files: counted.files } : {},
@@ -143,7 +157,7 @@ export function useActions(folder, lines, names, gestures) {
       confirmLabel: t('fileManager.undo.do'),
       variant: 'warn',
     })
-    return isAgreed ? gestures.undo(one) : null
+    return isAgreed ? shared.undo(one) : null
   }
 
   const tickedFolders = computed(() => lines.tickedLines.value.filter(isFolder))
@@ -154,6 +168,8 @@ export function useActions(folder, lines, names, gestures) {
   return {
     renameHere,
     moveTo,
+    paste,
+    dropIn,
     putAwayAt,
     extract,
     deleteThese,

@@ -12,7 +12,10 @@
             v-else
             type="button"
             class="fm-crumb"
+            :class="{ 'fm-crumb--target': over === onDisk(step) }"
             @click="openFolder(spot.place.key, step.path)"
+            @dragover="overFolder($event, onDisk(step))"
+            @drop="dropIn($event, onDisk(step))"
           >
             {{ step.name }}
           </button>
@@ -93,8 +96,10 @@ const SEASONS_SHOWN = 20
 
 const { spot, steps, around, listing, isLoading, openFolder, openSibling, reload } =
   useFileManager()
+const { over, overFolder, dropIn } = useFileManager()
 const { t } = useI18n()
 
+const onDisk = step => [spot.value.place.path, step.path].filter(Boolean).join('/')
 const isHere = i => i === steps.value.length - 1 && spot.value.scope === SCOPE.FOLDER
 const areSeasons = computed(
   () =>
@@ -145,6 +150,11 @@ const counts = computed(() => {
     color: var(--text-primary);
     text-decoration: underline;
   }
+}
+
+.fm-crumb--target {
+  color: var(--text-primary);
+  background: rgb(var(--accent-rgb), 0.24);
 }
 
 .fm-here {

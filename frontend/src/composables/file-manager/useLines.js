@@ -62,13 +62,15 @@ export function useLines(folder) {
     const isAll = tickedLines.value.length === lines.value.length
     ticked.value = new Set(isAll ? [] : lines.value.map(one => one.path))
   }
-  const untick = () => {
-    wasTicked.value = true
-    ticked.value = new Set()
-  }
+  const untick = () => setTicked([])
   /** As in a folder that was just opened. */
   const letPageTick = () => {
     wasTicked.value = false
+  }
+  /** These lines and no other. */
+  const setTicked = paths => {
+    wasTicked.value = true
+    ticked.value = new Set(paths)
   }
   /** Ticked by the page, unless somebody did. */
   const tickThese = paths => {
@@ -103,6 +105,7 @@ export function useLines(folder) {
     tick,
     tickAll,
     untick,
+    setTicked,
     tickThese,
     letPageTick,
   }

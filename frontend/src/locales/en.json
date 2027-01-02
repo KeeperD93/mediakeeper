@@ -1866,7 +1866,10 @@
       "move": "Move…",
       "delete": "Delete",
       "deleteKey": "Del",
-      "extract": "Extract"
+      "extract": "Extract",
+      "cut": "Cut",
+      "cutKey": "Ctrl+X",
+      "paste": "Paste inside"
     },
     "state": {
       "sure": "Recognized",
@@ -2018,6 +2021,20 @@
         "stopped": "stopped before its end",
         "interrupted": "cut short when MediaKeeper stopped"
       }
+    },
+    "duo": {
+      "title": "Two folders",
+      "first": "First folder",
+      "second": "Second folder",
+      "across": "Move across ({n})"
+    },
+    "cut": {
+      "told": "{n} item cut: open the folder to put it in. | {n} items cut: open the folder to put them in.",
+      "paste": "Paste here",
+      "forget": "Cut nothing any more"
+    },
+    "drag": {
+      "many": "{n} item | {n} items"
     }
   },
   "settings": {

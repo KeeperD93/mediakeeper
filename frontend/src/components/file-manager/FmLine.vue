@@ -6,6 +6,7 @@
       'fm-line--names': hasNames && !isFolder,
       'fm-line--folder': isFolder,
       'fm-line--target': isTarget,
+      'fm-line--cut': cutPaths.has(line.path),
     }"
     role="row"
     :aria-selected="isTicked"
@@ -22,7 +23,13 @@
     >
       <Check v-if="isTicked" :size="13" :stroke-width="3" aria-hidden="true" />
     </span>
-    <span role="gridcell" class="fm-name" :title="line.name">
+    <span
+      role="gridcell"
+      class="fm-name"
+      :title="line.name"
+      draggable="true"
+      @dragstart="emit('drag', $event)"
+    >
       <Folder v-if="isFolder" :size="16" aria-hidden="true" />
       <button
         v-if="isFolder"
@@ -92,8 +99,8 @@ const props = defineProps({
   hasNames: { type: Boolean, default: false },
   isTarget: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open', 'tick', 'menu', 'hold', 'go'])
-const { spot, ticked, named, extract } = useFileManager()
+const emit = defineEmits(['open', 'tick', 'menu', 'drag', 'hold', 'go'])
+const { spot, ticked, named, extract, cutPaths } = useFileManager()
 
 const isFolder = computed(() => props.line.type === FILE_TYPE.FOLDER)
 const isTicked = computed(() => ticked.value.has(props.line.path))
@@ -155,7 +162,12 @@ defineExpose({ edit: () => newName.value?.edit() })
 }
 
 .fm-line--target {
+  background: rgb(var(--accent-rgb), 0.24);
   border-color: var(--accent-400);
+}
+
+.fm-line--cut {
+  opacity: 0.5;
 }
 
 .fm-line--folder {

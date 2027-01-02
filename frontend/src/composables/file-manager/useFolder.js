@@ -19,32 +19,51 @@ export function stepsOf(label, path) {
   ]
 }
 
-/** Opens places and folders, with ``places`` from ``usePlaces``. */
-export function useFolder(places) {
+/** What each list keeps in the address of the page, under names of its own. */
+const FIRST = Object.freeze({ place: 'place', path: 'path', open: 'open', all: 'all' })
+export const SECOND = Object.freeze({ place: 'place2', path: 'path2', open: 'open2', all: 'all2' })
+/** The address without what these names hold. */
+export const without = (query, names) =>
+  Object.fromEntries(Object.entries(query).filter(([key]) => !Object.values(names).includes(key)))
+
+/** Opens places and folders, with ``places`` from ``usePlaces``, each time at its own ``names``. */
+export function useFolder(places, names = FIRST) {
   const route = useRoute()
   const router = useRouter()
   const { apiGet } = useApi()
 
-  const spot = computed(() => {
-    const { place, path = '', open, all } = route.query
+  const asked = computed(() => {
+    const { place, path, open, all } = names
+    const query = route.query
+    return { place: query[place], path: query[path] ?? '', open: query[open], all: query[all] }
+  })
+  /** The address with this in the place of what was shown: the other list keeps what is its own. */
+  const at = query => ({
+    ...without(route.query, names),
+    ...Object.fromEntries(Object.entries(query).map(([key, value]) => [names[key], value])),
+  })
+  /** The same one as long as it says the same: the other list changes the address of the page too. */
+  const spot = computed(before => {
+    const { place, path, open, all } = asked.value
     const known = places.value.find(one => one.key === place) ?? places.value[0]
     const opened = [open ?? []].flat()
-    return {
+    const now = {
       scope: all ? SCOPE.ALL : opened.length ? SCOPE.TOGETHER : SCOPE.FOLDER,
       place: known,
       // Of a place that is gone, its folders are not those of another one.
       path: known?.key === place ? path : '',
       opened: known?.key === place ? opened : [],
     }
+    return JSON.stringify(before) === JSON.stringify(now) ? before : now
   })
 
   // Without a place, or with one that is gone, the first one: written in the address, it stays open
   // when the tabs change their order.
   watch(
-    () => [places.value, route.query.place, route.query.all],
+    () => [places.value, asked.value.place, asked.value.all],
     ([all, key, isAll]) => {
       if (isAll || !all.length || all.some(one => one.key === key)) return
-      router.replace({ query: { place: all[0].key } })
+      router.replace({ query: at({ place: all[0].key }) })
     },
     { immediate: true },
   )
@@ -103,7 +122,7 @@ export function useFolder(places) {
     }
   }
 
-  const go = query => router.push({ query })
+  const go = query => router.push({ query: at(query) })
   const openFolder = (place, path = '') => go({ place, ...(path && { path }) })
   const openAll = () => go({ all: '1' })
   const openTogether = names =>
@@ -135,8 +154,7 @@ export function useFolder(places) {
   }
 
   watch(
-    () =>
-      JSON.stringify([spot.value.place?.key, spot.value.path, spot.value.scope, spot.value.opened]),
+    spot,
     () => {
       listing.value = EMPTY
       reload()

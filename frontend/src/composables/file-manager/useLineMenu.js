@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Clapperboard,
+  ClipboardPaste,
   Copy,
   FolderInput,
   FolderOpen,
@@ -10,6 +11,7 @@ import {
   ListPlus,
   Lock,
   Pencil,
+  Scissors,
   SkipForward,
   Trash2,
   Undo2,
@@ -33,6 +35,9 @@ export function useLineMenu({ open, edit, move }) {
     spot,
     extract,
     deleteThese,
+    cut,
+    cutThese,
+    paste,
   } = useFileManager()
   const { t } = useI18n()
   const { copy } = useCopy()
@@ -51,6 +56,7 @@ export function useLineMenu({ open, edit, move }) {
   const withTicked = line => (ticked.value.has(line.path) ? tickedLines.value : [line])
   const forBoth = line => [
     { isLine: true },
+    item('cut', Scissors, () => cutThese(withTicked(line)), { keys: t('fileManager.menu.cutKey') }),
     item('move', FolderInput, () => move(withTicked(line))),
     item('delete', Trash2, () => deleteThese(withTicked(line)), {
       keys: t('fileManager.menu.deleteKey'),
@@ -94,6 +100,7 @@ export function useLineMenu({ open, edit, move }) {
     const some = withTicked(line).filter(one => one.type === FILE_TYPE.FOLDER)
     return [
       item('open', FolderOpen, () => open(line)),
+      ...(cut.value.length ? [item('paste', ClipboardPaste, () => paste(line.path))] : []),
       ...(spot.value.scope === SCOPE.FOLDER
         ? [item('extract', FolderUp, () => extract(some))]
         : []),

@@ -1866,7 +1866,10 @@
       "move": "Déplacer…",
       "delete": "Supprimer",
       "deleteKey": "Suppr",
-      "extract": "Extraire"
+      "extract": "Extraire",
+      "cut": "Couper",
+      "cutKey": "Ctrl+X",
+      "paste": "Coller dedans"
     },
     "state": {
       "sure": "Reconnu",
@@ -2018,6 +2021,20 @@
         "stopped": "arrêté avant la fin",
         "interrupted": "coupé par un arrêt de MediaKeeper"
       }
+    },
+    "duo": {
+      "title": "Deux dossiers",
+      "first": "Premier dossier",
+      "second": "Second dossier",
+      "across": "Mettre en face ({n})"
+    },
+    "cut": {
+      "told": "{n} élément coupé : ouvrez le dossier où le mettre. | {n} éléments coupés : ouvrez le dossier où les mettre.",
+      "paste": "Coller ici",
+      "forget": "Ne plus couper"
+    },
+    "drag": {
+      "many": "{n} élément | {n} éléments"
     }
   },
   "settings": {

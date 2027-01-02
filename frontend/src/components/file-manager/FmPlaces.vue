@@ -6,7 +6,11 @@
         :key="place.key"
         type="button"
         class="fm-tab"
-        :class="{ on: isOpen(place), held: held === place.key, 'fm-tab--target': target === i }"
+        :class="{
+          on: isOpen(place),
+          held: held === place.key,
+          'fm-tab--target': target === i || over === place.path,
+        }"
         :aria-current="isOpen(place) || undefined"
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
         draggable="true"
@@ -15,8 +19,8 @@
         @keydown.alt.left.stop.prevent="shift($event, i, -1)"
         @keydown.alt.right.stop.prevent="shift($event, i, 1)"
         @dragstart="hold($event, place.key)"
-        @dragover="aim($event, i)"
-        @drop.prevent="letGo(i)"
+        @dragover="heldFiles ? overFolder($event, place.path) : aim($event, i)"
+        @drop.prevent="heldFiles ? dropIn($event, place.path) : letGo(i)"
         @dragend="held = null"
       >
         <Folder :size="15" aria-hidden="true" />
@@ -38,6 +42,16 @@
         {{ $t('fileManager.places.add') }}
       </button>
     </nav>
+    <MkButton
+      variant="ghost"
+      size="sm"
+      class="fm-duo-button"
+      :aria-pressed="isDuo"
+      :disabled="!places.length"
+      @click="toggleDuo"
+    >
+      {{ $t('fileManager.duo.title') }}
+    </MkButton>
     <MkButton variant="ghost" size="sm" @click="emit('show-history')">
       {{ $t('fileManager.history.title') }}
     </MkButton>
@@ -61,6 +75,7 @@ import FmVersionSwitch from './FmVersionSwitch.vue'
 
 const emit = defineEmits(['show-history'])
 const { places, spot, openFolder, openAll, movePlace, forgetPlace } = useFileManager()
+const { isDuo, toggleDuo, heldFiles, over, overFolder, dropIn } = useFileManager()
 const { t } = useI18n()
 const confirm = useConfirm()
 const isAdding = ref(false)
@@ -117,6 +132,12 @@ async function forget(place) {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
+}
+
+.fm-duo-button[aria-pressed='true'] {
+  color: var(--text-primary);
+  background: rgb(var(--accent-rgb), 0.18);
+  border-color: var(--accent-400);
 }
 
 .fm-tabs {

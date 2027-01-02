@@ -22,7 +22,8 @@ const SILENCES_MAX = 20
 const UNKNOWN_MAX = 5
 const isOpen = one => [GESTURE_STATUS.ASKED, GESTURE_STATUS.RUNNING].includes(one?.status)
 
-export function useGestures(folder, lines, names) {
+/** ``whenOver`` is called with each gesture that is over, and the paths of the files that left. */
+export function useGestures(whenOver) {
   const { apiGet, apiPost, apiDelete } = useApi()
   const { showToast } = useToast()
   const { t } = useI18n()
@@ -96,7 +97,7 @@ export function useGestures(folder, lines, names) {
       console.error('[useGestures.ask]', e)
       gesture.value = null
       showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR, 8000)
-      folder.reload()
+      whenOver(null, [])
       return null
     }
   }
@@ -109,16 +110,15 @@ export function useGestures(folder, lines, names) {
     return ask(ROUTE, { id: newId(), kind, lines: asked, ...more })
   }
 
-  /** Read the folder again, and show what was not done. ``asked``: the lines sent from here. */
+  /** Show what was not done. ``asked``: the lines sent from here. */
   async function settle(told, asked = []) {
     const all = told.status === GESTURE_STATUS.DONE ? [] : await readLines(told)
     const failed = all.filter(one => !LINE_OVER.includes(one.result))
     const stayed = new Set(failed.map(one => one.path))
-    // Another file may come under the name these left: what was typed is not for it.
-    names.forgetNames(asked.map(one => one.path).filter(path => !stayed.has(path)))
-    // What was just taken out of a folder is ticked as if it had been there; elsewhere, what was unticked stays so.
-    if (told.kind === GESTURE.EXTRACT) lines.letPageTick()
-    folder.reload()
+    whenOver(
+      told,
+      asked.map(one => one.path).filter(path => !stayed.has(path)),
+    )
     const isMove = [GESTURE.MOVE, GESTURE.EXTRACT].includes(told.kind)
     const taken = isMove
       ? failed.filter(one => one.result === NAME_TAKEN_THERE && one.existing)
