@@ -60,6 +60,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.
 - Gestionnaire de médias — la recherche automatique coupait certains titres, comme « Independence Day », cherché « Ind ». Elle cherche maintenant le titre entier.
 - Gestionnaire de médias — déplacer une quinzaine de fichiers d'un disque à un autre bloquait MediaKeeper pour tout le monde, jusqu'à la fin des copies. Tout le monde peut maintenant continuer à naviguer pendant ce temps.
+- Gestionnaire de médias — une copie vers un autre disque partait sans regarder la place, et pouvait le remplir avant d'échouer. Elle est maintenant refusée tout de suite quand il n'y en a pas assez, et l'original ne bouge pas.
 - Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
 - Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
 - Gestionnaire de médias — un fichier dont TMDB n'a pas l'épisode, comme la seconde moitié d'un épisode double, pouvait recevoir le nom d'un autre. Il garde maintenant son numéro, et sa ligne dit « Absent de TMDB ».

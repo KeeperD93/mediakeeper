@@ -21,6 +21,7 @@ from ._io import (
     _put_in_place,
     _sync_remove_emptied,
 )
+from ._room import room_for
 from ._scratch import scratch_beside
 
 logger = logging.getLogger("mediakeeper.media_manager")
@@ -70,7 +71,8 @@ def _move_by_copy(src: Path, target: Path, replaced: State | None, aim: str | No
         if aim is not None:
             os.symlink(aim, copy)
         else:
-            _copy(src, copy, copy.with_name("half"))
+            with room_for(copy, before):
+                _copy(src, copy, copy.with_name("half"))
             # What the source loses is what this copy holds: never on trust.
             if not is_whole(copy, before):
                 logger.warning("[MOVE] The copy is not the same as its source: %r", src)
