@@ -21,7 +21,7 @@ from ._cards import is_replaced
 from ._folders import ask, ask_each, still_there, trash_in
 from ._gestures import erase
 from ._history import remember
-from ._settings import get_trash_settings
+from ._settings import chosen_days
 from ._sweep import Due, count_a_day
 from ._trash import media_folders
 
@@ -34,7 +34,7 @@ A_DAY_S = 86400
 
 async def empty_trash(db: AsyncSession) -> None:
     await load_categories(db)  # the folders as they are today: this program keeps those of its start
-    days = (await get_trash_settings(db)).days
+    days = await chosen_days(db)
     await release_connection(db)
     due = await ask_each(media_folders(), _count, days, time.time())
     kept = (version for found in due.values() for one in found or () for version in one.kept or ())
@@ -53,11 +53,11 @@ async def empty_trash(db: AsyncSession) -> None:
                 break
             if isinstance(done, str):
                 continue  # told in the log already
-            logger.info("[DUPLICATES] Gone from the trash after %s days: %r", days, done.name)
+            logger.info("[DUPLICATES] Gone from the trash, its days are over: %r", done.name)
             await remember(db, DELETED, done)
 
 
-def _count(folder: str, days: int, now: float) -> list[Due]:
+def _count(folder: str, days: int | None, now: float) -> list[Due]:
     trash = trash_in(folder)
     return count_a_day(trash, days, now) if trash else []
 

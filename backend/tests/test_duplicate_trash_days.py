@@ -69,7 +69,10 @@ def test_what_is_listed_says_the_days_already_counted(media):
     assert sorted((entry["folder"], entry["counted"]) for entry in waiting(media)) == [("Films", 13), ("Other", 0)]
 
 
-@pytest.mark.parametrize("told", ["", "[3]", '{"%s": "twelve"}', '{"%s": [-4, 1]}', '{"%s": [1]}', '{"%s": [NaN, 1]}'])
+@pytest.mark.parametrize("told", [
+    "", "[3]", '{"%s": "twelve"}', '{"%s": [-4, 1, 30]}', '{"%s": [25, 1]}', '{"%s": [NaN, 1, 30]}', '{"%s": [25, 1, 0]}',
+    '{"%s": [25, 1, 366]}',
+])
 def test_a_count_that_was_lost_starts_again(media, told):
     entry_id = put_id(media, copy(media, "Films"), copy(media, "Kept"))
     days_pass(media, 25)

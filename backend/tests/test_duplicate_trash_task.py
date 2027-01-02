@@ -21,12 +21,20 @@ from _trash_bench import (
     silent_disk,
     waiting,
 )
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from models.duplicate_cleanup import DoublonCleanup
+from models.settings import Setting
 from services import media_manager
-from services.backup import restore_backup
-from services.duplicate_trash import _folders, _gestures, _task, empty_trash, list_trash
+from services.backup import restore_backup, restore_json_backup
+from services.duplicate_trash import (
+    _folders,
+    _gestures,
+    _task,
+    empty_trash,
+    get_trash_settings,
+    list_trash,
+)
 from services.duplicates import Told, delete_copy
 from services.media_manager import categories
 from services.settings import set_setting
@@ -79,6 +87,28 @@ async def test_the_days_of_the_setting_are_read_at_each_passage(media, db_sessio
     await set_setting(db_session, "duplicates.trash_days", "5")
     await days_pass(1)
     assert waiting(media) == []
+
+
+async def test_installed_again_it_empties_no_sooner(media, db_session, days_pass):
+    """A new database knows nothing of the year that was chosen, nor of when: the disk does."""
+    put(copy(media, "A"), copy(media, "Kept"))
+    await days_pass(5)
+    await set_setting(db_session, "duplicates.trash_days", "365")
+    await days_pass(95)
+
+    await db_session.execute(delete(Setting).where(Setting.key == "duplicates.trash_days"))
+    await db_session.commit()
+    await days_pass(1)
+
+    [entry] = (await list_trash(db_session))["items"]
+    assert entry["left"] == 365 - 100
+    put(copy(media, "Since"), copy(media, "Kept"))
+    await days_pass(1)
+    assert sorted(entry["left"] for entry in (await list_trash(db_session))["items"]) == [30, 365 - 101]
+
+    await set_setting(db_session, "duplicates.trash_days", "60")
+    await days_pass(1)
+    assert [entry["folder"] for entry in waiting(media)] == ["Since"]
 
 
 async def test_turned_off_the_trash_still_empties(media, db_session, days_pass):
@@ -275,3 +305,16 @@ async def test_an_older_backup_given_back_shortens_nothing(media, db_session, tm
     await days_pass(1)
 
     assert len(waiting(media)) == 1
+
+
+@pytest.mark.parametrize("here, archived, then", [
+    (None, "365", 365), (None, "5", 30), (None, "soon", 30), (None, 365, 365), (None, None, 30), ("60", "90", 90),
+    ("60", "59", 60),
+])
+async def test_a_backup_given_back_brings_a_longer_delay_back(db_session, here, archived, then):
+    if here:
+        await set_setting(db_session, "duplicates.trash_days", here)
+
+    await restore_json_backup(db_session, {"duplicates.trash_days": archived})
+
+    assert (await get_trash_settings(db_session)).days == then

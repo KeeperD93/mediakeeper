@@ -23,10 +23,23 @@ class TrashSettings(NamedTuple):
 
 async def get_trash_settings(db: AsyncSession) -> TrashSettings:
     """On, and thirty days, for whatever was never set or cannot be read."""
-    told = await get_settings_map(db, [TRASH_ON_SETTING, TRASH_DAYS_SETTING])
-    days = told[TRASH_DAYS_SETTING]
-    known = days.isdecimal() and 1 <= int(days) <= TRASH_DAYS_MAX
-    return TrashSettings(told[TRASH_ON_SETTING] != _OFF, int(days) if known else TRASH_DAYS_DEFAULT)
+    told = await get_settings_map(db, [TRASH_ON_SETTING])
+    return TrashSettings(told[TRASH_ON_SETTING] != _OFF, await chosen_days(db) or TRASH_DAYS_DEFAULT)
+
+
+async def chosen_days(db: AsyncSession) -> int | None:
+    """``None`` when nobody chose any here. MediaKeeper may have been installed again: each file then keeps the delay
+    that held when its last day was counted."""
+    return _as_days((await get_settings_map(db, [TRASH_DAYS_SETTING]))[TRASH_DAYS_SETTING])
+
+
+def _as_days(told: str) -> int | None:
+    return int(told) if told.isdecimal() and 1 <= int(told) <= TRASH_DAYS_MAX else None
+
+
+async def would_keep_longer(db: AsyncSession, archived: object) -> bool:
+    """Whether the days a backup holds are more than those that hold here."""
+    return (_as_days(str(archived)) or 0) > (await get_trash_settings(db)).days
 
 
 async def save_trash_settings(db: AsyncSession, new: TrashSettings, replaces: TrashSettings) -> bool:

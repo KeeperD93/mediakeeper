@@ -4,7 +4,9 @@ import logging
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePath
+from typing import NamedTuple
 
+from constants.duplicate_trash import TRASH_DAYS_DEFAULT, TRASH_DAYS_MAX
 from services.path_config import is_in_trash
 
 logger = logging.getLogger("mediakeeper.duplicates")
@@ -105,27 +107,38 @@ def shown(text: object) -> str:
     return text.encode("utf-8", "replace").decode()[:TITLE_MAX] if isinstance(text, str) else ""
 
 
-type Days = dict[str, tuple[int, float]]
+class Counted(NamedTuple):
+    """What a file of the trash has waited so far."""
+
+    days: int
+    at: float  # when the last one was counted
+    limit: int  # the delay that held then: after a new installation, nothing else remembers it
+
+
+NOT_COUNTED = Counted(0, 0.0, TRASH_DAYS_DEFAULT)
+type Days = dict[str, Counted]
 
 
 def read_days(trash: Path) -> Days:
-    """By entry: the days counted, and when the last one was. What cannot be read starts again from none."""
+    """By entry. What cannot be read starts again from none."""
     told = _read(trash / DAYS, _DAYS_MAX)
     days: Days = {}
     for entry_id, counted in told.items() if isinstance(told, dict) else ():
         match counted:
-            case [int(number), int() | float() as at] if number >= 0:
-                days[entry_id] = number, at
+            case [int(number), int() | float() as at, int(limit)] if number >= 0 and 1 <= limit <= TRASH_DAYS_MAX:
+                days[entry_id] = Counted(number, at, limit)
     return days
 
 
-def next_day(counted: tuple[int, float] | None, now: float) -> tuple[int, float]:
+def next_day(counted: Counted | None, chosen: int | None, now: float) -> Counted:
     """One more day for each day spent running, never two at once, whatever the clock says.
 
-    A last count more than a day ahead: the clock was wrong, the day counted under it is taken back."""
+    A last count more than a day ahead: the clock was wrong, the day counted under it is taken back.
+    ``chosen``: the delay of the settings, ``None`` when nobody chose any."""
     if counted is None:
-        return 0, now
-    number, at = counted
+        counted = NOT_COUNTED._replace(at=now)
+    number, at, limit = counted
+    limit = limit if chosen is None else chosen
     if -86400 < now - at < _A_DAY_S:
-        return counted
-    return (number + 1 if now > at else max(0, number - 1)), now
+        return Counted(number, at, limit)
+    return Counted(number + 1 if now > at else max(0, number - 1), now, limit)

@@ -15,14 +15,14 @@ from ._cards import is_replaced
 from ._folders import ANSWER_TIMEOUT_S, ask, ask_each, still_there, trash_in
 from ._gestures import Done, aim_of, erase, give_back
 from ._history import remember
-from ._settings import get_trash_settings
+from ._settings import chosen_days
 from ._trash import entries, id_of, media_folders, read_trash
 
 
 async def list_trash(db: AsyncSession) -> dict:
     """What waits in the trash of each media folder that answers, the last one put there first. ``silent``: the
     media folders that do not answer, their trash with them."""
-    days = (await get_trash_settings(db)).days
+    days = await chosen_days(db)
     labels = {category.get("path"): category.get("label") for category in await get_categories(db)}
     await release_connection(db)
     answers = await ask_each(media_folders(), _read)
@@ -35,8 +35,8 @@ async def list_trash(db: AsyncSession) -> dict:
     return {
         "items": [
             {
-                **{key: value for key, value in entry.items() if key not in ("counted", "kept", "every")},
-                "left": max(0, days - entry["counted"]),
+                **{key: value for key, value in entry.items() if key not in ("counted", "limit", "kept", "every")},
+                "left": max(0, (days or entry["limit"]) - entry["counted"]),
                 "replaced": is_replaced(entry["kept"], entry["every"], there),
             }
             for entry in sorted(found.values(), key=lambda entry: entry["at"], reverse=True)

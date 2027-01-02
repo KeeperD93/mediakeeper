@@ -2,7 +2,7 @@
 
     <media folder>/.mediakeeper-trash/
         .ignore .embyignore   keep the media server out, should the dot of the name not be enough
-        days.json             the days counted, by entry; written by the daily task alone
+        days.json             the days counted, and the delay that holds, by entry; written by the daily task alone
         <32 hex>/             an entry, ``.returning`` or ``.leaving`` added to its name during a gesture
             card.json
             content/          the file or the folder, under its name, and its subtitles
@@ -26,7 +26,7 @@ from services.media_manager import MEDIA_FOLDERS, _ensure_within_media_roots
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link, _name_taken
 from services.path_config import get_configured_path_roots
 
-from ._cards import Card, read_card, read_days, shown
+from ._cards import NOT_COUNTED, Card, Counted, read_card, read_days, shown
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
@@ -101,11 +101,11 @@ def kept_for(entry: Path, card: Card) -> list[Kept]:
 def read_trash(trash: Path) -> list[dict]:
     """What the trash holds. An entry that cannot be read is told of too, and hides none of the others."""
     days = read_days(trash)
-    told = [_describe(entry, days.get(id_of(entry), (0, 0.0))[0]) for entry in entries(trash)]
+    told = [_describe(entry, days.get(id_of(entry), NOT_COUNTED)) for entry in entries(trash)]
     return [entry for entry in told if entry]
 
 
-def _describe(entry: Path, counted: int) -> dict | None:
+def _describe(entry: Path, counted: Counted) -> dict | None:
     mark, size = entry.name[_ID_LENGTH:], 0
     try:
         card, names = read_card(entry), [p.name for p in content_of(entry)]
@@ -122,7 +122,7 @@ def _describe(entry: Path, counted: int) -> dict | None:
         state = STATE_UNKNOWN
     else:
         state = STATE_HERE if names else STATE_MISSING
-    described = {"id": id_of(entry), "state": state, "counted": counted}
+    described = {"id": id_of(entry), "state": state, "counted": counted.days, "limit": counted.limit}
     if card is None:
         return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True}
     return described | {

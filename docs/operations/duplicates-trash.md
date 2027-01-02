@@ -17,7 +17,7 @@ scan, and comes back the same way once put back.
 
 ```
 <media folder>/.mediakeeper-trash/
-  days.json              the days counted for each file
+  days.json              the days counted for each file, and its delay
   <32 letters and digits>/
     card.json            where the file comes from
     content/             the file, and its own subtitles
@@ -26,6 +26,10 @@ scan, and comes back the same way once put back.
 Nothing of it is in the database. Restoring an older backup, or installing
 MediaKeeper again, forgets no file; a disk you unplug takes its trash with
 it, and brings it back.
+
+The number of days is a setting, which a new installation does not know yet.
+The files already counted once keep the delay they had, until you choose one
+or restore a backup.
 
 ## When it empties
 

@@ -33,9 +33,10 @@ archive holds:
   backup folder, the languages of the libraries and who can open them,
   the keys the phones are notified with, unless the server has none it
   can read, and the state of the full recalculation of trophies and XP;
-- how long backups, chat messages, rejected reports and the files in the
-  [trash of the duplicates](duplicates-trash.md) are kept, because a
-  shorter delay would delete what the current one protects;
+- how long backups, chat messages and rejected reports are kept, because
+  a shorter delay would delete what the current one protects; for the
+  [trash of the duplicates](duplicates-trash.md), the longer of the two
+  delays holds;
 - the pause days of the day streaks and the last sign of life of the
   server, which go with the watch history: a ZIP restore leaves it alone.
 

@@ -20,9 +20,9 @@ class Due(NamedTuple):
     every: bool = True
 
 
-def count_a_day(trash: Path, limit: int, now: float) -> list[Due]:
+def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
     found, before = entries(trash), read_days(trash)
-    days = {entry.name: next_day(before.get(entry.name), now) for entry in found if entry.name == id_of(entry)}
+    days = {entry.name: next_day(before.get(entry.name), chosen, now) for entry in found if entry.name == id_of(entry)}
     if days != before:
         try:
             write_whole(trash / DAYS, days)
@@ -31,8 +31,9 @@ def count_a_day(trash: Path, limit: int, now: float) -> list[Due]:
             logger.warning("[DUPLICATES] Days not written in %r: %r", str(trash), exc)
     due = []
     for entry in found:
+        counted = days.get(entry.name)
         try:
-            due += _due(entry, days.get(entry.name, (0, now))[0] >= limit)
+            due += _due(entry, counted is not None and counted.days >= counted.limit)
         except OSError as exc:
             logger.warning("[DUPLICATES] Unreadable in the trash: %r (%s)", str(entry), exc)
     return due
