@@ -440,16 +440,18 @@ deletes the old ones by the retention policy.
 rm -f restore/pg_dump.sql restore/secrets/.encryption_key
 docker exec mediakeeper mkdir -p /restore
 docker exec mediakeeper rm -f /restore/pg_dump.sql
-unzip -tq mediakeeper_backup_YYYYMMDD_HHMMSS.zip &&
+unzip -tq mediakeeper_backup_YYYYMMDD_HHMMSS.zip pg_dump.sql &&
 unzip -o mediakeeper_backup_YYYYMMDD_HHMMSS.zip pg_dump.sql -d restore &&
 docker cp restore/pg_dump.sql mediakeeper:/restore/pg_dump.sql &&
 docker exec mediakeeper awk '/^COPY public.users /{on=1; next} on && /^\\\.$/{print n+0, "accounts in this backup"; exit} on{n++}' /restore/pg_dump.sql
+unzip -tq mediakeeper_backup_YYYYMMDD_HHMMSS.zip secrets/.encryption_key &&
 unzip -o mediakeeper_backup_YYYYMMDD_HHMMSS.zip secrets/.encryption_key -d restore
 ```
 
 It says how many accounts the backup holds. If that is not what you
-expect, `0` above all, take another archive. Without that line, the
-archive is damaged or does not hold the database.
+expect, take another archive: `1` is most often an empty installation,
+which only has its `admin`. Without that line, the database of the
+archive is damaged, or missing.
 
 ```bash
 # Keeps the database and the key in place, to be able to go back.
@@ -508,14 +510,15 @@ cp before-restore-YYYYMMDD-HHMMSS.key restore/secrets/.encryption_key
 
 ### 5.3 Clean up
 
-These files hold your data and your key. Keep those named
-`before-restore` until you are sure of the restored instance:
+These files hold your data and your key:
 
 ```bash
 docker exec mediakeeper rm -rf /restore
 rm -rf restore
-rm -f before-restore-*
 ```
+
+Those named `before-restore` hold them too, and are the only way back:
+keep them until the end of section 6.
 
 After a start on an empty volume, the profile pictures are still in the
 `avatars` folder of the old one, when you have it:
@@ -568,17 +571,31 @@ before anybody creates an account:
    docker exec mediakeeper sh -c 'grep -h "\[GDPR\] purging user_id=" /data/logs/*'
    ```
 
+   An instance started on an empty volume has none of these logs: ask
+   the old volume, when you have it.
+
+   ```bash
+   docker run --rm -v <old_volume>:/from:ro --entrypoint sh ghcr.io/keeperd93/mediakeeper:beta \
+     -c 'grep -h "\[GDPR\] purging user_id=" /from/logs/*'
+   ```
+
 2. Turn **Privacy mode** on, in the settings of the portal
    administration, if it is off: turned on later, it would push the
    dates below back.
-3. Set the date of these accounts, by their numbers. A number the
-   database does not know is of an account created after the backup:
-   there is nothing left to erase.
+3. Set the date of these accounts, by their numbers, in place of
+   `<number>`. The first command shows whose they are: what follows is
+   for good. A number the database does not know is of an account
+   created after the backup: there is nothing left to erase.
+
+   ```bash
+   docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
+     -c "SELECT id, username FROM users WHERE id IN (<number>, <number>)"
+   ```
 
    ```bash
    docker exec -i mediakeeper psql -U mediakeeper -d mediakeeper_db <<'SQL'
    UPDATE users SET deletion_requested_at = now(), pending_deletion_at = now()
-   WHERE id IN (12, 34);
+   WHERE id IN (<number>, <number>);
    SQL
    ```
 
@@ -625,6 +642,8 @@ service to users:
 - [ ] No errors of the form
       `[ENCRYPTION] Failed to decrypt a value` in the application
       logs after the first few minutes of uptime.
+- [ ] Once all of this is right, and only then, the `before-restore`
+      files of section 5.2 are deleted: they hold your data and your key.
 
 ---
 

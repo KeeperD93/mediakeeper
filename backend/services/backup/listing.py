@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ._state import (
     DATABASE_ENTRY,
+    ENCRYPTION_KEY_ARCHIVE_NAME,
     get_retention_days,
     is_complete_without,
     keeps_last_complete,
@@ -41,11 +42,12 @@ class _Kind(Enum):
 
     DATABASE = auto()
     COMPLETE = auto()  # it holds the database, and nothing asked for is missing
+    WITH_KEY = auto()  # it holds the database, and the key its secrets are read with
 
 
 # How many of each kind never go, whatever the policy; then what the box of the screen adds,
 # which says "three" in words (backup.keepLastComplete).
-_NEVER_GO: Mapping[_Kind, int] = {_Kind.DATABASE: 1}
+_NEVER_GO: Mapping[_Kind, int] = {_Kind.DATABASE: 1, _Kind.WITH_KEY: 1}
 _LAST_COMPLETE: Mapping[_Kind, int] = {_Kind.COMPLETE: 3}
 
 
@@ -63,6 +65,7 @@ class _Archive:
     manifest: dict
     failed: list[str] | None
     has_database: bool
+    has_key: bool
 
     @property
     def complete(self) -> bool:
@@ -72,7 +75,11 @@ class _Archive:
 
     @property
     def kinds(self) -> set[_Kind]:
-        held = {_Kind.DATABASE: self.has_database, _Kind.COMPLETE: self.has_database and self.complete}
+        held = {
+            _Kind.DATABASE: self.has_database,
+            _Kind.COMPLETE: self.has_database and self.complete,
+            _Kind.WITH_KEY: self.has_database and self.has_key,
+        }
         return {kind for kind, is_one in held.items() if is_one}
 
 
@@ -81,14 +88,14 @@ def _read_archive(zip_path: Path) -> _Archive | None:
     try:
         with zipfile.ZipFile(zip_path) as zf:
             manifest = json.loads(zf.read("manifest.json"))
-            has_database = any(e.filename == DATABASE_ENTRY and e.file_size for e in zf.infolist())
+            held = {e.filename for e in zf.infolist() if e.file_size}
         failed = manifest.get("failed")
         if failed is not None and not (isinstance(failed, list) and all(isinstance(p, str) for p in failed)):
             raise ValueError("the list of failures is not one")
     except Exception as e:
         logger.debug("[backup] %s cannot be read: %r", zip_path.name, e)
         return None
-    return _Archive(manifest, failed, has_database)
+    return _Archive(manifest, failed, DATABASE_ENTRY in held, ENCRYPTION_KEY_ARCHIVE_NAME in held)
 
 
 def list_backups(backup_dir: Path) -> list[dict]:

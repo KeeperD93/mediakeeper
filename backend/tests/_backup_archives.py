@@ -18,6 +18,7 @@ def write_archive(
     age_days: float = 0,
     failed: Collection[str] | None = (),
     database: bool = True,
+    key: bool = False,
 ) -> Path:
     """``failed=None``: an archive made before the manifest listed the parts that failed; it
     said it held everything asked for, the database included, whether it did or not."""
@@ -30,6 +31,8 @@ def write_archive(
         zf.writestr("settings.json", "{}")
         if database:
             zf.writestr("pg_dump.sql", DATABASE_DUMP)
+        if key:
+            zf.writestr("secrets/.encryption_key", "A" * 43 + "=")
         zf.writestr("manifest.json", json.dumps(manifest))
     return aged(path, age_days)
 

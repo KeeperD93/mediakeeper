@@ -22,7 +22,9 @@ DEFAULT_COMPONENTS = {
 ComponentName = Literal["settings", "preferences", "scheduler", "watchlist", "logs", "pg_dump"]
 COMPONENTS_ADAPTER = TypeAdapter(dict[ComponentName, StrictBool])
 
-DATABASE_ENTRY = "pg_dump.sql"  # the database, in the archive
+# In the archive: the database, and the key its secrets are read with.
+DATABASE_ENTRY = "pg_dump.sql"
+ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
 # Optional and never restored: a backup missing only its log files still counts
 # as complete, so it cannot hold retention up.

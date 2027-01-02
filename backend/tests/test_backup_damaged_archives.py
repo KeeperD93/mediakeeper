@@ -37,12 +37,20 @@ def _with_header(field: int, value: int) -> bytes:
     return bytes(data)
 
 
+def _with_index_elsewhere() -> bytes:
+    """The place of the index, told at the very end, sends the reading before the start of the file."""
+    data = _archive()
+    data[data.rfind(b"PK\x05\x06") + 19] ^= 0x80
+    return bytes(data)
+
+
 CANNOT_BE_READ = {
     "damaged": lambda: _damaged(zipfile.ZIP_DEFLATED),
     "damaged at the start of the data": lambda: _damaged(zipfile.ZIP_DEFLATED, at=0),
     "damaged, stored as it is": lambda: _damaged(zipfile.ZIP_STORED),
     "damaged, packed with bzip2": lambda: _damaged(zipfile.ZIP_BZIP2),
     "damaged, packed with lzma": lambda: _damaged(zipfile.ZIP_LZMA),
+    "damaged in its index": _with_index_elsewhere,
     "cut short": lambda: bytes(_archive()[:-40]),
     "locked by a password": lambda: _with_header(6, 1),
     "packed with Deflate64": lambda: _with_header(8, 9),

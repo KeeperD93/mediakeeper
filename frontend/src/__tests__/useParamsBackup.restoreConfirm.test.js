@@ -59,6 +59,13 @@ describe('the question before a restore', () => {
     expect(asked().message).toContain(`backup.restoreConfirm{"date":"${date}","size":"2`)
     expect(asked().message).toContain('"limits":"backup.restoreLimits"')
     expect(asked().items).toEqual(['backup.compSettings', 'backup.compWatchlist'])
+    // The schedule is ticked, and the question did not name it: this backup has none.
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).components).toMatchObject({
+      settings: true,
+      preferences: false,
+      scheduler: false,
+      watchlist: true,
+    })
   })
 
   it('lists the ticked parts when the archive could not be read', async () => {

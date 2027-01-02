@@ -1,5 +1,6 @@
 """Restore a backup ZIP or a single JSON."""
 import asyncio
+import errno
 import json
 import logging
 import zipfile
@@ -38,13 +39,12 @@ from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
-from ._state import KEEP_LAST_COMPLETE_KEY
+from ._state import ENCRYPTION_KEY_ARCHIVE_NAME, KEEP_LAST_COMPLETE_KEY
 from .attempts import INCOMPLETE_ATTEMPTS_KEY
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
 
 logger = logging.getLogger("mediakeeper.backup")
 
-ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
 # Not the configuration a backup carries: an old announcement date, or an older mark of
 # what the members were told, would announce it all again; an old retention would delete
@@ -119,8 +119,9 @@ def open_archive(zip_path: Path) -> Iterator[zipfile.ZipFile]:
     except InvalidArchiveError:
         raise  # a check of the caller, which names its own reason
     except Exception as e:
-        # The disk gives a number with its error; damaged bzip2 data, none.
-        if isinstance(e, OSError) and e.errno is not None:
+        # The disk gives a number with its error; damaged bzip2 data, none, and a damaged index sends the
+        # reading before the start of the file (EINVAL).
+        if isinstance(e, OSError) and e.errno not in (None, errno.EINVAL):
             raise
         # Not %r: of a text that cannot be decoded, it would write the settings in the log.
         logger.warning("[backup] The archive to restore cannot be read: %s: %s", type(e).__name__, e)

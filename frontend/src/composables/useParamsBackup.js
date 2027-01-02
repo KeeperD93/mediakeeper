@@ -169,6 +169,11 @@ export function useParamsBackup() {
 
   const tickedParts = () => BACKUP_RESTORED_PARTS.filter(part => selectedComponents.value[part])
 
+  const onlyThese = parts => ({
+    ...selectedComponents.value,
+    ...Object.fromEntries(BACKUP_RESTORED_PARTS.map(part => [part, parts.includes(part)])),
+  })
+
   // Ask before these parts are replaced, named under the message. Without any, say so.
   async function confirmRestore(parts, key, source) {
     if (!parts.length) {
@@ -194,7 +199,8 @@ export function useParamsBackup() {
     try {
       const res = await apiFetch('/api/backup/restore', {
         method: 'POST',
-        body: JSON.stringify({ filename, components: selectedComponents.value }),
+        // Those the question named, and no other.
+        body: JSON.stringify({ filename, components: onlyThese(parts) }),
       })
       if (res) showRestoreResult((await res.json()).results)
     } catch (e) {

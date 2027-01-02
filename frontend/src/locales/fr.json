@@ -167,7 +167,7 @@
       "backup_restore_failed": "Échec de la restauration de la sauvegarde.",
       "backup_key_mismatch": "Restauration annulée, rien n'a été modifié. Les secrets de cette sauvegarde ne peuvent pas être lus avec la clé de chiffrement actuelle de cette installation. Si vous avez sa clé d'origine, remettez-la en place et redémarrez, comme l'explique la documentation. Sinon, décochez « Configuration des outils » pour restaurer le reste d'une archive, puis recochez-la pour vos prochaines sauvegardes.",
       "backup_directory_invalid": "Dossier de sauvegarde invalide.",
-      "backup_directory_missing": "Votre installation ne déclare aucun dossier pour les sauvegardes. Ajoutez BACKUP_PATH à votre fichier docker-compose, avec un dossier de votre machine monté dans le conteneur, puis relancez MediaKeeper. Le guide de déploiement (« Backup folder ») montre les lignes à ajouter.",
+      "backup_directory_missing": "Votre installation ne déclare aucun dossier pour les sauvegardes. Ajoutez BACKUP_PATH à votre fichier docker-compose, avec un dossier de votre machine monté dans le conteneur, puis relancez docker compose up -d (un simple redémarrage ne suffit pas). Le guide de déploiement (« Backup folder ») montre les lignes à ajouter.",
       "user_profile_failed": "Impossible de récupérer le profil utilisateur.",
       "csrf_origin_mismatch": "Requête bloquée : l'origine de la page ne correspond pas au serveur (proxy/CORS mal configuré ?).",
       "csrf_token_invalid": "Jeton de sécurité invalide.",
