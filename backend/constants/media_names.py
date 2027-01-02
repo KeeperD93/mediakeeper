@@ -60,6 +60,11 @@ SURE_AUDIO_TAGS: Final[tuple[str, ...]] = (
 AUDIO_TAGS: Final[tuple[str, ...]] = (
     *SURE_AUDIO_TAGS, "french", "vf", "vo", "english", "german", "italian", "spanish", "castellano", "latino", "dubbed",
 )
+# What a release says after its language, in the small letters or not of its team: the title is over by then.
+RELEASE_WORDS: Final[tuple[str, ...]] = (
+    r"dts\w*", r"e?ac-?3", "aac", r"ddp?\d?", "truehd", "atmos", "flac", "opus", "web", r"hdr\w*", "sdr", "hd", r"\d{1,2}bit",
+    "proper", "repack", "rerip", "complete", "internal", "subbed", "dubbed", "remastered", r"v\d",
+)
 # The same said shorter, as the folder of a season is marked: "Saison 01 (VF)".
 SHORT_AUDIO: Final[dict[str, str]] = {"FRENCH": "VF", "TRUEFRENCH": "VFF", "SUBFRENCH": "VOSTFR", "VF2": "VF"}
 
@@ -89,9 +94,15 @@ class Why(StrEnum):
     NO_NUMBER = "no_number"
     NOT_ON_TMDB = "not_on_tmdb"
     SEASON_NOT_ON_TMDB = "season_not_on_tmdb"
+    # Its season comes from another order of TMDB, as another site counts them.
+    OTHER_ORDER = "other_order"
     # Another file would bear this name, of the selection or already there.
     SAME_NAME = "same_name"
     NAME_TAKEN = "name_taken"
     NOTHING_LEFT = "nothing_left"
+    # A folder that is that of no film nor show, or that holds one season under the name of a release.
+    NOT_A_TITLE = "not_a_title"
+    SEVERAL_TITLES = "several_titles"
+    ONE_SEASON = "one_season"
     # An extra, which media servers read by its folder or by the end of its name.
     BONUS = "bonus"

@@ -130,21 +130,6 @@ export function isFileNew(f) {
   return Date.now() - f.mtime * 1000 < newFileThresholdMs
 }
 
-export function _levenshtein(a, b) {
-  const m = a.length,
-    n = b.length
-  const dp = Array.from({ length: m + 1 }, (_, i) =>
-    Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
-  )
-  for (let i = 1; i <= m; i++)
-    for (let j = 1; j <= n; j++)
-      dp[i][j] =
-        a[i - 1] === b[j - 1]
-          ? dp[i - 1][j - 1]
-          : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
-  return dp[m][n]
-}
-
 export function computeDiff(oldName, newName) {
   const o = oldName.replace(/\.[^.]+$/, '')
   const n = newName.replace(/\.[^.]+$/, '')
@@ -199,17 +184,17 @@ export function _parseFileName(name) {
 
   const langTags = []
   const langPatterns = [
-    { re: /\bMULTI\b/i, v: 'MULTI (FR+OV)' },
-    { re: /\bVOSTFR\b/i, v: 'VOSTFR (Original with FR subs)' },
-    { re: /\bVOSTA\b/i, v: 'VOSTA (Original with EN subs)' },
-    { re: /\bVFF\b/i, v: 'VFF (Full French)' },
-    { re: /\bVFI\b/i, v: 'VFI (Full French intl.)' },
-    { re: /\bVF\b/i, v: 'VF (French dub)' },
-    { re: /\bVO\b/i, v: 'VO (Original Version)' },
+    { re: /\bMULTI\b/i, v: 'MULTI' },
+    { re: /\bVOSTFR\b/i, v: 'VOSTFR' },
+    { re: /\bVOSTA\b/i, v: 'VOSTA' },
+    { re: /\bVFF\b/i, v: 'VFF' },
+    { re: /\bVFI\b/i, v: 'VFI' },
+    { re: /\bVF\b/i, v: 'VF' },
+    { re: /\bVO\b/i, v: 'VO' },
     { re: /\bFRENCH\b/i, v: 'FRENCH' },
     { re: /\bENGLiSH\b/i, v: 'ENGLISH' },
-    { re: /\bDUAL\.?AUDIO\b/i, v: 'Dual Audio' },
-    { re: /\bTRiLiNGUAL\b/i, v: 'Trilingual' },
+    { re: /\bDUAL\.?AUDIO\b/i, v: 'DUAL AUDIO' },
+    { re: /\bTRiLiNGUAL\b/i, v: 'TRILINGUAL' },
   ]
   for (const { re, v } of langPatterns) {
     if (re.test(n)) langTags.push(v)
@@ -219,15 +204,15 @@ export function _parseFileName(name) {
   const subTags = []
   if (/\bVOSTFR\b/i.test(n)) subTags.push('FR')
   if (/\bVOSTA\b/i.test(n)) subTags.push('EN')
-  if (/\bSUBS?\b/i.test(n)) subTags.push('included')
-  if (/\bNOSUBS?\b/i.test(n)) subTags.push('none')
+  if (/\bSUBS?\b/i.test(n)) subTags.push('SUBS')
+  if (/\bNOSUBS?\b/i.test(n)) subTags.push('NOSUBS')
   if (subTags.length) result.sous_titres = subTags.join(', ')
 
   const yearM = n.match(/\b((?:19|20)\d{2})\b/)
   if (yearM) result.annee = yearM[1]
 
   const seM = n.match(SEASON_EPISODE)
-  if (seM) result.episode = `Season ${seM[1]} · Episode ${seM[2]}`
+  if (seM) result.episode = seM[0].toUpperCase()
 
   const edM = n.match(
     /\b(Extended|Director'?s\.?Cut|Unrated|Theatrical|Remastered|Anniversary|Ultimate|Redux|Special\.Edition)\b/i,

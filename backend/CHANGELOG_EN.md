@@ -26,16 +26,33 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — each file has its new name beside it, already filled in and open to changes. The line says whether the name is certain or to be checked, and nothing uncertain is ticked by itself.
 - New media manager — the model of names and the automatic replacements are the same for every administrator, and apply to every name proposed.
 - New media manager — "Rename and put away" sends each file to the folder of its title, the one that is already there or a new one. The folders are shown before anything moves.
-- New media manager — renaming, moving and extracting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — libraries kept by letter, by year, by genre or by collection stay that way. A title that is already there is found in its subfolder, and a new one goes to its letter or its year.
+- New media manager — a title that has no folder yet goes to the place chosen for its kind: series, anime, documentary or film. That choice is kept for the next ones, and can be changed when putting away.
+- New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
-- New media manager — when a file is already there, the two are compared by size and date. Neither is replaced unless asked to.
+- New media manager — when a file is already there, the two are compared: picture, languages, duration, size and date. Neither is replaced unless asked to.
+- New media manager — when several series have the same name, the one you already have is chosen. When you have none of them, or several, the title is still to be checked.
 - New media manager — a film in its extended, director's or 3D version keeps that mention at the end of its name.
+- New media manager — a guided tour presents the page the first time, with bubbles on each part. A question mark button starts it again.
+- New media manager — the details of a file show its picture, its audio tracks and its subtitles, and go to the next file without closing. They warn when a name announces several languages and the file holds only one.
+- New media manager — putting files away or extracting them leaves folders without any video. The page then offers to delete them, once it has shown what they still hold.
+- New media manager — some seasons, often of anime, are not on TMDB under the same number. The title of the episode is then looked for in its other numberings and is to be checked, else the one already in the name is kept.
+- New media manager — before putting files away, the page says which episodes or films you already have under another name, with both sizes. Those files stay where they are, unless you ask to keep both.
+- New media manager — Emby looks at the library again by itself, one minute after the last action, to show the new names and the new places. A right click on a place asks for it at once.
+- New media manager — “Only those to change” shows the files whose name is not right yet, and nothing else, to see at a glance what is left to do in a folder.
+- New media manager — “Rename the folders…” proposes the name of each ticked folder: the title and the year, or the season written as the others are. Each name can be changed before it is applied.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.
+- Media Manager — the language of the titles was chosen in each browser. It is now the same for every administrator.
 
 ### Fixed
+- Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
+- Statistics — a series or a film created again under a translated name stayed "not found". MediaKeeper now finds it by the length of its files; for a series, if the episodes watched are enough to recognise it.
+- Statistics — a series created again, then renamed by Emby, kept its former name in the history. Those MediaKeeper renames while relinking them, from this version on, now follow the name Emby gives them, if the episodes watched are enough to recognise them.
+- Statistics — the list of recreated titles repeated the name of a series for each of its episodes. They are now grouped, with their number and the reason.
 - Duplicates — a rule could delete the only version of a film in your language. Each version now shows its languages, and the only one to speak one is never deleted by a rule any more.
 - Duplicates — the window of "Keep" read "Keep this file" above the name of the file it deleted. It now names what stays and what goes, with the folder, the definition and the size, and warns when a language goes too.
 - Duplicates — a film seen by two paths, its disk and the pool of disks, was taken for two copies: deleting one deleted the film. MediaKeeper now checks that the other version is still there before it deletes for good.
@@ -56,11 +73,14 @@ This section intentionally has no date so it is not shown to users.
 - Dashboard — a member who had only left Emby open could show as "watching", paused and without a title, and count among what is playing. Only what is really playing or paused shows now.
 - Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — renaming removed the comma of a title, such as "One day, one night", and glued together the words around a slash. The comma now stays, and the slash becomes a space.
+- Media Manager — in "Configuration", the name format, the replacement rules and the profiles were saved but changed no name. They now apply, and are the same for every administrator.
 - Media Manager — "Season 10" came before "Season 2". Folders, files and the series of the Watchlist now follow the order of the numbers.
 - Media Manager — with several seasons in the list, an episode could be given the name of another one. A name now goes to the file that bears its number, in the folder of its season.
 - Media Manager — opening "Season 01" dropped the chosen series. It now stays chosen, and the season that was opened selects itself.
 - Media Manager — the automatic search cut some titles short, like "Independence Day", searched as "Ind". It now searches the whole title.
 - Media Manager — moving about fifteen files from one disk to another blocked MediaKeeper for everyone, until the copies were over. Everyone can now keep browsing meanwhile.
+- Media manager — the details of an empty or damaged file opened with nothing in them. They now say that it could not be read.
+- Media manager — a copy to another disk began without looking at the room left, and could fill it before failing. It is now refused at once when there is not enough, and the original does not move.
 - Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
 - Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".

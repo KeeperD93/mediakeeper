@@ -32,7 +32,8 @@ def _needs(lines: Sequence[Line]) -> dict[int, set[int]]:
     at = {same_name(one.before): line.rank for line in lines for one in line.files}
     needs: dict[int, set[int]] = {line.rank: set() for line in lines}
     for line in lines:
-        places = (same_name(one.after) for one in line.files if one.after)
+        # One that is back already waits for nothing.
+        places = (same_name(one.after) for one in line.files if one.after and not line.is_back)
         needs[line.rank].update(at[place] for place in places if place in at)
         for folder in map(same_name, line.files[0].before.parents):
             if folder in at:

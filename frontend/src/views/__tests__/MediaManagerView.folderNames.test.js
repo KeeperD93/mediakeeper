@@ -29,7 +29,6 @@ beforeEach(async () => {
   page = await mountMediaManager(answers)
 })
 afterEach(() => {
-  delete state.anomalyRules.value._tmdbLang
   state.modalFolders.value.show = false
   page.unmount()
   vi.restoreAllMocks()
@@ -90,7 +89,7 @@ describe('MediaManagerView — "Organize folders"', () => {
     ['de-DE', 'Staffel 01'],
     ['es-ES', 'Temporada 01'],
   ])('names a season in the language of the titles, %s', async (language, name) => {
-    state.anomalyRules.value = { ...state.anomalyRules.value, _tmdbLang: language }
+    state.namingSettings.value = { language }
     await organize('Staffel 1')
 
     expect(proposed()).toEqual([name])
@@ -100,7 +99,7 @@ describe('MediaManagerView — "Organize folders"', () => {
     expect(state.titleLang.value).toBe('fr-FR')
     i18n.global.locale.value = 'en'
     expect(state.titleLang.value).toBe('en-US')
-    state.anomalyRules.value = { ...state.anomalyRules.value, _tmdbLang: 'it-IT' }
+    state.namingSettings.value = { language: 'it-IT' }
     expect(state.titleLang.value).toBe('it-IT')
   })
 

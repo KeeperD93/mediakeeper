@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from services import media_manager
+from services.file_manager import _home
 from tests._media_helpers import write_file
 
 pytestmark = pytest.mark.asyncio
@@ -30,8 +31,9 @@ def _fill(media: Path, *paths: str) -> None:
         write_file(media / path, "")
 
 
-def _asked(*titles: dict, **more) -> dict:
-    return {"titles": list(titles), "here": "downloads", "new_series": "series", "new_films": "films"} | more
+def _asked(*titles: dict, here: str = "downloads", new_series: str | None = "series", new_films: str | None = "films") -> dict:
+    """``new_series`` and ``new_films``: where those that have no folder yet go."""
+    return {"titles": [{"place": new_series if one["is_series"] else new_films} | one for one in titles], "here": here}
 
 
 async def _homes(client, media: Path, *titles: dict, **more) -> list[tuple[str, bool, bool]]:
@@ -57,7 +59,12 @@ async def _homes(client, media: Path, *titles: dict, **more) -> list[tuple[str, 
     ("series/Test Show/Season 1 (MULTI)/a.mkv", ("series/Test Show/Season 2", False, True)),
     # One folder by season, side by side.
     ("series/Test Show S02/a.mkv", ("series/Test Show S02", True, True)),
-    ("series/Test Show S01/a.mkv", ("series/Test Show (2005)/Saison 02", False, False)),
+    ("series/Test Show S01/a.mkv", ("series/Test Show S02", False, False)),
+    ("series/Test Show - Season 1/a.mkv", ("series/Test Show - Season 2", False, False)),
+    ("series/Test.Show.S01.1080p-TEAM/a.mkv", ("series/Test Show (2005)/Saison 02", False, False)),
+    # Without any folder for its seasons: where the others are.
+    ("series/Test Show (2005)/Test Show - S02E01.mkv", ("series/Test Show (2005)", True, True)),
+    ("series/Test Show (2005)/Test Show - S01E01.mkv", ("series/Test Show (2005)", True, True)),
     # Another show of this name is not it.
     ("series/Test Show (1963)/Season 1/a.mkv", ("series/Test Show (2005)/Season 2", False, False)),
     # It is where somebody put it, not where series usually go.
@@ -140,7 +147,7 @@ async def test_a_place_that_cannot_be_read_stops_nothing(authed_client, media):
     assert [home and home["place"] for home in answer.json()] == ["series", None]
 
 
-@pytest.mark.parametrize("field", ["here", "new_series", "new_films"])
+@pytest.mark.parametrize("field", ["here", "new_films"])
 async def test_a_place_that_is_not_in_the_list_is_refused(authed_client, media, field):
     answer = await authed_client.post(ROUTE, json=_asked(FILM, **{field: "gone"}))
     assert (answer.status_code, answer.json()["detail"]) == (404, "category_not_found")
@@ -157,7 +164,10 @@ async def test_only_an_administrator_asks(client, media):
     ("S01 [VFF VO]", "MULTI", "S02 [MULTI]"),
     # Where no season is marked, this one is not either.
     ("Season 01", "MULTI", "Season 02"),
-    ("Season 1 (Uncut)", "MULTI", "Season 2 (Uncut)"),
+    # What the other one says of itself is its own.
+    ("Season 1 (Uncut)", "MULTI", "Season 2"),
+    ("Season 1 - The House", "MULTI", "Season 2"),
+    ("1. Staffel", "MULTI", "2. Staffel"),
 ])
 async def test_the_folder_of_a_season_is_marked_with_its_own_language(authed_client, media, there, audio, season):
     _fill(media, f"series/Test Show/{there}/a.mkv", "series/Test Show/backdrops/theme.mp4")
@@ -184,6 +194,19 @@ async def test_a_folder_that_arrives_under_the_very_title_is_put_away_all_the_sa
     assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, False)]
     _fill(media, "series/Test Show (2005)/Season 1/a.mkv")
     assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, True)]
+
+
+async def test_a_show_without_folders_is_given_one_where_the_others_have_some(authed_client, media):
+    _fill(media, "series/Test Show (2005)/Test Show - S01E01.mkv", "series/Another/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, True)]
+
+
+async def test_a_place_full_of_films_is_read_once_for_them_all(authed_client, media, monkeypatch):
+    read = []
+    monkeypatch.setattr(_home, "_is_link", lambda one: read.append(one) or False)
+    _fill(media, *(f"films/Film {n} (1999).mkv" for n in range(5)))
+    homes = await _homes(authed_client, media, *(FILM | {"title": f"New {n}"} for n in range(20)))
+    assert (len(homes), len(read)) == (20, 5)
 
 
 async def test_films_side_by_side_tell_their_place_whatever_the_order_of_the_places(authed_client, media):

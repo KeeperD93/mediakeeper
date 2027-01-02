@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 
 from models.playback_stats import PlaybackCompletion, PlaybackSession
 from models.portal.audit import AdminAuditLog
-from services.stats_aggregator.recreated import _journal, _repair
+from services.stats_aggregator.recreated import _journal, _series
 from tests._stats_recreated_helpers import CLIENT, EMBY, SOURCE, _client, _episode, _run
 
 pytestmark = pytest.mark.asyncio
@@ -59,7 +59,7 @@ async def _entries(db):
 @pytest.mark.parametrize("chunk", [1, 1000])
 async def test_the_journal_is_enough_to_put_the_history_back(db_session, monkeypatch, chunk):
     monkeypatch.setattr(_journal, "CHUNK", chunk)
-    monkeypatch.setattr(_repair, "CHUNK", chunk)
+    monkeypatch.setattr(_series, "CHUNK", chunk)
     await _played(db_session)
     before = await _state(db_session)
 
@@ -71,7 +71,7 @@ async def test_the_journal_is_enough_to_put_the_history_back(db_session, monkeyp
     assert {old: move["to"] for old, move in entry.payload["items"].items()} == {"old-1": "new-1", "old-2": "new-2"}
     moved = [
         *(("item_id", old, move["plays"]) for old, move in entry.payload["items"].items()),
-        *(("series_name", old, move["plays"]) for old, move in entry.payload["series"].items()),
+        *(("series_name", move["from"], move["plays"]) for move in entry.payload["series"]),
         *(("series_id", move["from"], move["plays"]) for move in entry.payload["series_ids"]),
     ]
     for column, old, plays in moved:

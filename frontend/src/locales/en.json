@@ -121,10 +121,10 @@
       "unknown_category": "Unknown category",
       "not_a_directory": "Not a directory",
       "list_failed": "File listing failed",
-      "ffprobe_empty_output": "ffprobe returned no data",
-      "ffprobe_timeout": "ffprobe timeout",
-      "ffprobe_json_parse_failed": "ffprobe output unreadable",
-      "ffprobe_failed": "ffprobe failed",
+      "ffprobe_empty_output": "This file could not be read: it may be empty or damaged.",
+      "ffprobe_timeout": "The disk did not answer in time. Try again in a moment.",
+      "ffprobe_json_parse_failed": "This file could not be read: the answer received makes no sense.",
+      "ffprobe_failed": "This file could not be read: it may be empty or damaged.",
       "tmdb_search_failed": "TMDB search failed",
       "tmdb_seasons_failed": "TMDB seasons load failed",
       "tmdb_episodes_failed": "TMDB episodes load failed",
@@ -839,23 +839,31 @@
     },
     "recreated": {
       "title": "Titles the media server recreated",
-      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh; here, Check shows what would move, without changing anything.",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh. If a relinked series changed its name on that occasion, its history takes the new one; if the episodes watched are enough to recognise it, it also follows later changes. Episodes left aside because they were deleted since can take that name too. A copy of the same files, under another name, can receive the history of a title that is gone: right away when it is in the same library or has just come, much later otherwise. Here, Check shows what would move, without changing anything.",
       "look": "Check",
       "relink": "Relink the history",
-      "found": "{n} title to relink | {n} titles to relink",
+      "found": "{n} episode or film to relink | {n} episodes and films to relink",
       "none": "No recreated title: the history is up to date.",
-      "skipped": "{n} title left aside | {n} titles left aside",
-      "more": "and {n} more | and {n} more",
+      "skipped": "{n} episode or film left aside | {n} episodes and films left aside",
+      "more": "and {n} more episode or film | and {n} more episodes and films",
       "confirmTitle": "Relink the history?",
-      "confirmBody": "The history of {n} title(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
+      "confirmBody": "The history of {n} episode(s) and film(s) will be relinked to the title as the media server knows it today. Playbacks, watched titles, pauses and the XP already earned are kept.",
       "done": "History relinked: {rows} row(s) updated.",
       "errLookup": "The media server did not answer: nothing was changed.",
       "errRolledBack": "Nothing was changed: a check found a discrepancy during the relink.",
+      "kinds": {
+        "episode": "{n} episode | {n} episodes",
+        "movie": "{n} film | {n} films",
+        "other": "{n} title | {n} titles"
+      },
       "reasons": {
-        "series_not_found": "series not found, or several series carry that name",
-        "episode_not_found": "episode missing from the new listing, or listed twice",
-        "movie_not_found": "film not found, or several films carry that name",
-        "title_uncertain": "same name, but nothing proves it is the same title",
+        "series_not_found": "no series of that name on the media server",
+        "several_series": "several series carry that name, nothing tells which one it was",
+        "episode_not_found": "missing from the series as it is today, or listed twice",
+        "movie_not_found": "no film of that name on the media server",
+        "several_movies": "several films carry that name, nothing tells which one it was",
+        "title_uncertain": "a title matches, but nothing proves it is the same one",
+        "only_a_copy": "the same files are elsewhere in your libraries, but it may be another copy: the history does not go there right away, in case the original comes back",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }
@@ -958,10 +966,10 @@
       "versionsDone": "{n} version moved to the trash | {n} versions moved to the trash",
       "byRulesDone": "{count} file moved to the trash by the rules | {count} files moved to the trash by the rules",
       "settingsUnread": "The settings of the trash could not be read: nothing was deleted. Try again in a moment.",
-      "summary": "{count} file, {size} | {count} files, {size}",
-      "hint": "These files still take up space. A file leaves Emby, or comes back to it, at the next library scan.",
+      "summary": "{count} item, {size} | {count} items, {size}",
+      "hint": "What is here still takes up space. A file leaves Emby, or comes back to it, at the next library scan.",
       "empty": "The trash is empty",
-      "emptyHint": "A file deleted from Duplicates waits here, and can be put back. An unplugged disk takes its trash with it, and brings it back.",
+      "emptyHint": "What is deleted from Duplicates, or deleted and replaced from the new media manager, waits here and can be put back. An unplugged disk takes its trash with it, and brings it back.",
       "emptyOff": "The trash is off: a deleted file is gone for good. It can be turned back on in the Rules tab.",
       "offNotEmpty": "The trash is off: a deleted file is now gone for good. Those that are here will leave at the end of their time.",
       "unread": "The trash could not be read.",
@@ -988,28 +996,28 @@
         "missing": "Not found: this file left the trash without MediaKeeper.",
         "unknown": "Unknown origin: it would come back at the top of its media folder. It is never deleted on its own."
       },
-      "deleteOne": "Permanently delete this file? The space is freed right away.",
-      "deleteAll": "Permanently delete {count} file and free {size}? | Permanently delete {count} files and free {size}?",
+      "deleteOne": "Permanently delete this item? The space is freed right away.",
+      "deleteAll": "Permanently delete {count} item and free {size}? | Permanently delete {count} items and free {size}?",
       "lastCopy": "The version that was kept was not found as it was: this may be your last copy.",
       "lastCopies": "For {count} of them, the version that was kept was not found as it was: this may be your last copy. | For {count} of them, the version that was kept was not found as it was: these may be your last copies.",
       "restored": "{name}: put back",
       "restoredAs": "The original name was taken: the file came back as \"{name}\".",
-      "deleted": "{n} file deleted | {n} files deleted",
+      "deleted": "{n} item deleted | {n} items deleted",
       "forgotten": "Line removed from the list | {n} lines removed from the list",
-      "alreadyGone": "{count} file is no longer in the trash: put back, deleted, or its disk is unplugged. | {count} files are no longer in the trash: put back, deleted, or their disk is unplugged.",
-      "notDone": "{count} file stays in the trash. {reason} | {count} files stay in the trash. {reason}",
+      "alreadyGone": "{count} item is no longer in the trash: put back, deleted, or its disk is unplugged. | {count} items are no longer in the trash: put back, deleted, or their disk is unplugged.",
+      "notDone": "{count} item stays in the trash. {reason} | {count} items stay in the trash. {reason}",
       "noAnswer": "The server did not answer in time, it may go on. The trash was read again: check what is left.",
       "settingsTitle": "Trash",
-      "settingsHint": "A file deleted from Duplicates waits in the trash before it is gone for good. It still takes up space meanwhile. These settings are the same for every administrator.",
+      "settingsHint": "What is deleted from Duplicates, or deleted and replaced from the new media manager, waits in the trash before it is gone for good. It still takes up space meanwhile. These settings are the same for every administrator.",
       "enable": "Keep deleted files in the trash",
       "days": "Number of days (1 to {max})",
-      "daysShorter": "This also applies to the files already in the trash: {count} file will be deleted at the next run. | This also applies to the files already in the trash: {count} files will be deleted at the next run.",
+      "daysShorter": "This also applies to what is already in the trash: {count} item will be deleted at the next run. | This also applies to what is already in the trash: {count} items will be deleted at the next run.",
       "daysShorterUnread": "This also applies to the files already in the trash: those that have been there for {days} day or more will be deleted at the next run. | This also applies to the files already in the trash: those that have been there for {days} days or more will be deleted at the next run.",
       "saved": "Trash setting saved",
       "notSaved": "The setting was not saved: try again in a moment.",
       "folderReading": "Reading the trash of this folder…",
-      "folderUnread": "The trash of this folder could not be read. It may still hold files deleted from Duplicates: they will stay there, neither shown nor deleted.",
-      "folderRemoved": "Its trash still holds {count} file deleted from Duplicates: it will stay there, neither shown nor deleted. | Its trash still holds {count} files deleted from Duplicates: they will stay there, neither shown nor deleted."
+      "folderUnread": "The trash of this folder could not be read. It may still hold deleted files: they will stay there, neither shown nor deleted.",
+      "folderRemoved": "Its trash still holds {count} deleted item: it will stay there, neither shown nor deleted. | Its trash still holds {count} deleted items: they will stay there, neither shown nor deleted."
     },
     "historyActions": {
       "trashed": "To the trash",
@@ -1087,6 +1095,7 @@
       "delete_failed": "Check the access rights.",
       "trash_off": "Another administrator has just turned the trash off: nothing was deleted. Start again.",
       "trash_full": "The disk is full, even for the trash: tick \"Delete right away\".",
+      "folder_closed": "MediaKeeper may not take this file out of its folder: nothing was done. Check the access rights of that folder.",
       "trash_refused": "No trash is possible on this disk. Add this folder to the media folders, or tick \"Delete right away\".",
       "trash_settings_changed": "Another administrator changed this setting meanwhile: here is theirs.",
       "still_in_trash": "It is there after all: nothing was removed.",
@@ -1401,7 +1410,6 @@
     "renameAll": "Rename all",
     "organizeFolders": "Organize folders",
     "configuration": "Configuration",
-    "advancedTools": "Advanced tools",
     "extractSubfolders": "Extract",
     "extractSubfoldersTitle": "Extract files from selected subfolders to the current folder",
     "cancelExtraction": "Cancel ongoing extraction",
@@ -1491,26 +1499,12 @@
     "newBadge": "NEW",
     "configTitle": "Configuration",
     "formatTab": "Format",
-    "profilesTab": "Profiles",
     "anomalyTab": "Rules",
     "langTab": "Language",
     "exportTab": "Export",
     "importTab": "Import",
     "crossCatTab": "Cross-cat.",
-    "formatSyntaxHint": "{n} series name · {t} episode title · {y} year · {s00e00} S01E01 · {sxe} 1x01 · {subt} audio",
-    "formatMovies": "Movies",
-    "formatSeries": "Series",
-    "formatPreview": "Preview:",
-    "formatExamples": "Format examples",
-    "clickToUse": "Click to use",
-    "saveBtnLabel": "Save",
     "savedBtnLabel": "Saved ✓",
-    "profilesDesc": "Save your configuration as a reusable profile.",
-    "availableProfiles": "Available profiles",
-    "saveCurrentProfile": "Save current configuration",
-    "profileNamePlaceholder": "Profile name…",
-    "saveBtnProfile": "Save",
-    "savedBtnProfile": "Saved ✓",
     "anomalyDesc": "Criteria used when analyzing file names.",
     "ruleResolution": "Missing resolution",
     "ruleResolutionHint": "480p, 720p, 1080p, 2160p, 4K…",
@@ -1527,17 +1521,9 @@
     "ruleMax": "max",
     "langDesc": "Language used for titles and episode names when renaming.",
     "renameLanguage": "Rename language",
-    "advProfilesDesc": "Complete configurations. Click to apply instantly.",
-    "saveCurrentProfileAdv": "Save current profile",
-    "customRulesDesc": "Create custom replacement rules that are automatically applied to each generated name. Useful for removing unwanted words, fixing formats, or normalizing naming. Each rule replaces a text (or regex) with another in the filename.",
-    "customRulesExamplesTitle": "Rule examples:",
-    "noRules": "No rules defined",
-    "addRule": "Add a rule",
-    "regexLabel": "Regex",
     "downloadTemplate": "Download CSV template",
     "exportDesc": "Export the rename list for auditing or external validation.",
     "exportLabel": "Export",
-    "exportCsvCount": "Export {count} file(s) to CSV",
     "importLabel": "Import",
     "expectedColumns": "Expected columns: Old name, New name, Extension",
     "dragCsv": "Drag a CSV here or browse",
@@ -1663,7 +1649,6 @@
     "renameResult": "{ok} renamed · {errors} error(s) — see logs",
     "filesRenamed": "{count} files renamed",
     "cancelRenameConfirm": "Cancel rename of {count} file(s)?",
-    "profileSaved": "Profile \"{name}\" saved",
     "filesWithAnomalies": "{count} file(s) with anomalies",
     "noAnomalies": "No anomalies",
     "seriesNameMissing": "Series name missing",
@@ -1686,19 +1671,14 @@
     "suggestedMatch": "Suggested",
     "suggestedMatchApprox": "~Suggested",
     "confirmDeleteTab": "Delete this tab?",
-    "renameFormatSaved": "Rename format saved",
     "anomalyRulesSaved": "Anomaly rules saved",
+    "namingSaved": "Names saved for every administrator",
     "tmdbLangSaved": "TMDB language saved",
-    "profileApplied": "Profile \"{name}\" applied",
-    "enterProfileName": "Enter a name",
-    "ruleAdded": "Rule added",
     "csvLinesLoaded": "{count} lines loaded",
     "csvError": "CSV error",
     "namesLoaded": "{count} names loaded",
-    "renameFormatLabel": "Rename format",
     "anomalyRulesLabel": "Anomaly rules",
     "tmdbLangLabel": "TMDB Language",
-    "customRulesTab": "Custom rules",
     "releaseTagsTab": "Words to ignore",
     "releaseTagsDesc": "List of words stripped from the filename before the automatic TMDB search. Includes the built-in defaults (grey) and your custom entries (accent color). You can remove any word — for instance \"DVD\" if one of your movies is literally titled \"The DVD Story\". Case-insensitive.",
     "releaseTagsAdd": "Add a word",
@@ -1727,6 +1707,7 @@
       "check_conflicts_failed": "Could not check whether these files already exist in the destination folder.",
       "move_failed": "The move failed: check the access rights and the disk space.",
       "move_overwrite_failed": "The replacement failed, the old file is intact: check the access rights and the disk space.",
+      "not_enough_room": "Not enough room on the disk it goes to: nothing was copied, and the original did not move. Free some room (what waits in the trash still takes some), or choose another disk.",
       "copy_mismatch": "Nothing was moved: the copy is not the same as the original. It changed during the copy, or two names differ only by a capital letter.",
       "source_changed": "The original went away during the copy: what was copied, maybe only a part of it, is kept in the destination.",
       "copy_set_aside": "The original changed or went away during the copy: a copy, maybe incomplete, is kept in the destination, its name marked (MediaKeeper).",
@@ -1774,7 +1755,14 @@
       "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
       "half_deleted": "MediaKeeper was stopped during this action: this folder is still there, but may have lost some of its files. Check it.",
       "folder_not_emptied": "This folder is not empty: what is left in it was not moved, its name cannot be read or it came meanwhile.",
-      "not_done": "Not done: the action was stopped before."
+      "not_done": "Not done: the action was stopped before.",
+      "folder_closed": "MediaKeeper may not take this out of its folder: nothing was done. Check the access rights of that folder.",
+      "trash_refused": "No trash is possible at this place: nothing was done. Start again with \"Delete right away\" ticked.",
+      "trash_full": "The disk is full, even for the trash: nothing was done. Start again with \"Delete right away\" ticked.",
+      "not_in_trash": "It was not found in the trash: it was put back or deleted since, or its disk is not there.",
+      "old_back_alone": "This file was no longer there. The one whose place it had taken is back.",
+      "old_not_back": "This file is back, but the one whose place it had taken was not found in the trash: it was put back or deleted since, or its disk is not there.",
+      "left_in_trash": "The new file could not take the place, and the old one stayed in the trash. \"Undo this action\" puts it back."
     }
   },
   "fileManager": {
@@ -1794,12 +1782,16 @@
       "noFolder": "No folder here.",
       "forget": "Remove from the list",
       "forgetTitle": "Remove \"{name}\" from the list?",
-      "forgetMessage": "The folder and its files stay on the disk. You can add it again."
+      "forgetMessage": "The folder and its files stay on the disk. You can add it again.",
+      "lookAgain": "Have Emby look at the library again",
+      "looking": "Emby is looking at the library again.",
+      "notLooking": "Emby could not be told: check its connection in the settings."
     },
     "path": {
       "title": "Open folder",
       "all": "All places",
-      "together": "{n} folder open | {n} folders open together",
+      "together": "{n} item open | {n} items open together",
+      "gone": "\"{name}\" is no longer there: here is the folder it was in.",
       "reload": "Read the folder again",
       "around": "Folders beside it",
       "first": "First",
@@ -1809,6 +1801,7 @@
       "files": "{n} file | {n} files"
     },
     "bar": {
+      "toChange": "Only those to change ({n}) | Only those to change ({n})",
       "filter": "Filter",
       "order": "Sort by",
       "by": {
@@ -1824,6 +1817,7 @@
       "hideOthers": "Hide the other items"
     },
     "list": {
+      "allSettled": "All the names are right here",
       "title": "Files and folders",
       "new": "New",
       "retry": "Try again",
@@ -1880,6 +1874,12 @@
     },
     "model": {
       "window": "Models and replacements",
+      "takenOver": "Your settings of names, kept until now in this browser, were taken over.",
+      "forAll": "They now serve every administrator.",
+      "rulesOff": "Your replacements are added to those of all, but turned off.",
+      "kept": "Your models are kept among the saved ones.",
+      "fromBrowser": "Settings of a browser",
+      "notTaken": "This expression could not be taken over: {found}. | These expressions could not be taken over: {found}.",
       "series": "Series",
       "movie": "Films",
       "insert": "Add this word where the cursor is",
@@ -1950,6 +1950,8 @@
       "moveName": "Drag this name to another line"
     },
     "menu": {
+      "info": "Details",
+      "infoKey": "I",
       "open": "Open",
       "together": "Open the ticked folders together",
       "rename": "Write the name",
@@ -1981,6 +1983,9 @@
       "kept": "Left alone"
     },
     "why": {
+      "not_a_title": "No film nor series",
+      "several_titles": "Several titles",
+      "one_season": "One season only",
       "title_unknown": "Title not found",
       "title_unsure": "Title to check",
       "tmdb_silent": "TMDB silent",
@@ -1992,6 +1997,7 @@
       "no_number": "No number",
       "not_on_tmdb": "Not on TMDB",
       "season_not_on_tmdb": "Season not found",
+      "other_order": "Other numbering",
       "same_name": "Same name twice",
       "name_taken": "Already there",
       "nothing_left": "Empty name",
@@ -1999,8 +2005,11 @@
       "moved": "Name moved"
     },
     "whyLong": {
+      "not_a_title": "No film nor series was recognised in this folder: no title can be given to it.",
+      "several_titles": "This folder keeps several titles: none of them gives it its name. Type it if you want to change it.",
+      "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
-      "title_unsure": "Several titles look alike: check that it is the right one.",
+      "title_unsure": "The title found is not certain: check that it is the right one, or choose another.",
       "tmdb_silent": "TMDB does not answer: the name comes from the file alone.",
       "season_differs": "The name and the folder tell two seasons. That of the name is proposed.",
       "season_guessed": "Neither the name nor the folder tells the season.",
@@ -2009,14 +2018,16 @@
       "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
       "no_number": "No number was found, and no episode is left.",
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
-      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, without an episode title.",
-      "same_name": "Another file of the list would have the same name.",
-      "name_taken": "A file of this name is already in the folder.",
+      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, and its episode title if it has one.",
+      "other_order": "TMDB numbers this season otherwise: the title comes from another of its orders. Please check it.",
+      "same_name": "Another item of the list would have the same name.",
+      "name_taken": "An item of this name is already in the folder.",
       "nothing_left": "Nothing is left of the name once the replacements are made.",
       "bonus": "An extra (trailer, clip, ambient video): Emby knows it by its folder or by the end of its name, which it keeps.",
       "moved": "This name was taken from another line."
     },
     "actions": {
+      "nameFolders": "Rename the folders…",
       "title": "Actions on the ticked files",
       "together": "Open together",
       "move": "Move…",
@@ -2027,7 +2038,7 @@
     "extract": {
       "do": "Extract",
       "title": "Extract {n} file? | Extract {n} files?",
-      "message": "To the folder that is open, subtitles included. The emptied folders stay.",
+      "message": "To the folder that is open, subtitles included. The emptied folders stay: the page will then offer to delete them.",
       "stays": "To the folder that is open, subtitles included. {n} other item may stay in the folders. | To the folder that is open, subtitles included. {n} other items may stay in the folders.",
       "nothing": "No video in these folders."
     },
@@ -2041,15 +2052,19 @@
       "beside": "With {n} subtitle or picture that goes with it. | With {n} subtitles and pictures that go with them.",
       "links": "{n} shortcut: what it leads to stays. | {n} shortcuts: what they lead to stays.",
       "left": "{n} file that starts with the same name will stay. | {n} files that start with the same name will stay.",
-      "incomplete": "Some folders could not be read in full."
+      "incomplete": "Some folders could not be read in full.",
+      "trash": "Move {n} item to the trash? | Move {n} items to the trash?"
     },
     "undo": {
       "do": "Undo this action",
       "title": "Undo this action?",
-      "rename": "{n} file takes its former name back. | {n} files take their former names back.",
+      "rename": "{n} item takes its former name back. | {n} items take their former names back.",
       "move": "{n} item goes back to where it was. | {n} items go back to where they were.",
       "extract": "{n} file goes back to its folder. | {n} files go back to their folders.",
-      "replaced": "{n} replaced file will not come back: it was deleted for good. | {n} replaced files will not come back: they were deleted for good."
+      "trash": "{n} item comes back from the trash, to its place. | {n} items come back from the trash, to their places.",
+      "kept": "{n} replaced file comes back from the trash too. | {n} replaced files come back from the trash too.",
+      "lost": "{n} replaced file does not come back: it is not in the trash. | {n} replaced files do not come back: they are not in the trash.",
+      "gone": "{n} item does not come back: it is no longer in the trash. | {n} items do not come back: they are no longer in the trash."
     },
     "gesture": {
       "busy": "An action is under way: wait for its end.",
@@ -2060,14 +2075,16 @@
         "move": "Moving: {done} of {total}",
         "extract": "Extracting: {done} of {total}",
         "delete": "Deleting: {done} of {total}",
-        "undo": "Undoing: {done} of {total}"
+        "undo": "Undoing: {done} of {total}",
+        "trash": "To the trash: {done} of {total}"
       },
       "over": {
-        "rename": "{n} file renamed. | {n} files renamed.",
+        "rename": "{n} item renamed. | {n} items renamed.",
         "move": "{n} item moved. | {n} items moved.",
         "extract": "{n} file extracted. | {n} files extracted.",
         "delete": "{n} item deleted. | {n} items deleted.",
-        "undo": "{n} item put back. | {n} items put back."
+        "undo": "{n} item put back. | {n} items put back.",
+        "trash": "{n} item moved to the trash. | {n} items moved to the trash."
       },
       "stopped": "Stopped before {n} other. | Stopped before {n} others.",
       "failed": "{n} could not be. | {n} could not be."
@@ -2076,6 +2093,12 @@
       "title": "Put each file where it belongs",
       "series": "New series in:",
       "films": "New films in:",
+      "series_anime": "New anime in:",
+      "series_animation": "New animated series in:",
+      "series_documentary": "New documentary series in:",
+      "films_anime": "New Japanese animated films in:",
+      "films_animation": "New animated films in:",
+      "films_documentary": "New documentary films in:",
       "toMake": "to be made",
       "homeless": "{n} file whose title was not found stays where it is. | {n} files whose titles were not found stay where they are.",
       "elsewhere": "Choose another folder…",
@@ -2094,9 +2117,12 @@
     },
     "compare": {
       "title": "This file is already there | {n} files are already there",
-      "hint": "Compare, then choose. A replaced file is deleted for good. Its subtitles and pictures stay, except those the new one brings.",
+      "titleFolder": "This folder is already there | {n} folders are already there",
+      "titleMixed": "This item is already there | {n} items are already there",
+      "quality": "Compare the quality",
+      "hint": "Compare them, then choose. The subtitles and the pictures of a replaced file stay, but for those the new one brings.",
       "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
-      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. | The place of the video is free, but that of the files that go with it is taken: {names}.",
+      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. If you keep the old one, the video stays where it is. | The place of the video is free, but that of the files that go with it is taken: {names}. If you keep the old ones, the video stays where it is.",
       "forAll": "For all:",
       "new": "Replace",
       "old": "Keep the old one",
@@ -2108,14 +2134,18 @@
       "apply": "Confirm",
       "replace": "Replace {n} file | Replace {n} files",
       "join": "Put together",
-      "folder": "A folder already has this name there. Putting them together adds these files to it, and replaces nothing."
+      "folder": "A folder already has this name there. Putting them together adds these files to it, and replaces nothing.",
+      "inTrash": "A replaced file goes to the trash for {days} day, and \"Undo\" gives it back. | A replaced file goes to the trash for {days} days, and \"Undo\" gives it back.",
+      "forGood": "A replaced file is deleted for good."
     },
     "failures": {
-      "title": "{n} item did not move | {n} items did not move",
+      "title": "{n} item to look at | {n} items to look at",
       "blocker": "In the way: {name}.",
       "beside": "With {n} file that goes with it. | With {n} files that go with it.",
       "left": "Left in place: {names}. | Left in place: {names}.",
+      "leftInTrash": "Left in the trash: {names}. | Left in the trash: {names}.",
       "replaced": "Took the place of: {names}.",
+      "replacedInTrash": "Took the place of: {names}, which waits in the trash.",
       "undone": "Undone since."
     },
     "history": {
@@ -2123,6 +2153,7 @@
       "empty": "No action yet",
       "gone": "deleted account",
       "forget": "Empty the list",
+      "trash": "See the trash",
       "forgetTitle": "Empty the list of actions?",
       "forgetMessage": "The files do not move, but nobody will be able to undo these actions any more.",
       "states": {
@@ -2187,6 +2218,10 @@
         "key": "F2",
         "does": "Write the name of the file, or rename the folder"
       },
+      "info": {
+        "key": "I",
+        "does": "Details of the file: picture, sound, subtitles"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Cut what is ticked"
@@ -2211,6 +2246,81 @@
         "key": "F5",
         "does": "Read the folder again"
       }
+    },
+    "tour": {
+      "start": "Guided tour",
+      "at": "{n} of {total}",
+      "skip": "Skip",
+      "previous": "Previous",
+      "next": "Next",
+      "welcome": {
+        "title": "Welcome to the new media manager",
+        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can always be undone."
+      },
+      "places": {
+        "title": "Your places",
+        "text": "One tab for each folder of your library. \"Show all\" brings them together. A file dropped on a tab is moved there."
+      },
+      "path": {
+        "title": "Moving around",
+        "text": "A double click opens a folder. The arrows go to the season or the folder beside, and each part of the path takes you back to it."
+      },
+      "bar": {
+        "title": "Finding and ticking",
+        "text": "Filter, sort, tick all. Shift and Ctrl tick several lines, and so does a rectangle drawn with the mouse. Several ticked folders open together, in one list."
+      },
+      "names": {
+        "title": "The title recognized",
+        "text": "It appears here as soon as a folder holds videos. Change the title, the season, the model of names or the language: every name follows."
+      },
+      "list": {
+        "title": "A new name for each file",
+        "text": "The current name on the left, the new one beside it, changed with a click. A name marked \"Recognized\" is ticked by itself, one marked \"To check\" never is. A right click shows all that can be done."
+      },
+      "actions": {
+        "title": "Renaming and putting away",
+        "text": "As soon as lines are ticked, a bar opens at the bottom of the page: rename on the spot, put each file in the folder of its title, move, delete. Subtitles and pictures follow their video."
+      },
+      "duo": {
+        "title": "Two folders side by side",
+        "text": "Open a second folder facing the first, then drag files from one to the other, or cut and paste them."
+      },
+      "history": {
+        "title": "Going back",
+        "text": "\"Last actions\" keeps all that was done, file by file. \"Undo this action\" puts names and files back in their place, even what was moved to the trash, as long as it is still there."
+      },
+      "version": {
+        "title": "The previous version is still there",
+        "text": "This button goes back to it, another one brings you here again. The question mark starts this tour whenever you want."
+      }
+    },
+    "sheet": {
+      "title": "Details of the file",
+      "previous": "Previous",
+      "next": "Next",
+      "silent": "This file has no audio track.",
+      "notMulti": "The name announces several languages, but the file holds only one."
+    },
+    "emptied": {
+      "do": "Delete the emptied folder… | Delete {n} emptied folders…",
+      "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
+      "left": "There is no film nor episode left in it. What remains goes with it: {n} file. | There is no film nor episode left in them. What remains goes with them: {n} files.",
+      "nothing": "Nothing is left inside.",
+      "leftForGood": "There is no film nor episode left in it. What remains goes too, for good: {n} file. | There is no film nor episode left in them. What remains goes too, for good: {n} files."
+    },
+    "already": {
+      "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",
+      "there": "Already there: {name} ({size})",
+      "leave": "Do not put it away: it stays where it is | Do not put them away: they stay where they are",
+      "both": "Put it away too, and keep both | Put them away too, and keep both",
+      "unsure": "Could not check whether you already have some of these files."
+    },
+    "folderNames": {
+      "title": "Rename this folder | Rename these {n} folders",
+      "hint": "The name proposed comes from what the folder holds: the title and the year, or the season written as the others are. Only the ticked folders are renamed.",
+      "tick": "Rename {name}",
+      "newName": "New name of {name}",
+      "do": "Rename {n} folder | Rename {n} folders"
     }
   },
   "settings": {
@@ -2522,7 +2632,7 @@
       "log_cleanup": "Log cleanup & collection",
       "notifications": "Send notifications",
       "duplicates_scan": "Duplicate detection",
-      "duplicates_trash": "Empty the trash of the duplicates",
+      "duplicates_trash": "Empty the trash",
       "emby_refresh": "Refresh Emby library",
       "emby_recent_scan": "Emby Recently Added Scan",
       "emby_full_scan": "Emby Full Library Scan",
@@ -2548,7 +2658,7 @@
     "log_rotation": "Log rotation and Emby log collection.",
     "notifications": "Checks and sends scheduled notifications (Discord…).",
     "duplicates": "Detects duplicate files in the Emby media library.",
-    "duplicates_trash": "Deletes for good the files that spent the chosen number of days in the trash of the duplicates, as long as a version that was kept is still there. Each run counts one day at most.",
+    "duplicates_trash": "Deletes for good the files that spent the chosen number of days in the trash. A duplicate only leaves if a version that was kept is still there; what comes from the new media manager leaves in any case. Each run counts one day at most.",
     "library_scan": "Runs a full scan of the Emby media library.",
     "emby_recent_scan": "Indexes the latest items added to Emby so their availability shows within minutes.",
     "emby_full_scan": "Reconciles the whole Emby/TMDB availability index (detects removals, fills missing matches).",

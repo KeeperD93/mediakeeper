@@ -121,10 +121,10 @@
       "unknown_category": "Catégorie inconnue",
       "not_a_directory": "N'est pas un dossier",
       "list_failed": "Échec du listage des fichiers",
-      "ffprobe_empty_output": "ffprobe n'a renvoyé aucune donnée",
-      "ffprobe_timeout": "Timeout ffprobe",
-      "ffprobe_json_parse_failed": "Sortie ffprobe illisible",
-      "ffprobe_failed": "Échec ffprobe",
+      "ffprobe_empty_output": "Ce fichier n'a pas pu être lu : il est peut-être vide ou abîmé.",
+      "ffprobe_timeout": "Le disque n'a pas répondu à temps. Réessayez dans un moment.",
+      "ffprobe_json_parse_failed": "Ce fichier n'a pas pu être lu : la réponse reçue est illisible.",
+      "ffprobe_failed": "Ce fichier n'a pas pu être lu : il est peut-être vide ou abîmé.",
       "tmdb_search_failed": "Échec de la recherche TMDB",
       "tmdb_seasons_failed": "Échec du chargement des saisons TMDB",
       "tmdb_episodes_failed": "Échec du chargement des épisodes TMDB",
@@ -839,23 +839,31 @@
     },
     "recreated": {
       "title": "Titres recréés par le serveur média",
-      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement ; ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
+      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement. Si une série rattachée a changé de nom à cette occasion, son historique prend le nouveau ; si les épisodes vus suffisent à la reconnaître, il suit aussi les changements suivants. Des épisodes laissés de côté, car effacés depuis, peuvent prendre ce nom aussi. Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque ou vient d'arriver, bien plus tard sinon. Ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
       "look": "Vérifier",
       "relink": "Rattacher l'historique",
-      "found": "{n} titre à rattacher | {n} titres à rattacher",
+      "found": "{n} épisode ou film à rattacher | {n} épisodes et films à rattacher",
       "none": "Aucun titre recréé : l'historique est à jour.",
-      "skipped": "{n} titre laissé de côté | {n} titres laissés de côté",
-      "more": "et {n} autre | et {n} autres",
+      "skipped": "{n} épisode ou film laissé de côté | {n} épisodes et films laissés de côté",
+      "more": "et {n} autre épisode ou film | et {n} autres épisodes et films",
       "confirmTitle": "Rattacher l'historique ?",
-      "confirmBody": "L'historique de {n} titre(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
+      "confirmBody": "L'historique de {n} épisode(s) et film(s) sera rattaché au titre tel que le serveur média le connaît aujourd'hui. Les lectures, les titres vus, les pauses et l'expérience déjà gagnée sont conservés.",
       "done": "Historique rattaché : {rows} ligne(s) mise(s) à jour.",
       "errLookup": "Le serveur média n'a pas répondu : rien n'a été modifié.",
       "errRolledBack": "Rien n'a été modifié : un contrôle a trouvé un écart pendant le rattachement.",
+      "kinds": {
+        "episode": "{n} épisode | {n} épisodes",
+        "movie": "{n} film | {n} films",
+        "other": "{n} titre | {n} titres"
+      },
       "reasons": {
-        "series_not_found": "série introuvable, ou plusieurs séries portent ce nom",
-        "episode_not_found": "épisode absent de la nouvelle liste, ou en double",
-        "movie_not_found": "film introuvable, ou plusieurs films portent ce nom",
-        "title_uncertain": "même nom, mais rien ne prouve que c'est le même titre",
+        "series_not_found": "aucune série de ce nom sur le serveur média",
+        "several_series": "plusieurs séries portent ce nom, rien ne dit laquelle c'était",
+        "episode_not_found": "absent de la série d'aujourd'hui, ou en double | absents de la série d'aujourd'hui, ou en double",
+        "movie_not_found": "aucun film de ce nom sur le serveur média",
+        "several_movies": "plusieurs films portent ce nom, rien ne dit lequel c'était",
+        "title_uncertain": "un titre correspond, mais rien ne prouve que c'est le même",
+        "only_a_copy": "les mêmes fichiers sont ailleurs dans vos bibliothèques, mais c'est peut-être une autre copie : l'historique n'y va pas tout de suite, au cas où l'original reviendrait",
         "nothing_to_match_on": "ni nom de série ni titre enregistré",
         "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
       }
@@ -958,10 +966,10 @@
       "versionsDone": "{n} version mise à la corbeille | {n} versions mises à la corbeille",
       "byRulesDone": "{count} fichier mis à la corbeille par les règles | {count} fichiers mis à la corbeille par les règles",
       "settingsUnread": "Les réglages de la corbeille n'ont pas pu être lus : rien n'a été supprimé. Réessayez dans un instant.",
-      "summary": "{count} fichier, {size} | {count} fichiers, {size}",
-      "hint": "Ces fichiers prennent encore de la place. Un fichier quitte Emby, ou y revient, à la prochaine analyse de la bibliothèque.",
+      "summary": "{count} élément, {size} | {count} éléments, {size}",
+      "hint": "Ce qui est ici prend encore de la place. Un fichier quitte Emby, ou y revient, à la prochaine analyse de la bibliothèque.",
       "empty": "La corbeille est vide",
-      "emptyHint": "Un fichier supprimé depuis Doublons attend ici, et peut être remis en place. Un disque débranché emporte sa corbeille, et la ramène avec lui.",
+      "emptyHint": "Ce qui est supprimé depuis Doublons, ou supprimé et remplacé depuis le nouveau Gestionnaire, attend ici et peut être remis en place. Un disque débranché emporte sa corbeille, et la ramène avec lui.",
       "emptyOff": "La corbeille est désactivée : un fichier supprimé l'est pour de bon. Elle se réactive dans l'onglet Règles.",
       "offNotEmpty": "La corbeille est désactivée : un fichier supprimé l'est maintenant pour de bon. Ceux qui sont ici partiront à la fin de leur délai.",
       "unread": "La corbeille n'a pas pu être lue.",
@@ -988,28 +996,28 @@
         "missing": "Introuvable : ce fichier a quitté la corbeille sans passer par MediaKeeper.",
         "unknown": "Origine inconnue : il reviendrait en haut de son dossier de médias. Il n'est jamais supprimé tout seul."
       },
-      "deleteOne": "Supprimer définitivement ce fichier ? La place est libérée tout de suite.",
-      "deleteAll": "Supprimer définitivement {count} fichier et libérer {size} ? | Supprimer définitivement {count} fichiers et libérer {size} ?",
+      "deleteOne": "Supprimer définitivement cet élément ? La place est libérée tout de suite.",
+      "deleteAll": "Supprimer définitivement {count} élément et libérer {size} ? | Supprimer définitivement {count} éléments et libérer {size} ?",
       "lastCopy": "La version gardée n'a pas été retrouvée telle quelle : c'est peut-être votre dernière copie.",
       "lastCopies": "Pour {count} d'entre eux, la version gardée n'a pas été retrouvée telle quelle : c'est peut-être votre dernière copie. | Pour {count} d'entre eux, la version gardée n'a pas été retrouvée telle quelle : ce sont peut-être vos dernières copies.",
       "restored": "{name} : remis en place",
       "restoredAs": "Le nom d'origine était repris : le fichier est revenu sous « {name} ».",
-      "deleted": "{n} fichier supprimé | {n} fichiers supprimés",
+      "deleted": "{n} élément supprimé | {n} éléments supprimés",
       "forgotten": "Ligne retirée de la liste | {n} lignes retirées de la liste",
-      "alreadyGone": "{count} fichier n'est plus dans la corbeille : remis en place, supprimé, ou son disque est débranché. | {count} fichiers ne sont plus dans la corbeille : remis en place, supprimés, ou leur disque est débranché.",
-      "notDone": "{count} fichier reste dans la corbeille. {reason} | {count} fichiers restent dans la corbeille. {reason}",
+      "alreadyGone": "{count} élément n'est plus dans la corbeille : remis en place, supprimé, ou son disque est débranché. | {count} éléments ne sont plus dans la corbeille : remis en place, supprimés, ou leur disque est débranché.",
+      "notDone": "{count} élément reste dans la corbeille. {reason} | {count} éléments restent dans la corbeille. {reason}",
       "noAnswer": "Le serveur n'a pas répondu à temps, il peut continuer. La corbeille a été relue : vérifiez ce qu'il reste.",
       "settingsTitle": "Corbeille",
-      "settingsHint": "Un fichier supprimé depuis Doublons attend dans la corbeille avant de partir pour de bon. Il prend encore de la place en attendant. Ces réglages valent pour tous les administrateurs.",
+      "settingsHint": "Ce qui est supprimé depuis Doublons, ou supprimé et remplacé depuis le nouveau Gestionnaire, attend dans la corbeille avant de partir pour de bon. La place reste prise en attendant. Ces réglages valent pour tous les administrateurs.",
       "enable": "Garder les fichiers supprimés dans la corbeille",
       "days": "Nombre de jours (de 1 à {max})",
-      "daysShorter": "Ce délai vaut aussi pour les fichiers déjà dans la corbeille : {count} fichier sera supprimé au prochain passage. | Ce délai vaut aussi pour les fichiers déjà dans la corbeille : {count} fichiers seront supprimés au prochain passage.",
+      "daysShorter": "Ce délai vaut aussi pour ce qui est déjà dans la corbeille : {count} élément sera supprimé au prochain passage. | Ce délai vaut aussi pour ce qui est déjà dans la corbeille : {count} éléments seront supprimés au prochain passage.",
       "daysShorterUnread": "Ce délai vaut aussi pour les fichiers déjà dans la corbeille : ceux qui y attendent depuis {days} jour ou plus seront supprimés au prochain passage. | Ce délai vaut aussi pour les fichiers déjà dans la corbeille : ceux qui y attendent depuis {days} jours ou plus seront supprimés au prochain passage.",
       "saved": "Réglage de la corbeille enregistré",
       "notSaved": "Le réglage n'a pas été enregistré : réessayez dans un instant.",
       "folderReading": "Lecture de la corbeille de ce dossier…",
-      "folderUnread": "La corbeille de ce dossier n'a pas pu être lue. Elle contient peut-être encore des fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés.",
-      "folderRemoved": "Sa corbeille contient encore {count} fichier supprimé depuis Doublons : il y restera sans être affiché ni supprimé. | Sa corbeille contient encore {count} fichiers supprimés depuis Doublons : ils y resteront sans être affichés ni supprimés."
+      "folderUnread": "La corbeille de ce dossier n'a pas pu être lue. Elle contient peut-être encore des fichiers supprimés : ils y resteront sans être affichés ni supprimés.",
+      "folderRemoved": "Sa corbeille contient encore {count} élément supprimé : il y restera sans être affiché ni supprimé. | Sa corbeille contient encore {count} éléments supprimés : ils y resteront sans être affichés ni supprimés."
     },
     "historyActions": {
       "trashed": "À la corbeille",
@@ -1087,6 +1095,7 @@
       "delete_failed": "Vérifiez les droits d'accès.",
       "trash_off": "La corbeille vient d'être désactivée par un autre administrateur : rien n'a été supprimé. Recommencez.",
       "trash_full": "Le disque est plein, même pour la corbeille : cochez « Supprimer tout de suite ».",
+      "folder_closed": "MediaKeeper n'a pas le droit de sortir ce fichier de son dossier : rien n'a été fait. Vérifiez les droits d'accès de ce dossier.",
       "trash_refused": "Aucune corbeille possible sur ce disque. Ajoutez ce dossier aux dossiers de médias, ou cochez « Supprimer tout de suite ».",
       "trash_settings_changed": "Un autre administrateur a changé ce réglage entre-temps : voici le sien.",
       "still_in_trash": "Il y est bien : rien n'a été retiré.",
@@ -1401,7 +1410,6 @@
     "renameAll": "Renommer tout",
     "organizeFolders": "Organiser les dossiers",
     "configuration": "Configuration",
-    "advancedTools": "Outils avancés",
     "extractSubfolders": "Extraire",
     "extractSubfoldersTitle": "Extraire les fichiers des sous-dossiers sélectionnés vers le dossier courant",
     "cancelExtraction": "Annuler l'extraction en cours",
@@ -1491,26 +1499,12 @@
     "newBadge": "NOUVEAU",
     "configTitle": "Configuration",
     "formatTab": "Format",
-    "profilesTab": "Profils",
     "anomalyTab": "Règles",
     "langTab": "Langue",
     "exportTab": "Export",
     "importTab": "Import",
     "crossCatTab": "Cross-cat.",
-    "formatSyntaxHint": "{n} nom série · {t} titre épisode · {y} année · {s00e00} S01E01 · {sxe} 1x01 · {subt} audio",
-    "formatMovies": "Films",
-    "formatSeries": "Séries",
-    "formatPreview": "Aperçu :",
-    "formatExamples": "Exemples de formats",
-    "clickToUse": "Cliquer pour utiliser",
-    "saveBtnLabel": "Enregistrer",
     "savedBtnLabel": "Enregistré ✓",
-    "profilesDesc": "Sauvegardez votre configuration comme profil réutilisable.",
-    "availableProfiles": "Profils disponibles",
-    "saveCurrentProfile": "Sauvegarder la configuration actuelle",
-    "profileNamePlaceholder": "Nom du profil…",
-    "saveBtnProfile": "Sauvegarder",
-    "savedBtnProfile": "Sauvegardé ✓",
     "anomalyDesc": "Critères utilisés lors de l'analyse des noms de fichiers.",
     "ruleResolution": "Résolution manquante",
     "ruleResolutionHint": "480p, 720p, 1080p, 2160p, 4K…",
@@ -1527,17 +1521,9 @@
     "ruleMax": "max",
     "langDesc": "Langue utilisée pour les titres et noms d'épisodes lors du renommage.",
     "renameLanguage": "Langue de renommage",
-    "advProfilesDesc": "Configurations complètes. Cliquez pour appliquer instantanément.",
-    "saveCurrentProfileAdv": "Sauvegarder le profil actuel",
-    "customRulesDesc": "Créez des règles de remplacement personnalisées qui s'appliquent automatiquement à chaque nom généré. Utile pour supprimer des mots indésirables, corriger des formats ou normaliser l'écriture. Chaque règle remplace un texte (ou une regex) par un autre dans le nom du fichier.",
-    "customRulesExamplesTitle": "Exemples de règles :",
-    "noRules": "Aucune règle définie",
-    "addRule": "Ajouter une règle",
-    "regexLabel": "Regex",
     "downloadTemplate": "Télécharger le modèle CSV",
     "exportDesc": "Exportez la liste des renommages pour audit ou validation externe.",
     "exportLabel": "Export",
-    "exportCsvCount": "Exporter {count} fichier(s) en CSV",
     "importLabel": "Import",
     "expectedColumns": "Colonnes attendues : Ancien nom, Nouveau nom, Extension",
     "dragCsv": "Glisser un CSV ici ou parcourir",
@@ -1663,7 +1649,6 @@
     "renameResult": "{ok} renommé(s) · {errors} erreur(s) — voir les logs",
     "filesRenamed": "{count} fichiers renommés",
     "cancelRenameConfirm": "Annuler le renommage de {count} fichier(s) ?",
-    "profileSaved": "Profil \"{name}\" enregistré",
     "filesWithAnomalies": "{count} fichier(s) avec anomalies",
     "noAnomalies": "Aucune anomalie",
     "seriesNameMissing": "Nom de série manquant",
@@ -1686,19 +1671,14 @@
     "suggestedMatch": "Suggéré",
     "suggestedMatchApprox": "~Suggéré",
     "confirmDeleteTab": "Supprimer l'onglet ?",
-    "renameFormatSaved": "Format de renommage enregistré",
     "anomalyRulesSaved": "Règles d'anomalie enregistrées",
+    "namingSaved": "Noms enregistrés pour tous les administrateurs",
     "tmdbLangSaved": "Langue TMDB enregistrée",
-    "profileApplied": "Profil \"{name}\" appliqué",
-    "enterProfileName": "Entrez un nom",
-    "ruleAdded": "Règle ajoutée",
     "csvLinesLoaded": "{count} lignes chargées",
     "csvError": "Erreur CSV",
     "namesLoaded": "{count} noms chargés",
-    "renameFormatLabel": "Format de renommage",
     "anomalyRulesLabel": "Règles d'anomalie",
     "tmdbLangLabel": "Langue TMDB",
-    "customRulesTab": "Règles custom",
     "releaseTagsTab": "Mots à ignorer",
     "releaseTagsDesc": "Liste des mots retirés du nom de fichier avant la recherche TMDB automatique. Inclut les tags par défaut (gris) et vos ajouts (couleur d'accent). Vous pouvez supprimer n'importe quel mot — par exemple « DVD » si un de vos films s'appelle littéralement « The DVD Story ». Insensible à la casse.",
     "releaseTagsAdd": "Ajouter un mot",
@@ -1727,6 +1707,7 @@
       "check_conflicts_failed": "Impossible de vérifier si ces fichiers existent déjà dans le dossier de destination.",
       "move_failed": "Le déplacement a échoué : vérifiez les droits d'accès et l'espace disque.",
       "move_overwrite_failed": "Le remplacement a échoué, l'ancien fichier est intact : vérifiez les droits d'accès et l'espace disque.",
+      "not_enough_room": "Pas assez de place sur le disque d'arrivée : rien n'a été copié, et l'original n'a pas bougé. Libérez de la place (ce qui attend dans la corbeille en prend encore), ou choisissez un autre disque.",
       "copy_mismatch": "Rien n'a été déplacé : la copie n'est pas identique à l'original. Il a changé pendant la copie, ou deux noms ne diffèrent que par une majuscule.",
       "source_changed": "L'original a disparu pendant la copie : ce qui était copié, peut-être une partie seulement, est gardé à l'arrivée.",
       "copy_set_aside": "L'original a changé ou disparu pendant la copie : une copie, peut-être incomplète, est gardée à l'arrivée, son nom suivi de « (MediaKeeper) ».",
@@ -1774,7 +1755,14 @@
       "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
       "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
       "folder_not_emptied": "Ce dossier n'est pas vide : ce qui reste dedans n'a pas été déplacé, son nom est illisible ou il est arrivé entre-temps.",
-      "not_done": "Pas fait : le geste a été arrêté avant."
+      "not_done": "Pas fait : le geste a été arrêté avant.",
+      "folder_closed": "MediaKeeper n'a pas le droit de sortir cet élément de son dossier : rien n'a été fait. Vérifiez les droits d'accès de ce dossier.",
+      "trash_refused": "Aucune corbeille n'est possible à cet endroit : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
+      "trash_full": "Le disque est plein, même pour la corbeille : rien n'a été fait. Recommencez en cochant « Supprimer tout de suite ».",
+      "not_in_trash": "Il n'a pas été trouvé dans la corbeille : il a été remis en place ou supprimé depuis, ou son disque n'est pas là.",
+      "old_back_alone": "Ce fichier n'était plus à cet endroit. Celui dont il avait pris la place, lui, est revenu.",
+      "old_not_back": "Ce fichier est reparti, mais celui dont il avait pris la place n'a pas été trouvé dans la corbeille : il a été remis en place ou supprimé depuis, ou son disque n'est pas là.",
+      "left_in_trash": "Le nouveau fichier n'a pas pu prendre la place, et l'ancien est resté dans la corbeille. « Annuler ce geste » le remet."
     }
   },
   "fileManager": {
@@ -1794,12 +1782,16 @@
       "noFolder": "Aucun dossier ici.",
       "forget": "Retirer de la liste",
       "forgetTitle": "Retirer « {name} » de la liste ?",
-      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau."
+      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau.",
+      "lookAgain": "Faire relire la médiathèque par Emby",
+      "looking": "Emby relit la médiathèque.",
+      "notLooking": "Emby n'a pas pu être prévenu : vérifiez sa connexion dans les paramètres."
     },
     "path": {
       "title": "Dossier ouvert",
       "all": "Tous les emplacements",
-      "together": "{n} dossier ouvert | {n} dossiers ouverts ensemble",
+      "together": "{n} élément ouvert | {n} éléments ouverts ensemble",
+      "gone": "« {name} » n'est plus là : voici le dossier qui le contenait.",
       "reload": "Relire le dossier",
       "around": "Dossiers voisins",
       "first": "Premier",
@@ -1809,6 +1801,7 @@
       "files": "{n} fichier | {n} fichiers"
     },
     "bar": {
+      "toChange": "À changer seulement ({n}) | À changer seulement ({n})",
       "filter": "Filtrer",
       "order": "Trier par",
       "by": {
@@ -1824,6 +1817,7 @@
       "hideOthers": "Cacher les autres éléments"
     },
     "list": {
+      "allSettled": "Tous les noms sont déjà bons ici",
       "title": "Fichiers et dossiers",
       "new": "Nouveau",
       "retry": "Réessayer",
@@ -1880,6 +1874,12 @@
     },
     "model": {
       "window": "Modèles et remplacements",
+      "takenOver": "Vos réglages des noms, gardés jusqu'ici dans ce navigateur, ont été repris.",
+      "forAll": "Ils servent maintenant à tous les administrateurs.",
+      "rulesOff": "Vos remplacements sont ajoutés à ceux de tous, mais éteints.",
+      "kept": "Vos modèles sont gardés parmi les modèles enregistrés.",
+      "fromBrowser": "Réglages d'un navigateur",
+      "notTaken": "Cette expression n'a pas pu être reprise : {found}. | Ces expressions n'ont pas pu être reprises : {found}.",
       "series": "Séries",
       "movie": "Films",
       "insert": "Ajouter ce mot à l'endroit du curseur",
@@ -1950,6 +1950,8 @@
       "moveName": "Glissez ce nom sur une autre ligne"
     },
     "menu": {
+      "info": "Informations",
+      "infoKey": "I",
       "open": "Ouvrir",
       "together": "Ouvrir ensemble les dossiers cochés",
       "rename": "Écrire le nom",
@@ -1981,6 +1983,9 @@
       "kept": "Pas touché"
     },
     "why": {
+      "not_a_title": "Ni film ni série",
+      "several_titles": "Plusieurs titres",
+      "one_season": "Une seule saison",
       "title_unknown": "Titre introuvable",
       "title_unsure": "Titre à vérifier",
       "tmdb_silent": "TMDB muet",
@@ -1992,6 +1997,7 @@
       "no_number": "Sans numéro",
       "not_on_tmdb": "Absent de TMDB",
       "season_not_on_tmdb": "Saison absente",
+      "other_order": "Autre numérotation",
       "same_name": "Nom en double",
       "name_taken": "Existe déjà",
       "nothing_left": "Nom vide",
@@ -1999,8 +2005,11 @@
       "moved": "Nom déplacé"
     },
     "whyLong": {
+      "not_a_title": "Aucun film ni aucune série reconnus dans ce dossier : aucun titre ne peut lui être donné.",
+      "several_titles": "Ce dossier range plusieurs titres : aucun d'eux ne lui donne son nom. Tapez-le si vous voulez le changer.",
+      "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
-      "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
+      "title_unsure": "Le titre trouvé n'est pas certain : vérifiez que c'est le bon, ou choisissez-en un autre.",
       "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
       "season_differs": "Le nom et le dossier n'annoncent pas la même saison. Celle du nom est proposée.",
       "season_guessed": "Ni le nom ni le dossier ne disent la saison.",
@@ -2009,14 +2018,16 @@
       "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
       "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
-      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
-      "same_name": "Un autre fichier de la liste porterait le même nom.",
-      "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, et son titre d'épisode s'il en a un.",
+      "other_order": "TMDB numérote cette saison autrement : le titre vient d'un autre de ses découpages. Vérifiez-le.",
+      "same_name": "Un autre élément de la liste porterait le même nom.",
+      "name_taken": "Un élément de ce nom est déjà dans le dossier.",
       "nothing_left": "Il ne reste rien du nom après les remplacements.",
       "bonus": "Un bonus (bande-annonce, extrait, vidéo d'ambiance) : Emby le reconnaît à son dossier ou à la fin de son nom, qui reste le sien.",
       "moved": "Ce nom a été pris sur une autre ligne."
     },
     "actions": {
+      "nameFolders": "Renommer les dossiers…",
       "title": "Actions sur les fichiers cochés",
       "together": "Ouvrir ensemble",
       "move": "Déplacer…",
@@ -2027,7 +2038,7 @@
     "extract": {
       "do": "Extraire",
       "title": "Extraire {n} fichier ? | Extraire {n} fichiers ?",
-      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent.",
+      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent : la page proposera ensuite de les supprimer.",
       "stays": "Vers le dossier ouvert, sous-titres compris. {n} autre élément peut rester dans les dossiers. | Vers le dossier ouvert, sous-titres compris. {n} autres éléments peuvent rester dans les dossiers.",
       "nothing": "Aucune vidéo dans ces dossiers."
     },
@@ -2041,15 +2052,19 @@
       "beside": "Avec {n} sous-titre ou image qui l'accompagne. | Avec {n} sous-titres et images qui les accompagnent.",
       "links": "{n} raccourci : ce qu'il montre reste. | {n} raccourcis : ce qu'ils montrent reste.",
       "left": "{n} fichier qui commence par le même nom restera. | {n} fichiers qui commencent par le même nom resteront.",
-      "incomplete": "Certains dossiers n'ont pas pu être lus en entier."
+      "incomplete": "Certains dossiers n'ont pas pu être lus en entier.",
+      "trash": "Mettre {n} élément à la corbeille ? | Mettre {n} éléments à la corbeille ?"
     },
     "undo": {
       "do": "Annuler ce geste",
       "title": "Annuler ce geste ?",
-      "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
+      "rename": "{n} élément reprendra son ancien nom. | {n} éléments reprendront leur ancien nom.",
       "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
       "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers.",
-      "replaced": "{n} fichier remplacé ne reviendra pas : il a été supprimé pour de bon. | {n} fichiers remplacés ne reviendront pas : ils ont été supprimés pour de bon."
+      "trash": "{n} élément reviendra de la corbeille, à sa place. | {n} éléments reviendront de la corbeille, à leur place.",
+      "kept": "{n} fichier remplacé reviendra aussi de la corbeille. | {n} fichiers remplacés reviendront aussi de la corbeille.",
+      "lost": "{n} fichier remplacé ne reviendra pas : il n'est pas dans la corbeille. | {n} fichiers remplacés ne reviendront pas : ils ne sont pas dans la corbeille.",
+      "gone": "{n} élément ne reviendra pas : il n'est plus dans la corbeille. | {n} éléments ne reviendront pas : ils ne sont plus dans la corbeille."
     },
     "gesture": {
       "busy": "Un geste est en cours : attendez qu'il finisse.",
@@ -2060,14 +2075,16 @@
         "move": "Déplacement : {done} sur {total}",
         "extract": "Extraction : {done} sur {total}",
         "delete": "Suppression : {done} sur {total}",
-        "undo": "Annulation : {done} sur {total}"
+        "undo": "Annulation : {done} sur {total}",
+        "trash": "Mise à la corbeille : {done} sur {total}"
       },
       "over": {
-        "rename": "{n} fichier renommé. | {n} fichiers renommés.",
+        "rename": "{n} élément renommé. | {n} éléments renommés.",
         "move": "{n} élément déplacé. | {n} éléments déplacés.",
         "extract": "{n} fichier extrait. | {n} fichiers extraits.",
         "delete": "{n} élément supprimé. | {n} éléments supprimés.",
-        "undo": "{n} élément remis en place. | {n} éléments remis en place."
+        "undo": "{n} élément remis en place. | {n} éléments remis en place.",
+        "trash": "{n} élément mis à la corbeille. | {n} éléments mis à la corbeille."
       },
       "stopped": "Arrêté avant {n} autre. | Arrêté avant {n} autres.",
       "failed": "{n} n'a pas pu l'être. | {n} n'ont pas pu l'être."
@@ -2076,6 +2093,12 @@
       "title": "Ranger chaque fichier à sa place",
       "series": "Nouvelles séries dans :",
       "films": "Nouveaux films dans :",
+      "series_anime": "Nouveaux animés dans :",
+      "series_animation": "Nouvelles séries d'animation dans :",
+      "series_documentary": "Nouvelles séries documentaires dans :",
+      "films_anime": "Nouveaux films d'animation japonais dans :",
+      "films_animation": "Nouveaux films d'animation dans :",
+      "films_documentary": "Nouveaux films documentaires dans :",
       "toMake": "à créer",
       "homeless": "{n} fichier sans titre trouvé reste où il est. | {n} fichiers sans titre trouvé restent où ils sont.",
       "elsewhere": "Choisir un autre dossier…",
@@ -2094,9 +2117,12 @@
     },
     "compare": {
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
-      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
+      "titleFolder": "Ce dossier existe déjà | {n} dossiers existent déjà",
+      "titleMixed": "Cet élément existe déjà | {n} éléments existent déjà",
+      "quality": "Comparer la qualité",
+      "hint": "Comparez, puis choisissez. Les sous-titres et les images d'un fichier remplacé restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
-      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}.",
+      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. Si vous gardez l'ancien, la vidéo reste où elle est. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}. Si vous gardez les anciens, la vidéo reste où elle est.",
       "forAll": "Pour tous :",
       "new": "Remplacer",
       "old": "Garder l'ancien",
@@ -2108,14 +2134,18 @@
       "apply": "Valider",
       "replace": "Remplacer {n} fichier | Remplacer {n} fichiers",
       "join": "Réunir",
-      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer."
+      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer.",
+      "inTrash": "Un fichier remplacé va à la corbeille pendant {days} jour, et « Annuler » le rend. | Un fichier remplacé va à la corbeille pendant {days} jours, et « Annuler » le rend.",
+      "forGood": "Un fichier remplacé est supprimé pour de bon."
     },
     "failures": {
-      "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
+      "title": "{n} élément à regarder | {n} éléments à regarder",
       "blocker": "En cause : {name}.",
       "beside": "Avec {n} fichier qui l'accompagne. | Avec {n} fichiers qui l'accompagnent.",
       "left": "Resté sur place : {names}. | Restés sur place : {names}.",
+      "leftInTrash": "Resté dans la corbeille : {names}. | Restés dans la corbeille : {names}.",
       "replaced": "A pris la place de : {names}.",
+      "replacedInTrash": "A pris la place de : {names}, qui attend dans la corbeille.",
       "undone": "Annulé depuis."
     },
     "history": {
@@ -2123,6 +2153,7 @@
       "empty": "Aucun geste pour l'instant",
       "gone": "compte supprimé",
       "forget": "Vider la liste",
+      "trash": "Voir la corbeille",
       "forgetTitle": "Vider la liste des gestes ?",
       "forgetMessage": "Les fichiers ne bougent pas, mais plus personne ne pourra annuler ces gestes.",
       "states": {
@@ -2187,6 +2218,10 @@
         "key": "F2",
         "does": "Écrire le nom du fichier, ou renommer le dossier"
       },
+      "info": {
+        "key": "I",
+        "does": "Informations du fichier : image, son, sous-titres"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Couper ce qui est coché"
@@ -2211,6 +2246,81 @@
         "key": "F5",
         "does": "Relire le dossier"
       }
+    },
+    "tour": {
+      "start": "Visite guidée",
+      "at": "{n} sur {total}",
+      "skip": "Passer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "welcome": {
+        "title": "Bienvenue dans le nouveau Gestionnaire",
+        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer peuvent toujours s'annuler."
+      },
+      "places": {
+        "title": "Vos emplacements",
+        "text": "Un onglet par dossier de votre médiathèque. « Tout voir » les réunit. Un fichier glissé sur un onglet y est déplacé."
+      },
+      "path": {
+        "title": "Se déplacer",
+        "text": "Un double-clic ouvre un dossier. Les flèches passent à la saison ou au dossier d'à côté, et chaque partie du chemin vous y ramène."
+      },
+      "bar": {
+        "title": "Trouver et cocher",
+        "text": "Filtrez, triez, cochez tout. Maj et Ctrl cochent plusieurs lignes, et un rectangle tracé à la souris aussi. Plusieurs dossiers cochés s'ouvrent ensemble, dans une seule liste."
+      },
+      "names": {
+        "title": "Le titre reconnu",
+        "text": "Il apparaît ici dès qu'un dossier contient des vidéos. Changez le titre, la saison, le modèle de nom ou la langue : tous les noms suivent."
+      },
+      "list": {
+        "title": "Un nouveau nom par fichier",
+        "text": "Le nom actuel à gauche, le nouveau en face, modifiable d'un clic. Un nom « Reconnu » est coché d'office, un nom « À vérifier » ne l'est jamais. Un clic droit montre tout ce qui est possible."
+      },
+      "actions": {
+        "title": "Renommer et ranger",
+        "text": "Dès que des lignes sont cochées, une barre s'ouvre en bas de la page : renommer sur place, ranger chaque fichier dans le dossier de son titre, déplacer, supprimer. Les sous-titres et les images suivent leur vidéo."
+      },
+      "duo": {
+        "title": "Deux dossiers côte à côte",
+        "text": "Ouvrez un second dossier en face du premier, puis glissez les fichiers de l'un à l'autre, ou coupez et collez-les."
+      },
+      "history": {
+        "title": "Revenir en arrière",
+        "text": "« Derniers gestes » garde tout ce qui a été fait, fichier par fichier. « Annuler ce geste » remet les noms et les fichiers à leur place, même ce qui a été mis à la corbeille, tant que cela y est encore."
+      },
+      "version": {
+        "title": "L'ancienne version reste là",
+        "text": "Ce bouton y ramène, un autre vous fait revenir ici. Le point d'interrogation relance cette visite quand vous voulez."
+      }
+    },
+    "sheet": {
+      "title": "Informations du fichier",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "silent": "Ce fichier n'a aucune piste audio.",
+      "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
+    },
+    "emptied": {
+      "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
+      "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
+      "left": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichiers.",
+      "nothing": "Il ne reste rien dedans.",
+      "leftForGood": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichiers."
+    },
+    "already": {
+      "title": "Vous avez déjà {n} de ces fichiers, sous un autre nom | Vous avez déjà {n} de ces fichiers, sous un autre nom",
+      "there": "Déjà là : {name} ({size})",
+      "leave": "Ne pas le ranger : il reste où il est | Ne pas les ranger : ils restent où ils sont",
+      "both": "Le ranger aussi, et garder les deux | Les ranger aussi, et garder les deux",
+      "unsure": "Impossible de vérifier si vous avez déjà certains de ces fichiers."
+    },
+    "folderNames": {
+      "title": "Renommer ce dossier | Renommer ces {n} dossiers",
+      "hint": "Le nom proposé vient de ce que le dossier contient : le titre et l'année, ou la saison écrite comme les autres. Seuls les dossiers cochés sont renommés.",
+      "tick": "Renommer {name}",
+      "newName": "Nouveau nom de {name}",
+      "do": "Renommer {n} dossier | Renommer {n} dossiers"
     }
   },
   "settings": {
@@ -2522,7 +2632,7 @@
       "log_cleanup": "Nettoyage et collecte des logs",
       "notifications": "Envoi des notifications",
       "duplicates_scan": "Détection des doublons",
-      "duplicates_trash": "Vidage de la corbeille des doublons",
+      "duplicates_trash": "Vidage de la corbeille",
       "emby_refresh": "Actualiser la médiathèque Emby",
       "emby_recent_scan": "Scan des ajouts récents Emby",
       "emby_full_scan": "Scan complet de la bibliothèque Emby",
@@ -2548,7 +2658,7 @@
     "log_rotation": "Rotation des logs et collecte des logs Emby.",
     "notifications": "Vérifie et envoie les notifications programmées (Discord…).",
     "duplicates": "Détecte les fichiers en double dans la médiathèque Emby.",
-    "duplicates_trash": "Supprime pour de bon les fichiers de la corbeille des doublons qui y ont passé le nombre de jours réglé, tant qu'une version gardée est toujours là. Chaque passage compte un jour au plus.",
+    "duplicates_trash": "Supprime pour de bon les fichiers qui ont passé le nombre de jours réglé dans la corbeille. Un doublon n'en part que si une version gardée est toujours là ; ce qui vient du nouveau Gestionnaire, dans tous les cas. Chaque passage compte un jour au plus.",
     "library_scan": "Lance un scan complet de la médiathèque Emby.",
     "emby_recent_scan": "Indexe les derniers titres ajoutés à Emby pour que leur disponibilité apparaisse en quelques minutes.",
     "emby_full_scan": "Réconcilie tout l'index de disponibilité Emby/TMDB (détecte les retraits, complète les correspondances manquantes).",

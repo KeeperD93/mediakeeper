@@ -23,7 +23,7 @@
         "
         @click.stop
         @dblclick.stop
-        @focus="before = one.state === NAME_STATE.MINE ? typedNow : null"
+        @focus="before = typedAt(line.path) ?? null"
         @keydown.esc.stop.prevent="giveUp"
         @keydown.enter.stop.prevent="emit('go', 1)"
         @keydown.down.stop.prevent="emit('go', 1)"
@@ -58,7 +58,7 @@ const props = defineProps({
   canMove: { type: Boolean, default: false },
 })
 const emit = defineEmits(['hold', 'go'])
-const { named, typeName, forgetTyped, keepName, showsChanges } = useFileManager()
+const { named, typedAt, typeName, forgetTyped, keepName, showsChanges } = useFileManager()
 const { t } = useI18n()
 
 const extension = computed(() => extensionOf(props.line.name))
@@ -69,7 +69,9 @@ const typedNow = computed(() =>
   (one.value.name ?? '').slice(0, -extension.value.length || undefined),
 )
 const stem = computed({
-  get: () => typedNow.value,
+  // As it is typed, and not as it will be given: a space that ends it would go at once.
+  get: () =>
+    one.value.state === NAME_STATE.KEPT ? '' : (typedAt(props.line.path) ?? typedNow.value),
   set(value) {
     keepName(props.line.path, false)
     typeName(props.line.path, value)

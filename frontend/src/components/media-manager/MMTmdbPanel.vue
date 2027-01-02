@@ -148,7 +148,7 @@
         <Folder />
         {{ $t('mediaManager.organizeFolders') }}
       </button>
-      <button class="mm-btn-full mm-btn-config" @click="emit('openConfig', 'format')">
+      <button class="mm-btn-full mm-btn-config" @click="emit('openConfig', 'naming')">
         <Settings :size="14" />
         {{ $t('mediaManager.configuration') }}
       </button>

@@ -21,18 +21,22 @@ The caller rolls the whole relink back at the first discrepancy — a ledger mov
 halfway is worse than one left alone.
 """
 import logging
+from collections.abc import Iterable
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.watchlist import CALENDAR_KEY_PREFIX
 from models.healthcheck import HealthCheckResult
 from models.ignored_duplicate import IgnoredDoublon
+from models.library_title import LibraryTitle
 from models.portal.xp_ledger import XpLedger
 from models.subtitle_history import SubtitleDownload
 from models.watchlist_scans import WatchlistScan
 from services.portal.xp import WATCH_XP_ACTIONS
+from services.stats_aggregator.recreated._known import IS_THERE
+from services.stats_aggregator.recreated._series import SeriesFound
 from services.watchlist_scanner._state import invalidate_calendar_cache
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
@@ -154,13 +158,12 @@ async def _move_ignored_duplicates(db: AsyncSession, pairs: dict[str, str]) -> t
 
 
 async def _move_healthcheck(
-    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str],
+    db: AsyncSession, pairs: dict[str, str], found: Iterable[SeriesFound],
 ) -> tuple[int, int]:
     """Move the last health scan of each title, then the series it hangs under.
 
-    The series id comes from the name the server now answers with, the only
-    pairing available for the plays recorded before they kept one. A series absent
-    from the paired rows keeps its stale id until the next health scan rebuilds it.
+    The other scans of a series follow the id those of its episodes had, under a name it was played by: the
+    server gives an id to another series once installed again. What a series of that name still holds stays its own.
     """
     items = 0
     for old_id, new_id in pairs.items():
@@ -173,14 +176,23 @@ async def _move_healthcheck(
         items += res.rowcount or 0
 
     series = 0
-    for old_name, new_series_id in series_ids.items():
+    for one in found:
+        back = HealthCheckResult.item_id.in_({pairs[old_id] for old_id in one.back})
+        scanned = await db.scalars(select(HealthCheckResult.series_id).where(back).distinct())
+        elsewhere = select(LibraryTitle.item_id).where(
+            *IS_THERE, LibraryTitle.series_key == one.group.key, LibraryTitle.series_id != one.id,
+        )
         res = await db.execute(
             update(HealthCheckResult)
             .where(
-                HealthCheckResult.series_name == old_name,
-                HealthCheckResult.series_id != new_series_id,
+                or_(back, and_(
+                    HealthCheckResult.series_id.in_({*scanned, *one.former_ids} - {None}),
+                    HealthCheckResult.series_name.in_(one.group.names),
+                    HealthCheckResult.item_id.not_in(elsewhere),
+                )),
+                HealthCheckResult.series_id.is_distinct_from(one.id),
             )
-            .values(series_id=new_series_id)
+            .values(series_id=one.id)
             .execution_options(synchronize_session="fetch")
         )
         series += res.rowcount or 0
@@ -222,12 +234,12 @@ def forget_calendar() -> None:
 
 
 async def rewrite_stores(
-    db: AsyncSession, pairs: dict[str, str], series_ids: dict[str, str],
+    db: AsyncSession, pairs: dict[str, str], found: Iterable[SeriesFound],
 ) -> tuple[dict[str, int], str | None]:
     """Move every store that names a recreated title, under its own guard.
 
-    ``pairs`` maps an old item id to the id the server uses now; ``series_ids``
-    maps a series name to the id answering to it, as the pairing found them.
+    ``pairs`` maps an old item id to the id the server uses now; ``found`` holds
+    the series the pairing proved to be the same.
 
     Returns the rows moved per store, then the reason the caller must roll the
     whole relink back, or ``None`` when every store came out whole.
@@ -235,7 +247,7 @@ async def rewrite_stores(
     census = await _row_census(db)
 
     xp_moved, xp_clashed = await _move_watch_xp(db, pairs)
-    items, series = await _move_healthcheck(db, pairs, series_ids)
+    items, series = await _move_healthcheck(db, pairs, found)
     duplicates, duplicates_clashed = await _move_ignored_duplicates(db, pairs)
     subtitles = await _move_subtitles(db, pairs)
     dropped_months = await _drop_calendar(db)

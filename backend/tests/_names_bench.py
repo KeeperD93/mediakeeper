@@ -35,6 +35,8 @@ class FakeTmdb:
             4: ("Test Future", "Test Future", "2999-01-01", {1: 2}),
             5: ("24", "24", "2001-11-06", {1: 24}),
         }
+        # Another order of a series: its name, its kind, then the episodes of each of its seasons.
+        self.orders: dict[int, tuple[str, int, dict[int, int]]] = {}
         self.films = {
             10: ("Test Movie", "Test Movie", "2019-05-01"),
             11: ("Test Movie", "Test Movie", "1984-05-01"),
@@ -50,6 +52,15 @@ class FakeTmdb:
             return _Answer({"status_message": "refused"}, self.status_code)
         if path.startswith("/search/"):
             return _Answer({"results": self._search(path, params)})
+        if path.endswith("/episode_groups"):
+            order = self.orders.get(int(path.split("/")[2]))
+            return _Answer({"results": [{"id": path.split("/")[2], "name": order[0], "type": order[1]}] if order else []})
+        if path.startswith("/tv/episode_group/"):
+            return _Answer({"groups": [
+                {"name": f"Season {season}", "order": season, "episodes": [
+                    {"name": f"Elsewhere {season}.{n}", "air_date": "", "order": n - 1} for n in range(count, 0, -1)
+                ]} for season, count in self.orders[int(path.split("/")[-1])][2].items()
+            ]})
         number, _, season = path.removeprefix("/tv/").partition("/season/")
         _, _, first, seasons = self.series[int(number)]
         if not season:

@@ -1,8 +1,10 @@
-# The trash of the duplicates
+# The trash
 
 What you delete from the Duplicates page waits in a trash, 30 days unless
-you choose otherwise, and can be put back from there. The Media Manager has
-no trash: what it deletes is gone.
+you choose otherwise, and can be put back from there. So does what you
+delete or replace from the new version of the Media Manager, which can also
+undo it. The previous version of that page has no trash: what it deletes is
+gone.
 
 ## Where it is
 
@@ -20,7 +22,8 @@ scan, and comes back the same way once put back.
   days.json              the days counted for each file, and its delay
   <32 letters and digits>/
     card.json            where the file comes from
-    content/             the file, and its own subtitles
+    content/             the file, and what goes with it: subtitles, pictures,
+                         or a whole folder
 ```
 
 Nothing of it is in the database. Restoring an older backup, or installing
@@ -33,25 +36,29 @@ or restore a backup.
 
 ## When it empties
 
-The task "Empty the trash of the duplicates" runs once a day. It counts one
+The task "Empty the trash" runs once a day. It counts one
 day at most at each run, whatever the clock of the server says: a server
 that was off keeps the files longer, and a clock that jumps years ahead takes
 them no sooner than a day or two.
 
-A file leaves only while a version that was kept is still at its place, whole
-and of the same size. When none is, it may be the last one you have: it
-waits, the page says so, and you decide. So it does when you move that
+A file deleted from the Duplicates page leaves only while a version that was
+kept is still at its place, whole and of the same size. When none is, it may
+be the last one you have: it waits, the page says so, and you decide. So it does when you move that
 version to another folder, take a track out of it or put a better one in its
 stead. Renamed in its folder, it is found again by its size and its date, as
 long as it is the only video there to have both.
+
+What you deleted or replaced from the Media Manager leaves at the end of its
+days in any case: you asked for that very file to go, and no other version
+is looked for.
 
 On [a second instance](../deployment/README.md#a-second-instance-to-try-things-on)
 the task does not run.
 
 ## When a file cannot go to the trash
 
-It then keeps its place, and the page says why. You can always tick "Delete
-right away", which needs no trash.
+It then keeps its place, and the page says why. In all these cases but the
+last one, "Delete right away" still works: it needs no trash.
 
 - **No media folder on the disk of the file.** The trash is at the top of a
   media folder of the settings, and a file never changes disk: if
@@ -62,6 +69,8 @@ right away", which needs no trash.
 - **A pool of disks that refuses to make a folder on the disk of the file**
   (mergerfs with a policy that keeps existing paths, such as `epmfs`):
   another policy lets the trash work.
+- **MediaKeeper may not take the file out of its folder.** Deleting it for
+  good is refused too: give MediaKeeper the right to write in that folder.
 
 ## By hand
 

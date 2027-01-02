@@ -1,8 +1,10 @@
 <template>
   <div
     v-if="ticked.length || cut.length || gesture"
+    ref="bar"
     class="fm-actions"
     role="region"
+    tabindex="-1"
     :aria-label="$t('fileManager.actions.title')"
   >
     <div v-if="gesture" class="fm-going">
@@ -20,6 +22,9 @@
           @click="undoGesture(gesture)"
         >
           {{ $t('fileManager.undo.do') }}
+        </MkButton>
+        <MkButton v-if="emptied.length" variant="ghost" size="sm" @click="active.deleteEmptied()">
+          {{ $t('fileManager.emptied.do', { n: emptied.length }, emptied.length) }}
         </MkButton>
         <MkButton
           variant="icon"
@@ -54,7 +59,7 @@
         v-if="folders.length && isOnePlace"
         variant="ghost"
         size="sm"
-        @click="active.openTogether(folders.map(one => one.name))"
+        @click="active.openTogether(ticked.map(one => one.name))"
       >
         {{ $t('fileManager.actions.together') }}
       </MkButton>
@@ -65,6 +70,14 @@
         @click="active.extract()"
       >
         {{ $t('fileManager.extract.do') }}
+      </MkButton>
+      <MkButton
+        v-if="folders.length"
+        variant="ghost"
+        size="sm"
+        @click="emit('name-folders', folders)"
+      >
+        {{ $t('fileManager.actions.nameFolders') }}
       </MkButton>
       <MkButton variant="ghost" size="sm" @click="emit('move', ticked)">
         {{ $t('fileManager.actions.move') }}
@@ -99,15 +112,15 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { GESTURE_STATUS, SCOPE } from '@/constants/fileManager'
 
-const emit = defineEmits(['move', 'put-away'])
-const { active, facing, gesture, isBusy, stopGesture, putAside, undoGesture, cut, uncut } =
-  useFileManager()
+const emit = defineEmits(['move', 'put-away', 'name-folders'])
+const { active, facing, cut, uncut } = useFileManager()
+const { gesture, isBusy, stopGesture, putAside, undoGesture, emptied } = useFileManager()
 // Files are only named in the first list, and when it is alone.
 const { toRename, toPutAway, renameHere } = useFileManager()
 const { t } = useI18n()
@@ -122,6 +135,12 @@ const hereOf = pane => pane.listing.value.here
 const canCross = computed(() => {
   const there = hereOf(facing.value)
   return Boolean(there) && there !== hereOf(active.value)
+})
+// The window, or the button, a gesture was asked from is gone: the keyboard goes to what is said of it.
+const bar = ref(null)
+watch(isBusy, async () => {
+  await nextTick()
+  if (document.activeElement === document.body) bar.value?.focus()
 })
 const told = computed(() => {
   const { kind, status, done, total } = gesture.value
@@ -143,6 +162,7 @@ const told = computed(() => {
   border: 1px solid var(--border-intense);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
+  outline: none;
 }
 
 .fm-going,

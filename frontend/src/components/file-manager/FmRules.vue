@@ -48,9 +48,15 @@ const add = () => rules.value.push({ find: '', replace: '', is_expression: false
 </script>
 
 <style scoped>
+.fm-rules,
+.fm-rules-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .fm-rules {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;

@@ -4,15 +4,19 @@ A line is done whole or not at all: a video never leaves without its subtitles b
 A place is free when nothing has it, or when what has it leaves in another line that is itself done.
 """
 import os
-from collections.abc import Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from uuid import uuid4
 
 from constants.file_gestures import (
+    CONTENTS_CHANGED,
     DESTINATION_EXISTS,
     FILE_REPLACED,
     INTO_ITSELF,
     NAME_TOO_LONG,
     NOT_A_FOLDER,
+    NOT_IN_TRASH,
     PATH_NOT_ALLOWED,
     SAME,
     SAME_FILE,
@@ -21,6 +25,7 @@ from constants.file_gestures import (
     VOLUME_AWAY,
 )
 from constants.video_files import VIDEO_SUFFIXES
+from services.duplicate_trash import where_is
 from services.media_manager._copies import folders_around
 from services.media_manager._io import _is_link
 from services.media_manager._paths import (
@@ -35,8 +40,10 @@ from services.media_manager.naming import sanitize_filename
 from services.path_config import is_in_trash
 
 from ._beside import files_beside, told_name
-from ._line import Carried, Line, is_as_seen, is_there, mark_of
+from ._emptied import left_in
+from ._line import Carried, Line, is_as_seen, is_disk_there, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
+from ._trash import is_away, is_empty_folder, is_home
 from ._wanted import Wanted
 
 
@@ -54,15 +61,18 @@ def plan_moves(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
     return lines, list(in_order([line for line in lines if line.result is None]))
 
 
-def plan_deletions(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
+def plan_deletions(wanted: Sequence[Wanted], *, to_trash: bool = False) -> tuple[list[Line], list[Step]]:
     """The same for what is to be deleted: each goes with what goes with it."""
     lines, roots = [], _media_roots()
     for rank, one in enumerate(wanted):
         line, src = Line(rank, asked=one.path), _entry_within_media_roots(one.path, roots)
         line.result = _why_not_read(src, one)
+        if src is not None and line.result is None and one.left is not None and left_in(src) != sorted(one.left):
+            # A video came since, or anything else that nobody was told of.
+            line.result = CONTENTS_CHANGED
         if src is not None and line.result is None:
             line.is_folder = src.is_dir() and not _is_link(src)
-            line.files = [Carried(src, None, mark_of(src))]
+            line.files = [Carried(src, None, mark_of(src), trashed=uuid4().hex if to_trash else None)]
             line.around = folders_around(src)
         lines.append(line)
     _refuse_twice(lines)
@@ -87,9 +97,15 @@ def _why_not_read(src: Path | None, one: Wanted) -> str | None:
 
 def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     """Where a line is from and where it goes, its folder made in thought when it is not there yet."""
+    if one.entry_id:
+        return _read_return(rank, one, one.entry_id, roots)
     line = Line(rank, asked=one.path, of_rank=one.of_rank, leaves=[Path(path) for path in one.made])
+    line.give_way = [Carried(Path(old.place), None, old.was, trashed=old.entry_id, around=old.around) for old in one.gives_back]
     src = _entry_within_media_roots(one.path, roots)
     line.result = _why_not_read(src, one)
+    if line.give_way and (only := _when_gone(one, src, line.result, roots)):
+        line.files, line.result = [only], None
+        return line
     if src is None or line.result:
         return line
     line.is_folder = src.is_dir() and not _is_link(src)
@@ -117,6 +133,42 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     return line
 
 
+def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Line:
+    """What comes back from the trash, to the very place it had."""
+    line, place = Line(rank, asked=one.path, of_rank=one.of_rank, returns=True), _entry_within_media_roots(one.path, roots)
+    line.around = list(one.around)
+    if place is None:
+        line.result = PATH_NOT_ALLOWED
+    elif entry := where_is(place, entry_id, roots):
+        line.files = [Carried(entry, place, None, trashed=entry_id)]
+    elif is_home(there := Carried(place, place, one.seen)):
+        # Put back from the other page since, or it never left.
+        line.files, line.result = [there], SAME
+    elif is_away(place, one.around):
+        line.result = VOLUME_AWAY
+    else:
+        line.result = NOT_IN_TRASH
+    return line
+
+
+def _when_gone(one: Wanted, src: Path | None, result: str | None, roots: list[Path]) -> Carried | None:
+    """What stands for a file to take back when those it had replaced are all that is left to do: it is home already,
+    stopped half way, or it was deleted or put elsewhere since, and its place is free all the same."""
+    if src is None or result not in {SOURCE_NOT_FOUND, FILE_REPLACED}:
+        return None
+    if home := _back_already(one, roots):
+        return Carried(home, home, mark_of(home))
+    # What is there instead may be the very one it had replaced, back already.
+    is_old = any(Path(old.place) == src and old.was and old.was.fits(mark_of(src)) for old in one.gives_back)
+    return Carried(src, src, None) if result == SOURCE_NOT_FOUND or is_old else None
+
+
+def _back_already(one: Wanted, roots: list[Path]) -> Path | None:
+    """Where a file that is taken back was, when it is there."""
+    place = _entry_within_media_roots(str(Path(one.folder or "", one.name or "")), roots)
+    return place if place and one.seen and one.seen.fits(mark_of(place)) else None
+
+
 def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
     """The folder it goes to. Those that are missing are noted: they are made when the line is done."""
     folder = _ensure_within_media_roots(one.folder or "", roots)
@@ -136,17 +188,6 @@ def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
         line.result = next(filter(None, (_validate_name(path.name) for path in missing)), None)
     line.made = missing[::-1]
     return None if line.result else folder
-
-
-def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
-    """Whether the disk this folder was on is mounted: an empty mount point looks like a folder to fill, and the
-    disk mounted later would hide what went there. ``around``: the numbers of the folder and of those above it, as
-    far as that disk went."""
-    top = [folder, *folder.parents][len(around) - 1]
-    try:
-        return top.stat().st_ino == around[-1]
-    except OSError:
-        return False
 
 
 def _name(line: Line, one: Wanted, own: str) -> str | None:
@@ -225,7 +266,7 @@ def _why_not(line: Line, one: Wanted) -> tuple[str | None, str | None]:
     for carried in line.files:
         if carried.after and len(os.fsencode(carried.after.name)) > longest:
             return NAME_TOO_LONG, carried.after.name
-    is_taken = is_there(main.after) and same_name(main.after) != same_name(main.before)
+    is_taken = is_there(main.after) and not _is_its_own(main.after, main.before)
     if is_taken and not line.is_folder and _is_one_file(main.before, main.after):
         return SAME_FILE, main.after.name
     return _take_agreed(line, one, is_taken=is_taken)
@@ -250,8 +291,14 @@ def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None
         if place and seen and is_there(place):
             if not is_as_seen(place, seen):
                 return TARGET_CHANGED, place.name
-            line.replaced.append(Carried(place, None, mark_of(place)))
+            entry_id = None if one.for_good else uuid4().hex
+            line.replaced.append(Carried(place, None, mark_of(place), trashed=entry_id, around=tuple(folders_around(place))))
     return None, None
+
+
+def _is_its_own(place: Path, path: Path) -> bool:
+    """Whether what has a name is this very file, that would only change its capitals: some disks keep both apart."""
+    return same_name(place) == same_name(path) and (str(place) == str(path) or _is_one_file(place, path))
 
 
 def _is_one_file(one: Path, other: Path) -> bool:
@@ -263,23 +310,38 @@ def _is_one_file(one: Path, other: Path) -> bool:
         return False
 
 
+def _by_name(lines: Sequence[Line]) -> dict[str, list[Path]]:
+    found = defaultdict(list)
+    for line in lines:
+        for one in line.files:
+            found[same_name(one.before)].append(one.before)
+    return found
+
+
+def _leaves(place: Path, leaving: Mapping[str, Sequence[Path]]) -> bool:
+    """Whether what has this name is one of these files. Some disks keep two apart by their capitals alone."""
+    return any(str(one) == str(place) or _is_one_file(one, place) for one in leaving.get(same_name(place), ()))
+
+
 def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
     """Refuse the lines whose place is taken for good, then those that waited for the place of one of these."""
     moving = [line for line in lines if line.result is None]
-    sources = {same_name(one.before) for line in moving for one in line.files}
+    sources = _by_name(moving)
     for line in moving:
         # One that has a line of its own is never replaced: that line frees its name, or this one is refused.
-        line.replaced = [one for one in line.replaced if same_name(one.before) not in sources]
+        line.replaced = [one for one in line.replaced if not _leaves(one.before, sources)]
     while True:
         kept = [line for line in lines if line.result is None]
-        leaving = {same_name(one.before) for line in kept for one in line.files}
+        leaving = _by_name(kept)
         taken: dict[str, int] = {}
         refused = []
         for line in kept:
             given = {same_name(one.before) for one in line.replaced}
             for place in (one.after for one in line.files if one.after):
                 spot = same_name(place)
-                is_taken = is_there(place) and spot not in leaving and spot not in given
+                is_taken = is_there(place) and not _leaves(place, leaving) and spot not in given
+                if is_taken and line.returns:
+                    is_taken = not is_empty_folder(place)
                 # Put back, two files were side by side already, were it by their capitals alone.
                 claimed = str(place) if wanted[line.rank].is_exact else spot
                 if is_taken or taken.setdefault(claimed, line.rank) != line.rank:

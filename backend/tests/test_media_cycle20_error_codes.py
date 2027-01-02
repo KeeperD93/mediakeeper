@@ -161,9 +161,10 @@ async def test_list_files_generic_failure_returns_short_code(monkeypatch, tmp_pa
 class _FakeProc:
     """Minimal stand-in for asyncio.subprocess.Process."""
 
-    def __init__(self, stdout: bytes, stderr: bytes):
+    def __init__(self, stdout: bytes, stderr: bytes, returncode: int = 0):
         self._stdout = stdout
         self._stderr = stderr
+        self.returncode = returncode
 
     async def communicate(self):
         return self._stdout, self._stderr
@@ -176,7 +177,7 @@ async def test_run_ffprobe_empty_output_returns_short_code(monkeypatch):
     async def _fake_create(*_args, **_kwargs):
         return _FakeProc(stdout=b"", stderr=f"{_LEAK_MARKER} ffprobe boom".encode())
 
-    monkeypatch.setattr(_metadata.asyncio, "create_subprocess_exec", _fake_create)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _fake_create)
 
     data, err = await _metadata._run_ffprobe("/fake/path.mkv")
 
@@ -189,22 +190,45 @@ async def test_run_ffprobe_empty_output_returns_short_code(monkeypatch):
 async def test_run_ffprobe_timeout_returns_short_code(monkeypatch):
     from api.media import _metadata
 
+    class _Stuck(_FakeProc):
+        is_killed = False
+
+        async def communicate(self):
+            await asyncio.sleep(30)
+
+        def kill(self):
+            self.is_killed = True
+
+        async def wait(self):
+            return 0
+
+    stuck = _Stuck(b"", b"")
+
     async def _fake_create(*_args, **_kwargs):
-        return _FakeProc(stdout=b"{}", stderr=b"")
+        return stuck
 
-    async def _raise_timeout(coro, *_args, **_kwargs):
-        # Close the pending coroutine to avoid a RuntimeWarning about
-        # never-awaited coroutines when wait_for short-circuits.
-        coro.close()
-        raise asyncio.TimeoutError()
-
-    monkeypatch.setattr(_metadata.asyncio, "create_subprocess_exec", _fake_create)
-    monkeypatch.setattr(_metadata.asyncio, "wait_for", _raise_timeout)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _fake_create)
+    monkeypatch.setattr(_metadata, "_FFPROBE_TIMEOUT_S", 0.01)
 
     data, err = await _metadata._run_ffprobe("/fake/path.mkv")
 
     assert data is None
     assert err == "ffprobe_timeout"
+    # Left alone, it would go on until the disk answers, one more at each click.
+    assert stuck.is_killed
+
+
+@pytest.mark.asyncio
+async def test_run_ffprobe_refused_file_is_not_an_empty_one(monkeypatch):
+    """Of a file it cannot read, ffprobe prints "{}" all the same: its exit code tells."""
+    from api.media import _metadata
+
+    async def _fake_create(*_args, **_kwargs):
+        return _FakeProc(stdout=b"{}", stderr=b"", returncode=1)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _fake_create)
+
+    assert await _metadata._run_ffprobe("/fake/path.mkv") == (None, "ffprobe_failed")
 
 
 @pytest.mark.asyncio
@@ -214,7 +238,7 @@ async def test_run_ffprobe_json_parse_returns_short_code(monkeypatch):
     async def _fake_create(*_args, **_kwargs):
         return _FakeProc(stdout=b"not valid json", stderr=b"")
 
-    monkeypatch.setattr(_metadata.asyncio, "create_subprocess_exec", _fake_create)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _fake_create)
 
     data, err = await _metadata._run_ffprobe("/fake/path.mkv")
 
@@ -229,7 +253,7 @@ async def test_run_ffprobe_generic_failure_returns_short_code(monkeypatch):
     async def _raise_generic(*_args, **_kwargs):
         raise RuntimeError(f"{_LEAK_MARKER} create boom")
 
-    monkeypatch.setattr(_metadata.asyncio, "create_subprocess_exec", _raise_generic)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _raise_generic)
 
     data, err = await _metadata._run_ffprobe("/fake/path.mkv")
 

@@ -7,6 +7,7 @@ import {
   gestures,
   open,
   POST,
+  proposing,
   ROUTE,
   server,
   told,
@@ -17,6 +18,60 @@ import { button, click, file, folder, line, listing, tickedNames } from './fileM
 useGestureBench()
 
 describe('new media manager — where files go', () => {
+  it('says what each of the two files holds', async () => {
+    const moved = { existing: { size: 9, mtime: 9 }, was: { size: 5, mtime: 1 } }
+    const inSeries = path => path.replace('downloads', 'series')
+    const films = {
+      [`${FOLDER}/a.mkv`]: {
+        duration_seconds: 5400,
+        video_tracks: [{ resolution: '2160p', codec: 'HEVC', hdr_type: 'HDR10' }],
+        audio_tracks: [
+          { language_code: 'fr' },
+          { language_code: 'fr' },
+          { language_code: 'en', is_commentary: true },
+        ],
+      },
+      '/media/series/a.mkv': { error: 'file_not_found' },
+    }
+    let isDown = true
+    await open(
+      { 'a.mkv': 'a.mkv', 'b.mkv': 'b.mkv' },
+      {
+        '/api/media/folder/series': listing([], { here: '/media/series' }),
+        '/api/media/metadata': query =>
+          films[query.get('path')] ?? (isDown ? new TypeError('Failed to fetch') : {}),
+        [POST]: (_, body) => {
+          server()[`${ROUTE}/${body.id}/lines`] = body.lines.map(({ path }) =>
+            ended(path, { after: inSeries(path), result: 'destination_exists', ...moved }),
+          )
+          return told(body, { status: 'partial', done: 0, undoable: 0 })
+        },
+      },
+    )
+    await click(button('Tick all'))
+    await click(button('Move…'))
+    await click(
+      [...document.querySelectorAll('.fm-where-place')].find(
+        one => one.textContent.trim() === 'Series',
+      ),
+    )
+    await click(button('Put it here'))
+    await flushPromises()
+    const said = () =>
+      [...document.querySelectorAll('.fm-cmp-list li')].map(row =>
+        [...row.querySelectorAll('em')].map(one => one.textContent),
+      )
+    expect(said()[0]).toEqual(['2160p · HEVC · HDR10 · French · 1h 30m 00s', expect.any(String)])
+    // What could not be read is asked again on demand.
+    expect(said()[1]).toEqual([])
+    isDown = false
+    films[`${FOLDER}/b.mkv`] = { video_tracks: [{ resolution: '720p' }] }
+    await click(button('Compare the quality'))
+    await flushPromises()
+    expect(said()[1]).toEqual(['720p'])
+    expect(button('Compare the quality')).toBeUndefined()
+  })
+
   it('compares a file with the one that has its place, and replaces it only when told to', async () => {
     const existing = { size: 512, mtime: 9 }
     const was = { size: 1024, mtime: 1 }
@@ -132,9 +187,9 @@ describe('new media manager — where files go', () => {
     const asked = []
     const answer = is_known => (_, body) => {
       asked.push(body)
-      return body.titles.map(() => ({
-        place: is_known ? 'series' : (body.new_series ?? 'series'),
-        folder: `/media/${is_known ? 'series' : (body.new_series ?? 'series')}/Show/S01`,
+      return body.titles.map(({ place }) => ({
+        place: is_known ? 'series' : (place ?? 'series'),
+        folder: `/media/${is_known ? 'series' : (place ?? 'series')}/Show/S01`,
         inside: 'Show/S01',
         is_there: is_known,
         is_known,
@@ -156,11 +211,10 @@ describe('new media manager — where files go', () => {
           is_series: true,
           season: 1,
           audio: 'MULTI',
+          place: null,
         },
       ],
       here: 'downloads',
-      new_series: null,
-      new_films: null,
       language: '',
     })
     expect(document.querySelector('.fm-pa-list').textContent).toContain('Series › Show › S01')
@@ -187,5 +241,125 @@ describe('new media manager — where files go', () => {
     })
     // The place said for new series is the one shown next time.
     expect(localStorage.getItem('mk_file_manager_series')).toBe('downloads')
+  })
+
+  it('asks where the new titles of each kind go, and remembers it for that kind alone', async () => {
+    const files = { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Anime - 01.mkv', 'c.mkv': 'Film.mkv' }
+    const asked = []
+    const titles = [
+      { is_series: true, title: 'Show' },
+      { is_series: true, title: 'Anime', genre_ids: [10765, 16], language: 'ja' },
+      { is_series: false, title: 'Film', genre_ids: [99], language: 'fr' },
+    ]
+    await open(files, {
+      '/api/media/naming/propose': () => ({
+        ...proposing(files),
+        files: proposing(files).files.map((one, title) => ({ ...one, title })),
+        titles: titles.map(({ is_series, ...one }) => ({
+          is_series,
+          found: { year: '2005', original: '', ...one },
+          others: [],
+          is_sure: true,
+          seasons: [],
+          missing: [],
+        })),
+      }),
+      '/api/media/homes': (_, body) => {
+        asked.push(body.titles.map(one => one.place))
+        return body.titles.map(({ title, place }) => ({
+          place: place ?? 'series',
+          folder: `/media/${place ?? 'series'}/${title}`,
+          inside: title,
+          is_there: false,
+          is_known: false,
+        }))
+      },
+    })
+    await click(button('Rename and put away…'))
+    const choices = () => [...document.querySelectorAll('.fm-pa-place')]
+    expect(choices().map(one => one.firstChild.textContent.trim())).toEqual([
+      'New series in:',
+      'New anime in:',
+      'New documentary films in:',
+    ])
+    const select = choices()[1].querySelector('select')
+    select.value = 'downloads'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(asked).toEqual([
+      [null, null, null],
+      ['series', 'downloads', 'series'],
+    ])
+    await click(button('Put away 3 files'))
+    const kept = ['series', 'series_anime', 'films_documentary', 'films']
+    expect(kept.map(kind => localStorage.getItem(`mk_file_manager_${kind}`))).toEqual([
+      'series',
+      'downloads',
+      'series',
+      null,
+    ])
+  })
+
+  it.each([
+    ['leaves where they are', null, ['b.mkv']],
+    ['puts away too, once told to,', 'both', ['a.mkv', 'b.mkv']],
+  ])('%s the files that are in their place under another name', async (_, choice, going) => {
+    const home = { place: 'series', folder: '/media/series/Show/S01', inside: 'Show/S01' }
+    const asked = []
+    await open(
+      { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Show - 02.mkv' },
+      {
+        '/api/media/homes': (query, { titles }) =>
+          titles.map(() => ({ ...home, is_there: true, is_known: true })),
+        '/api/media/already': (query, { files }) => {
+          asked.push(...files)
+          return files.map(({ path }) =>
+            path.endsWith('/a.mkv') ? [{ name: 'old 01.avi', size: 2048, mtime: 1 }] : [],
+          )
+        },
+      },
+    )
+    await click(button('Rename and put away…'))
+    expect(asked[0]).toMatchObject({
+      path: `${FOLDER}/a.mkv`,
+      folder: '/media/series/Show/S01',
+      name: 'Show - 01.mkv',
+    })
+    const there = document.querySelector('.fm-pa-already')
+    expect(there.textContent).toContain('You already have 1 of these files, under another name')
+    expect(there.textContent).toContain('Already there: old 01.avi')
+    if (choice) {
+      const radio = there.querySelector(`input[value="${choice}"]`)
+      radio.checked = true
+      radio.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    await click(button(going.length > 1 ? 'Put away 2 files' : 'Put away 1 file'))
+    expect(
+      gestures()
+        .at(-1)[2]
+        .lines.map(one => one.path),
+    ).toEqual(going.map(name => `${FOLDER}/${name}`))
+  })
+
+  it('says so when nothing could tell what is there already', async () => {
+    await open(
+      { 'a.mkv': 'Show - 01.mkv' },
+      {
+        '/api/media/homes': [
+          {
+            place: 'series',
+            folder: '/media/series/S',
+            inside: 'S',
+            is_there: true,
+            is_known: true,
+          },
+        ],
+        '/api/media/already': () => Promise.reject(new TypeError('Failed to fetch')),
+      },
+    )
+    await click(button('Rename and put away…'))
+    expect(document.querySelector('.fm-window').textContent).toContain('Could not check whether')
+    expect(button('Put away 1 file').disabled).toBe(false)
   })
 })

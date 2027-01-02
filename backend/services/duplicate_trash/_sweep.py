@@ -15,6 +15,7 @@ from ._trash import (
     content_of,
     entries,
     id_of,
+    is_arriving,
     is_back,
     kept_for,
     size_of,
@@ -25,7 +26,8 @@ logger = logging.getLogger("mediakeeper.duplicates")
 
 class Due(NamedTuple):
     """An entry that has waited long enough, or whose deletion was cut short. ``kept``: the versions that must still
-    stand for it, all of them or one at least (``every``), ``None`` when nothing of it is left but its card."""
+    stand for it, all of them or one at least (``every``), ``None`` when none has to: somebody deleted it, or nothing of
+    it is left but its card."""
 
     trash: Path
     entry_id: str
@@ -49,13 +51,13 @@ def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
     for entry in found:
         counted = days.get(id_of(entry))
         try:
-            due += _due(entry, counted is not None and counted.days >= counted.limit)
+            due += _due(entry, now, counted is not None and counted.days >= counted.limit)
         except OSError as exc:
             logger.warning("[DUPLICATES] Unreadable in the trash: %r (%s)", str(entry), exc)
     return due
 
 
-def _due(entry: Path, waited_enough: bool) -> list[Due]:
+def _due(entry: Path, now: float, waited_enough: bool) -> list[Due]:
     cut_short, inside = entry.name.endswith(LEAVING), content_of(entry)
     if cut_short and all(map(_holds_nothing, inside)):
         return [Due(entry.parent, id_of(entry))]
@@ -67,11 +69,12 @@ def _due(entry: Path, waited_enough: bool) -> list[Due]:
         # of it keeps its mark: it must neither pass for a film that waits, nor be given back.
         entry = entry.rename(entry.with_name(id_of(entry)))
     if not inside and is_back(entry, card):
-        drop_empty(entry)
+        if not is_arriving(card, now):
+            drop_empty(entry)
         return []
     if not (waited_enough or cut_short):
         return []
-    return [Due(entry.parent, id_of(entry), kept_for(entry, card), card.every)]
+    return [Due(entry.parent, id_of(entry), None if card.agreed else kept_for(entry, card), card.every)]
 
 
 def _holds_nothing(place: Path) -> bool:

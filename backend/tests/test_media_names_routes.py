@@ -79,3 +79,32 @@ async def test_what_the_page_cannot_send_is_refused(authed_client):
 
 async def test_only_an_administrator_asks_for_names(client):
     assert (await client.post(ROUTE, json={"files": [{"path": "a"}]})).status_code == 401
+
+
+@pytest.mark.parametrize(("there", "found"), [
+    ([], (2005, False)),
+    # Of the two shows of this name, the one somebody already has.
+    (["series/Test Show (1990)/Season 1/a.mkv"], (1990, True)),
+    (["series/Test Show (1990)/Test Show - S01E01.mkv"], (1990, True)),
+    # Its very episode is there: this one may be that of the other show, which is new.
+    (["series/Test Show (1990)/Season 1/Test Show - S01E02.avi"], (1990, False)),
+    (["series/Test Show (1990)/Season 1/Test Show - S01E03.avi"], (1990, True)),
+    (["series/Test Show (1990)/Test Show - S01E01.mkv", "series/Test Show (1990)/Test Show - S01E02.mkv"], (1990, False)),
+    # Both, a film of that name, a release, or a folder that holds nothing of it: nobody can tell.
+    (["series/Test Show (1990)/Season 1/a.mkv", "series/Test Show (2005)/Season 1/a.mkv"], (2005, False)),
+    (["films/Test Show (1990)/Test Show (1990).mkv"], (2005, False)),
+    (["downloads/Test.Show.1990.COMPLETE-TEAM/Season 1/a.mkv"], (2005, False)),
+])
+async def test_of_two_shows_of_one_name_the_one_that_is_put_away_is_meant(authed_client, monkeypatch, tmp_path, fake_tmdb, there, found):  # noqa: F811
+    fake_tmdb.series[6] = ("Test Show", "Test Show", "1990-01-01", {1: 9})
+    root = single_media_root(monkeypatch, tmp_path).resolve()
+    places = [{"key": one, "label": one, "path": str(root / one)} for one in ("downloads", "series", "films")]
+    monkeypatch.setattr("services.media_manager.categories._categories_cache", places)
+    for name in (*there, "downloads/Test.Show.S01E02.mkv"):
+        write_file(root / name, "")
+
+    told = (await _ask(authed_client, root / "downloads/Test.Show.S01E02.mkv")).json()
+
+    [title] = told["titles"]
+    assert (int(title["found"]["year"]), title["is_sure"]) == found
+    assert told["files"][0]["state"] == ("sure" if found[1] else "check")

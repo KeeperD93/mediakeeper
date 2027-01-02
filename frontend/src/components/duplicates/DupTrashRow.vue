@@ -1,8 +1,8 @@
 <template>
   <li class="trash-row">
     <div class="trash-info">
-      <div class="trash-title">{{ entry.title || entry.name || $t('common.unknown') }}</div>
-      <div class="trash-file">{{ place }}</div>
+      <div class="trash-title">{{ title || $t('common.unknown') }}</div>
+      <div v-if="place !== title" class="trash-file">{{ place }}</div>
       <div class="trash-state" :class="{ 'trash-state-warn': warning }">
         <TriangleAlert v-if="warning" class="ic-sm" />
         {{ warning || $t('duplicates.trash.left', { n: entry.left }, entry.left) }}
@@ -52,10 +52,11 @@ const { t } = useI18n()
 
 const isMissing = computed(() => props.entry.state === TRASH_STATE.MISSING)
 const canReturn = computed(() => !isMissing.value && props.entry.state !== TRASH_STATE.LEAVING)
+const title = computed(() => props.entry.title || props.entry.name)
 const place = computed(() =>
   [props.entry.folder, props.entry.name].filter(part => part && part !== '.').join('/'),
 )
-const named = key => t(`duplicates.trash.${key}`, { title: props.entry.title || props.entry.name })
+const named = key => t(`duplicates.trash.${key}`, { title: title.value })
 
 // Why it does not simply wait for its day.
 const warning = computed(() => {

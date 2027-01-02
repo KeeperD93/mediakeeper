@@ -112,8 +112,12 @@ def cuts_in(name: str) -> list[tuple[str, str]]:
 def read_cuts(name: str) -> list[str]:
     """The same as they are compared, each as often as it is said: "Test 3D" is a title, and its version
     in 3D says it once more."""
-    # Any other by its own name: a "Producer's Cut" is no "Rogue Cut".
-    return sorted("".join(filter(str.isalpha, words.lower())) if cut == "other" else cut for cut, words in cuts_in(name))
+    return sorted(key_of_cut(cut, words) for cut, words in cuts_in(name))
+
+
+def key_of_cut(cut: str, words: str) -> str:
+    """Any other by its own name: a "Producer's Cut" is no "Rogue Cut"."""
+    return "".join(filter(str.isalpha, words.lower())) if cut == "other" else cut
 
 
 def languages_of(tracks: Iterable[str | None]) -> list[str]:

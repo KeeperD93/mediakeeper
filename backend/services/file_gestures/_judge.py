@@ -4,13 +4,29 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from constants.file_gestures import DONE, HALF_DELETED, NOT_DONE, NOT_KNOWN, SAME, TWICE
+from constants.file_gestures import (
+    DONE,
+    HALF_DELETED,
+    LEFT_IN_TRASH,
+    NOT_DONE,
+    NOT_KNOWN,
+    SAME,
+    TWICE,
+)
+from services.duplicate_trash import where_is
 from services.media_manager._io import _is_link
 from services.media_manager._transfer import _sync_move
 
-from ._line import Carried, Line, is_there, mark_of
+from ._line import Carried, Line, is_disk_there, is_there, mark_of
 from ._order import same_name
-from ._plan import is_disk_there
+from ._trash import (
+    bring_home,
+    give_way,
+    is_place_empty,
+    judge_return,
+    note_left,
+    room_of,
+)
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -20,10 +36,26 @@ def judge(line: Line) -> str:
     main = line.files[0]
     if line.is_husk:
         return NOT_DONE if is_there(main.before) else SAME
+    if line.returns:
+        return judge_return(line)
     if main.after is None:
         return _judge_deletion(line)
+    ended = _judge_move(line, main)
+    if ended == DONE and line.give_way:
+        return give_way(line)
+    # What left its place for another file that never came has it back, and so does what an undo was giving back: the
+    # file it waits for may have left, for a disk that is not there yet.
+    for old in (*line.replaced, *line.give_way):
+        bring_home(old)
+    return LEFT_IN_TRASH if ended != DONE and is_place_empty(line) else ended
+
+
+def _judge_move(line: Line, main: Carried) -> str:
+    if line.is_back:
+        # Back already: only those it gives way to were to come, and they do now.
+        return DONE
     _out_of_aside(line)
-    was_left, is_arrived = _is_it(main.before, main, line), _is_it(main.after, main, line)
+    was_left, is_arrived = _is_it(main.before, main, line), main.after is not None and _is_it(main.after, main, line)
     if line.around and not is_disk_there(main.before.parent, line.around):
         # Its disk may come back with the original still there.
         return NOT_KNOWN
@@ -62,6 +94,11 @@ def _judge_deletion(line: Line) -> str:
     main = line.files[0]
     if line.around and not is_disk_there(main.before.parent, line.around):
         return NOT_KNOWN
+    if main.trashed:
+        if _is_it(main.before, main, line):
+            return NOT_DONE
+        note_left(line)
+        return DONE if where_is(main.before, main.trashed) else NOT_KNOWN
     if _is_it(main.before, main, line):
         # A folder may have lost some of its files already.
         return HALF_DELETED if line.is_folder else NOT_DONE
@@ -97,13 +134,13 @@ def _out_of_aside(line: Line) -> None:
     if main.after is None:
         return
     is_waiting = main.via is not None and is_there(main.via)
-    goes_on = not is_there(main.after) or line.may_replace(main.after) if is_waiting else _is_it(main.after, main, line)
+    goes_on = not is_there(main.after) or line.agreed_at(main.after) is not None if is_waiting else _is_it(main.after, main, line)
     for one in line.files:
         if one.via is None or one.after is None or not is_there(one.via):
             continue
-        is_agreed = goes_on and line.may_replace(one.after)
+        old = line.agreed_at(one.after) if goes_on else None
         first, other = (one.after, one.before) if goes_on else (one.before, one.after)
-        _move(one.via, first if is_agreed or not is_there(first) else other, replace=is_agreed)
+        _move(one.via, first if old or not is_there(first) else other, old)
 
 
 def _join(one: Carried, line: Line, is_arrived: bool) -> None:
@@ -114,9 +151,9 @@ def _join(one: Carried, line: Line, is_arrived: bool) -> None:
     found = mark_of(src)
     if not (found and one.was and one.was.fits(found)) or not _is_written_so(src, one):
         return
-    is_agreed = is_arrived and line.may_replace(target)
-    if is_agreed or not is_there(target) or same_name(src) == same_name(target):
-        _move(src, target, replace=is_agreed)
+    old = line.agreed_at(target) if is_arrived else None
+    if old or not is_there(target) or same_name(src) == same_name(target):
+        _move(src, target, old)
     if not is_arrived or not is_there(src) or not _is_written_so(src, one):
         return
     if one.was.fits(mark_of(target)):
@@ -126,8 +163,8 @@ def _join(one: Carried, line: Line, is_arrived: bool) -> None:
         line.leave(one, src)
 
 
-def _move(src: Path, target: Path, *, replace: bool = False) -> None:
+def _move(src: Path, target: Path, old: Carried | None = None) -> None:
     try:
-        _sync_move(src, target, replace=replace)
+        _sync_move(src, target, replace=old is not None, room=room_of(old))
     except OSError:
         logger.exception("[FILES] Left where a brutal stop put it: %r", str(src))

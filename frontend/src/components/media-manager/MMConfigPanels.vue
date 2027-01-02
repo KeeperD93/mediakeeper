@@ -42,23 +42,11 @@
           </button>
         </div>
 
-        <MMFormatPanel
-          v-if="configTab === 'format'"
-          v-model:rename-format-draft="renameFormatDraft"
-          :preview-movie="previewMovie"
-          :preview-tv="previewTv"
-          :saved="savedTab === 'format'"
-          @save="saveRenameFormat"
-        />
-
-        <MMProfilesPanel
-          v-if="configTab === 'profiles'"
-          v-model:new-profile-name="newProfileName"
-          :profiles="getAllProfiles()"
-          :saved="savedTab === 'profiles'"
-          @apply-profile="onApplyProfile"
-          @delete-profile="deleteProfile"
-          @save-profile="onSaveProfile"
+        <!-- Opened anew each time, on the settings of the moment. -->
+        <MMNamingPanel
+          v-if="showConfigPanel && configTab === 'naming'"
+          :saved="savedTab === 'naming'"
+          @saved="onNamingSaved"
         />
 
         <MMAnomalyPanel
@@ -75,15 +63,12 @@
           @save="saveTmdbLang"
         />
 
-        <MMRulesPanel v-if="configTab === 'rules'" />
         <MMReleaseTagsPanel v-if="configTab === 'releaseTags'" />
         <MMCsvPanel v-if="configTab === 'csv'" />
         <MMDupesPanel v-if="configTab === 'dupes'" />
       </div>
     </div>
   </div>
-
-  <MMAdvancedToolsModal />
 </template>
 
 <script setup>
@@ -92,37 +77,19 @@ import { useI18n } from 'vue-i18n'
 import { useMediaManager } from '@/composables/useMediaManager'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { useMMConfigPanels } from '@/composables/useMMConfigPanels'
 import { useFocusTrap } from '@/composables/useFocusTrap'
-import MMAdvancedToolsModal from './MMAdvancedToolsModal.vue'
-import MMRulesPanel from './MMRulesPanel.vue'
 import MMReleaseTagsPanel from './MMReleaseTagsPanel.vue'
 import MMCsvPanel from './MMCsvPanel.vue'
 import MMDupesPanel from './MMDupesPanel.vue'
-import MMFormatPanel from './MMConfigPanels/MMFormatPanel.vue'
-import MMProfilesPanel from './MMConfigPanels/MMProfilesPanel.vue'
+import MMNamingPanel from './MMConfigPanels/MMNamingPanel.vue'
 import MMAnomalyPanel from './MMConfigPanels/MMAnomalyPanel.vue'
 import MMLangPanel from './MMConfigPanels/MMLangPanel.vue'
-import { TMDB_LANGS } from '@/constants/tmdbLangs'
-import {
-  Briefcase,
-  CircleCheck,
-  Code2,
-  Copy,
-  FileDown,
-  Languages,
-  Settings,
-  Tags,
-  X,
-} from 'lucide-vue-next'
+import { CircleCheck, Code2, Copy, FileDown, Languages, Settings, Tags, X } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const { showToast } = useToast()
 
-const { anomalyRules, titleLang, saveAnomalyRules, getAllProfiles, deleteProfile } =
-  useMediaManager()
-
-const { newProfileName, applyProfileLocal, saveCurrentAsProfile } = useMMConfigPanels()
+const { anomalyRules, titleLang, saveAnomalyRules, saveNaming } = useMediaManager()
 
 const showConfigPanel = defineModel('showConfigPanel', { type: Boolean, default: false })
 const configPanelRef = ref(null)
@@ -132,13 +99,11 @@ useFocusTrap({
   containerRef: configPanelRef,
   onEscape: () => (showConfigPanel.value = false),
 })
-const configTab = ref('format')
+const configTab = ref('naming')
 const configTabs = [
-  { id: 'format', label: t('mediaManager.renameFormatLabel'), icon: Code2 },
-  { id: 'profiles', label: t('mediaManager.profilesTab'), icon: Briefcase },
+  { id: 'naming', label: t('fileManager.model.window'), icon: Code2 },
   { id: 'anomaly', label: t('mediaManager.anomalyRulesLabel'), icon: CircleCheck },
   { id: 'lang', label: t('mediaManager.tmdbLangLabel'), icon: Languages },
-  { id: 'rules', label: t('mediaManager.customRulesTab'), icon: Code2 },
   { id: 'releaseTags', label: t('mediaManager.releaseTagsTab'), icon: Tags },
   { id: 'csv', label: t('mediaManager.csvTab'), icon: FileDown },
   { id: 'dupes', label: t('mediaManager.crossCatDupesTab'), icon: Copy },
@@ -152,15 +117,11 @@ function _flashSaved(tab) {
   }, 1800)
 }
 
-const renameFormatDraft = ref({ movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}' })
 const tmdbLangDraft = ref(titleLang.value)
 const anomalyDraft = ref({})
 
-function openConfigPanel(tab = 'format') {
+function openConfigPanel(tab = 'naming') {
   configTab.value = tab
-  renameFormatDraft.value = {
-    ...(anomalyRules.value._renameFormat || { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}' }),
-  }
   anomalyDraft.value = { ...anomalyRules.value }
   tmdbLangDraft.value = titleLang.value
   showConfigPanel.value = true
@@ -168,55 +129,18 @@ function openConfigPanel(tab = 'format') {
 
 defineExpose({ openConfigPanel })
 
-const currentLangTags = computed(() => {
-  return TMDB_LANGS.find(l => l.code === titleLang.value)?.tags || TMDB_LANGS[0].tags
-})
-
-const previewMovie = computed(
-  () =>
-    (renameFormatDraft.value.movie || '…')
-      .replace('{n}', 'MovieName')
-      .replace('{t}', 'MovieName')
-      .replace('{y}', '2005')
-      .replace('{s00e00}', '')
-      .replace('{sxe}', '')
-      .replace('{subt}', '')
-      .trim() || '…',
-)
-const previewTv = computed(
-  () =>
-    (renameFormatDraft.value.tv || '…')
-      .replace('{n}', 'SeriesName')
-      .replace('{t}', 'EpisodeName')
-      .replace('{y}', '2002')
-      .replace('{s00e00}', 'S01E01')
-      .replace('{sxe}', '1x01')
-      .replace('{subt}', currentLangTags.value[0] || 'VOSTFR')
-      .trim() || '…',
-)
-
-function saveRenameFormat() {
-  saveAnomalyRules({ ...anomalyRules.value, _renameFormat: { ...renameFormatDraft.value } })
-  showToast(t('mediaManager.renameFormatSaved'), TOAST_TYPE.OK)
-  _flashSaved('format')
+function onNamingSaved() {
+  showToast(t('mediaManager.namingSaved'), TOAST_TYPE.OK)
+  _flashSaved('naming')
 }
 function saveAnomalyConfig() {
   saveAnomalyRules({ ...anomalyDraft.value })
   showToast(t('mediaManager.anomalyRulesSaved'), TOAST_TYPE.OK)
   _flashSaved('anomaly')
 }
-function saveTmdbLang() {
-  saveAnomalyRules({ ...anomalyRules.value, _tmdbLang: tmdbLangDraft.value })
+async function saveTmdbLang() {
+  if (!(await saveNaming({ language: tmdbLangDraft.value }))) return
   showToast(t('mediaManager.tmdbLangSaved'), TOAST_TYPE.OK)
   _flashSaved('lang')
-}
-
-function onApplyProfile(p) {
-  const cfg = applyProfileLocal(p)
-  renameFormatDraft.value = { movie: cfg.movie, tv: cfg.tv }
-  if (cfg.lang) tmdbLangDraft.value = cfg.lang
-}
-function onSaveProfile() {
-  if (saveCurrentAsProfile()) _flashSaved('profiles')
 }
 </script>

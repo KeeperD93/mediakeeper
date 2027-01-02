@@ -37,6 +37,8 @@ _NUMBERED_RE = re.compile(
     rf"|(?:{_SEASON_WORDS}|[eé]p(?:isode)?|epis[oó]dio|folge|cap[ií]tulo)s?[ ._-]{{0,3}}\d|e\d{{2,4}}(?![a-z0-9]))",
     re.IGNORECASE,
 )
+# "Show - S01E02 - The Title", as somebody wrote it: what follows the number of a release is no title.
+_TITLED_RE = re.compile(r"(?<![a-z0-9])(?:s\d{1,4}e\d{1,4}(?:[ -]?e\d{1,4})*|\d{1,2}x\d{2,3}) - (?P<title>.+)$", re.IGNORECASE)
 _YEAR_RE = re.compile(r"(?<![a-z0-9])(?P<year>(?:19|20)\d{2})(?![a-z0-9])", re.IGNORECASE)
 _SURE_RE = re.compile(rf"(?<![a-z0-9])(?:{'|'.join(SURE_TAGS)})(?![a-z0-9])", re.IGNORECASE)
 _GROUPS_RE = re.compile(r"\[[^\[\]]{0,200}\]|\((?!(?:19|20)\d{2}\))[^()]{0,200}\)")
@@ -49,6 +51,14 @@ _BARE_PLACES = (
     re.compile(r"^(.*?\s-\s)(\d{1,4})(?=\s|$)"),
     re.compile(r"^(.*[\s_-])(\d{1,4})$"),
 )
+# Where a number can be nothing else, whatever the files around it: "[Team] Show - 12 [1080p]", "Show - 1101 VOSTFR",
+# "Planet.2of6". A year is that of a film.
+_EPISODE_NUMBER = r"(?P<number>(?!(?:19|20)\d{2}(?!\d))\d{1,4})(?:v\d)?"
+_NUMBERED_SO = tuple(re.compile(one, re.IGNORECASE) for one in (
+    rf"^\[[^\[\]]+\]\s*(?P<words>.+?\s-\s){_EPISODE_NUMBER}(?=[\s\[(]|$)",
+    rf"^(?P<words>.+?\s-\s){_EPISODE_NUMBER}\s(?:vost(?:fr|a)?|subfrench)(?![a-z0-9])",
+    r"^(?P<words>.+?[\s._-])\(?(?P<number>\d{1,3})\s?(?:sur|of)\s?\d{1,3}(?![a-z0-9])",
+))
 
 
 class Told(NamedTuple):
@@ -93,6 +103,23 @@ def read_name(name: str) -> Told:
         return Told(_season_beside_a_number(text))
     number = int(match["number"])
     return Told(_season_in(text), number, number)
+
+
+def read_episode_title(name: str) -> str:
+    """The title an episode has in the name of its file, none in that of a release."""
+    match = _TITLED_RE.search(_readable(name))
+    if not match:
+        return ""
+    title = _GROUPS_RE.sub(" ", match["title"])
+    sure = _SURE_RE.search(title)
+    return " ".join((title[: sure.start()] if sure else title).split()).strip(_EDGES)
+
+
+def read_numbered_so(name: str) -> tuple[str, int] | None:
+    """The words before the number of an episode, and this number, where nothing else can be meant."""
+    text = _readable(name)
+    match = next(filter(None, (one.search(text) for one in _NUMBERED_SO)), None)
+    return (match["words"], int(match["number"])) if match else None
 
 
 def _find_season(text: str) -> re.Match[str] | None:

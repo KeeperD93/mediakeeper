@@ -21,16 +21,19 @@
   <MkEmptyState
     v-else-if="!error && !lines.length && !showsOthers"
     :icon="FolderOpen"
-    :title="$t(filter ? 'fileManager.list.noMatch' : 'fileManager.list.empty')"
+    :title="$t(`fileManager.list.${whyEmpty}`)"
   />
   <div
     v-else
     ref="list"
     class="fm-list"
+    data-tour="list"
     role="grid"
     :aria-label="$t('fileManager.list.title')"
     :aria-rowcount="lines.length"
     aria-multiselectable="true"
+    @click.capture="ignoreSecondClick"
+    @dblclick.capture="ignoreSecondClick"
     @keydown="onKeydown"
     @pointerdown="rectangle.start"
     @pointermove="rectangle.move"
@@ -78,10 +81,11 @@
   <div v-if="box" class="fm-rectangle" :style="box" />
   <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
   <FmTitleWindow v-if="titled" :paths="titled" @close="titled = null" />
+  <FmSheet v-if="sheet.told.value" :sheet="sheet" :total="ownFiles.length" />
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderOpen, FolderPlus } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -91,6 +95,8 @@ import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useEndless } from '@/composables/file-manager/useEndless'
+import { folderLeft } from '@/composables/file-manager/useFolder'
+import { useFileSheet } from '@/composables/file-manager/useFileSheet'
 import { useLineMenu } from '@/composables/file-manager/useLineMenu'
 import { useListKeys } from '@/composables/file-manager/useListKeys'
 import { useNameDrag } from '@/composables/file-manager/useNameDrag'
@@ -98,6 +104,7 @@ import { useRectangle } from '@/composables/file-manager/useRectangle'
 import { formatBytes } from '@/utils/bytes'
 import FmLine from './FmLine.vue'
 import FmMenu from './FmMenu.vue'
+import FmSheet from './FmSheet.vue'
 import FmTitleWindow from './FmTitleWindow.vue'
 
 const emit = defineEmits(['move', 'rename-folder'])
@@ -110,6 +117,8 @@ const {
   error,
   unreadPlaces,
   filter,
+  hidesSettled,
+  settled,
   lines,
   shown,
   showMore,
@@ -130,6 +139,10 @@ const {
 } = useFileManager()
 const { t } = useI18n()
 
+const whyEmpty = computed(() => {
+  if (filter.value) return 'noMatch'
+  return hidesSettled.value && settled.value.size ? 'allSettled' : 'empty'
+})
 // Read again, the list stays: only the first time has nothing to show.
 const isWaiting = computed(
   () => !arePlacesKnown.value || (isLoading.value && !listing.value.items.length),
@@ -151,6 +164,14 @@ function open(line) {
   openFolder(line.place, above + line.name)
 }
 
+// The first click of a double one opens a folder: the second falls on what this one holds, which nobody aimed at.
+let isJustOpened = false
+watch(spot, () => (isJustOpened = true))
+function ignoreSecondClick(event) {
+  if (event.detail < 2) isJustOpened = false
+  else if (isJustOpened) event.stopPropagation()
+}
+
 const list = ref(null)
 // The new names, beside the files once there are any to name.
 const hasNames = computed(() => files.value.length > 0 && !waitsForConsent.value)
@@ -165,11 +186,28 @@ async function editName(i) {
 /** From a name to the next: the folders, above, are no part of it. */
 const editBeside = i => editName(Math.max(i, lines.value.length - files.value.length))
 
-const { stop, focusLine, onKeydown } = useListKeys(list, { open, edit: editName })
+// What a file holds, in a window that goes from one to the next.
+const ownFiles = computed(() => lines.value.filter(one => one.type === FILE_TYPE.FILE))
+const sheet = useFileSheet(ownFiles)
+const tell = line => line?.type === FILE_TYPE.FILE && sheet.tell(line)
+
+const { stop, focusLine, onKeydown } = useListKeys(list, { open, edit: editName, tell })
 const { menu, titled, openMenu } = useLineMenu({
   open,
   edit: line => editName(lines.value.indexOf(line)),
   move: some => emit('move', some),
+  tell,
+})
+
+// Back from a folder, the list is where it was left: on that folder, the keyboard too.
+let left = null
+watch(spot, (now, before) => (left = folderLeft(before, now)))
+watch(listing, async () => {
+  const at = left ? lines.value.findIndex(one => one.name === left) : -1
+  if (listing.value.items.length) left = null
+  if (at < 0) return
+  await focusLine(at)
+  document.activeElement.scrollIntoView?.({ block: 'center' })
 })
 
 const { held, target, holdName, aim, letGo } = useNameDrag()

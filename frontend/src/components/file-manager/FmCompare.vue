@@ -1,10 +1,17 @@
 <template>
   <FmWindow
-    :title="$t('fileManager.compare.title', { n: lines.length }, lines.length)"
+    :title="$t(`fileManager.compare.${title}`, { n: lines.length }, lines.length)"
     is-wide
     @close="close"
   >
-    <p class="fm-cmp-hint">{{ $t('fileManager.compare.hint') }}</p>
+    <p v-if="title !== 'titleFolder'" class="fm-cmp-hint">
+      {{ $t('fileManager.compare.hint') }}
+      {{
+        isForGood
+          ? $t('fileManager.compare.forGood')
+          : $t('fileManager.compare.inTrash', { days: trash?.days ?? 0 }, trash?.days ?? 0)
+      }}
+    </p>
     <div v-if="lines.length > 1" class="fm-cmp-all">
       <b>{{ $t('fileManager.compare.forAll') }}</b>
       <button
@@ -17,22 +24,37 @@
         {{ $t(`fileManager.compare.${one}`) }}
       </button>
     </div>
+    <label v-if="trash?.on && nReplaced" class="fm-cmp-option">
+      <input v-model="isRightAway" type="checkbox" />
+      {{ $t('duplicates.trash.rightAway') }}
+    </label>
     <ul class="fm-cmp-list">
       <li v-for="(line, i) in lines" :key="line.path">
         <b>{{ nameOf(line.after) }}</b>
-        <span v-if="line.can_join" class="fm-cmp-sides">
+        <span v-if="line.can_join" class="fm-cmp-about">
           {{ $t('fileManager.compare.folder') }}
         </span>
-        <span v-else class="fm-cmp-sides">
+        <span v-else class="fm-cmp-about fm-cmp-sides">
           <template v-if="line.existing">
             <span>
               {{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}
+              <em v-if="quality.get(line.path)">{{ quality.get(line.path) }}</em>
             </span>
             <span>
               {{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}
+              <em v-if="quality.get(line.after)">{{ quality.get(line.after) }}</em>
             </span>
+            <MkButton
+              v-if="!quality.has(line.path) || !quality.has(line.after)"
+              variant="ghost"
+              size="sm"
+              class="fm-cmp-across"
+              @click="readQuality([line.path, line.after])"
+            >
+              {{ $t('fileManager.compare.quality') }}
+            </MkButton>
           </template>
-          <span v-if="line.existing_beside.length">
+          <span v-if="line.existing_beside.length" class="fm-cmp-across">
             {{
               $t(
                 line.existing
@@ -62,7 +84,7 @@
     </ul>
     <template #actions>
       <MkButton variant="ghost" @click="close">{{ $t('common.cancel') }}</MkButton>
-      <MkButton :variant="nReplaced ? 'danger' : 'primary'" @click="apply">
+      <MkButton :variant="nReplaced ? 'danger' : 'primary'" :disabled="!trash" @click="apply">
         {{
           nReplaced
             ? $t('fileManager.compare.replace', { n: nReplaced }, nReplaced)
@@ -74,11 +96,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { extensionOf } from '@/composables/file-manager/useNames'
+import { useQuality } from '@/composables/file-manager/useQuality'
 import { GESTURE } from '@/constants/fileManager'
 import { formatBytes } from '@/utils/bytes'
 import { localizedDateTime } from '@/utils/datetime'
@@ -89,12 +112,28 @@ const FILE_CHOICES = ['new', 'old', 'both']
 /** What a folder holds joins the one that has its name, file by file, or stays where it is. */
 const FOLDER_CHOICES = ['join', 'old']
 const choicesOf = line => (line.can_join ? FOLDER_CHOICES : FILE_CHOICES)
-const { toCompare, run } = useFileManager()
+/** How many pairs are read without being asked: each makes a disk work. */
+const READ_FIRST = 20
+const { toCompare, run, readTrash } = useFileManager()
+const { quality, readQuality } = useQuality()
 const { t } = useI18n()
 const { gesture, lines } = toCompare.value
+const nFolders = lines.filter(line => line.can_join).length
+const title = !nFolders ? 'title' : nFolders === lines.length ? 'titleFolder' : 'titleMixed'
 // Nothing is replaced unless somebody says so.
 const chosen = ref(lines.map(() => 'old'))
 const nReplaced = computed(() => chosen.value.filter(one => one === 'new').length)
+
+// Whether what is replaced waits in the trash. ``null`` until it is known.
+const trash = ref(null)
+const isRightAway = ref(false)
+const isForGood = computed(() => isRightAway.value || trash.value?.on === false)
+onMounted(async () => {
+  trash.value = await readTrash()
+  if (!trash.value) return close()
+  const pairs = lines.filter(line => line.existing).slice(0, READ_FIRST)
+  readQuality(pairs.flatMap(line => [line.path, line.after]))
+})
 
 /** To those it means something for. */
 const chooseForAll = one =>
@@ -132,7 +171,7 @@ function apply() {
   close()
   // Its files go from a folder to another, whatever they were first asked for.
   const kind = asked.some(one => one.merges) ? GESTURE.MOVE : gesture.kind
-  if (asked.length) run(kind, asked)
+  if (asked.length) run(kind, asked, nReplaced.value && isForGood.value ? { for_good: true } : {})
 }
 </script>
 
@@ -147,6 +186,15 @@ function apply() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+}
+
+.fm-cmp-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
 .fm-cmp-list {
@@ -170,9 +218,26 @@ function apply() {
   color: var(--text-primary);
 }
 
+.fm-cmp-about {
+  color: var(--text-muted);
+}
+
+/* One beside the other, as they are compared. */
 .fm-cmp-sides {
   display: grid;
-  color: var(--text-muted);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-1) var(--space-4);
+}
+
+.fm-cmp-across {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.fm-cmp-sides em {
+  display: block;
+  color: var(--text-secondary);
+  font-style: normal;
 }
 
 .fm-cmp-choice {

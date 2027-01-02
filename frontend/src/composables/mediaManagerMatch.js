@@ -27,11 +27,12 @@ import {
   setProgress,
   endProgress,
 } from './mediaManagerState'
-import { sanitize, getGenreCategory } from './mediaManagerHelpers'
+import { getGenreCategory } from './mediaManagerHelpers'
 import { episodeOf, readBareNumbers, seasonOfFolder } from './mediaManagerEpisodes'
 import { loadFiles, saveTags, checkedFiles, checkedDirs } from './mediaManagerNavigation'
 import { listInside } from './mediaManagerListing'
 import { fileDragEnd, moveRecord } from './mediaManagerMove'
+import { writeNames } from './mediaManagerNaming'
 import { takeTurn } from './mediaManagerTurns'
 import { pickTMDB } from './mediaManagerTmdb'
 import { mediaManagerErrorMessage, mediaManagerFailureMessage } from './mediaManagerErrors'
@@ -183,7 +184,7 @@ async function _generate(wanted, chosen, addMode = false) {
   const fr = item.title || ''
   const year = item.year || ''
   if (addMode) {
-    await _doMatchFromTMDB(item, fr, wanted)
+    await _doMatchFromTMDB(item, fr, year, wanted)
   } else {
     let matchFiles
     const dirs = chosen.filter(f => f.type === FILE_TYPE.FOLDER)
@@ -238,7 +239,7 @@ async function _generate(wanted, chosen, addMode = false) {
   })
 }
 
-async function _doMatchFromTMDB(item, fr, wanted) {
+async function _doMatchFromTMDB(item, fr, year, wanted) {
   const lang = titleLang.value
   const langParam = `?language=${encodeURIComponent(lang)}`
   const seasonsToLoad = []
@@ -249,28 +250,42 @@ async function _doMatchFromTMDB(item, fr, wanted) {
   for (const sNum of seasonsToLoad) {
     const eps = await apiGet(`/api/media/tmdb/tv/${item.id}/season/${sNum}${langParam}`)
     if (!wanted()) return
-    const sn = String(sNum).padStart(2, '0')
-    if (!Array.isArray(eps)) continue
-    eps.forEach(ep => {
-      const en = String(ep.number).padStart(2, '0')
-      const name = sanitize(`${fr} - S${sn}E${en} - ${ep.name}.mkv`)
-      if (!newNames.value.find(n => n.name === name))
+    if (!Array.isArray(eps) || !eps.length) continue
+    const names = await writeNames(
+      eps.map(ep => _episode(fr, year, sNum, ep.number, ep, 'episode.mkv')),
+    )
+    if (!wanted()) return
+    names.forEach((name, i) => {
+      if (name && !newNames.value.find(n => n.name === name))
         newNames.value.push({
           name,
           ext: 'mkv',
           path: '',
           oldName: '',
           mismatch: false,
+          numbers: { season: sNum, episode: eps[i].number },
         })
     })
+    _sayEmptyNames(names)
   }
+}
+
+/** An episode as the server names it; ``current``: the present name of its file. */
+function _episode(title, year, season, episode, known, current) {
+  const { name = '', date = '' } = known
+  return { is_series: true, title, year: +year || null, season, episode, name, date, current }
+}
+
+function _sayEmptyNames(names) {
+  if (names.includes(null)) showToast(_t('fileManager.whyLong.nothing_left'), TOAST_TYPE.WARN)
 }
 
 async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   if (searchType.value === 'movie') {
     for (const f of matchFiles) {
-      const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
+      const ext = f.name.includes('.') ? f.name.split('.').pop() : ''
       let title = fr,
+        original = item.original || '',
         movieYear = year,
         genreIds = item.genre_ids || []
       if (matchFiles.length > 1) {
@@ -291,6 +306,7 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
           )
           if (results?.length) {
             title = results[0].title
+            original = results[0].original || ''
             movieYear = results[0].year || ''
             genreIds = results[0].genre_ids || []
           } else title = guessTitle
@@ -298,20 +314,25 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
           title = guessTitle
         }
       }
-      const gc = getGenreCategory(genreIds)
-      const res = await apiFetch('/api/media/build/movie', {
-        method: 'POST',
-        body: JSON.stringify({ title, year: movieYear, ext }),
-      })
-      const d = await res.json()
+      const names = await writeNames([
+        {
+          is_series: false,
+          title: title || f.name,
+          original,
+          year: +movieYear || null,
+          current: f.name,
+        },
+      ])
       if (!wanted()) return
-      newNames.value.push({
-        name: d.name,
-        ext: ext.replace('.', ''),
-        path: f.path,
-        oldName: f.name,
-        category: gc,
-      })
+      if (names[0])
+        newNames.value.push({
+          name: names[0],
+          ext,
+          path: f.path,
+          oldName: f.name,
+          category: getGenreCategory(genreIds),
+        })
+      _sayEmptyNames(names)
     }
     return
   }
@@ -352,24 +373,32 @@ async function _doMatchFromFiles(item, fr, year, matchFiles, wanted) {
   const isNumbered = new Set(told.filter((_, i) => found[i]).map(one => one.season))
   const left = {}
   for (const sNum in allEps) left[sNum] = allEps[sNum].filter(e => !found.includes(e))
-  matchFiles.forEach((f, i) => {
-    const ext = f.name.includes('.') ? '.' + f.name.split('.').pop() : ''
-    const { season, episode } = told[i]
+  const given = told.map(({ season, episode }, i) => {
     const keepsNumber = episode !== null && isNumbered.has(season)
-    const ep = found[i] ?? (keepsNumber ? null : left[season].shift())
-    const number = ep?.number ?? episode ?? i + 1
-    const sn = String(season).padStart(2, '0')
-    const en = String(number).padStart(2, '0')
+    return found[i] ?? (keepsNumber ? null : left[season].shift())
+  })
+  const names = await writeNames(
+    matchFiles.map((f, i) => {
+      const number = given[i]?.number ?? told[i].episode ?? i + 1
+      const known = given[i] ?? { name: `${episodeWord} ${number}` }
+      return _episode(fr, year, told[i].season, number, known, f.name)
+    }),
+  )
+  if (!wanted()) return
+  matchFiles.forEach((f, i) => {
+    if (!names[i]) return
+    const { season, episode } = told[i]
     newNames.value.push({
-      name: sanitize(`${fr} - S${sn}E${en} - ${ep?.name ?? `${episodeWord} ${number}`}${ext}`),
-      ext: ext.replace('.', ''),
+      name: names[i],
+      ext: f.name.includes('.') ? f.name.split('.').pop() : '',
       path: f.path,
       oldName: f.name,
       mismatch: !found[i] || alone.has(i),
       // Said only of a season TMDB told of: it may have given no answer.
-      isUnknown: !ep && episode !== null && allEps[season].length > 0,
+      isUnknown: !given[i] && episode !== null && allEps[season].length > 0,
     })
   })
+  _sayEmptyNames(names)
 }
 
 // The files let go on a result are the ones to name, whatever was ticked before

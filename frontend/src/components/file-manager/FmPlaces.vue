@@ -1,6 +1,6 @@
 <template>
   <div class="fm-places">
-    <nav class="fm-tabs" :aria-label="$t('fileManager.places.title')">
+    <nav class="fm-tabs" data-tour="places" :aria-label="$t('fileManager.places.title')">
       <button
         v-for="(place, i) in places"
         :key="place.key"
@@ -46,13 +46,14 @@
       variant="ghost"
       size="sm"
       class="fm-duo-button"
+      data-tour="duo"
       :aria-pressed="isDuo"
       :disabled="!places.length"
       @click="toggleDuo"
     >
       {{ $t('fileManager.duo.title') }}
     </MkButton>
-    <MkButton variant="ghost" size="sm" @click="emit('show-history')">
+    <MkButton variant="ghost" size="sm" data-tour="history" @click="emit('show-history')">
       {{ $t('fileManager.history.title') }}
     </MkButton>
     <MkButton
@@ -63,7 +64,15 @@
       :title="$t('fileManager.keys.title')"
       @click="areKeysShown = true"
     />
-    <FmVersionSwitch />
+    <MkButton
+      variant="icon"
+      size="sm"
+      icon="circle-question-mark"
+      :aria-label="$t('fileManager.tour.start')"
+      :title="$t('fileManager.tour.start')"
+      @click="emit('show-around')"
+    />
+    <FmVersionSwitch data-tour="version" />
     <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
     <FmPlaceAdd v-if="isAdding" @close="isAdding = false" />
     <FmKeys v-if="areKeysShown" @close="areKeysShown = false" />
@@ -73,22 +82,27 @@
 <script setup>
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Folder, LayoutGrid, Plus, X } from 'lucide-vue-next'
+import { Folder, LayoutGrid, Plus, RefreshCw, X } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
+import { useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { useFolderTrash } from '@/composables/useFolderTrash'
 import { SCOPE } from '@/constants/fileManager'
+import { TOAST_TYPE } from '@/constants/toast'
 import FmKeys from './FmKeys.vue'
 import FmMenu from './FmMenu.vue'
 import FmPlaceAdd from './FmPlaceAdd.vue'
 import FmVersionSwitch from './FmVersionSwitch.vue'
 
-const emit = defineEmits(['show-history'])
+const emit = defineEmits(['show-history', 'show-around'])
 const { places, spot, openFolder, openAll, movePlace, forgetPlace } = useFileManager()
 const { isDuo, toggleDuo, heldFiles, over, overFolder, dropIn } = useFileManager()
 const { t } = useI18n()
 const confirm = useConfirm()
+const { apiPost } = useApi()
+const { showToast } = useToast()
 const saidOfTrash = useFolderTrash()
 const isAdding = ref(false)
 const areKeysShown = ref(false)
@@ -126,7 +140,21 @@ function openMenu(event, place) {
     x: event.clientX,
     y: event.clientY,
     label: place.label,
-    items: [{ label: t('fileManager.places.forget'), icon: X, act: () => forget(place) }],
+    items: [
+      { label: t('fileManager.places.lookAgain'), icon: RefreshCw, act: lookAgain },
+      { label: t('fileManager.places.forget'), icon: X, act: () => forget(place) },
+    ],
+  }
+}
+/** The media server looks at its libraries by itself after each gesture: this is for what came otherwise. */
+async function lookAgain() {
+  try {
+    const { error } = await apiPost('/api/emby/refresh')
+    if (error) throw new Error(error)
+    showToast(t('fileManager.places.looking'), TOAST_TYPE.OK)
+  } catch (e) {
+    console.error('[FmPlaces.lookAgain]', e)
+    showToast(t('fileManager.places.notLooking'), TOAST_TYPE.ERR)
   }
 }
 async function forget(place) {

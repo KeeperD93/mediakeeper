@@ -41,8 +41,18 @@ describe('duplicates page — in the trash', () => {
       'Will be deleted in 1 day',
       'Will be deleted at the next run',
     ])
-    expect(find('.trash-sum').textContent.trim()).toBe('3 files, 3 GB')
+    expect(find('.trash-sum').textContent.trim()).toBe('3 items, 3 GB')
     expect(texts('.doub-kpi .kpi-val').at(-1)).toBe('3 GB')
+  })
+
+  it('names once what has no title and was at the top of its folder', async () => {
+    server.trash = [
+      waiting(1, { title: '', name: 'Show', folder: '.' }),
+      waiting(2, { title: '', name: 'Show', folder: 'series' }),
+    ]
+    await openPage()
+    expect(texts('.trash-title')).toEqual(['Show', 'Show'])
+    expect(texts('.trash-file')).toEqual(['series/Show'])
   })
 
   it.each([
@@ -123,7 +133,7 @@ describe('duplicates page — in the trash', () => {
     await openPage()
 
     await click(button('Empty the trash'))
-    expect(question()).toBe('Permanently delete 25 files and free 25 GB?')
+    expect(question()).toBe('Permanently delete 25 items and free 25 GB?')
     expect(texts('.mk-confirm-items li')[0]).toBe('Test Movie 1 · movie1.mkv')
     expect(asked('/trash/delete')).toEqual([])
     server.trash = [...server.trash, waiting(2)] // put there since
@@ -132,7 +142,7 @@ describe('duplicates page — in the trash', () => {
     expect(asked('/trash/delete').map(({ ids }) => ids.length)).toEqual([20, 5])
     expect(asked('/trash/delete').flatMap(({ ids }) => ids)).toEqual(shown)
     expect(texts('.trash-title')).toEqual(['Test Movie 2'])
-    expect(toasts()).toEqual(['25 files deleted'])
+    expect(toasts()).toEqual(['25 items deleted'])
   })
 
   it.each([
@@ -160,7 +170,7 @@ describe('duplicates page — in the trash', () => {
   it('a file that left by another way is only taken off the list, and frees nothing', async () => {
     server.trash = [waiting(1, { state: 'missing', size: 0 }), waiting(2)]
     await openPage()
-    expect(find('.trash-sum').textContent.trim()).toBe('1 file, 1 GB')
+    expect(find('.trash-sum').textContent.trim()).toBe('1 item, 1 GB')
     expect(texts('.trash-meta .hist-size')).toEqual(['1 GB'])
 
     await click(button('Remove from the list'))
@@ -182,7 +192,7 @@ describe('duplicates page — in the trash', () => {
     await click(button('Remove from the list'))
 
     expect(toasts()).toEqual([
-      '1 file stays in the trash. It is there after all: nothing was removed.',
+      '1 item stays in the trash. It is there after all: nothing was removed.',
     ])
     expect(texts('.trash-acts button')).toEqual(['Put back', 'Delete now'])
   })
@@ -192,10 +202,10 @@ describe('duplicates page — in the trash', () => {
     await openPage()
 
     await click(button('Empty the trash'))
-    expect(question()).toBe('Permanently delete 1 file and free 1 GB?')
+    expect(question()).toBe('Permanently delete 1 item and free 1 GB?')
     await answerYes()
 
-    expect(toasts()).toEqual(['1 file deleted', 'Line removed from the list'])
+    expect(toasts()).toEqual(['1 item deleted', 'Line removed from the list'])
     expect(texts('.mk-empty-title')).toContain('The trash is empty')
   })
 
@@ -206,7 +216,7 @@ describe('duplicates page — in the trash', () => {
     await click(button('Put back'))
 
     expect(toasts()).toEqual([
-      '1 file is no longer in the trash: put back, deleted, or its disk is unplugged.',
+      '1 item is no longer in the trash: put back, deleted, or its disk is unplugged.',
     ])
     expect(texts('.mk-empty').join()).toContain('An unplugged disk takes its trash with it')
   })
@@ -218,7 +228,7 @@ describe('duplicates page — in the trash', () => {
     await click(button('Put back'))
 
     expect(toasts()).toEqual([
-      '1 file stays in the trash. Check the access rights of the original folder.',
+      '1 item stays in the trash. Check the access rights of the original folder.',
     ])
     expect(texts('.trash-title')).toEqual(['Test Movie 1'])
   })

@@ -13,6 +13,7 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 import { stemOf } from './useNames'
 
+const GOES_WITH_RE = /\.(?:srt|ass|ssa|vtt|sub|idx|nfo|jpe?g|png|webp|tbn|gif|bmp)$/i
 const isFolder = line => line.type === FILE_TYPE.FOLDER
 /** The file as it is shown: another one that took its place since is left alone. */
 const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: line.mtime } })
@@ -113,11 +114,12 @@ export function useActions(folder, lines, names, shared) {
       const found = await apiGet(`/api/media/folder/${place.key}?${query}`)
       if (found.error) return showToast(mediaManagerErrorMessage(found.error), TOAST_TYPE.ERR)
       if (!found.items.length) return showToast(t('fileManager.extract.nothing'), TOAST_TYPE.WARN)
-      // What bears the name of one of these files goes with it.
+      // The subtitles and the pictures that bear the name of one of these files go with it.
       const stems = found.items.map(one => stemOf(one.name))
       const stays =
-        found.others.filter(one => !stems.some(stem => one.name.startsWith(stem))).length +
-        found.unnamed
+        found.others.filter(
+          one => !GOES_WITH_RE.test(one.name) || !stems.some(stem => one.name.startsWith(stem)),
+        ).length + found.unnamed
       const isAgreed = await confirm({
         title: t('fileManager.extract.title', { n: found.items.length }, found.items.length),
         message: stays
@@ -136,7 +138,36 @@ export function useActions(folder, lines, names, shared) {
     }
   }
 
-  /** Delete for good, once the person has read how many files go. */
+  /**
+   * Ask before files leave: for the trash, unless it is off or the box under the question says otherwise.
+   * ``inTrash`` and ``forGood``: what each says. Resolves to the gesture agreed to, ``null`` when none was.
+   */
+  async function askFirst({ inTrash, forGood, ...both }) {
+    const trash = await shared.readTrash()
+    if (!trash) return null
+    const { on, days } = trash
+    const option = on && {
+      label: t('duplicates.trash.rightAway'),
+      checked: false,
+      ticked: { ...forGood, confirmLabel: t('common.delete') },
+    }
+    const promise = on && t('duplicates.trash.promise', { days }, days)
+    const isAgreed = await confirm({
+      ...both,
+      ...(on
+        ? {
+            ...inTrash,
+            message: [inTrash.message, promise].filter(Boolean).join(' '),
+            confirmLabel: t('duplicates.trash.confirm'),
+            option,
+          }
+        : { ...forGood, confirmLabel: t('common.delete') }),
+      variant: 'danger',
+    })
+    if (!isAgreed) return null
+    return on && !option.checked ? GESTURE.TRASH : GESTURE.DELETE
+  }
+
   /** The key: only what somebody ticked, never what the page did by itself as the folder opened. */
   function deleteTicked() {
     if (lines.wasTicked.value || !lines.tickedLines.value.length) return deleteThese()
@@ -158,20 +189,45 @@ export function useActions(folder, lines, names, shared) {
         return t('fileManager.delete.notCounted')
       },
     )
-    const isAgreed = await confirm({
-      title: t('fileManager.delete.title', { n: some.length }, some.length),
-      message: t('fileManager.delete.message'),
+    const kind = await askFirst({
+      inTrash: { title: t('fileManager.delete.trash', { n: some.length }, some.length) },
+      forGood: {
+        title: t('fileManager.delete.title', { n: some.length }, some.length),
+        message: t('fileManager.delete.message'),
+      },
       items: some.map(line => line.name),
       detail: { pending: t('fileManager.delete.counting'), text: count },
-      confirmLabel: t('common.delete'),
-      variant: 'danger',
     })
-    if (!isAgreed) return null
+    if (!kind) return null
     return shared.run(
-      GESTURE.DELETE,
+      kind,
       some.map(line => ({ path: line.path, ...seenOf(line) })),
       counted ? { expected_files: counted.files } : {},
     )
+  }
+
+  /** Delete the folders the last gesture emptied, once the person has read what is still in them. */
+  async function deleteEmptied() {
+    const some = shared.emptied.value
+    const nLeft = some.reduce((sum, one) => sum + one.left.length, 0)
+    const title = t('fileManager.emptied.title', { n: some.length }, some.length)
+    const saying = key => ({
+      title,
+      message: nLeft
+        ? t(`fileManager.emptied.${key}`, { n: nLeft }, nLeft)
+        : t('fileManager.emptied.nothing'),
+    })
+    const kind = await askFirst({
+      inTrash: saying('left'),
+      forGood: saying('leftForGood'),
+      // With the folder it is in: "Season 1" alone says nothing.
+      items: some.map(({ path, left }) =>
+        [path.split('/').slice(-2).join(' › '), ...left].join(' · '),
+      ),
+    })
+    if (!kind) return null
+    const lines = some.map(({ path, left }) => ({ path, left }))
+    return shared.run(kind, lines, { expected_files: nLeft })
   }
 
   function sentenceOf({ files, beside, folders, hidden, links, complete, left }) {
@@ -190,13 +246,20 @@ export function useActions(folder, lines, names, shared) {
     const done = (await shared.readLines(one)).filter(
       line => LINE_OVER.includes(line.result) && !line.is_undone,
     )
-    const lost = done.flatMap(line => line.replaced).length
-    const comesBack = t(`fileManager.undo.${one.kind}`, { n: one.undoable }, one.undoable)
+    const lost = done.flatMap(line => line.lost).length
+    const replaced = done.flatMap(line => line.replaced).length
+    const isDeletion = one.kind === GESTURE.TRASH
+    const back = isDeletion ? one.undoable - lost : one.undoable
+    const kept = isDeletion ? 0 : replaced - lost
     const isAgreed = await confirm({
       title: t('fileManager.undo.title'),
-      message: lost
-        ? `${comesBack} ${t('fileManager.undo.replaced', { n: lost }, lost)}`
-        : comesBack,
+      message: [
+        back && t(`fileManager.undo.${one.kind}`, { n: back }, back),
+        kept && t('fileManager.undo.kept', { n: kept }, kept),
+        lost && t(`fileManager.undo.${isDeletion ? 'gone' : 'lost'}`, { n: lost }, lost),
+      ]
+        .filter(Boolean)
+        .join(' '),
       confirmLabel: t('fileManager.undo.do'),
       variant: 'warn',
     })
@@ -219,6 +282,7 @@ export function useActions(folder, lines, names, shared) {
     extract,
     deleteThese,
     deleteTicked,
+    deleteEmptied,
     undoGesture,
     tickedFolders,
     toPutAway,

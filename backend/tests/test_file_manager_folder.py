@@ -61,6 +61,13 @@ async def test_several_folders_opened_together_give_all_their_files(authed_clien
     assert [one["name"] for one in told["others"]] == ["a.srt"]
 
 
+async def test_the_files_ticked_beside_the_folders_open_with_them(authed_client, media):
+    for name in ("Season 1/a.mkv", "loose.mkv", "not ticked.mkv"):
+        write_file(media / "Show" / name, "")
+    told = await _open(authed_client, "Show", "Season 1", "loose.mkv")
+    assert ([(one["folder"], one["name"]) for one in told["items"]], told["unreadable"]) == ([("Season 1", "a.mkv"), ("", "loose.mkv")], 0)
+
+
 async def test_the_extras_of_a_show_are_neither_its_episodes_nor_taken_out(authed_client, media):
     for name in ("Show/Season 1/a.mkv", "Show/backdrops/theme.mp4", "Show/Season 1/Behind the Scenes/b.mkv", "Show/extras/BDMV/c.m2ts"):
         write_file(media / name, "")
@@ -86,6 +93,13 @@ async def test_extras_kept_by_season_are_not_taken_out(authed_client, media):
         write_file(media / name, "")
     told = await _open(authed_client, "", "Show", "Another (2005)")
     assert sorted(one["name"] for one in told["items"]) == ["a.mkv", "d.mkv"]
+
+
+async def test_short_films_kept_in_a_place_are_films(authed_client, media):
+    for name in ("Shorts/Test Movie (2019).mkv", "Show/a.mkv", "Show/Shorts/b.mkv"):
+        write_file(media / name, "")
+    told = await _open(authed_client, "", "Shorts", "Show")
+    assert sorted(one["name"] for one in told["items"]) == ["Test Movie (2019).mkv", "a.mkv"]
 
 
 async def test_a_show_named_as_extras_are_is_a_show(authed_client, media):

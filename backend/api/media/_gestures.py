@@ -1,6 +1,7 @@
 """What is done to the files from the new media manager: asked as a whole, followed, stopped and taken back."""
 import asyncio
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import admin_at_the_files, get_current_user
 from constants.file_gestures import (
+    ARRIVED,
     DESTINATION_EXISTS,
     DONE,
     LINES_MAX,
@@ -20,6 +22,7 @@ from constants.file_gestures import (
 from core.database import get_db, release_connection
 from models.user import User
 from services import file_gestures as gestures
+from services.media_manager._paths import _media_roots
 
 router = APIRouter(prefix="/gestures")
 
@@ -64,21 +67,26 @@ class AskedLine(_Strict):
     replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=LINES_MAX)
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
+    # For a folder that was emptied, to delete it: the files the person was told that it still held.
+    left: list[str] | None = Field(None, max_length=LINES_MAX)
 
-    def wanted(self) -> gestures.Wanted:
+    def wanted(self, *, for_good: bool) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
-            tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges,
+            tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges, for_good=for_good,
+            left=None if self.left is None else tuple(self.left),
         )
 
 
 class AskedGesture(_Strict):
     # Given by the page: sent again when its answer was lost, it is the same one.
     id: UUID
-    kind: Literal[Kind.RENAME, Kind.MOVE, Kind.EXTRACT, Kind.DELETE]
+    kind: Literal[Kind.RENAME, Kind.MOVE, Kind.EXTRACT, Kind.DELETE, Kind.TRASH]
     lines: list[AskedLine] = Field(min_length=1, max_length=LINES_MAX)
     # The files the question said would be deleted.
     expected_files: int | None = Field(None, ge=0)
+    # What the files of these lines take the place of is lost, and not put in the trash.
+    for_good: bool = False
 
 
 class AskedUndo(_Strict):
@@ -95,7 +103,11 @@ class ToldLine(BaseModel):
     # How many files went with it, the names of those that stayed, and of those it takes the place of.
     beside: int
     left: list[str]
+    # It came out of the trash: what stayed is in there.
+    returns: bool
     replaced: list[str]
+    # Of these, or of a deletion, what an undo cannot give back: it is not in the trash, or no longer.
+    lost: list[str]
     result: str | None
     blocker: str | None
     is_undone: bool
@@ -108,13 +120,20 @@ class ToldLine(BaseModel):
     can_join: bool
 
     @classmethod
-    def of(cls, line: gestures.Line, is_undone: bool) -> Self:
+    def of(cls, line: gestures.Line, is_undone: bool, roots: list[Path]) -> Self:
         main = line.main
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
+        # One whose place was not taken after all is at home.
+        replaced = [one for one in line.replaced if not gestures.is_home(one)] if line.result in ARRIVED else []
+        gone = [
+            (main, line.around)
+        ] if main and main.trashed and after is None and line.result == DONE else [(one, one.around) for one in replaced]
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
-            replaced=[one.before.name for one in line.replaced] if line.result == DONE else [],
+            returns=line.returns,
+            replaced=[one.before.name for one in replaced],
+            lost=[one.before.name for one, around in gone if not is_undone and gestures.is_gone(one, around, roots)],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],
@@ -146,7 +165,7 @@ class ToldGesture(BaseModel):
 async def ask(req: AskedGesture, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)) -> ToldGesture:
     """Write a gesture, begin it, and say where it is: over, when it is a short one."""
     gesture_id, user_id = str(req.id), cast(int, user.id)
-    wanted = [line.wanted() for line in req.lines]
+    wanted = [line.wanted(for_good=req.for_good) for line in req.lines]
     if any(line.merges for line in wanted):
         await release_connection(db)
         wanted = await asyncio.to_thread(gestures.spread, wanted)
@@ -217,7 +236,26 @@ async def lines(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = 
     """What became of each file."""
     found = await gestures.read_lines(db, str(gesture_id))
     await release_connection(db)
-    return await asyncio.to_thread(lambda: [ToldLine.of(line, undone_at is not None) for line, undone_at in found])
+
+    def tell() -> list[ToldLine]:
+        # Read once: each look at them asks the disks.
+        roots = _media_roots()
+        return [ToldLine.of(line, undone_at is not None, roots) for line, undone_at in found]
+
+    return await asyncio.to_thread(tell)
+
+
+@router.get("/{gesture_id}/emptied")
+async def emptied(
+    gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> list[gestures.Emptied]:
+    """The folders it took the last video of, with what is still in them."""
+    told = await _told(db, str(gesture_id))
+    if told.status in OPEN_STATUSES or told.kind not in {Kind.MOVE, Kind.EXTRACT, Kind.DELETE, Kind.TRASH}:
+        return []
+    found = [line for line, undone_at in await gestures.read_lines(db, told.id) if undone_at is None]
+    await release_connection(db)
+    return await asyncio.to_thread(gestures.find_emptied, found)
 
 
 @router.post("/{gesture_id}/stop")

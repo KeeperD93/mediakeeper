@@ -72,7 +72,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "description": "scheduler.duplicates",
     },
     "duplicates_trash": {
-        "label":       "Empty the trash of the duplicates",
+        "label":       "Empty the trash",
         "label_key":   "scheduler.tasks.duplicates_trash",
         "default_sec": 86400,   # Counts one day at most at each run: less often, files
                                 # stay longer than the page says, never the other way.

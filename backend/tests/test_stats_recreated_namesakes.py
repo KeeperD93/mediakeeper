@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from models.healthcheck import HealthCheckResult
 from models.playback_stats import PlaybackSession
+from tests._recreated_series_helpers import read, shelve_films
 from tests._stats_recreated_helpers import (
     RUNTIME,
     _client,
@@ -65,7 +66,7 @@ async def test_a_film_that_left_keeps_its_history(db_session, play, film):
     out = await _relink(db_session, _movie("k1", "film-1984", **play), movies=[_film(**film)])
 
     assert (out["paired"], out["applied"]) == (0, False)
-    assert out["skipped_titles"] == [{"item_id": "film-1984", "title": "Test Movie", "reason": "title_uncertain"}]
+    assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "title_uncertain", "kind": "movie", "count": 1}]
     assert await _history(db_session) == {"k1": ("film-1984", None)}
 
 
@@ -89,7 +90,7 @@ async def test_between_two_copies_of_a_film_only_the_file_decides(db_session):
         db_session, _movie("k1", "old-1", file_name="Test.Movie.4K.mkv"), _movie("k2", "old-2"), movies=films,
     )
 
-    assert out["skipped_titles"][0]["reason"] == "movie_not_found"
+    assert out["skipped_titles"][0]["reason"] == "several_movies"
     assert await _history(db_session) == {"k1": ("copy-4k", None), "k2": ("old-2", None)}
 
 
@@ -135,7 +136,7 @@ async def test_a_series_that_left_keeps_its_history_and_its_name(db_session):
         episodes=[_listed(f"new-{n}", n, Name=_title(n) if n < 5 else f"Another Story {n}") for n in range(1, 25)],
     )
 
-    assert (out["paired"], out["applied"], out["renamed_series"]) == (0, False, {})
+    assert (out["paired"], out["applied"], out["renamed_series"]) == (0, False, [])
     assert {title["reason"] for title in out["skipped_titles"]} == {"title_uncertain"}
     assert await _history(db_session) == {f"k{n}": (f"old-{n}", "Test Series") for n in range(1, 25)}
     assert (await db_session.execute(select(HealthCheckResult.series_id))).scalar_one() == "series-old"
@@ -228,3 +229,52 @@ async def test_a_title_the_server_fails_on_is_asked_once_and_left_as_it_is(db_se
     assert len(asked) == 2
     assert (out["skipped"], {title["reason"] for title in out["skipped_titles"]}) == (42, {"lookup_failed"})
     assert await _history(db_session) == before
+
+
+def _translated(item_id="film-new", *, seconds=6000.25, **values):
+    """The same film, under its name in another language."""
+    return _film(item_id, Name="Le Film d'essai", OriginalTitle="Test-Movie", RunTimeTicks=round(seconds * SECOND), **values)
+
+
+LENGTH = round(6000.25 * SECOND)
+
+
+@pytest.mark.parametrize(("runtime", "films", "expected"), [
+    (LENGTH, [_translated()], "film-new"),
+    (LENGTH, [_film("remake", ProductionYear=2024, RunTimeTicks=LENGTH // 2), _translated()], "film-new"),
+    # Another cut, or another film of the same year: the year in the name of the file is not enough here.
+    (LENGTH, [_translated(seconds=6000.5)], "old"),
+    # What a catalogue says of both.
+    (6000 * SECOND, [_translated(seconds=6000)], "old"),
+    (0, [_translated()], "old"),
+    # The name played is neither its name nor the original one.
+    (LENGTH, [{**_translated(), "OriginalTitle": "Test Movie Returns"}], "old"),
+    (LENGTH, [_translated("copy-1"), _translated("copy-2")], "old"),
+], ids=["the same file", "next to a remake", "another length", "a round length", "no length", "another name", "two copies"])
+async def test_a_film_translated_is_known_by_its_file(db_session, runtime, films, expected):
+    await read(db_session)
+    await shelve_films(db_session, *films)
+    await _relink(db_session, _movie("k1", "old", file_name="Test Movie (2021).mkv", runtime=runtime), movies=films)
+    assert await _history(db_session) == {"k1": (expected, None)}
+
+
+async def test_a_film_waits_for_its_library_alone_under_another_name(db_session):
+    """Titles are on their way in the one that holds it, then in the other."""
+    await shelve_films(db_session, _translated(), library_id="films")
+    await read(db_session)
+    await read(db_session, "films", quiet_readings=0)
+    out = await _relink(db_session, _movie("k1", "old", runtime=LENGTH), movies=[_translated()])
+    assert (out["paired"], out["skipped_titles"][0]["reason"]) == (0, "movie_not_found")
+
+    await read(db_session, quiet_readings=0)
+    await read(db_session, "films")
+    assert (await _relink(db_session, movies=[_translated()]))["paired"] == 1
+
+
+async def test_a_film_its_own_name_denied_is_not_taken_by_its_original_one(db_session):
+    """A remake that lasts as long, and the year in the name of the file played says it is not that one."""
+    remake = _film("remake", OriginalTitle="Test Movie", RunTimeTicks=LENGTH)
+    await read(db_session)
+    await shelve_films(db_session, remake)
+    out = await _relink(db_session, _movie("k1", "old", file_name="Test Movie (1984).mkv", runtime=LENGTH), movies=[remake])
+    assert (out["paired"], out["skipped_titles"][0]["reason"]) == (0, "title_uncertain")
