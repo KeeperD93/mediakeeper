@@ -1869,7 +1869,8 @@
       "extract": "Extract",
       "cut": "Cut",
       "cutKey": "Ctrl+X",
-      "paste": "Paste inside"
+      "paste": "Paste inside",
+      "renameFolder": "Rename…"
     },
     "state": {
       "sure": "Recognized",
@@ -1998,7 +1999,9 @@
       "heavier": "heavier",
       "newer": "newer",
       "apply": "Confirm",
-      "replace": "Replace {n} file | Replace {n} files"
+      "replace": "Replace {n} file | Replace {n} files",
+      "join": "Put together",
+      "folder": "A folder already has this name there. Putting them together adds these files to it, and replaces nothing."
     },
     "failures": {
       "title": "{n} item did not move | {n} items did not move",
@@ -2035,6 +2038,71 @@
     },
     "drag": {
       "many": "{n} item | {n} items"
+    },
+    "folder": {
+      "name": "Name of the folder",
+      "rename": "Rename this folder",
+      "create": "New folder",
+      "make": "Create"
+    },
+    "keys": {
+      "title": "Keyboard shortcuts",
+      "lines": {
+        "key": "↑ ↓",
+        "does": "From a line to the next"
+      },
+      "open": {
+        "key": "Enter",
+        "does": "Open the folder"
+      },
+      "climb": {
+        "key": "Backspace",
+        "does": "Folder above"
+      },
+      "beside": {
+        "key": "Alt + ← →",
+        "does": "Season or folder beside this one"
+      },
+      "tick": {
+        "key": "Space",
+        "does": "Tick the line"
+      },
+      "range": {
+        "key": "Shift + ↑ ↓",
+        "does": "Tick several lines in a row"
+      },
+      "all": {
+        "key": "Ctrl + A",
+        "does": "Tick all"
+      },
+      "name": {
+        "key": "F2",
+        "does": "Write the name of the file, or rename the folder"
+      },
+      "cut": {
+        "key": "Ctrl + X",
+        "does": "Cut what is ticked"
+      },
+      "paste": {
+        "key": "Ctrl + V",
+        "does": "Paste in the folder that is open"
+      },
+      "undo": {
+        "key": "Ctrl + Z",
+        "does": "Undo the last action"
+      },
+      "remove": {
+        "key": "Del",
+        "does": "Delete what is ticked, once confirmed"
+      },
+      "filter": {
+        "key": "Ctrl + F",
+        "does": "Filter the list"
+      },
+      "reload": {
+        "key": "F5",
+        "does": "Read the folder again"
+      }
     }
   },
   "settings": {

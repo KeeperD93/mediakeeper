@@ -58,6 +58,7 @@ export const ended = (path, more) => ({
   is_undone: false,
   was: null,
   existing: null,
+  can_join: false,
   ...more,
 })
 export const dialog = () => document.querySelector('.mk-confirm-overlay')

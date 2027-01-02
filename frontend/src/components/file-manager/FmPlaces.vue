@@ -55,9 +55,18 @@
     <MkButton variant="ghost" size="sm" @click="emit('show-history')">
       {{ $t('fileManager.history.title') }}
     </MkButton>
+    <MkButton
+      variant="icon"
+      size="sm"
+      icon="keyboard"
+      :aria-label="$t('fileManager.keys.title')"
+      :title="$t('fileManager.keys.title')"
+      @click="areKeysShown = true"
+    />
     <FmVersionSwitch />
     <FmMenu v-if="menu" v-bind="menu" @close="menu = null" />
     <FmPlaceAdd v-if="isAdding" @close="isAdding = false" />
+    <FmKeys v-if="areKeysShown" @close="areKeysShown = false" />
   </div>
 </template>
 
@@ -69,6 +78,7 @@ import MkButton from '@/components/common/MkButton.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
+import FmKeys from './FmKeys.vue'
 import FmMenu from './FmMenu.vue'
 import FmPlaceAdd from './FmPlaceAdd.vue'
 import FmVersionSwitch from './FmVersionSwitch.vue'
@@ -79,6 +89,7 @@ const { isDuo, toggleDuo, heldFiles, over, overFolder, dropIn } = useFileManager
 const { t } = useI18n()
 const confirm = useConfirm()
 const isAdding = ref(false)
+const areKeysShown = ref(false)
 const menu = ref(null)
 
 const isOpen = place => spot.value.scope !== SCOPE.ALL && spot.value.place?.key === place.key

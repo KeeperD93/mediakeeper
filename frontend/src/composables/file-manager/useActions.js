@@ -8,7 +8,7 @@ import {
   mediaManagerErrorMessage,
   mediaManagerFailureMessage,
 } from '@/composables/mediaManagerErrors'
-import { GESTURE } from '@/constants/fileManager'
+import { GESTURE, GESTURE_STATUS } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 
@@ -18,7 +18,7 @@ const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: 
 
 /** ``shared``: the gestures, and what was cut, the same for every list of the page. */
 export function useActions(folder, lines, names, shared) {
-  const { apiGet } = useApi()
+  const { apiGet, apiPost } = useApi()
   const { showToast } = useToast()
   const { t } = useI18n()
   const confirm = useConfirm()
@@ -38,6 +38,30 @@ export function useActions(folder, lines, names, shared) {
         ...seenOf(line),
       })),
     )
+
+  /** Give a folder another name. The one that is open stays open under it. */
+  async function renameFolder(line, name) {
+    const isOpen = line.path === folder.listing.value.here
+    const told = await shared.run(GESTURE.RENAME, [{ path: line.path, name }])
+    if (!isOpen || told?.status !== GESTURE_STATUS.DONE) return
+    // Its name as it was written: some signs are refused by the disks.
+    const [{ after }] = await shared.readLines(told)
+    folder.openSibling({ name: after.split('/').at(-1) })
+  }
+
+  /** Make a folder in the one that is open. */
+  async function createFolder(name) {
+    try {
+      const { error, results = [] } = await apiPost('/api/media/create-folders', {
+        folders: [{ parent_path: folder.listing.value.here, folder_name: name }],
+      })
+      const refusal = error ?? results[0]?.error
+      if (refusal) showToast(mediaManagerErrorMessage(refusal), TOAST_TYPE.ERR)
+      folder.reload()
+    } catch (e) {
+      fail('createFolder', e)
+    }
+  }
 
   /** Put these files and folders in another folder, with their new names when asked to. */
   const moveTo = (target, some = lines.tickedLines.value, { withNames = false } = {}) =>
@@ -167,6 +191,8 @@ export function useActions(folder, lines, names, shared) {
   )
   return {
     renameHere,
+    renameFolder,
+    createFolder,
     moveTo,
     paste,
     dropIn,

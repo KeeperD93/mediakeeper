@@ -59,7 +59,7 @@
       @menu="openMenu($event, line)"
       @drag="holdFiles($event, ticked.has(line.path) ? tickedLines : [line])"
       @hold="holdName($event, line.path)"
-      @go="editName(i + $event)"
+      @go="editBeside(i + $event)"
       @dragover="isOnFolder(line) ? overFolder($event, line.path) : aim($event, line)"
       @drop="isOnFolder(line) ? dropIn($event, line.path) : letGo($event, line)"
       @dragend="letAllGo"
@@ -100,7 +100,7 @@ import FmLine from './FmLine.vue'
 import FmMenu from './FmMenu.vue'
 import FmTitleWindow from './FmTitleWindow.vue'
 
-const emit = defineEmits(['move'])
+const emit = defineEmits(['move', 'rename-folder'])
 const {
   places,
   arePlacesKnown,
@@ -156,14 +156,14 @@ const list = ref(null)
 const hasNames = computed(() => files.value.length > 0 && !waitsForConsent.value)
 const drawnLines = ref([])
 async function editName(i) {
-  if (!hasNames.value) return
-  // The folders, above, have none.
-  const at = Math.max(i, lines.value.length - files.value.length)
-  if (at >= lines.value.length) return
-  await focusLine(at)
-  const { path } = lines.value[at]
-  drawnLines.value.find(one => one.$props.line.path === path)?.edit()
+  const line = lines.value[i]
+  if (line?.type === FILE_TYPE.FOLDER) return emit('rename-folder', line)
+  if (!line || !hasNames.value) return
+  await focusLine(i)
+  drawnLines.value.find(one => one.$props.line.path === line.path)?.edit()
 }
+/** From a name to the next: the folders, above, are no part of it. */
+const editBeside = i => editName(Math.max(i, lines.value.length - files.value.length))
 
 const { stop, focusLine, onKeydown } = useListKeys(list, { open, edit: editName })
 const { menu, titled, openMenu } = useLineMenu({

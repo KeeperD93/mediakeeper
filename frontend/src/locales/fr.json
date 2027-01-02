@@ -1869,7 +1869,8 @@
       "extract": "Extraire",
       "cut": "Couper",
       "cutKey": "Ctrl+X",
-      "paste": "Coller dedans"
+      "paste": "Coller dedans",
+      "renameFolder": "Renommer…"
     },
     "state": {
       "sure": "Reconnu",
@@ -1998,7 +1999,9 @@
       "heavier": "plus lourd",
       "newer": "plus récent",
       "apply": "Valider",
-      "replace": "Remplacer {n} fichier | Remplacer {n} fichiers"
+      "replace": "Remplacer {n} fichier | Remplacer {n} fichiers",
+      "join": "Réunir",
+      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer."
     },
     "failures": {
       "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
@@ -2035,6 +2038,71 @@
     },
     "drag": {
       "many": "{n} élément | {n} éléments"
+    },
+    "folder": {
+      "name": "Nom du dossier",
+      "rename": "Renommer ce dossier",
+      "create": "Nouveau dossier",
+      "make": "Créer"
+    },
+    "keys": {
+      "title": "Raccourcis du clavier",
+      "lines": {
+        "key": "↑ ↓",
+        "does": "D'une ligne à l'autre"
+      },
+      "open": {
+        "key": "Entrée",
+        "does": "Ouvrir le dossier"
+      },
+      "climb": {
+        "key": "Retour arrière",
+        "does": "Dossier du dessus"
+      },
+      "beside": {
+        "key": "Alt + ← →",
+        "does": "Saison ou dossier d'à côté"
+      },
+      "tick": {
+        "key": "Espace",
+        "does": "Cocher la ligne"
+      },
+      "range": {
+        "key": "Maj + ↑ ↓",
+        "does": "Cocher plusieurs lignes à la suite"
+      },
+      "all": {
+        "key": "Ctrl + A",
+        "does": "Tout cocher"
+      },
+      "name": {
+        "key": "F2",
+        "does": "Écrire le nom du fichier, ou renommer le dossier"
+      },
+      "cut": {
+        "key": "Ctrl + X",
+        "does": "Couper ce qui est coché"
+      },
+      "paste": {
+        "key": "Ctrl + V",
+        "does": "Coller dans le dossier ouvert"
+      },
+      "undo": {
+        "key": "Ctrl + Z",
+        "does": "Annuler le dernier geste"
+      },
+      "remove": {
+        "key": "Suppr",
+        "does": "Supprimer ce qui est coché, après confirmation"
+      },
+      "filter": {
+        "key": "Ctrl + F",
+        "does": "Filtrer la liste"
+      },
+      "reload": {
+        "key": "F5",
+        "does": "Relire le dossier"
+      }
     }
   },
   "settings": {

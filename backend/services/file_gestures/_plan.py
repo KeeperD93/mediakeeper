@@ -122,7 +122,7 @@ def _folder(line: Line, one: Wanted, roots: list[Path]) -> Path | None:
         line.result = NOT_A_FOLDER
     elif one.around and not is_disk_there(folder, one.around):
         line.result = VOLUME_AWAY
-    elif missing and not one.is_undo:
+    elif missing and not one.is_exact:
         line.result = next(filter(None, (_validate_name(path.name) for path in missing)), None)
     line.made = missing[::-1]
     return None if line.result else folder
@@ -142,7 +142,7 @@ def is_disk_there(folder: Path, around: Sequence[int]) -> bool:
 def _name(line: Line, one: Wanted) -> str | None:
     name = one.name or ""
     line.result = _validate_name(name)
-    if line.result is None and not one.is_undo:
+    if line.result is None and not one.is_exact:
         name = _sanitize_name(name)
         # Of signs that are not allowed alone, nothing is left.
         line.result = _validate_name(name)
@@ -190,7 +190,7 @@ def _add_companions(lines: list[Line], wanted: Sequence[Wanted]) -> None:
             for path, name, mark in wanted[line.rank].files
             if (found := mark_of(Path(path))) is not None and (mark is None or mark.fits(found))
         ]
-    for line, own in _companions([line for line in lines if not wanted[line.rank].is_undo]):
+    for line, own in _companions([line for line in lines if not wanted[line.rank].is_exact]):
         main = line.files[0]
         if main.after:
             line.files += [

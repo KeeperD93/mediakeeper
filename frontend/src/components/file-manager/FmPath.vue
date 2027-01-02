@@ -37,6 +37,25 @@
       :title="$t('fileManager.path.reload')"
       @click="reload"
     />
+    <template v-if="spot.scope === SCOPE.FOLDER && listing.here">
+      <MkButton
+        v-if="spot.path"
+        variant="icon"
+        size="sm"
+        icon="pencil"
+        :aria-label="$t('fileManager.folder.rename')"
+        :title="$t('fileManager.folder.rename')"
+        @click="emit('rename')"
+      />
+      <MkButton
+        variant="icon"
+        size="sm"
+        icon="folder-plus"
+        :aria-label="$t('fileManager.folder.create')"
+        :title="$t('fileManager.folder.create')"
+        @click="emit('create')"
+      />
+    </template>
     <span class="fm-counts" role="status">{{ counts }}</span>
 
     <nav v-if="around" class="fm-around" :aria-label="$t('fileManager.path.around')">
@@ -94,6 +113,7 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 /** More numbers than this would not fit beside the path. */
 const SEASONS_SHOWN = 20
 
+const emit = defineEmits(['rename', 'create'])
 const { spot, steps, around, listing, isLoading, openFolder, openSibling, reload } =
   useFileManager()
 const { over, overFolder, dropIn } = useFileManager()

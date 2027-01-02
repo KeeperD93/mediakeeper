@@ -13,7 +13,7 @@
     @drop="dropIn($event, listing.here)"
   >
     <slot />
-    <FmPath />
+    <FmPath @rename="renaming = openFolder" @create="isCreating = true" />
     <div
       class="fm-pane-names"
       @dragover="heldFiles && $event.preventDefault()"
@@ -22,16 +22,32 @@
       <FmNames />
     </div>
     <FmBar ref="bar" />
-    <FmList ref="list" @move="emit('move', $event)" />
+    <FmList ref="list" @move="emit('move', $event)" @rename-folder="renaming = $event" />
+    <FmFolderName
+      v-if="renaming"
+      :title="$t('fileManager.folder.rename')"
+      :action="$t('common.rename')"
+      :name="renaming.name"
+      @close="renaming = null"
+      @save="renameFolder(renaming, $event)"
+    />
+    <FmFolderName
+      v-if="isCreating"
+      :title="$t('fileManager.folder.create')"
+      :action="$t('fileManager.folder.make')"
+      @close="isCreating = false"
+      @save="createFolder"
+    />
     <FmTitleWindow v-if="toTitle" :paths="toTitle" @close="toTitle = null" />
   </section>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import FmBar from './FmBar.vue'
+import FmFolderName from './FmFolderName.vue'
 import FmList from './FmList.vue'
 import FmNames from './FmNames.vue'
 import FmPath from './FmPath.vue'
@@ -43,9 +59,17 @@ const emit = defineEmits(['move'])
 const pane = useFileManager()
 const { active, isDuo, around, openSibling, climb, reload, tickedLines, named } = pane
 const { listing, heldFiles, letFilesGo, over, overFolder, dropIn } = pane
-const { cut, cutThese, uncut, paste, deleteThese } = pane
+const { cut, cutThese, uncut, paste, deleteThese, renameFolder, createFolder } = pane
 const bar = ref(null)
 const list = ref(null)
+
+// The folder being given another name, and whether one is being made.
+const renaming = ref(null)
+const isCreating = ref(false)
+const openFolder = computed(() => ({
+  path: listing.value.here,
+  name: listing.value.here?.split('/').at(-1),
+}))
 
 // The files let go on the title, which get one of their own.
 const toTitle = ref(null)

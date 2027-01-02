@@ -54,10 +54,13 @@ class AskedLine(_Strict):
     seen: SeenFile | None = None
     # The file of this name that the person agreed to replace.
     replaces: SeenFile | None = None
+    # For a folder: the one of this name that the person agreed to join.
+    merges: bool = False
 
     def wanted(self) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
+            merges=self.merges,
         )
 
 
@@ -90,16 +93,20 @@ class ToldLine(BaseModel):
     # The file as it was, and the one that has its place there: to compare them, and replace the second.
     was: SeenFile | None
     existing: SeenFile | None
+    # Two folders of one name: what one holds can go in the other.
+    can_join: bool
 
     @classmethod
     def of(cls, line: gestures.Line, is_undone: bool) -> Self:
         main = line.main
         after = main and main.after
+        is_taken = line.result == DESTINATION_EXISTS
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
             result=line.result, blocker=line.blocker, is_undone=is_undone, was=SeenFile.of(main and main.was),
             # A whole folder is never replaced.
-            existing=SeenFile.of(gestures.mark_of(after)) if after and line.result == DESTINATION_EXISTS and not line.is_folder else None,
+            existing=SeenFile.of(gestures.mark_of(after)) if after and is_taken and not line.is_folder else None,
+            can_join=bool(main and after and is_taken and line.is_folder and gestures.can_join(main.before, after)),
         )
 
 
@@ -121,10 +128,12 @@ class ToldGesture(BaseModel):
 @router.post("")
 async def ask(req: AskedGesture, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)) -> ToldGesture:
     """Write a gesture, begin it, and say where it is: over, when it is a short one."""
-    gesture_id = str(req.id)
-    if await gestures.write_asked(
-        db, gesture_id, req.kind, [line.wanted() for line in req.lines], user_id=cast(int, user.id), expected_files=req.expected_files,
-    ):
+    gesture_id, user_id = str(req.id), cast(int, user.id)
+    wanted = [line.wanted() for line in req.lines]
+    if any(line.merges for line in wanted):
+        await release_connection(db)
+        wanted = await asyncio.to_thread(gestures.spread, wanted)
+    if await gestures.write_asked(db, gesture_id, req.kind, wanted, user_id=user_id, expected_files=req.expected_files):
         await _begin(db, gesture_id)
     return await _told(db, gesture_id)
 

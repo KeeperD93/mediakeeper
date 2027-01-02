@@ -100,6 +100,7 @@ export function useLineMenu({ open, edit, move }) {
     const some = withTicked(line).filter(one => one.type === FILE_TYPE.FOLDER)
     return [
       item('open', FolderOpen, () => open(line)),
+      item('renameFolder', Pencil, () => edit(line), { keys: 'F2' }),
       ...(cut.value.length ? [item('paste', ClipboardPaste, () => paste(line.path))] : []),
       ...(spot.value.scope === SCOPE.FOLDER
         ? [item('extract', FolderUp, () => extract(some))]

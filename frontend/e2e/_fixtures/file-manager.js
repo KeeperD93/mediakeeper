@@ -181,6 +181,7 @@ function gestureServer(outcome) {
         is_undone: false,
         was: line.seen ?? null,
         existing: null,
+        can_join: false,
         ...more?.line?.(line),
       })),
     })

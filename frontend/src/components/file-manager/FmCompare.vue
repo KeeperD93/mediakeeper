@@ -8,11 +8,11 @@
     <div v-if="lines.length > 1" class="fm-cmp-all">
       <b>{{ $t('fileManager.compare.forAll') }}</b>
       <button
-        v-for="one in CHOICES"
+        v-for="one in lines.some(line => !line.can_join) ? FILE_CHOICES : FOLDER_CHOICES"
         :key="one"
         type="button"
         class="fm-cmp-choice"
-        @click="chosen = lines.map(() => one)"
+        @click="chooseForAll(one)"
       >
         {{ $t(`fileManager.compare.${one}`) }}
       </button>
@@ -20,13 +20,16 @@
     <ul class="fm-cmp-list">
       <li v-for="(line, i) in lines" :key="line.path">
         <b>{{ nameOf(line.after) }}</b>
-        <span class="fm-cmp-sides">
+        <span v-if="line.can_join" class="fm-cmp-sides">
+          {{ $t('fileManager.compare.folder') }}
+        </span>
+        <span v-else class="fm-cmp-sides">
           <span>{{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}</span>
           <span>{{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}</span>
         </span>
         <span class="fm-cmp-choices" role="radiogroup" :aria-label="nameOf(line.after)">
           <button
-            v-for="one in CHOICES"
+            v-for="one in choicesOf(line)"
             :key="one"
             type="button"
             role="radio"
@@ -59,18 +62,26 @@ import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { extensionOf } from '@/composables/file-manager/useNames'
+import { GESTURE } from '@/constants/fileManager'
 import { formatBytes } from '@/utils/bytes'
 import { localizedDateTime } from '@/utils/datetime'
 import FmWindow from './FmWindow.vue'
 
 /** The file that comes takes the place of the other, stays where it is, or comes under another name. */
-const CHOICES = ['new', 'old', 'both']
+const FILE_CHOICES = ['new', 'old', 'both']
+/** What a folder holds joins the one that has its name, file by file, or stays where it is. */
+const FOLDER_CHOICES = ['join', 'old']
+const choicesOf = line => (line.can_join ? FOLDER_CHOICES : FILE_CHOICES)
 const { toCompare, run } = useFileManager()
 const { t } = useI18n()
 const { gesture, lines } = toCompare.value
 // Nothing is replaced unless somebody says so.
 const chosen = ref(lines.map(() => 'old'))
 const nReplaced = computed(() => chosen.value.filter(one => one === 'new').length)
+
+/** To those it means something for. */
+const chooseForAll = one =>
+  (chosen.value = lines.map((line, i) => (choicesOf(line).includes(one) ? one : chosen.value[i])))
 
 const nameOf = path => path.split('/').at(-1)
 function about(one, other) {
@@ -87,6 +98,7 @@ function apply() {
     if (chosen.value[i] === 'old') return []
     const at = line.after.lastIndexOf('/')
     const [folder, name] = [line.after.slice(0, at), line.after.slice(at + 1)]
+    if (chosen.value[i] === 'join') return [{ path: line.path, folder, name, merges: true }]
     const extension = extensionOf(name)
     const both = `${name.slice(0, name.length - extension.length)} (2)${extension}`
     return [
@@ -99,7 +111,9 @@ function apply() {
     ]
   })
   close()
-  if (asked.length) run(gesture.kind, asked)
+  // Its files go from a folder to another, whatever they were first asked for.
+  const kind = asked.some(one => one.merges) ? GESTURE.MOVE : gesture.kind
+  if (asked.length) run(kind, asked)
 }
 </script>
 

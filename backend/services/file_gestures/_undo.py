@@ -16,7 +16,7 @@ def to_take_back(lines: Sequence[tuple[Line, datetime | None]]) -> list[Wanted]:
 def _back(line: Line) -> Wanted:
     main = line.files[0]
     return Wanted(
-        str(main.after), str(main.before.parent), main.before.name, seen=main.now, is_undo=True,
+        str(main.after), str(main.before.parent), main.before.name, seen=main.now, is_exact=True,
         files=tuple((str(one.after), one.before.name, one.now) for one in line.files[1:]),
         around=tuple(line.around), made=tuple(map(str, line.made)), of_rank=line.rank,
     )

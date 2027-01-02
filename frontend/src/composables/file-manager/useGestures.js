@@ -119,10 +119,11 @@ export function useGestures(whenOver) {
       told,
       asked.map(one => one.path).filter(path => !stayed.has(path)),
     )
-    const isMove = [GESTURE.MOVE, GESTURE.EXTRACT].includes(told.kind)
-    const taken = isMove
-      ? failed.filter(one => one.result === NAME_TAKEN_THERE && one.existing)
-      : []
+    // Put back, a file is never compared with another: it has its place, or waits for it.
+    const taken =
+      told.kind === GESTURE.UNDO
+        ? []
+        : failed.filter(one => one.result === NAME_TAKEN_THERE && (one.existing || one.can_join))
     if (taken.length) toCompare.value = { gesture: told, lines: taken }
     const others = failed.filter(one => !taken.includes(one))
     if (others.length) failures.value = { gesture: told, lines: others }
