@@ -246,7 +246,7 @@ describe('new media manager — places', () => {
         .querySelector('.fm-tab')
         .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
       await click(document.body)
-      await click(document.querySelector('[role="menuitem"]'))
+      await click([...document.querySelectorAll('[role="menuitem"]')].at(-1))
     }
     await open()
     await click(button('Cancel'))
@@ -255,6 +255,23 @@ describe('new media manager — places', () => {
     await click(button('Remove from the list'))
     expect(page.sent).toEqual([['DELETE', '/api/media/categories/downloads', undefined]])
     expect(document.querySelector('.fm-here').textContent).toBe('Series')
+  })
+
+  it.each([
+    [{ success: true }, 'Emby is looking at the library again.'],
+    [{ error: 'no_active_media_source' }, 'Emby could not be told: check its connection'],
+  ])('has the media server look at the library again', async (answer, said) => {
+    page = await openFileManager({
+      '/api/media/folder/downloads': listing([]),
+      'POST /api/emby/refresh': answer,
+    })
+    document
+      .querySelector('.fm-tab')
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await click(document.body)
+    await click(document.querySelector('[role="menuitem"]'))
+    expect(page.sent).toEqual([['POST', '/api/emby/refresh', undefined]])
+    expect(messages().at(-1)).toContain(said)
   })
 
   it('without any place, says what to do first', async () => {

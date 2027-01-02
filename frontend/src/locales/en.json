@@ -1684,7 +1684,10 @@
       "noFolder": "No folder here.",
       "forget": "Remove from the list",
       "forgetTitle": "Remove \"{name}\" from the list?",
-      "forgetMessage": "The folder and its files stay on the disk. You can add it again."
+      "forgetMessage": "The folder and its files stay on the disk. You can add it again.",
+      "lookAgain": "Have Emby look at the library again",
+      "looking": "Emby is looking at the library again.",
+      "notLooking": "Emby could not be told: check its connection in the settings."
     },
     "path": {
       "title": "Open folder",

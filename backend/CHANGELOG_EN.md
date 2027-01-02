@@ -26,6 +26,7 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — putting files away or extracting them leaves folders without any video. The page then offers to delete them, once it has shown what they still hold.
 - New media manager — some seasons, often of anime, are not on TMDB under the same number. The title of the episode is then looked for in its other numberings and is to be checked, else the one already in the name is kept.
 - New media manager — before putting files away, the page says which episodes or films you already have under another name, with both sizes. Those files stay where they are, unless you ask to keep both.
+- New media manager — Emby looks at the library again by itself, one minute after the last action, to show the new names and the new places. A right click on a place asks for it at once.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".

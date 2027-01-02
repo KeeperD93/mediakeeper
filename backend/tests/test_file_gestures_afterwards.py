@@ -1,0 +1,59 @@
+"""The media server looks at its libraries again once files went: once for all the gestures in a row, and not for nothing."""
+import asyncio
+
+import pytest
+
+from constants import env_vars
+from core.instance_role import unattended_work
+from services.file_gestures import _afterwards
+from tests._gestures_bench import write
+from tests.test_file_gestures_routes import _ask, _undo, media  # noqa: F401
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def looks(monkeypatch) -> list:
+    asked = []
+
+    async def refresh(_):
+        asked.append(1)
+        return {"success": True}
+
+    monkeypatch.setattr(_afterwards, "refresh_library", refresh)
+    monkeypatch.setattr(_afterwards, "_CALM_S", 0.2)
+    return asked
+
+
+async def _over() -> None:
+    """Until the look that is to come, if there is one, was asked for."""
+    if _afterwards._Look.task:
+        await asyncio.wait([_afterwards._Look.task], timeout=30)
+
+
+async def test_one_look_for_all_the_gestures_in_a_row(authed_client, media, looks):  # noqa: F811
+    for name in "ab":
+        write(media / f"{name}.mkv")
+    told = [await _ask(authed_client, "rename", {"path": str(media / f"{name}.mkv"), "name": f"{name}2.mkv"}) for name in "ab"]
+    await _undo(authed_client, told[0])
+    assert looks == []
+    await _over()
+    assert looks == [1]
+
+
+async def test_nothing_is_asked_when_nothing_moved(authed_client, media, looks):  # noqa: F811
+    for name in ("a.mkv", "taken.mkv"):
+        write(media / name)
+    await _ask(authed_client, "rename", {"path": str(media / "a.mkv"), "name": "taken.mkv"})
+    assert _afterwards._Look.task is None or _afterwards._Look.task.done()
+    await _over()
+    assert looks == []
+
+
+@pytest.mark.parametrize(("role", "unattended", "expected"), [("production", True, [1]), ("test", False, [1]), ("test", True, [])])
+async def test_a_trial_instance_asks_nothing_by_itself(monkeypatch, looks, role, unattended, expected):
+    monkeypatch.setenv(env_vars.MK_INSTANCE_ROLE, role)
+    with unattended_work(unattended):
+        _afterwards.look_again_soon()
+    await _over()
+    assert looks == expected

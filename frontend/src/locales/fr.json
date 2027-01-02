@@ -1684,7 +1684,10 @@
       "noFolder": "Aucun dossier ici.",
       "forget": "Retirer de la liste",
       "forgetTitle": "Retirer « {name} » de la liste ?",
-      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau."
+      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau.",
+      "lookAgain": "Faire relire la médiathèque par Emby",
+      "looking": "Emby relit la médiathèque.",
+      "notLooking": "Emby n'a pas pu être prévenu : vérifiez sa connexion dans les paramètres."
     },
     "path": {
       "title": "Dossier ouvert",
