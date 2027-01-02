@@ -41,6 +41,10 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
 
 ### Fixed
+- Statistiques — une série recréée par Emby pouvait recevoir les lectures d'une autre du même nom, et un seul épisode celles de tout un import. MediaKeeper compare maintenant leurs numéros quand il les connaît, et laisse un tel import de côté.
+- Statistiques — une série ou un film recréé sous un nom traduit restait « introuvable ». MediaKeeper le retrouve maintenant par la durée de ses fichiers ; pour une série, si les épisodes vus suffisent à la reconnaître.
+- Statistiques — une série recréée puis renommée par Emby gardait l'ancien nom dans l'historique. Celles dont MediaKeeper change le nom en les rattachant, à partir de cette version, suivent maintenant le nom d'Emby, si les épisodes vus suffisent à les reconnaître.
+- Statistiques — la liste des titres recréés répétait le nom d'une série pour chacun de ses épisodes. Ils sont maintenant réunis, avec leur nombre et la raison.
 - Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
 - Doublons — la fenêtre de « Garder » écrivait « Garder ce fichier » au-dessus du nom du fichier supprimé. Elle nomme maintenant ce qui reste et ce qui part, avec le dossier, la définition et la taille, et prévient quand une langue disparaît.
 - Doublons — un film vu par deux chemins, son disque et le groupe de disques, passait pour deux copies : en supprimer une supprimait le film. MediaKeeper vérifie maintenant que l'autre version est toujours là avant de supprimer pour de bon.

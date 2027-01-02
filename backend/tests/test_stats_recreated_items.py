@@ -53,7 +53,7 @@ async def test_a_recreated_series_pairs_its_episodes_by_number(db_session):
     assert out["candidates"] == 2
     assert out["paired"] == 2
     assert out["applied"] is False
-    assert out["renamed_series"] == {"Test Series": "Test-Series"}
+    assert out["renamed_series"] == [{"from": "Test Series", "to": "Test-Series"}]
     # Nothing written without ``apply``.
     kept = (await db_session.execute(select(PlaybackSession.item_id))).scalars().all()
     assert sorted(kept) == ["old-1", "old-2"]
@@ -125,7 +125,7 @@ async def test_two_series_sharing_a_name_are_never_guessed(db_session):
 
     out = await _run(db_session, client, apply=True)
 
-    assert out["skipped_titles"][0]["reason"] == "series_not_found"
+    assert out["skipped_titles"][0]["reason"] == "several_series"
     assert (await db_session.execute(select(PlaybackSession.item_id))).scalar_one() == "old-1"
 
 
@@ -206,7 +206,7 @@ async def test_the_admin_endpoint_reports_without_touching_anything(authed_clien
     assert res.status_code == 200
     body = res.json()
     assert (body["candidates"], body["paired"], body["applied"]) == (1, 1, False)
-    assert body["details"][0]["new_item_id"] == "new-1"
+    assert body["details"] == [{"title": "Test Series", "to": "Test-Series", "kind": "episode", "count": 1}]
     assert (await db_session.execute(select(PlaybackSession.item_id))).scalar_one() == "old-1"
 
 
@@ -284,5 +284,5 @@ async def test_music_is_never_said_to_be_left_aside(db_session, kind):
 
     out = await _run(db_session, _client(alive=()))
 
-    assert [title["item_id"] for title in out["skipped_titles"]] == ["old-film"]
+    assert [(title["title"], title["kind"]) for title in out["skipped_titles"]] == [("Test Movie", "movie")]
     assert (out["candidates"], out["skipped"]) == (1, 1)

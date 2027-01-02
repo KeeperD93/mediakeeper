@@ -7,8 +7,9 @@ reach: the same series shows up twice in the charts and the watched counters
 start over for it.
 
 The pairing leans on what a rename never changes, ``_pairing`` says how: the title
-once stripped to its letters and digits, then what proves it is the same work. A
-title whose pairing is not certain is reported and never rewritten.
+once stripped to its letters and digits, then what proves it is the same work, or
+the files themselves under any name. A title whose pairing is not certain is
+reported and never rewritten.
 
 What merely names a title, the XP already paid for it above all, moves in the
 same transaction: ``_stores`` holds those and guards them, and a store that
@@ -18,14 +19,14 @@ Shared by the manual ``/api/stats/migrate/recreated-items`` endpoint and the
 periodic library-cache refresh, like ``repair_library_names`` next door.
 """
 import logging
-from collections import defaultdict
 
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import and_, case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import RECALCULATION_RUNNING
-from constants.playback import AUDIO_ITEM_TYPES
+from constants.playback import AUDIO_ITEM_TYPES, IMPORTED_BY_SERIES_PREFIX
 from constants.stats_repair import LOOKUP_FAILED
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.playback_stats import (
     PlaybackCompletion,
@@ -35,14 +36,31 @@ from models.playback_stats import (
 from services.portal.named_ids import is_named
 from services.portal.recalc_lock import outside_recalculation
 from services.settings import get_active_media_source
-from services.stats_aggregator.recreated._journal import CHUNK, journal_relink
-from services.stats_aggregator.recreated._lookup import _known_ids
-from services.stats_aggregator.recreated._pairing import Pairing, pair_orphans
+from services.stats_aggregator.recreated._follow import follow_new_names
+from services.stats_aggregator.recreated._journal import journal_relink
+from services.stats_aggregator.recreated._known import read_known
+from services.stats_aggregator.recreated._lookup import (
+    Server,
+    known_ids,
+    names_of_series,
+)
+from services.stats_aggregator.recreated._pairing import pair_orphans
+from services.stats_aggregator.recreated._played import EPISODE, by_item
+from services.stats_aggregator.recreated._report import (
+    MOST_LINES,
+    count_of,
+    lines_of,
+    titles_played,
+)
+from services.stats_aggregator.recreated._series import (
+    forget_given_lengths,
+    plan_moves,
+    write_moves,
+)
 from services.stats_aggregator.recreated._stores import (
     forget_calendar,
     rewrite_stores,
 )
-from services.title_evidence import plain
 
 logger = logging.getLogger("mediakeeper.stats.aggregator")
 
@@ -62,63 +80,18 @@ async def _history_rows(db: AsyncSession) -> list:
             PlaybackSession.episode_number,
             PlaybackSession.file_name,
             PlaybackSession.duration_ticks.label("runtime_ticks"),
+            and_(
+                PlaybackSession.item_type == EPISODE,
+                PlaybackSession.session_key.startswith(IMPORTED_BY_SERIES_PREFIX, autoescape=True),
+            ).label("bears_its_series"),
         )
         .where(PlaybackSession.item_type.not_in(AUDIO_ITEM_TYPES))
         .distinct()
     )).all()
 
 
-async def _series_moves(db: AsyncSession, pairing: Pairing) -> list[dict]:
-    """The plays taking the new id of a recreated series, by the id they had: those about to be
-    relinked, and every other that bears the same once most of its episodes are, under the name of
-    the series or one it is proved to have had. One episode proves little of the others, since two
-    series of one name can share a title. The name proves nothing: a namesake keeps its own id, and
-    a play without one stays without."""
-    pairs = pairing.pairs
-    spellings: dict[str, list[str]] = defaultdict(list)
-    for name, new_id in pairing.series.items():
-        spellings[new_id].append(name)
-    moves: dict[tuple[str | None, str], list[int]] = defaultdict(list)
-    for new_id, names in spellings.items():
-        so_named = PlaybackSession.series_name.in_(names)
-        plays = (await db.execute(
-            select(
-                PlaybackSession.id, PlaybackSession.item_id, PlaybackSession.series_name, PlaybackSession.series_id,
-                so_named.label("so_named"),
-            )
-            .where(or_(so_named, PlaybackSession.series_id.in_(select(PlaybackSession.series_id).where(so_named))))
-            .order_by(PlaybackSession.id)
-        )).all()
-        known_as = pairing.known_as.get(new_id, ())
-        plays = [play for play in plays if play.so_named or (play.series_id, plain(play.series_name)) in known_as]
-        episodes: dict[str, set[str]] = defaultdict(set)
-        for play in plays:
-            if play.series_id:
-                episodes[play.series_id].add(play.item_id)
-        back = {play.item_id for play in plays if play.so_named and play.item_id in pairs}
-        replaced = {old for old, items in episodes.items() if 2 * len(items & back) > len(items)}
-        for play in plays:
-            # Paired under another name, it goes with the series found under that name.
-            if play.series_id != new_id and (play.so_named if play.item_id in pairs else play.series_id in replaced):
-                moves[play.series_id, new_id].append(play.id)
-    return [{"from": old, "to": new, "plays": plays} for (old, new), plays in moves.items()]
-
-
-async def _move_series(db: AsyncSession, moves: list[dict]) -> None:
-    for move in moves:
-        # The length that came with an id of ours goes with it: the server is asked how long the file lasts.
-        also = {"runtime_ticks": None} if is_named(move["from"] or "") else {}
-        for start in range(0, len(move["plays"]), CHUNK):
-            plays = move["plays"][start:start + CHUNK]
-            for model, play_id, given in (
-                (PlaybackSession, PlaybackSession.id, {"series_id": move["to"], **also}),
-                (PlaybackCompletion, PlaybackCompletion.session_id, {"series_id": move["to"]}),
-            ):
-                await db.execute(update(model).where(play_id.in_(plays)).values(given))
-
-
-async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str]) -> dict:
-    """Move the history rows onto the new ids, then onto the new titles."""
+async def _rewrite(db: AsyncSession, pairs: dict[str, str]) -> dict[str, int]:
+    """Move the history rows onto the new ids."""
     counts: dict[str, int] = {}
     # What the server did not know of the old id, it is asked again under the new one.
     asked_again = {"language_certain": case((PlaybackSession.language_certain.is_(True), True))}
@@ -134,45 +107,7 @@ async def _rewrite(db: AsyncSession, pairs: dict[str, str], names: dict[str, str
             )
             touched += res.rowcount or 0
         counts[label] = touched
-
-    # The rename covers every row of that series, paired or not: a row left on
-    # a dead id still belongs under the title the charts now group on.
-    renamed = 0
-    for old_name, new_name in names.items():
-        for model in (PlaybackSession, PlaybackCompletion):
-            res = await db.execute(
-                update(model)
-                .where(model.series_name == old_name)
-                .values(series_name=new_name)
-            )
-            renamed += res.rowcount or 0
-    counts["series_name"] = renamed
     return counts
-
-
-async def _renamed_series(client, url: str, api_key: str, series: dict[str, str]) -> dict[str, str]:
-    """The server's own spelling of each recreated series, when it differs.
-
-    Without this the charts keep splitting one series over two titles.
-    """
-    names: dict[str, str] = {}
-    for old_name, series_id in series.items():
-        try:
-            res = await client.get(
-                f"{url}/Items",
-                params={"Ids": series_id, "Fields": "Id"},
-                headers={"X-Emby-Token": api_key},
-            )
-            if res.status_code != 200:
-                continue
-            items = (res.json() or {}).get("Items", [])
-        except Exception as exc:  # noqa: BLE001 -- a missing name only skips the rename
-            logger.warning("[RECREATED] current name unavailable for %s: %s", series_id, exc)
-            continue
-        current = items[0].get("Name") if items else None
-        if current and current != old_name:
-            names[old_name] = current
-    return names
 
 
 async def repair_recreated_items(
@@ -198,38 +133,49 @@ async def repair_recreated_items(
         return {"candidates": 0, "paired": 0, "skipped": 0, "applied": False}
 
     client = get_internal_client()
+    # The answers can take minutes: they are awaited without a connection of the pool.
+    await release_connection(db)
     try:
-        alive = await _known_ids(client, url, api_key, sorted({r.item_id for r in rows}))
+        alive = await known_ids(client, url, api_key, {r.item_id for r in rows})
+        names = await names_of_series(client, url, api_key, {r.series_id for r in rows if r.series_id and not is_named(r.series_id)})
     except Exception as exc:  # noqa: BLE001 -- nothing was written, say so plainly
         logger.warning("[RECREATED] could not list the live ids: %s", exc)
         return {"error": "lookup_failed"}
 
-    orphans = [r for r in rows if r.item_id not in alive]
-    pairing = await pair_orphans(client, url, api_key, orphans)
-    pairs, skipped = pairing.pairs, pairing.skipped
-    names = await _renamed_series(client, url, api_key, pairing.series)
+    history = by_item(rows)
+    orphans = [past for past in history if past.item_id not in alive]
+    known = await read_known(db, history, orphans, names)
+    await release_connection(db)
+    pairing = await pair_orphans(db, Server(client, url, api_key), known, history, orphans)
+    pairs = pairing.pairs
+    found = lines_of(pairing.found, "to", lambda pasts: len({pairs[past.item_id] for past in pasts}))
+    left = lines_of(pairing.left, "reason", titles_played)
 
     result = {
-        "candidates": len(pairs) + len(skipped),
-        "paired": len(pairs),
-        "skipped": len(skipped),
-        "skipped_titles": skipped[:50],
-        "unanswered": [title["item_id"] for title in skipped if title["reason"] == LOOKUP_FAILED],
-        "renamed_series": names,
+        "candidates": count_of(found) + count_of(left),
+        "paired": count_of(found),
+        "skipped": count_of(left),
+        "skipped_titles": left[:MOST_LINES],
+        "unanswered": [past.item_id for past, reason in pairing.left if reason == LOOKUP_FAILED],
+        "renamed_series": [
+            {"from": old, "to": new} for series in pairing.series for old, new in sorted(series.new_names.items())
+        ],
         "applied": False,
     }
     if collect_details:
-        result["details"] = pairing.details
+        result["details"] = found[:MOST_LINES]
 
     if apply and pairs:
         async with outside_recalculation(db) as is_free:
             if not is_free:
                 logger.info("[RECREATED] left for the next pass: a recalculation is running")
                 return {**result, "error": RECALCULATION_RUNNING}
-            moves = await _series_moves(db, pairing)
-            await journal_relink(db, pairs, names, moves, admin_user_id=admin_user_id)
-            await _move_series(db, moves)
-            rewritten = await _rewrite(db, pairs, names)
+            moves = await plan_moves(db, pairing.series, known)
+            told_by = [{"id": one.id, "by": one.by, "from": sorted(one.back)} for one in pairing.series]
+            await journal_relink(db, pairs, moves.names, moves.series_ids, told_by, admin_user_id=admin_user_id)
+            await forget_given_lengths(db, pairs)
+            rewritten = await _rewrite(db, pairs)
+            rewritten["series_name"] = await write_moves(db, moves)
             stores, problem = await rewrite_stores(db, pairs, pairing.series)
             if problem:
                 # The history and the stores move in one transaction: a store that
@@ -244,6 +190,8 @@ async def repair_recreated_items(
             result["applied"] = True
             logger.info(
                 "[RECREATED] relinked %s item(s) over %s row(s), %s left aside",
-                len(pairs), sum(rewritten.values()), len(skipped),
+                len(pairs), sum(rewritten.values()), len(pairing.left),
             )
+    if apply:
+        await follow_new_names(db, rows, names, admin_user_id=admin_user_id)
     return result

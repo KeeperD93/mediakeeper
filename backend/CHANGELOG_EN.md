@@ -41,6 +41,10 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — the language of the titles was chosen in each browser. It is now the same for every administrator.
 
 ### Fixed
+- Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
+- Statistics — a series or a film created again under a translated name stayed "not found". MediaKeeper now finds it by the length of its files; for a series, if the episodes watched are enough to recognise it.
+- Statistics — a series created again, then renamed by Emby, kept its former name in the history. Those MediaKeeper renames while relinking them, from this version on, now follow the name Emby gives them, if the episodes watched are enough to recognise them.
+- Statistics — the list of recreated titles repeated the name of a series for each of its episodes. They are now grouped, with their number and the reason.
 - Duplicates — a rule could delete the only version of a film in your language. Each version now shows its languages, and the only one to speak one is never deleted by a rule any more.
 - Duplicates — the window of "Keep" read "Keep this file" above the name of the file it deleted. It now names what stays and what goes, with the folder, the definition and the size, and warns when a language goes too.
 - Duplicates — a film seen by two paths, its disk and the pool of disks, was taken for two copies: deleting one deleted the film. MediaKeeper now checks that the other version is still there before it deletes for good.

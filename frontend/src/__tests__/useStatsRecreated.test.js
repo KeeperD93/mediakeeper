@@ -47,8 +47,8 @@ describe('useStatsRecreated', () => {
       paired: 2,
       skipped: 1,
       applied: false,
-      details: [{ item_id: 'old-1', title: 'Test Series' }],
-      skipped_titles: [{ item_id: 'old-9', title: 'Other', reason: 'episode_not_found' }],
+      details: [{ title: 'Test Series', to: 'Test-Series', kind: 'episode', count: 2 }],
+      skipped_titles: [{ title: 'Other', reason: 'episode_not_found', kind: 'episode', count: 1 }],
     })
     const tool = useStatsRecreated()
 
@@ -74,7 +74,7 @@ describe('useStatsRecreated', () => {
       candidates: 4,
       paired: 0,
       applied: false,
-      skipped_titles: [{ item_id: 'old-9', title: 'Other', reason: 'episode_not_found' }],
+      skipped_titles: [{ title: 'Other', reason: 'episode_not_found', kind: 'episode', count: 4 }],
     })
     const tool = useStatsRecreated()
 
@@ -166,21 +166,21 @@ describe('useStatsRecreated', () => {
   })
 })
 
-describe('useStatsRecreated, more titles left aside than the server names', () => {
-  it('counts them all', async () => {
+describe('useStatsRecreated, more titles than the server names', () => {
+  it('counts the episodes and films of them all, on both sides', async () => {
+    const lines = Array.from({ length: 50 }, (_, n) => ({ title: `Test ${n}`, count: 2 }))
     m.apiPost.mockResolvedValueOnce({
-      candidates: 71,
-      paired: 0,
-      skipped: 71,
-      skipped_titles: Array.from({ length: 50 }, (_, n) => ({
-        item_id: `old-${n}`,
-        title: 'Test',
-      })),
+      candidates: 330,
+      paired: 109,
+      details: lines,
+      skipped: 221,
+      skipped_titles: lines,
       applied: false,
     })
     const tool = useStatsRecreated()
-    expect(tool.skippedCount.value).toBe(0)
+    expect([tool.skippedCount.value, tool.skippedUnnamed.value]).toEqual([0, 0])
     await tool.look()
-    expect([tool.skippedCount.value, tool.skipped.value.length]).toEqual([71, 50])
+    expect([tool.skippedCount.value, tool.skippedUnnamed.value]).toEqual([221, 121])
+    expect([tool.paired.value, tool.unnamed.value]).toEqual([109, 9])
   })
 })
