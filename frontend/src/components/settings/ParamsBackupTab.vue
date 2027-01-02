@@ -17,15 +17,17 @@
 
     <BackupDestinationSection
       v-model:backup-dir-input="backupDirInput"
-      :current-dir="backupInfo?.backup_dir || '/data/backups'"
+      :current-dir="backupInfo?.backup_dir"
       :backup-dirs="backupDirs"
       :locked="backupDirLocked"
+      :missing="backupDirMissing"
       @change-dir="changeBackupDir"
     />
 
     <BackupRetentionSection
       v-model:retention-days="retentionDays"
       v-model:retention-count="retentionCount"
+      v-model:keep-last-complete="keepLastComplete"
       :retention-mode="retentionMode"
       @mode-change="onRetentionModeChange"
       @save="saveRetention"
@@ -61,9 +63,11 @@ const {
   backupDirs,
   backupDirInput,
   backupDirLocked,
+  backupDirMissing,
   retentionMode,
   retentionDays,
   retentionCount,
+  keepLastComplete,
   selectedComponents,
   COMPONENT_LABELS,
   formatSize,

@@ -25,6 +25,8 @@ class RetentionRequest(BaseModel):
     # Days to keep (1-365), 0 = disabled, negative = number of backups to keep
     # of each kind (1-100): the bounds of the settings screen. Strict: true or "30" is refused.
     days: int = Field(ge=-100, le=365, strict=True)
+    # The box of the last three complete backups; left as it is when nothing is said of it.
+    keep_last_complete: StrictBool | None = None
 
 
 class SetDirectoryRequest(BaseModel):

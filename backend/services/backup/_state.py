@@ -22,7 +22,9 @@ DEFAULT_COMPONENTS = {
 ComponentName = Literal["settings", "preferences", "scheduler", "watchlist", "logs", "pg_dump"]
 COMPONENTS_ADAPTER = TypeAdapter(dict[ComponentName, StrictBool])
 
-DATABASE_ENTRY = "pg_dump.sql"  # the database, in the archive
+# In the archive: the database, and the key its secrets are read with.
+DATABASE_ENTRY = "pg_dump.sql"
+ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
 # Optional and never restored: a backup missing only its log files still counts
 # as complete, so it cannot hold retention up.
@@ -30,6 +32,7 @@ OPTIONAL_PARTS = frozenset({"logs"})
 
 RETENTION_DAYS_KEY = "backup.retention_days"
 DEFAULT_RETENTION = 30
+KEEP_LAST_COMPLETE_KEY = "backup.keep_last_complete"
 
 
 def is_complete_without(failed: Iterable[str]) -> bool:
@@ -42,6 +45,13 @@ async def get_retention_days(db: AsyncSession) -> int:
     from services.settings import get_setting
 
     return int(await get_setting(db, RETENTION_DAYS_KEY) or DEFAULT_RETENTION)
+
+
+async def keeps_last_complete(db: AsyncSession) -> bool:
+    """Whether the last complete backups stay whatever the policy: yes, until an administrator says no."""
+    from services.settings import get_setting
+
+    return await get_setting(db, KEEP_LAST_COMPLETE_KEY) != "false"
 
 
 async def resolve_backup_dir(db: AsyncSession) -> Path:

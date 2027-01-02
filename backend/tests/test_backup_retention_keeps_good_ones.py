@@ -146,6 +146,20 @@ def test_a_database_backup_goes_once_a_newer_one_holds_it(tmp_path, setting):
     assert remaining(tmp_path) == {"newer"}
 
 
+@pytest.mark.parametrize("setting", [-1, THIRTY_DAYS])
+def test_the_last_backup_that_holds_the_key_stays(tmp_path, setting):
+    """MediaKeeper can no longer read the file of its key: nothing it saves since then holds it, and
+    the secrets of the database could not be read on another machine."""
+    write_archive(tmp_path, "older_with_key", age_days=50, key=True)
+    write_archive(tmp_path, "with_key", age_days=40, key=True)
+    for day in (3, 2, 1):
+        write_archive(tmp_path, f"without{day}", age_days=day)
+
+    apply_retention_for_setting(setting, tmp_path)
+
+    assert {name for name in remaining(tmp_path) if "key" in name} == {"with_key"}
+
+
 def test_an_empty_dump_is_not_the_database(tmp_path):
     write_archive(tmp_path, "good", age_days=60)
     with zipfile.ZipFile(tmp_path / "mediakeeper_backup_empty.zip", "w") as zf:

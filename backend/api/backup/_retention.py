@@ -5,8 +5,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
-from services.backup import RETENTION_DAYS_KEY, apply_configured_retention
-from services.settings import set_setting
+from services.backup import (
+    KEEP_LAST_COMPLETE_KEY,
+    RETENTION_DAYS_KEY,
+    apply_configured_retention,
+)
+from services.settings import set_settings_map
 
 from ._schemas import RetentionRequest
 
@@ -19,7 +23,10 @@ async def set_retention(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    await set_setting(db, RETENTION_DAYS_KEY, str(req.days))
+    policy = {RETENTION_DAYS_KEY: str(req.days)}
+    if req.keep_last_complete is not None:
+        policy[KEEP_LAST_COMPLETE_KEY] = "true" if req.keep_last_complete else "false"
+    await set_settings_map(db, policy)
     return {"success": True, "days": req.days}
 
 

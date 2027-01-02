@@ -3,7 +3,11 @@
     <h3 class="params-section-title">{{ $t('backup.destinationTitle') }}</h3>
     <p class="params-section-desc">{{ $t('backup.destinationDesc') }}</p>
     <div class="backup-dest-row">
-      <p v-if="locked" class="backup-dest-locked">
+      <p v-if="missing" class="backup-dest-notice backup-dest-missing" role="alert">
+        <TriangleAlert :size="14" class="backup-dest-icon" aria-hidden="true" />
+        {{ $t('common.apiError.backup_directory_missing') }}
+      </p>
+      <p v-if="locked" class="backup-dest-notice">
         <Lock :size="14" class="backup-dest-icon" aria-hidden="true" />
         {{ $t('backup.dirLockedNotice') }}
       </p>
@@ -41,13 +45,14 @@
 </template>
 
 <script setup>
-import { Folder, Lock } from 'lucide-vue-next'
+import { Folder, Lock, TriangleAlert } from 'lucide-vue-next'
 
 defineProps({
   backupDirInput: { type: String, default: '' },
-  currentDir: { type: String, default: '/data/backups' },
+  currentDir: { type: String, default: '' },
   backupDirs: { type: Array, default: () => [] },
   locked: { type: Boolean, default: false },
+  missing: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:backupDirInput', 'change-dir'])
 </script>
@@ -58,7 +63,7 @@ const emit = defineEmits(['update:backupDirInput', 'change-dir'])
   flex-direction: column;
   gap: 10px;
 }
-.backup-dest-locked {
+.backup-dest-notice {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -69,6 +74,12 @@ const emit = defineEmits(['update:backupDirInput', 'change-dir'])
   border-radius: var(--radius-btn);
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+.backup-dest-missing {
+  color: var(--text-primary);
+}
+.backup-dest-missing .backup-dest-icon {
+  color: var(--color-warning);
 }
 .backup-dest-input-wrap {
   display: flex;

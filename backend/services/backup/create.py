@@ -25,6 +25,7 @@ from services.settings import get_all_settings
 from ._state import (
     DATABASE_ENTRY,
     DEFAULT_COMPONENTS,
+    ENCRYPTION_KEY_ARCHIVE_NAME,
     is_complete_without,
     resolve_backup_dir,
 )
@@ -32,7 +33,6 @@ from .pg_dump import dump_database
 
 logger = logging.getLogger("mediakeeper.backup")
 
-ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 # A temporary file older than any write can take was left by a write cut short
 # (crash, restart); a younger one may belong to a backup or an import still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
