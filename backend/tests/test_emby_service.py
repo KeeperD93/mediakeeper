@@ -104,3 +104,19 @@ async def test_an_answer_that_lists_no_user_reads_as_none(db_session, payload, n
         users = await list_emby_users(db_session)
 
     assert [user["Name"] for user in users] == names
+
+
+@pytest.mark.parametrize(("item", "is_paused", "state"), [
+    (None, True, (False, False)),
+    (None, False, (False, False)),
+    ({"Id": "movie-1", "Name": "Test Movie"}, True, (False, True)),
+    ({"Id": "movie-1", "Name": "Test Movie"}, False, (True, False)),
+])
+@pytest.mark.asyncio
+async def test_an_application_left_open_neither_plays_nor_pauses(db_session, item, is_paused, state):
+    """Emby can keep the pause of what was last played there, once nothing plays any more."""
+    raw = [{"Id": "s1", "UserName": "alice", "NowPlayingItem": item, "PlayState": {"IsPaused": is_paused}}]
+    with patch("services.emby.sessions.get_raw_sessions", new=AsyncMock(return_value=raw)):
+        [session] = await emby_service.get_sessions(db_session)
+
+    assert (session["is_playing"], session["is_paused"]) == state

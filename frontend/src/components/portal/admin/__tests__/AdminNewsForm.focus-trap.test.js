@@ -14,14 +14,20 @@ const press = (key, options) =>
   )
 
 describe('AdminNewsForm, the window', () => {
-  it('names itself and every one of its fields', () => {
+  it('names itself and every one of its fields', async () => {
     const form = openForm()
+    await flushPromises()
     const dialog = form.get('[role="dialog"]')
     expect(dialog.attributes('aria-modal')).toBe('true')
     expect(document.getElementById(dialog.attributes('aria-labelledby')).tagName).toBe('H2')
-    const fields = form.findAll('input, textarea, select, [role="switch"]')
-    expect(fields).toHaveLength(7)
+    const fields = form.findAll('input, .pt-news-type, [role="switch"]')
+    expect(fields).toHaveLength(6)
     for (const field of fields) expect(field.element.labels, field.html()).toHaveLength(1)
+    const text = form.get('[contenteditable="true"]')
+    expect(text.attributes('role')).toBe('textbox')
+    expect(document.getElementById(text.attributes('aria-labelledby')).textContent).toContain(
+      'portal.news.content',
+    )
     form.unmount()
   })
 

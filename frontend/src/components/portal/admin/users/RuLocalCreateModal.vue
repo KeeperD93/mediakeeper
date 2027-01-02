@@ -8,7 +8,6 @@
         aria-modal="true"
         :aria-labelledby="titleId"
         :aria-describedby="helpId"
-        @click.self="close"
       >
         <form
           ref="panelRef"

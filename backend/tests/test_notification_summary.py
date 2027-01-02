@@ -29,7 +29,7 @@ from models.portal.notification_settings import UserNotificationSettings
 from models.portal.profile import UserProfile
 from models.portal.request import MediaRequest
 from models.portal.ticket import Ticket, TicketReply
-from services.portal import notification_summary, push
+from services.portal import news, notification_summary, push
 from services.portal import notifications as bell
 from services.portal._summary_texts import (
     FAMILIES,
@@ -254,6 +254,20 @@ async def test_turned_back_on_after_months_it_does_not_tell_them(bench, alice):
     await bench.summaries()
 
     assert bench.bodies == ["Non lues dans la cloche : le chat (1)"]
+
+
+async def test_the_news_are_counted_without_preparing_their_texts(bench, alice, monkeypatch):
+    """It counts every one on show, for each member: their filtered texts would be for nobody."""
+    bench.db.add_all(News(title=f"Test news {n}", content="<p>Text</p>") for n in range(6))
+    bench.db.add(News(title="Over", content="<p>Text</p>", end_at=january(14, 9) - timedelta(days=9000)))
+    await bench.db.commit()
+    await bench.tell(alice, NOTIF_NEWS_PUBLISHED, {"title": "Test news", "count": 6})
+    monkeypatch.setattr(news, "content_html", lambda _: pytest.fail("a text was prepared"))
+
+    bench.now = january(15, 9)
+    await bench.summaries()
+
+    assert bench.bodies[0].split("\n")[0] == "6 actualités à lire"
 
 
 async def test_one_members_trouble_costs_the_others_nothing(bench, alice, make_user, monkeypatch):

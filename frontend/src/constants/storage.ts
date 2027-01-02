@@ -20,6 +20,8 @@ export const STORAGE_KEYS = Object.freeze({
   OLD_SHOWN_TROPHIES: 'portal_shown_trophy_unlocks_v1',
   /** localStorage — followed by an account: the key that proves its anonymous poll answers. */
   POLL_KEY: 'mk_poll_key',
+  /** localStorage — followed by an account and an item: a news text not published yet. */
+  NEWS_DRAFT: 'mk_news_draft',
 } as const)
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS]

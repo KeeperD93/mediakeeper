@@ -84,7 +84,7 @@ describe('AdminNewsForm.vue — pin switch', () => {
   it('offers exactly the types the server validates', () => {
     const wrapper = mount(AdminNewsForm, { props: { initial: null, editingId: null } })
 
-    const options = wrapper.findAll('option').map(o => o.element.value)
+    const options = wrapper.findAll('.pt-news-type option').map(o => o.element.value)
     expect(options).toEqual(['announcement', 'additions', 'maintenance', 'event', 'other'])
     wrapper.unmount()
   })

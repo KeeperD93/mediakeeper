@@ -50,7 +50,7 @@
                 {{ $t('portal.admin.settings.gdpr.privacyLangHint') }}
               </span>
             </label>
-            <HelpEditor v-model="form.privacy_text_fr" />
+            <RichTextEditor v-model="form.privacy_text_fr" />
           </div>
 
           <div v-if="currentLocale === 'en'" class="pt-gdpr-field">
@@ -63,7 +63,7 @@
                 {{ $t('portal.admin.settings.gdpr.privacyLangHint') }}
               </span>
             </label>
-            <HelpEditor v-model="form.privacy_text_en" />
+            <RichTextEditor v-model="form.privacy_text_en" />
           </div>
         </div>
 
@@ -133,7 +133,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Save } from 'lucide-vue-next'
-import HelpEditor from '@/components/portal/help/HelpEditor.vue'
+import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'
 import GdprPendingTable from '@/components/portal/admin/GdprPendingTable.vue'
 import MkToggle from '@/components/common/MkToggle.vue'
 import { useToast } from '@/composables/useToast'
