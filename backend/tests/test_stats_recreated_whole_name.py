@@ -71,6 +71,23 @@ async def test_those_that_bear_its_name_already_take_its_id_as_well(db_session, 
     assert await _names(db_session) == {TRANSLATED}
 
 
+async def test_when_no_name_changes_a_deleted_episode_is_left_alone(db_session):
+    """Its series stays, and its files come back little by little under other ids. With the id of the series, the play of
+    an episode only announced would be compared with the last ones, and stand against them."""
+    def listed(*numbers: int) -> dict:
+        today = held("old", (1, *numbers), seconds=of_a_file)
+        for episode in today["episodes"]:
+            episode["Id"] = f"back-{episode['IndexNumber']}"
+        today["episodes"][0] |= {"LocationType": "Virtual", "RunTimeTicks": 24 * 60 * 10_000_000}
+        return today
+
+    plays = [*plays_of("lost", (1,), seconds=of_a_file), *plays_of("old", (4, 5, 6, 10, 12, 13), series_id="old", seconds=of_a_file)]
+    await next_pass(db_session, listed(4, 5, 6), plays=plays)
+    assert (await history(db_session, "lost"))["lost-1"] == ("lost-1", "Test Series", None)
+    await next_pass(db_session, listed(4, 5, 6, 10, 12, 13))
+    assert {item for item, _, _ in (await history(db_session, "old")).values()} == {f"back-{n}" for n in (4, 5, 6, 10, 12, 13)}
+
+
 @pytest.mark.parametrize("names", [(TRANSLATED,), ("Test-Series", TRANSLATED)], ids=["translated", "spelt otherwise, translated since"])
 async def test_a_day_of_it_still_counts_as_one(db_session, names):
     """Ten episodes in a day won a trophy, that a full recalculation would take back with its XP."""
