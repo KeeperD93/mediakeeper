@@ -13,6 +13,14 @@ This section intentionally has no date so it is not shown to users.
 ### Added
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
+- Media manager — a new version of the page can be tried. One button goes to it, another goes back to the previous one, which is still the one that opens first.
+- New media manager — each file has its new name beside it, already filled in and open to changes. The line says whether the name is certain or to be checked, and nothing uncertain is ticked by itself.
+- New media manager — the model of names and the automatic replacements are the same for every administrator, and apply to every name proposed.
+- New media manager — "Rename and put away" sends each file to the folder of its title, the one that is already there or a new one. The folders are shown before anything moves.
+- New media manager — renaming, moving and extracting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
+- New media manager — when a file is already there, the two are compared by size and date. Neither is replaced unless asked to.
+- New media manager — a film in its extended, director's or 3D version keeps that mention at the end of its name.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
@@ -44,6 +52,8 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — behind a proxy that gives up after a minute or two, a long move was announced as a failure while it went on. The screen now says that it may still be going on, and to check the list.
 - Media Manager — with the files of several folders listed together, deleting one went back to the list of folders. Its row alone now goes, and the list stays open once sorted, filtered or renamed.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
+- Media manager — videos in .ts, .m2ts, .webm or .mpg were missing from the list. They are now there.
+- Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
 
 ## [1.0.0-rc.12] - 2026-12-31
 
