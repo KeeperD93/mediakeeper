@@ -24,6 +24,7 @@ from tests._recreated_series_helpers import (
     histoire,
     history,
     of_a_file,
+    plays_of,
     story,
 )
 
@@ -124,6 +125,49 @@ async def test_a_series_its_library_still_reads_is_a_doubt(db_session, read_so_f
     for hour in range(3):
         arrived = held(f"other{hour}", (1,), name=f"Other Series {hour}", seconds=lambda n: 1300.5 + n)
         assert (await an_hour(db_session, THEN + hour * HOUR, shows=[mine, arrived], uhd=[a_copy()]))["paired"] == 0
+
+
+@pytest.mark.parametrize("never", [False, True], ids=["an episode an hour", "never read whole"])
+async def test_some_files_as_long_in_a_library_still_read_are_no_doubt(db_session, never):
+    """Any series of the same format can share a few by chance, at the same places: three of the eight here."""
+    other = held("other", NUMBERS, name="Other Series", title=lambda n: f"Chapter {n}", seconds=lambda n: of_a_file(n) + (0 if n < 4 else 60))
+    lacks = "uhd" if never else ""
+    await an_hour(db_session, START, times=BEFORE, lacks=lacks, shows=[watched()], uhd=[other])
+    db_session.add_all(seen())
+    await db_session.commit()
+    for hour in range(3):
+        arrived = [] if never else [held(f"late{hour}", (1,), name=f"Late Series {hour}", seconds=lambda n: 1300.5 + n)]
+        await an_hour(db_session, THEN + hour * HOUR, lacks=lacks, shows=[a_copy("new")], uhd=[other, *arrived])
+    assert await homes(db_session) == {"new"}
+
+
+async def test_what_a_library_still_read_shows_of_it_as_well_is_no_doubt(db_session):
+    """Its folder is in two of them, and one goes on receiving titles."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[watched()])
+    db_session.add_all(seen())
+    await db_session.commit()
+    for hour in range(2):
+        arrived = held(f"late{hour}", (1,), name=f"Late Series {hour}", seconds=lambda n: 1300.5 + n)
+        await an_hour(db_session, THEN + hour * HOUR, shows=[a_copy("new")], uhd=[a_copy("new"), arrived])
+    assert await homes(db_session) == {"new"}
+
+
+def _second(series_id: str, name: str) -> dict:
+    """Two seasons, the first of two episodes as long as those of the series watched."""
+    first = held(f"{series_id}-first", (1, 2), title=lambda n: f"Chapter {n}", seconds=of_a_file)
+    then = held(series_id, NUMBERS, name=name, season=2, title=lambda n: f"Chapter {n + 2}", seconds=lambda n: 1900.3 + 3.7 * n)
+    return {**then, "episodes": first["episodes"] + then["episodes"]}
+
+
+async def test_two_episodes_as_long_in_a_series_made_again_as_well_are_no_doubt(db_session):
+    """Looked at for its own plays, it is in a library that is still read."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched(), _second("second", "Second Series")], uhd=[])
+    db_session.add_all([*seen(), *plays_of("second", NUMBERS, name="Second Series", season=2, seconds=lambda n: 1900.3 + 3.7 * n)])
+    await db_session.commit()
+    for hour in range(2):
+        arrived = held(f"late{hour}", (1,), name=f"Late Series {hour}", seconds=lambda n: 1300.5 + n)
+        await an_hour(db_session, THEN + hour * HOUR, shows=[a_copy("new")], uhd=[_second("again", "La Deuxième Série"), arrived])
+    assert await homes(db_session) == {"new", "second"}
 
 
 async def test_two_episodes_as_long_are_no_doubt(db_session):

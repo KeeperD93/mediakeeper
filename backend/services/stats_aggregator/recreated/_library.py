@@ -4,7 +4,7 @@ Each library is judged by itself. As long as titles are on their way in one, the
 still bear the name of its folder: only its names and its files are looked at, as those of series it could be.
 """
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence, Set
+from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from itertools import batched
@@ -66,14 +66,16 @@ class Former:
 class Library:
     # The series of the libraries at rest that may be one of those gone: they bear its name, or hold some of its files.
     series: Mapping[str, Episodes] = field(default_factory=dict)
+    # Of the others, those that hold some of these files, as far as they are read.
+    growing: Mapping[str, Episodes] = field(default_factory=dict)
     # Those that bear a name played, in any library.
     named: Mapping[str | None, Set[str]] = field(default_factory=dict)
-    # The series that hold each of these files, in any library too.
+    # The series that hold each of these files, or did this week, in any library too.
     files: Mapping[File, Collection[str]] = field(default_factory=dict)
-    # Of each of these series, the libraries it is in, and the day each of its files came there.
+    # Of each series there, the libraries it is in, and the day each of its files came there.
     shelves: Mapping[str, Mapping[str, Mapping[File, datetime]]] = field(default_factory=dict)
-    # By the library they left.
-    former: Mapping[str, Sequence[Former]] = field(default_factory=dict)
+    # By the library they left, and their id there.
+    former: Mapping[tuple[str, str], Former] = field(default_factory=dict)
     departures: Departures = field(default_factory=Departures)
 
     def held_by(self, group: Group, series_id: str) -> list[tuple[Clues, Clues]]:
@@ -88,15 +90,15 @@ class Library:
         """The series that hold the very files played, whatever their name. ``akin``: those the server gives for that
         of the series played."""
         return [
-            series_id for series_id in self._lengths_shared(group)
+            series_id for series_id in self._near(group)
             if are_same_files(self.held_by(group, series_id), group.played, is_akin=series_id in akin)
         ]
 
     def on_their_way(self, group: Group) -> list[str]:
-        """The series of the libraries that are still read that hold some of the files played: one may be the right one."""
+        """The series of the libraries that are still read, when what they show is what was played: one may be the right one."""
         return [
-            series_id for series_id, lengths in self._lengths_shared(group).items()
-            if series_id not in self.series and len(lengths) >= SAME_FILES_RUNTIMES
+            series_id for series_id in self._near(group)
+            if series_id in self.growing and could_be_same_files(pairs_of(group, self.growing[series_id]))
         ]
 
     def is_copy(self, group: Group, series_id: str) -> bool:
@@ -110,16 +112,13 @@ class Library:
     def _since(self, group: Group, library_id: str, days: Mapping[File, datetime]) -> Mapping[File, datetime]:
         """When the library first held the files that came on those ``days``: made again, a copy is still one, and what it
         was left that same library. One file alone tells nothing: any series can hold one as long."""
-        before = [one.since for one in self.former.get(library_id, ()) if could_be_same_files(pairs_of(group, one.episodes))]
+        former = [self.former[left] for series_id in self._near(group) if (left := (library_id, series_id)) in self.former]
+        before = [one.since for one in former if could_be_same_files(pairs_of(group, one.episodes))]
         return {file: min(some[file] for some in (days, *before) if file in some) for file in days}
 
-    def _lengths_shared(self, group: Group) -> Mapping[str, Set[int]]:
-        shared = defaultdict(set)
-        for place, clues in group.places:
-            for length in clues.measured:
-                for series_id in self.files.get((place, length), ()):
-                    shared[series_id].add(length)
-        return shared
+    def _near(self, group: Group) -> Set[str]:
+        """The series that hold one of its files, or did this week, by chance or not."""
+        return {series_id for _, file in group.files for series_id in self.files.get(file, ())}
 
 
 async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
@@ -128,6 +127,7 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
         return Library()
     files, near = await _read_files(db, {length for past in episodes for length in past.clues.measured})
     listed: dict[str, list[tuple[Number, Found]]] = defaultdict(list)
+    growing: dict[str, list[tuple[Number, Found]]] = defaultdict(list)
     shelves: dict[str, dict[str, dict[File, datetime]]] = defaultdict(lambda: defaultdict(dict))
     gone: dict[tuple[str, str], list[Row]] = defaultdict(list)
     named: dict[str | None, set[str]] = defaultdict(set)
@@ -145,13 +145,11 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
                     continue
                 named[row.series_key].add(row.series_id)
                 shelves[row.series_id][row.library_id][_file(row)] = _came(row)
-                if row.library_id in libraries:
-                    listed[row.series_id].append(_episode(row))
-    former = defaultdict(list)
-    for (library_id, _), rows in gone.items():
-        former[library_id].append(Former(Episodes.of(map(_episode, rows)), {_file(row): _came(row) for row in rows}))
+                (listed if row.library_id in libraries else growing)[row.series_id].append(_episode(row))
+    former = {left: Former(Episodes.of(map(_episode, rows)), {_file(row): _came(row) for row in rows}) for left, rows in gone.items()}
     series = {series_id: Episodes.of(some) for series_id, some in listed.items()}
-    return Library(series, named, files, shelves, former, await _departures(db, episodes) if near else Departures())
+    grown = {series_id: Episodes.of(some) for series_id, some in growing.items() if series_id not in series}
+    return Library(series, grown, named, files, shelves, former, await _departures(db, episodes) if near else Departures())
 
 
 def _file(row: Row) -> File:
@@ -195,17 +193,16 @@ async def _departures(db: AsyncSession, pasts: Iterable[Past]) -> Departures:
 
 
 async def _read_files(db: AsyncSession, lengths: Collection[int]) -> tuple[dict[File, set[str]], list[str]]:
-    """The series that hold them, then those to look at, gone or not: they hold enough of them for it not to be chance."""
+    """The series that hold them, or did this week, then those to look at: they share enough of them with what was played."""
     files, shared = defaultdict(set), defaultdict(set)
     title = LibraryTitle
     for some in batched(lengths, CHUNK, strict=False):
         for row in await db.execute(
-            select(title.season_number, title.episode_number, title.runtime_ticks, title.series_id, and_(*IS_THERE).label("is_there"))
+            select(title.season_number, title.episode_number, title.runtime_ticks, title.series_id)
             .where(title.series_id.is_not(None), title.runtime_ticks.in_(some))
         ):
+            files[_file(row)].add(row.series_id)
             shared[row.series_id].add(row.runtime_ticks)
-            if row.is_there:
-                files[_file(row)].add(row.series_id)
     return files, [series_id for series_id, some in shared.items() if len(some) >= SAME_FILES_RUNTIMES]
 
 
