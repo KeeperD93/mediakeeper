@@ -282,8 +282,8 @@ def test_a_file_whose_card_says_nothing_is_still_listed_and_given_back(media, tm
     ({"title": "Test \ud800", "size": -5, "at": "yesterday", "kept": "all", "every": 3}, ("Test ?", 0, 0, [], True)),
     ({"title": 12, "size": True, "at": None, "kept": [3, "a\0b"]}, ("Test Movie.mkv", 0, 0, [], False)),
     # One that cannot be read may be the one that had to stay.
-    *(({"kept": [["Kept/Test Movie.mkv", 4], broken]}, ("Test Movie", 1, ..., [], False))
-      for broken in ("Kept/Test Movie.mkv", ["a\0b", 4], ["Kept/Test Movie.mkv", -4], ["Kept/Test Movie.mkv"])),
+    *(({"kept": [["Kept/Test Movie.mkv", 4, 0], broken]}, ("Test Movie", 1, ..., [], False))
+      for broken in ("Kept/Test Movie.mkv", ["a\0b", 4, 0], ["Kept/Test Movie.mkv", -4, 0], ["Kept/Test Movie.mkv", 4])),
     ({"title": "x" * 600}, ("x" * 500, 1, ..., [], False)),
 ])
 def test_what_a_card_says_badly_is_replaced(media, values, expected):

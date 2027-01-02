@@ -26,6 +26,7 @@ from services.opensubtitles._external import scan_external_subtitles
 from services.path_config import is_in_trash
 
 from ._cards import CARD, TITLE_MAX, Card, read_card, shown, write_card
+from ._renamed import date_of
 from ._trash import (
     CONTENT,
     LEAVING,
@@ -65,13 +66,13 @@ def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, 
     A rename and nothing else: only a media folder on the same volume can take it, the highest one first, above the
     libraries of the media server when it can be. ``kept``: the versions that stand for it, or only do together
     (``every``), and what each weighs. The code says that none took it, and nothing has moved then."""
-    full = False
+    full, dated = False, [(path, weighed, date_of(path)) for path, weighed in kept[:_KEPT_MAX]]
     for folder in sorted((root for root in _media_roots() if root in place.parents), key=lambda root: len(root.parts)):
         trash = trash_of(str(folder))
         if trash is None:
             continue
         try:
-            entry = _put_in(trash, hidden, place, title, kept, every)
+            entry = _put_in(trash, hidden, place, title, dated, every)
         except OSError as exc:
             logger.warning("[DUPLICATES] No trash in %r: %r", str(folder), exc)
             full |= exc.errno in _DISK_FULL
@@ -86,15 +87,15 @@ def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, 
     return errs.TRASH_FULL if full else errs.TRASH_REFUSED
 
 
-def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], every: bool) -> Path:
+def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[tuple[Path, int, int]], every: bool) -> Path:
     folder, new = trash.parent, not _name_taken(trash)
     entry = trash / uuid4().hex
     card = Card(
         folder=place.parent.relative_to(folder).as_posix(), name=place.name, title=title[:TITLE_MAX],
         size=size_of(hidden), at=int(time.time()),
         kept=[
-            ((path.relative_to(folder) if folder in path.parents else path).as_posix(), weighed)
-            for path, weighed in kept[:_KEPT_MAX]
+            ((path.relative_to(folder) if folder in path.parents else path).as_posix(), weighed, date)
+            for path, weighed, date in kept
         ],
         every=every,
     )

@@ -1,14 +1,17 @@
 """The versions kept that stand for a file of the trash: it is their presence, and nothing else, that lets it go."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, media_root, shown
-from _trash_bench import daily_task, put, waiting
+from _duplicates_bench import LONG_AGO, copy, media_root, shown
+from _media_helpers import needs_symlinks
+from _trash_bench import A_DAY, daily_task, put, waiting
 
-from services.duplicate_trash import _task
+from services.duplicate_trash import _task, list_trash
 from services.duplicates import Told, delete_copy
+from services.media_manager import apply_rename
 from services.settings import set_setting
 
 
@@ -66,3 +69,104 @@ async def test_a_disc_kept_as_a_folder_is_known_by_its_videos(media, db_session,
     await days_pass(3)
 
     assert (waiting(media) == []) is goes
+
+
+async def test_a_version_kept_renamed_in_its_folder_still_stands(media, db_session, days_pass):
+    """Cleaned first, renamed afterwards: nothing was lost in between."""
+    film, kept = copy(media, "Films", "x" * 900, "Test.Movie.2160p.mkv"), copy(media, "Films", "y" * 800, "Test.Movie.1080p.mkv")
+    other = copy(media, "Films", "z" * 800, "Another Movie.mkv")  # as heavy, by chance
+    os.utime(other, (LONG_AGO + A_DAY, LONG_AGO + A_DAY))
+    put(film, kept)
+    for name in ("Test Movie.mkv", "Test Movie (2020).mkv"):
+        assert "error" not in await apply_rename(str(kept), name)
+        kept = kept.with_name(name)
+
+    assert (await list_trash(db_session))["items"][0]["replaced"] is True
+    await days_pass(3)
+
+    assert waiting(media) == []
+    assert kept.read_text() == "y" * 800
+
+
+async def test_the_rules_find_each_version_they_keep_under_its_new_name(media, days_pass):
+    best, spoken = copy(media, "Films", "b" * 800, "Best.mkv"), copy(media, "Films", "s" * 700, "Spoken.mkv")
+    put(copy(media, "A"), best, spoken, every=True)
+    put(copy(media, "B"), best, spoken, every=True)
+    best.rename(best.with_name("Test Movie (2020).mkv"))
+    await days_pass(2)
+    assert len(waiting(media)) == 2
+
+    spoken.rename(spoken.with_name("Test Movie (2020) - fr.mkv"))
+    await days_pass(1)
+
+    assert waiting(media) == []
+
+
+def _renamed(kept: Path, name: str = "Test Movie (2020).mkv") -> Path:
+    kept.parent.joinpath(name).parent.mkdir(exist_ok=True)
+    return kept.rename(kept.parent / name)
+
+
+def _written_to(kept: Path) -> None:
+    os.utime(_renamed(kept), (LONG_AGO + 60, LONG_AGO + 60))
+
+
+def _with_a_twin(kept: Path) -> None:
+    copy(kept.parent, "", kept.read_text(), "Twin.mkv")
+    _renamed(kept)
+
+
+def _its_name_taken(kept: Path) -> None:
+    _renamed(kept)
+    copy(kept.parent, "", "another film", kept.name)
+
+
+@pytest.mark.parametrize("fate", [
+    lambda kept: _renamed(kept, "../Elsewhere/Test Movie.mkv"),
+    lambda kept: _renamed(kept, "Below/Test Movie.mkv"),
+    lambda kept: copy(kept.parent, "", "y" * 801, _renamed(kept).name),
+    lambda kept: _renamed(kept, ".Test Movie.mkv"),
+    lambda kept: _renamed(kept, "Test Movie.mkv.part"),
+    _written_to,
+    _with_a_twin,
+    _its_name_taken,
+    Path.unlink,
+    pytest.param(lambda kept: kept.symlink_to(_renamed(kept, "../Elsewhere/Test Movie.mkv")) or _renamed(kept), marks=needs_symlinks),
+], ids=[
+    "in another folder", "in a folder below", "one byte more", "hidden", "no longer a video", "written to since",
+    "two of them", "its name taken by another", "deleted", "a link",
+])
+async def test_what_may_be_another_film_does_not_stand_for_the_version_kept(media, db_session, days_pass, fate):
+    kept = copy(media, "Films", "y" * 800, "Kept.mkv")
+    copy(media, "Films", "z" * 700, "Another Movie.mkv")
+    put(copy(media, "A"), kept)
+
+    fate(kept)
+    await days_pass(5)
+
+    [entry] = (await list_trash(db_session))["items"]
+    assert (entry["folder"], entry["left"], entry["replaced"]) == ("A", 0, False)
+
+
+@pytest.mark.parametrize("date", [LONG_AGO, 0], ids=["copied with one date", "without a date"])
+async def test_the_other_half_of_a_film_does_not_pass_for_the_half_that_is_gone(media, days_pass, date):
+    """Cut in parts of one size: a film in the trash may be all that is left."""
+    first, second = (copy(media, "Films", content * 800, f"Test Movie part{content}.mkv") for content in "12")
+    for half in (first, second):
+        os.utime(half, (date, date))
+    put(copy(media, "A"), first)
+
+    first.unlink()
+    await days_pass(5)
+
+    assert [entry["folder"] for entry in waiting(media)] == ["A"]
+
+
+async def test_a_disc_kept_as_a_folder_that_was_renamed_is_not_looked_for(media, days_pass):
+    disc = copy(media, "Films/Disc", "y" * 800, "00000.m2ts").parent
+    put(copy(media, "A"), disc)
+
+    disc.rename(disc.with_name("Test Movie (2020)"))
+    await days_pass(5)
+
+    assert len(waiting(media)) == 1

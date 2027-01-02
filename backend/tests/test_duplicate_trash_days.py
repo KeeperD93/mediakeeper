@@ -9,7 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, media_root
+from _duplicates_bench import LONG_AGO, copy, media_root
 from _trash_bench import (
     A_DAY,
     START,
@@ -122,12 +122,13 @@ def test_what_is_due_says_what_was_kept(media):
     kept, elsewhere = copy(media, "Kept"), copy(media.parent, "Elsewhere")
     entry_id = put_id(media, copy(media, "Films"), kept, elsewhere)
     card = json.loads((media / TRASH / entry_id / "card.json").read_text())
-    assert card["kept"] == [["Kept/Test Movie.mkv", len("Kept")], [elsewhere.as_posix(), len("Elsewhere")]]
+    date = LONG_AGO * 10**9
+    assert card["kept"] == [["Kept/Test Movie.mkv", len("Kept"), date], [elsewhere.as_posix(), len("Elsewhere"), date]]
 
     due = _sweep.count_a_day(media / TRASH, 0, START)
 
     leaving = len("Films")
-    assert due == [(media / TRASH, entry_id, [(str(kept), 4, leaving), (str(elsewhere), 9, leaving)], False)]
+    assert due == [(media / TRASH, entry_id, [(str(kept), 4, leaving, date), (str(elsewhere), 9, leaving, date)], False)]
 
 
 @pytest.mark.parametrize("kept, every, there, replaced", [

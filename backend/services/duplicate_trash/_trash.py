@@ -92,10 +92,11 @@ class Kept(NamedTuple):
     path: str
     weighed: int
     leaving: int  # what the file it stands for weighs
+    date: int = 0  # 0: not looked for under another name
 
 
 def kept_for(entry: Path, card: Card) -> list[Kept]:
-    return [Kept(str(entry.parent.parent / path), weighed, card.size) for path, weighed in card.kept]
+    return [Kept(str(entry.parent.parent / path), weighed, card.size, date) for path, weighed, date in card.kept]
 
 
 def read_trash(trash: Path) -> list[dict]:

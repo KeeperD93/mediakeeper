@@ -3,13 +3,16 @@ import asyncio
 import logging
 import os
 from collections.abc import Callable, Iterable, Mapping
+from functools import cache
 from pathlib import Path
 
 from services.duplicate_whole import why_not_whole
 from services.media_manager import _ensure_within_media_roots
+from services.media_manager._io import _name_taken
 from services.path_config import is_in_trash
 
 from ._disks import ask, is_silent, one_more_read
+from ._renamed import Videos, alike, videos_in
 from ._trash import Kept, trash_of
 
 logger = logging.getLogger("mediakeeper.duplicates")
@@ -51,7 +54,10 @@ async def still_there(
 def _standing(folder: str, kept: set[Kept]) -> set[Kept]:
     root = os.path.realpath(folder)
     # Told apart by their names first: a path of another folder would have its disk answer here.
-    return {version for version in kept if version.path.startswith(root + os.sep) and _vouches(version, root)}
+    mine = {version for version in kept if version.path.startswith(root + os.sep)}
+    there = {version for version in mine if _vouches(version, root)}
+    read_once = cache(videos_in)  # however many of them a folder lacks
+    return there | {version for version in mine - there if _has_another_name(version, root, read_once)}
 
 
 def _vouches(version: Kept, root: str) -> bool:
@@ -65,6 +71,18 @@ def _vouches(version: Kept, root: str) -> bool:
         return False
     finally:
         one_more_read()
+
+
+def _has_another_name(version: Kept, root: str, videos_of: Callable[[Path], Videos]) -> bool:
+    """Whether the only video of its folder with its weight and its date, now that nothing bears its name, is whole."""
+    place = _ensure_within_media_roots(version.path, [Path(root)])
+    if not version.date or place is None or is_in_trash(place) or _name_taken(place):
+        return False
+    try:
+        found = alike(videos_of(place.parent), version.weighed, version.date)
+    except OSError:
+        return False
+    return len(found) == 1 and _vouches(version._replace(path=str(found[0])), root)
 
 
 def trash_in(folder: str) -> Path | None:

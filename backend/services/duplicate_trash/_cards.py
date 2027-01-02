@@ -36,7 +36,8 @@ class Card:
     title: str
     size: int
     at: int
-    kept: list[tuple[str, int]]  # the versions that stood for it, from the media folder on when in it, and their weight
+    # The versions that stood for it, from the media folder on when in it, what each weighs, and its date (``date_of``).
+    kept: list[tuple[str, int, int]]
     every: bool  # all of them did, not one at least
 
 
@@ -89,13 +90,13 @@ def read_card(entry: Path) -> Card | None:
     )
 
 
-def _versions(told: object) -> list[tuple[str, int]]:
+def _versions(told: object) -> list[tuple[str, int, int]]:
     """One left out may have been the one that had to stay: none is then, and the file only goes by hand."""
     versions = []
     for version in told if isinstance(told, list) else ():
         match version:
-            case [str(path), int(size)] if "\0" not in path and size >= 0:
-                versions.append((path, size))
+            case [str(path), int(size), int(date)] if "\0" not in path and size >= 0:
+                versions.append((path, size, date))
             case _:
                 return []
     return versions

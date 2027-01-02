@@ -14,6 +14,13 @@ RECENT_WRITE_S = 300
 # short, even of the size shown: the media server may have scanned it as it is
 # (80 GB still leaves room for 400 MB).
 STUB_RATIO = 200
+# Two mounts of one share may round the same date differently.
+_SAME_DATE_NS = 2 * 10**9
+
+
+def is_alike(info: os.stat_result, weight: int, date: int) -> bool:
+    """Whether a file has this weight, to the byte, and this date, in nanoseconds."""
+    return info.st_size == weight and abs(info.st_mtime_ns - date) <= _SAME_DATE_NS
 
 
 def _files_of(path: Path, info: os.stat_result) -> list[tuple[Path, os.stat_result]]:

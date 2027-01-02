@@ -40,8 +40,10 @@ them no sooner than a day or two.
 
 A file leaves only while a version that was kept is still at its place, whole
 and of the same size. When none is, it may be the last one you have: it
-waits, the page says so, and you decide. So it does when you rename that
-version, take a track out of it or put a better one in its stead.
+waits, the page says so, and you decide. So it does when you move that
+version to another folder, take a track out of it or put a better one in its
+stead. Renamed in its folder, it is found again by its size and its date, as
+long as it is the only video there to have both.
 
 On [a second instance](../deployment/README.md#a-second-instance-to-try-things-on)
 the task does not run.

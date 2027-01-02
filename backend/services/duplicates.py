@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from constants import duplicate_errors as errs
 from services.duplicate_trash import put, size_of
 from services.duplicate_versions import sort_versions, why_not_copies
-from services.duplicate_whole import weight_of, why_not_whole
+from services.duplicate_whole import is_alike, weight_of, why_not_whole
 from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
@@ -35,8 +35,6 @@ _deletion_lock = asyncio.Lock()
 _disk_threads = ThreadPoolExecutor(max_workers=2, thread_name_prefix="duplicates-disk")
 DISK_TIMEOUT_S = 15
 
-# Two mounts of one share may round the same date differently.
-_SAME_DATE_NS = 2 * 10**9
 # A pool of disks, or a network share, may go on naming a file this long after it went.
 LATE_NAMES_S = 2
 
@@ -167,7 +165,7 @@ def _look_up(path: str) -> _Copy:
 
 
 def _alike(a: os.stat_result, b: os.stat_result) -> bool:
-    return a.st_size == b.st_size and abs(a.st_mtime_ns - b.st_mtime_ns) <= _SAME_DATE_NS
+    return is_alike(a, b.st_size, b.st_mtime_ns)
 
 
 def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
