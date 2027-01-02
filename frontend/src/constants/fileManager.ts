@@ -70,6 +70,8 @@ export const NAME_WHY = Object.freeze({
   NOT_ON_TMDB: 'not_on_tmdb',
   SEASON_NOT_ON_TMDB: 'season_not_on_tmdb',
   OTHER_ORDER: 'other_order',
+  NOT_A_TITLE: 'not_a_title',
+  ONE_SEASON: 'one_season',
   SAME_NAME: 'same_name',
   NAME_TAKEN: 'name_taken',
   NOTHING_LEFT: 'nothing_left',

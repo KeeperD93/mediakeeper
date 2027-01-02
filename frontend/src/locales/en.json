@@ -1879,6 +1879,8 @@
       "kept": "Left alone"
     },
     "why": {
+      "not_a_title": "No film nor series",
+      "one_season": "One season only",
       "title_unknown": "Title not found",
       "title_unsure": "Title to check",
       "tmdb_silent": "TMDB silent",
@@ -1898,6 +1900,8 @@
       "moved": "Name moved"
     },
     "whyLong": {
+      "not_a_title": "This folder holds no video nor season: no title can be given to it.",
+      "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
       "title_unsure": "Several titles look alike: check that it is the right one.",
       "tmdb_silent": "TMDB does not answer: the name comes from the file alone.",
@@ -1917,6 +1921,7 @@
       "moved": "This name was taken from another line."
     },
     "actions": {
+      "nameFolders": "Rename the folders…",
       "title": "Actions on the ticked files",
       "together": "Open together",
       "move": "Move…",
@@ -2182,6 +2187,13 @@
       "leave": "Do not put it away: it stays where it is | Do not put them away: they stay where they are",
       "both": "Put it away too, and keep both | Put them away too, and keep both",
       "unsure": "Could not check whether you already have some of these files."
+    },
+    "folderNames": {
+      "title": "Rename this folder | Rename these {n} folders",
+      "hint": "The name proposed comes from what the folder holds: the title and the year, or the season written as the others are. Only the ticked folders are renamed.",
+      "tick": "Rename {name}",
+      "newName": "New name of {name}",
+      "do": "Rename {n} folder | Rename {n} folders"
     }
   },
   "settings": {

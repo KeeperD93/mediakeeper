@@ -28,6 +28,7 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — before putting files away, the page says which episodes or films you already have under another name, with both sizes. Those files stay where they are, unless you ask to keep both.
 - New media manager — Emby looks at the library again by itself, one minute after the last action, to show the new names and the new places. A right click on a place asks for it at once.
 - New media manager — “Only those to change” shows the files whose name is not right yet, and nothing else, to see at a glance what is left to do in a folder.
+- New media manager — “Rename the folders…” proposes the name of each ticked folder: the title and the year, or the season written as the others are. Each name can be changed before it is applied.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".

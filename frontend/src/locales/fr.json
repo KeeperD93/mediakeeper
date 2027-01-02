@@ -1879,6 +1879,8 @@
       "kept": "Pas touché"
     },
     "why": {
+      "not_a_title": "Ni film ni série",
+      "one_season": "Une seule saison",
       "title_unknown": "Titre introuvable",
       "title_unsure": "Titre à vérifier",
       "tmdb_silent": "TMDB muet",
@@ -1898,6 +1900,8 @@
       "moved": "Nom déplacé"
     },
     "whyLong": {
+      "not_a_title": "Ce dossier ne contient ni vidéo ni saison : aucun titre ne peut lui être donné.",
+      "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
       "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
       "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
@@ -1917,6 +1921,7 @@
       "moved": "Ce nom a été pris sur une autre ligne."
     },
     "actions": {
+      "nameFolders": "Renommer les dossiers…",
       "title": "Actions sur les fichiers cochés",
       "together": "Ouvrir ensemble",
       "move": "Déplacer…",
@@ -2182,6 +2187,13 @@
       "leave": "Ne pas le ranger : il reste où il est | Ne pas les ranger : ils restent où ils sont",
       "both": "Le ranger aussi, et garder les deux | Les ranger aussi, et garder les deux",
       "unsure": "Impossible de vérifier si vous avez déjà certains de ces fichiers."
+    },
+    "folderNames": {
+      "title": "Renommer ce dossier | Renommer ces {n} dossiers",
+      "hint": "Le nom proposé vient de ce que le dossier contient : le titre et l'année, ou la saison écrite comme les autres. Seuls les dossiers cochés sont renommés.",
+      "tick": "Renommer {name}",
+      "newName": "Nouveau nom de {name}",
+      "do": "Renommer {n} dossier | Renommer {n} dossiers"
     }
   },
   "settings": {

@@ -90,5 +90,8 @@ class Why(StrEnum):
     SAME_NAME = "same_name"
     NAME_TAKEN = "name_taken"
     NOTHING_LEFT = "nothing_left"
+    # A folder that is that of no film nor show, or that holds one season under the name of a release.
+    NOT_A_TITLE = "not_a_title"
+    ONE_SEASON = "one_season"
     # An extra, which media servers read by its folder or by the end of its name.
     BONUS = "bonus"

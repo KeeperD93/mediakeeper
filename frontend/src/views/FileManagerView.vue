@@ -5,7 +5,13 @@
       <FmPane :label="$t('fileManager.duo.first')" @move="openWhere" />
       <FmOther v-if="isDuo" @move="openWhere" />
     </div>
-    <FmActions data-tour="actions" @move="openWhere" @put-away="toPut = [...toPutAway]" />
+    <FmActions
+      data-tour="actions"
+      @move="openWhere"
+      @put-away="toPut = [...toPutAway]"
+      @name-folders="toName = [...$event]"
+    />
+    <FmFolderNames v-if="toName" :folders="toName" @close="toName = null" />
     <FmPutAway v-if="toPut" :lines="toPut" @close="toPut = null" @choose-folder="sendElsewhere" />
     <FmWhere v-if="sending" @close="sending = null" @choose="send" />
     <FmCompare v-if="toCompare" />
@@ -24,6 +30,7 @@ import { isKeyboardTrapped } from '@/composables/useFocusTrap'
 import FmActions from '@/components/file-manager/FmActions.vue'
 import FmCompare from '@/components/file-manager/FmCompare.vue'
 import FmFailures from '@/components/file-manager/FmFailures.vue'
+import FmFolderNames from '@/components/file-manager/FmFolderNames.vue'
 import FmHistory from '@/components/file-manager/FmHistory.vue'
 import FmOther from '@/components/file-manager/FmOther.vue'
 import FmPane from '@/components/file-manager/FmPane.vue'
@@ -58,6 +65,8 @@ function send(folder) {
   sending.value = null
   moveTo(folder, some, { withNames })
 }
+// The folders to give other names to.
+const toName = ref(null)
 // The files to put away where they belong, until another folder is asked for.
 const toPut = ref(null)
 function sendElsewhere() {

@@ -245,6 +245,8 @@ export async function mockFileManager(
     '/api/media/naming': request =>
       request.method() === 'GET' ? NAMING : request.postDataJSON().settings,
     '/api/media/naming/propose': request => proposeNames(request.postDataJSON()),
+    '/api/media/naming/folders': request =>
+      request.postDataJSON().paths.map(path => ({ path, name: null, state: 'unknown', why: null })),
     '/api/media/homes': request => {
       const { titles, new_series } = request.postDataJSON()
       const place = new_series ?? 'series'

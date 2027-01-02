@@ -3,6 +3,7 @@ import asyncio
 import os
 from collections.abc import Iterable
 from pathlib import Path, PurePath
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +14,7 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
+from services.file_manager import NamedFolder, name_folders
 from services.instance_time import today_iso
 from services.media_manager._paths import _ensure_within_media_roots, _media_roots
 from services.media_manager.release_tags import get_tags
@@ -99,6 +101,26 @@ async def propose_names(
     await catalogue.open()
     neighbours = await asyncio.to_thread(_names_in, {place.folder for place in places})
     return await propose(req, places, neighbours, catalogue, ignored, language, today)
+
+
+class FoldersRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paths: list[Annotated[str, Field(min_length=1, max_length=4096)]] = Field(min_length=1, max_length=500)
+    # That of the titles, when the page has one of its own.
+    language: str = Field("", max_length=10)
+
+
+@router.post("/naming/folders")
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def propose_folder_names(
+    request: Request, req: FoldersRequest, locale: str = Depends(get_request_locale),
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> list[NamedFolder]:
+    """The name each of these folders should bear. Nothing is renamed here."""
+    language = tmdb_language(req.language or locale)
+    ignored, catalogue = await get_tags(db), Catalogue(db, language)
+    await catalogue.open()
+    return await name_folders(req.paths, catalogue, ignored, language)
 
 
 class KnownFilesRequest(BaseModel):
