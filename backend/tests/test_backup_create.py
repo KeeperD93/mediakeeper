@@ -350,6 +350,21 @@ def test_old_temporary_archives_are_removed(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == [young.name, other.name]
 
 
+def test_old_imports_cut_short_are_removed(tmp_path):
+    """The copy an import works on goes with it, unless the application stopped meanwhile."""
+    of_zip, of_json, young = (
+        tmp_path / f"__upload_{digit * 32}.{kind}" for digit, kind in (("0", "zip"), ("1", "json"), ("2", "zip"))
+    )
+    theirs = tmp_path / "__upload_holidays.zip"
+    for f in (of_zip, of_json, young, theirs):
+        f.write_bytes(b"x")
+    _age_past_cutoff(of_zip, of_json, theirs)
+
+    backup_create._remove_stale_temp_archives(tmp_path)
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == [young.name, theirs.name]
+
+
 @pytest.mark.asyncio
 async def test_a_backup_clears_old_temporary_archives_first(db_session, patched_backup_dir):
     leftover = Path(patched_backup_dir) / "mediakeeper_backup_20260101_000000.zip.0a1b2c.part"

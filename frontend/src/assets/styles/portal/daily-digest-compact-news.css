@@ -1,4 +1,4 @@
-/* Daily digest, compact view: the news (DigestCompactNews.vue). The first paragraph
+/* Daily digest, compact view: the news (DigestCompactNews.vue). The first block
  * stops at two lines; unread items stay in view, read ones wait behind « +N ». */
 
 .ddc-news {
@@ -46,15 +46,30 @@
   line-height: 1.45;
   color: var(--portal-text-secondary-solid);
 }
+/* No heading of the text stands above the title of the item. */
+:is(.ddc-news, .ddc-rowbody) .news-text {
+  --news-heading: 1.08em;
+  --news-subheading: 1.04em;
+}
 .ddc-text + .ddc-text {
   margin-top: var(--portal-space-2);
 }
+/* Clip: a link further down, taking the focus, would slide the text. */
 .ddc-text--clamp {
   display: -webkit-box;
-  overflow: hidden;
+  overflow: clip;
   -webkit-box-orient: vertical;
+  /* Without "line-clamp": where it is known, the height no longer says that the text is cut. */
   -webkit-line-clamp: 2;
-  line-clamp: 2;
+}
+@supports not (overflow: clip) {
+  .ddc-text--clamp {
+    overflow: hidden;
+  }
+}
+/* The space under a quote or some code would show the top of a third line. */
+.ddc-text--cut .news-text :is(blockquote, pre) {
+  padding-bottom: 0;
 }
 .ddc-links {
   display: flex;
@@ -104,9 +119,9 @@
   line-height: var(--portal-lh-normal);
   color: var(--portal-text-secondary-solid);
 }
-.ddc-rowbody p {
+.ddc-rowbody > p {
   margin: 0;
 }
-.ddc-rowbody p + p {
+.ddc-rowbody > p + p {
   margin-top: var(--portal-space-2);
 }

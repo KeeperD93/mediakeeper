@@ -7,7 +7,7 @@
         role="dialog"
         aria-modal="true"
         :aria-label="$t('portal.help.title')"
-        @click.self="close"
+        @click.self="onClickBeside"
       >
         <div class="pt-help-backdrop-fx" aria-hidden="true" />
 
@@ -268,6 +268,10 @@ function onArticleDeleted() {
 function close() {
   visible.value = false
   setTimeout(() => emit('close'), 180)
+}
+
+function onClickBeside() {
+  if (mode.value !== 'edit') close()
 }
 
 watch(

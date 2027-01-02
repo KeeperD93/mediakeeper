@@ -1,4 +1,5 @@
-/** The languages titles can be looked up in, and the word each names a season folder with. */
+/** The languages titles can be looked up in, and the words each names a season folder and an
+ * episode without a title with. */
 export const TMDB_LANGS = [
   {
     code: 'fr-FR',
@@ -6,6 +7,7 @@ export const TMDB_LANGS = [
     label: 'French',
     hint: 'Titles and episodes in French',
     season: 'Saison',
+    episode: 'Épisode',
     tags: ['MULTI', 'VOSTFR', 'VFF', 'VFI', 'VO', 'VOSTA'],
   },
   {
@@ -14,6 +16,7 @@ export const TMDB_LANGS = [
     label: 'English',
     hint: 'Titles and episodes in English',
     season: 'Season',
+    episode: 'Episode',
     tags: ['MULTI', 'DUBBED', 'SUB', 'VO'],
   },
   {
@@ -22,6 +25,7 @@ export const TMDB_LANGS = [
     label: 'German',
     hint: 'Titles and episodes in German',
     season: 'Staffel',
+    episode: 'Folge',
     tags: ['MULTI', 'DUBBED', 'SUB', 'OV'],
   },
   {
@@ -30,6 +34,7 @@ export const TMDB_LANGS = [
     label: 'Spanish',
     hint: 'Titles and episodes in Spanish',
     season: 'Temporada',
+    episode: 'Episodio',
     tags: ['MULTI', 'VOSE', 'CAST', 'VO'],
   },
   {
@@ -38,6 +43,7 @@ export const TMDB_LANGS = [
     label: 'Italian',
     hint: 'Titles and episodes in Italian',
     season: 'Stagione',
+    episode: 'Episodio',
     tags: ['MULTI', 'DUBBED', 'SUB', 'OV'],
   },
   {
@@ -46,6 +52,7 @@ export const TMDB_LANGS = [
     label: 'Portuguese',
     hint: 'Titles and episodes in Portuguese',
     season: 'Temporada',
+    episode: 'Episódio',
     tags: ['MULTI', 'DUBLADO', 'LEG', 'VO'],
   },
   {
@@ -54,6 +61,7 @@ export const TMDB_LANGS = [
     label: 'Japanese',
     hint: 'Titles and episodes in Japanese',
     season: 'Season',
+    episode: 'Episode',
     tags: ['MULTI', 'VOSTFR', 'VOSTA', 'RAW'],
   },
 ]

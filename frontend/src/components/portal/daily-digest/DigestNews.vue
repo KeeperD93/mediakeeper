@@ -27,14 +27,10 @@
           <span class="dd-news-date">{{ main.date }}</span>
         </div>
         <h3 class="dd-news-title">{{ main.title }}</h3>
-        <p v-if="main.paragraphs.length" class="dd-news-text">{{ main.paragraphs[0] }}</p>
-        <template v-if="mainOpen">
-          <p v-for="(text, i) in main.paragraphs.slice(1)" :key="i" class="dd-news-more">
-            {{ text }}
-          </p>
-        </template>
+        <NewsText v-if="main.lead" class="dd-news-text" :html="main.lead" />
+        <NewsText v-if="mainOpen && main.rest" class="dd-news-more" :html="main.rest" />
         <button
-          v-if="main.paragraphs.length > 1"
+          v-if="main.rest"
           type="button"
           class="dd-link-button"
           :aria-expanded="mainOpen ? 'true' : 'false'"
@@ -82,7 +78,7 @@
             </span>
           </button>
           <div v-if="openId === row.key" class="dd-more-body">
-            <p v-for="(text, i) in row.view.paragraphs" :key="i">{{ text }}</p>
+            <NewsText :html="row.view.html" />
           </div>
         </div>
       </template>
@@ -97,6 +93,7 @@ import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
 import DigestReleaseRow from './DigestReleaseRow.vue'
+import NewsText from './NewsText.vue'
 import '@/assets/styles/portal/daily-digest-news.css'
 
 const props = defineProps({
@@ -132,6 +129,6 @@ function toggleRow(row) {
 
 // A text that fits on the card has no « Read more »: it counts as read on close.
 onMounted(() => {
-  if (main.value.paragraphs.length <= 1) emit('seen', main.value.id)
+  if (!main.value.rest) emit('seen', main.value.id)
 })
 </script>

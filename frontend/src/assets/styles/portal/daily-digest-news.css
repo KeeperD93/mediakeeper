@@ -50,6 +50,9 @@
   font-weight: var(--portal-font-bold);
   line-height: 1.25;
 }
+.dd-news .news-text {
+  --news-gap: var(--portal-space-2-5);
+}
 .dd-news-text,
 .dd-news-more {
   font-size: var(--portal-text-base);
@@ -135,7 +138,12 @@
   line-height: 1.55;
   color: var(--portal-text-secondary-solid);
 }
-.dd-more-body p {
+.dd-more-body .news-text {
+  --news-gap: var(--portal-space-1-5);
+
+  margin-bottom: var(--portal-space-1-5);
+}
+.dd-more-body > p {
   margin: 0 0 var(--portal-space-1-5);
 }
 

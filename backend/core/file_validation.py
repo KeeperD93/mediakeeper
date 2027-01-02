@@ -12,6 +12,7 @@ single ``except`` clause to a stable, neutral HTTP 400 response.
 from __future__ import annotations
 
 import zipfile
+from collections.abc import Collection
 from typing import Iterable
 
 # PKWARE APPNOTE.txt local-file-header signature for a regular ZIP archive.
@@ -107,6 +108,7 @@ def validate_zip_no_bomb(
     *,
     max_total_uncompressed: int,
     max_ratio_per_entry: int = DEFAULT_MAX_RATIO_PER_ENTRY,
+    never_read: Collection[str] = (),
 ) -> None:
     """Guard against zip-bomb archives via two metadata-only checks.
 
@@ -118,10 +120,14 @@ def validate_zip_no_bomb(
     Both checks rely solely on :class:`zipfile.ZipInfo` metadata and never
     read entry contents — safe to run on a freshly opened archive before
     any decompression starts.
+
+    ``never_read``: the entries the caller leaves packed, by name, or by folder
+    (``"logs/"``). However large they would be once read, they cost nothing.
     """
+    unread = tuple(name for name in never_read if name.endswith("/"))
     total = 0
     for info in zf.infolist():
-        if info.is_dir():
+        if info.is_dir() or info.filename in never_read or info.filename.startswith(unread):
             continue
         total += info.file_size
         if total > max_total_uncompressed:

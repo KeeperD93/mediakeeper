@@ -2,6 +2,7 @@
 from sqlalchemy import case
 
 from models.healthcheck import HealthCheckResult
+from services.emby.streams import lines_of
 
 from .config import OBSOLETE_CONTAINERS, OBSOLETE_VIDEO_CODECS
 
@@ -45,7 +46,7 @@ def _analyze_item(item: dict, config: dict) -> list[dict]:
     if config.get("low_resolution_enabled", True):
         min_height = config.get("min_resolution_height", 720)
         for vs in video_streams:
-            height = vs.get("Height") or 0
+            height = lines_of(vs)
             if 0 < height < min_height:
                 issues.append({
                     "type": "low_resolution",

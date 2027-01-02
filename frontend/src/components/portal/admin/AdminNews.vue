@@ -55,6 +55,7 @@
 
     <AdminNewsForm
       v-if="showForm"
+      ref="formRef"
       :initial="editing"
       :editing-id="editingId"
       :error-message="formError"
@@ -67,8 +68,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useNewsDrafts } from '@/composables/portal/useNewsDrafts'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
-import { resolveScopedError } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -77,26 +78,20 @@ import { Pencil, Trash2 } from 'lucide-vue-next'
 import AdminNewsForm from './AdminNewsForm.vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { localizedDate } from '@/utils/datetime'
+import { newsRefusal } from '@/utils/portal/newsForm'
 
 const { news, hasMore, fetchNews, createNews, updateNews, deleteNews, loading } = usePortalNews()
 const { showToast } = useToast()
 const confirm = useConfirm()
 const { t } = useI18n()
+const { drop: dropDraft } = useNewsDrafts()
 
+const formRef = ref(null)
 const showForm = ref(false)
 const editingId = ref(null)
 const editing = ref(null)
 const formError = ref('')
 const saving = ref(false)
-
-// This screen's words for a refusal, else what the failed action was.
-function refusalText(err, fallbackKey) {
-  return resolveScopedError(
-    'portal.admin.news.errors',
-    err instanceof Error ? err.message : '',
-    fallbackKey,
-  )
-}
 
 function openCreate() {
   editingId.value = null
@@ -127,17 +122,21 @@ function scheduleState(n) {
 }
 
 async function onSubmit(payload) {
+  const id = editingId.value
   formError.value = ''
   saving.value = true
   try {
-    if (editingId.value) await updateNews(editingId.value, payload)
+    if (id) await updateNews(id, payload)
     else await createNews(payload)
+    // The page may have been left meanwhile, and its form gone: the draft goes all the same.
+    formRef.value?.forgetDraft()
+    dropDraft(id)
     closeForm()
     showToast(t('common.saved'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
   } catch (e) {
     console.error('[AdminNews.onSubmit]', e)
-    formError.value = refusalText(e, 'common.apiError.saveFailed')
+    formError.value = newsRefusal(e, 'common.apiError.saveFailed')
   } finally {
     saving.value = false
   }
@@ -152,11 +151,12 @@ async function remove(id) {
   if (!ok) return
   try {
     await deleteNews(id)
+    dropDraft(id)
     showToast(t('common.success'), TOAST_TYPE.OK)
     await fetchNews(true, { admin: true })
   } catch (e) {
     console.error('[AdminNews.remove]', e)
-    showToast(refusalText(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
+    showToast(newsRefusal(e, 'common.apiError.deleteFailed'), TOAST_TYPE.ERR)
   }
 }
 

@@ -41,6 +41,7 @@ from services.portal._summary_texts import (
     summary_text,
 )
 from services.portal.daily_digest import headlines
+from services.portal.daily_digest_sources import new_news_count
 from services.portal.notification_prefs import allows
 from services.portal.notification_timing import due_for_summary, settle_summaries
 from services.portal.push import push_to, ready_keys
@@ -95,12 +96,12 @@ async def _write(
         return None
     profile = await db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
     told = await headlines(
-        db, profile, now=now, zone=zone, since=since, news_limit=None, for_you_limit=None,
+        db, profile, now=now, zone=zone, since=since, for_you_limit=None,
     )
     counts = Counter(
         item["kind"] for item in told["for_you"] if allows(_CHOICE_BEHIND[item["kind"]], choices)
     )
-    counts[NEWS] = sum(item["is_new"] for item in told["news"])
+    counts[NEWS] = await new_news_count(db, user_id)
     # Read or not: the bell keeps a line for each poll left to answer, and for no other. Told again
     # every day, it is a reminder: whoever turned them off only hears of the new ones.
     to_answer = select(func.count(MKNotification.id)).where(

@@ -1,5 +1,10 @@
 """The tracks of a file, and which of them an Emby session is playing."""
+import re
+
 from constants.playback import RESOLUTION_4K
+
+# "Commentary", "Commentaire", "Kommentar", "Comentario", "Audiodescription".
+_BESIDE_THE_FILM = re.compile(r"[ck]om{1,2}ent|descri", re.IGNORECASE)
 
 
 def tracks_of(described: dict, kind: str) -> list[dict]:
@@ -44,16 +49,31 @@ def codec_of(track: dict) -> str | None:
     return (track.get("Codec") or "").upper() or None
 
 
+def lines_of(track: dict) -> int:
+    """The lines of the 16:9 picture as wide as this one: a film without its black bars has fewer of its own.
+    Wider than any film, two pictures side by side for 3D, its height says it all."""
+    width, height = track.get("Width") or 0, track.get("Height") or 0
+    return height if width > 3 * height else max(height, width * 9 // 16)
+
+
 def resolution_of(track: dict) -> str | None:
-    height = track.get("Height") or 0
-    if height >= 2100:
+    lines = lines_of(track)
+    if lines >= 2100:
         return RESOLUTION_4K
-    if height >= 1000:
+    if lines >= 1000:
         return "1080p"
-    if height >= 700:
+    if lines >= 700:
         return "720p"
-    return "SD" if height > 0 else None
+    return "SD" if lines > 0 else None
 
 
 def language_of_track(track: dict) -> str | None:
     return track.get("Language") or track.get("DisplayLanguage") or None
+
+
+def languages_spoken(described: dict) -> list[str | None]:
+    """That of each audio track, but those that talk over the film: a commentary, a description. Of a
+    race that has no other, the commentary is the sound."""
+    tracks = tracks_of(described, "Audio")
+    heard = [track for track in tracks if not _BESIDE_THE_FILM.search(track.get("Title") or "")]
+    return [language_of_track(track) for track in heard or tracks]

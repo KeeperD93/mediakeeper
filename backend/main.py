@@ -75,6 +75,7 @@ from core.rate_limit import (
     rate_limit_exceeded_handler,
 )
 from core.security_headers import SecurityHeadersMiddleware
+from services.portal._html_tidy import HtmlRefused
 
 setup_logging()
 logger = logging.getLogger("mediakeeper")
@@ -198,6 +199,13 @@ async def request_validation_handler(_request: Request, exc: RequestValidationEr
     errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_REASONS]]
     # json.dumps escapes a lone surrogate, which a field name in ``loc`` can still carry.
     return Response(json.dumps({"detail": errors}), status_code=422, media_type="application/json")
+
+
+@app.exception_handler(HtmlRefused)
+async def html_refused_handler(request: Request, exc: HtmlRefused):
+    """One answer for every text of the editor: news, help, donation, privacy."""
+    logger.warning("[HTML] %s %s refused: %s", request.method, safe_request_url(request), exc)
+    return JSONResponse(status_code=400, content={"detail": exc.code})
 
 
 @app.exception_handler(Exception)

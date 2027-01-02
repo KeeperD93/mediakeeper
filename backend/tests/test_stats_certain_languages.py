@@ -30,12 +30,12 @@ from tests._watch_measurement_helpers import STEP, T0, emby_session, poll, rows
 FILM = 2 * HOUR
 
 
-def _version(*languages: str | None, bitrate: int = 8_000_000, height: int = 1080, **fields) -> dict:
+def _version(*languages: str | None, bitrate: int = 8_000_000, height: int = 1080, width: int = 1920, **fields) -> dict:
     """A file with one audio track per language."""
     return {
         "RunTimeTicks": FILM, "Bitrate": bitrate,
         "MediaStreams": [
-            {"Type": "Video", "Codec": "h264", "Height": height},
+            {"Type": "Video", "Codec": "h264", "Width": width, "Height": height},
             *({"Type": "Audio", "Codec": "ac3", "Language": language} for language in languages),
             {"Type": "Subtitle", "Codec": "srt", "Language": "spa"},
         ], **fields,
@@ -86,6 +86,17 @@ async def test_a_language_is_certain_when_the_title_holds_no_other(db_session, v
     await _settle(db_session, a_server([_title("MOVIE-1", *versions)]))
 
     assert await _verdicts(db_session) == {"k": certain}
+
+
+@pytest.mark.asyncio
+async def test_a_wide_film_is_known_by_what_an_older_version_called_it(db_session):
+    """It read the height alone: 800 lines, "720p"."""
+    db_session.add_all([_play("then", resolution="720p"), _play("other file", resolution="1080p")])
+    await db_session.commit()
+
+    await _settle(db_session, a_server([_title("MOVIE-1", _version("fre", height=800))]))
+
+    assert await _verdicts(db_session) == {"then": True, "other file": False}
 
 
 @pytest.mark.asyncio

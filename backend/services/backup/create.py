@@ -14,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.backup import BACKUP_LABEL_MAX_LENGTH
+from constants.backup import BACKUP_LABEL_MAX_LENGTH, UPLOAD_COPY_PREFIX
 from core.database import release_connection
 from core.encryption import get_persistent_fernet_key
 from models.scheduler_task import SchedulerTask
@@ -33,9 +33,10 @@ from .pg_dump import dump_database
 logger = logging.getLogger("mediakeeper.backup")
 
 ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
-# A temporary archive older than any write can take was left by a write cut
-# short (crash, restart); a younger one may belong to a backup still running.
+# A temporary file older than any write can take was left by a write cut short
+# (crash, restart); a younger one may belong to a backup or an import still running.
 STALE_TEMP_AGE_S = 24 * 60 * 60
+_TEMP_FILES = ("mediakeeper_backup_*.zip.*.part", f"{UPLOAD_COPY_PREFIX}{'[0-9a-f]' * 32}.*")
 # What some network shares answer when asked to write to the disk at once: they do not know how.
 # The last one comes from a USB drive whose controller refuses the order; Windows has no such code.
 _NO_SUCH_ORDER = frozenset({errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, getattr(errno, "EREMOTEIO", 121)})
@@ -249,10 +250,10 @@ def _flush(archive: Path) -> None:
 
 
 def _remove_stale_temp_archives(backup_dir: Path) -> None:
-    """Delete the temporary archives of writes cut short (worker thread). A file
-    that cannot go is logged and left for the next backup."""
+    """Delete the temporary files of backups and imports cut short (worker thread).
+    A file that cannot go is logged and left for the next backup."""
     cutoff = time.time() - STALE_TEMP_AGE_S
-    for tmp in backup_dir.glob("mediakeeper_backup_*.zip.*.part"):
+    for tmp in (f for pattern in _TEMP_FILES for f in backup_dir.glob(pattern)):
         try:
             if tmp.stat().st_mtime >= cutoff:
                 continue
