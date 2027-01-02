@@ -3,8 +3,9 @@
 
 .ddc-news {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--portal-space-3);
+  gap: var(--portal-space-1) var(--portal-space-3);
   padding: var(--portal-space-3);
   border: var(--portal-border-width) solid rgb(var(--portal-accent-500-rgb), 0.32);
   border-radius: var(--portal-radius-lg);
@@ -13,6 +14,19 @@
     rgb(var(--portal-accent-500-rgb), 0.17),
     rgb(var(--portal-accent-500-rgb), 0.04)
   );
+}
+/* Under the picture too: six targets do not fit beside it on a phone. */
+.ddc-news > .nre {
+  flex: 0 0 100%;
+}
+@container dd (min-width: 480px) {
+  /* In line with the text, past the picture. */
+  .ddc-news > .nre {
+    --past-picture: calc(56px + var(--portal-space-3));
+
+    flex-basis: calc(100% - var(--past-picture));
+    margin-left: var(--past-picture);
+  }
 }
 .ddc-thumb {
   position: relative;
@@ -123,5 +137,8 @@
   margin: 0;
 }
 .ddc-rowbody > p + p {
+  margin-top: var(--portal-space-2);
+}
+.ddc-rowbody > .nre {
   margin-top: var(--portal-space-2);
 }

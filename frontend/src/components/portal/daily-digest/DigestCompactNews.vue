@@ -43,6 +43,12 @@
           </button>
         </div>
       </div>
+      <NewsReactions
+        v-if="main.reactions"
+        :reactions="main.reactions"
+        :over="main.over"
+        @react="$emit('react', main.id, $event)"
+      />
     </article>
 
     <div v-if="rows.length" class="ddc-box ddc-morelist">
@@ -80,6 +86,12 @@
           </button>
           <div v-if="openId === row.key" class="ddc-rowbody">
             <NewsText :html="row.view.html" />
+            <NewsReactions
+              v-if="row.view.reactions"
+              :reactions="row.view.reactions"
+              :over="row.view.over"
+              @react="$emit('react', row.view.id, $event)"
+            />
           </div>
         </template>
       </template>
@@ -107,6 +119,7 @@ import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
 import DigestReleaseRow from './DigestReleaseRow.vue'
+import NewsReactions from './NewsReactions.vue'
 import NewsText from './NewsText.vue'
 import '@/assets/styles/portal/daily-digest-compact-news.css'
 
@@ -118,7 +131,8 @@ const props = defineProps({
   // The XP boosts running now, a row each, always in sight.
   boosts: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['read', 'seen', 'open-release'])
+// `shown`: on screen, its text folded or not. `seen`: its whole text is.
+const emit = defineEmits(['shown', 'read', 'seen', 'react', 'open-release'])
 
 const layout = computed(() => newsLayout(props.news, props.release, props.boosts))
 const main = computed(() => layout.value.main)
@@ -169,6 +183,7 @@ function measure() {
 
 let observer = null
 onMounted(() => {
+  emit('shown', main.value.id)
   measure()
   if (!hasMore.value) emit('seen', main.value.id)
   if (firstRef.value) {

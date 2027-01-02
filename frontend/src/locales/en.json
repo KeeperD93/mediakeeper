@@ -4565,6 +4565,27 @@
         "maintenance": "Maintenance",
         "event": "Event",
         "other": "Other"
+      },
+      "reactions": {
+        "title": "Reactions",
+        "react": "React to this news item",
+        "names": {
+          "like": "Like",
+          "love": "Love",
+          "laugh": "Funny",
+          "wow": "Surprising",
+          "sad": "Sad",
+          "party": "Bravo"
+        },
+        "count": "{name}: no reactions | {name}: {n} reaction | {name}: {n} reactions",
+        "saved": "Your reaction is saved: {name}.",
+        "removed": "Your reaction is removed.",
+        "failed": "Your reaction was not sent. Try again.",
+        "refused": {
+          "not_found": "This news item no longer exists.",
+          "news_over": "This news item is over: it takes no more reactions.",
+          "news_reactions_off": "Reactions have just been turned off for this news item."
+        }
       }
     },
     "polls": {

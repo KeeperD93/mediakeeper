@@ -239,7 +239,11 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await nextTick()
 
     expect(wrapper.find('.dd-new-mini').exists()).toBe(false)
-    expect(postedUrls()).toEqual(['/api/portal/news/read/8?dismissed=true'])
+    expect(postedUrls()).toEqual([
+      '/api/portal/news/7/seen',
+      '/api/portal/news/8/opened',
+      '/api/portal/news/read/8?dismissed=true',
+    ])
 
     await wrapper.find('.dd-cta').trigger('click')
     expect(postedUrls().filter(url => url.includes('/news/read/'))).toHaveLength(1)
@@ -250,7 +254,32 @@ describe('PortalDailyDigestOverlay.vue', () => {
 
     await wrapper.find('.dd-cta').trigger('click')
 
-    expect(postedUrls()).toEqual([DISMISS])
+    expect(postedUrls()).toEqual(['/api/portal/news/7/seen', DISMISS])
+  })
+
+  it('leaves a smiley on the item pressed, kept from one view to the other', async () => {
+    const none = () => ({ reactions: { counts: {}, mine: null } })
+    const items = [news(7, none()), news(8, { ...none(), is_new: true }), news(9)]
+    await open({ digest: digest({ news: items }) })
+    expect(wrapper.findAll('.nre')).toHaveLength(1)
+    await wrapper.find('.dd-more-row').trigger('click')
+    apiPut.mockResolvedValueOnce({ reactions: { counts: { love: 1 }, mine: 'love' } })
+
+    await wrapper.get('.dd-more-body').findAll('.nre button')[1].trigger('click')
+    await flushPromises()
+
+    expect(apiPut).toHaveBeenLastCalledWith('/api/portal/news/8/reaction', { reaction: 'love' })
+    const pressed = scope => scope.findAll('[aria-pressed="true"]')
+    expect(pressed(wrapper.get('.dd-more-body'))).toHaveLength(1)
+    expect(pressed(wrapper.get('.dd-news'))).toHaveLength(0)
+
+    apiPut.mockResolvedValueOnce({ compact: true })
+    await wrapper.find('.dd-switch').trigger('click')
+    await wrapper.find('.ddc-row-item, .ddc-row-more').trigger('click')
+    await wrapper.find('.ddc-row-item').trigger('click')
+    expect(pressed(wrapper)).toHaveLength(1)
+    // Seen once, whatever the view.
+    expect(postedUrls().filter(url => url.endsWith('/seen'))).toEqual(['/api/portal/news/7/seen'])
   })
 
   it('opens at once, even with nothing new, and only the window rises in', async () => {

@@ -95,7 +95,7 @@ describe('useDailyDigest', () => {
     expect(api.compact.value).toBe(true)
   })
 
-  it('marks a news item read once, dismissed, and only a new one', async () => {
+  it('marks a news item read once, dismissed, and only a new one, and notes each opening', async () => {
     const api = await setup()
 
     api.readNews(1)
@@ -103,7 +103,9 @@ describe('useDailyDigest', () => {
     api.readNews(2)
 
     expect(apiPost.mock.calls.map(([url]) => url)).toEqual([
+      '/api/portal/news/1/opened',
       '/api/portal/news/read/1?dismissed=true',
+      '/api/portal/news/2/opened',
     ])
     expect(api.digest.value.news[0].is_new).toBe(false)
   })

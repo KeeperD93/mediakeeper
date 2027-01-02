@@ -40,6 +40,12 @@
             $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
           }}
         </button>
+        <NewsReactions
+          v-if="main.reactions"
+          :reactions="main.reactions"
+          :over="main.over"
+          @react="$emit('react', main.id, $event)"
+        />
       </div>
     </article>
 
@@ -79,6 +85,12 @@
           </button>
           <div v-if="openId === row.key" class="dd-more-body">
             <NewsText :html="row.view.html" />
+            <NewsReactions
+              v-if="row.view.reactions"
+              :reactions="row.view.reactions"
+              :over="row.view.over"
+              @react="$emit('react', row.view.id, $event)"
+            />
           </div>
         </div>
       </template>
@@ -93,6 +105,7 @@ import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
 import DigestReleaseRow from './DigestReleaseRow.vue'
+import NewsReactions from './NewsReactions.vue'
 import NewsText from './NewsText.vue'
 import '@/assets/styles/portal/daily-digest-news.css'
 
@@ -104,7 +117,8 @@ const props = defineProps({
   // The XP boosts running now, a row each.
   boosts: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['read', 'seen', 'open-release'])
+// `shown`: on screen, its text folded or not. `seen`: its whole text is.
+const emit = defineEmits(['shown', 'read', 'seen', 'react', 'open-release'])
 
 const layout = computed(() => newsLayout(props.news, props.release, props.boosts))
 const main = computed(() => layout.value.main)
@@ -129,6 +143,7 @@ function toggleRow(row) {
 
 // A text that fits on the card has no « Read more »: it counts as read on close.
 onMounted(() => {
+  emit('shown', main.value.id)
   if (!main.value.rest) emit('seen', main.value.id)
 })
 </script>

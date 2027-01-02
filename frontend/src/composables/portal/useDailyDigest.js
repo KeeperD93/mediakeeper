@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
+import { useNewsActivity } from '@/composables/portal/useNewsActivity'
 import { usePolls } from '@/composables/portal/usePolls'
 import { usePortalNews } from '@/composables/portal/usePortalNews'
 import { TOAST_TYPE } from '@/constants/toast'
@@ -17,6 +18,7 @@ const CHANGELOG_SEEN_URL = '/api/portal/changelog/seen'
 export function useDailyDigest() {
   const { apiGet, apiPost, apiPut } = useApi()
   const { markRead } = usePortalNews()
+  const { noteShown, noteOpened, react } = useNewsActivity()
   const { adopt: adoptPolls } = usePolls()
   const { showToast } = useToast()
   const { t } = useI18n()
@@ -87,8 +89,9 @@ export function useDailyDigest() {
     markRead(item.id, true).catch(() => {})
   }
 
-  /** The viewer opened the whole text: the « New » mark goes at once. */
+  /** The viewer opened the whole text, again or not: the « New » mark goes at once. */
   function readNews(id) {
+    noteOpened(id)
     const item = findNews(id)
     seenNews.delete(id)
     if (item?.is_new) sendRead(item)
@@ -96,6 +99,11 @@ export function useDailyDigest() {
 
   function noteNewsSeen(id) {
     if (findNews(id)?.is_new) seenNews.add(id)
+  }
+
+  function reactToNews(id, reaction) {
+    const item = findNews(id)
+    if (item) react(item, reaction)
   }
 
   function readSeenNews() {
@@ -124,8 +132,10 @@ export function useDailyDigest() {
     load,
     dismiss,
     setCompact,
+    noteNewsShown: noteShown,
     readNews,
     noteNewsSeen,
+    reactToNews,
     openRelease,
   }
 }

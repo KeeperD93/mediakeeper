@@ -14,6 +14,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Added
+- What's new today? — six smileys now let members react to a news item: one each, to change or take back. Members see the numbers, the administrators see the names too.
+
 ### Changed
 - What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.

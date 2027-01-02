@@ -79,6 +79,9 @@
   font-weight: var(--portal-font-medium);
   cursor: pointer;
 }
+.dd-news-body .nre {
+  padding-block: var(--portal-space-1) var(--portal-space-2);
+}
 .dd-more-news {
   display: flex;
   flex-direction: column;
@@ -145,6 +148,9 @@
 }
 .dd-more-body > p {
   margin: 0 0 var(--portal-space-1-5);
+}
+.dd-more-body .nre {
+  padding-block: var(--portal-space-1);
 }
 
 @container dd (min-width: 640px) {

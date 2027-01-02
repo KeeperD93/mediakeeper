@@ -46,8 +46,10 @@
           :digest="digest"
           @close="dismissToday"
           @leave="dismissToday"
+          @shown-news="noteNewsShown"
           @read-news="readNews"
           @seen-news="noteNewsSeen"
+          @react-to-news="reactToNews"
           @open-release="openRelease"
         />
       </div>
@@ -85,8 +87,10 @@ const {
   load,
   dismiss,
   setCompact,
+  noteNewsShown,
   readNews,
   noteNewsSeen,
+  reactToNews,
   openRelease,
 } = useDailyDigest()
 

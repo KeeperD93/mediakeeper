@@ -4565,6 +4565,27 @@
         "maintenance": "Maintenance",
         "event": "Événement",
         "other": "Autre"
+      },
+      "reactions": {
+        "title": "Réactions",
+        "react": "Réagir à cette actualité",
+        "names": {
+          "like": "J'aime",
+          "love": "J'adore",
+          "laugh": "Drôle",
+          "wow": "Surprenant",
+          "sad": "Triste",
+          "party": "Bravo"
+        },
+        "count": "{name} : aucune réaction | {name} : {n} réaction | {name} : {n} réactions",
+        "saved": "Votre réaction est enregistrée : {name}.",
+        "removed": "Votre réaction est retirée.",
+        "failed": "Votre réaction n'est pas partie. Réessayez.",
+        "refused": {
+          "not_found": "Cette actualité n'existe plus.",
+          "news_over": "Cette actualité est terminée : elle ne prend plus de réactions.",
+          "news_reactions_off": "Les réactions viennent d'être coupées sur cette actualité."
+        }
       }
     },
     "polls": {
