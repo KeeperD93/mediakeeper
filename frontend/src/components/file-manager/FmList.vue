@@ -32,6 +32,8 @@
     :aria-label="$t('fileManager.list.title')"
     :aria-rowcount="lines.length"
     aria-multiselectable="true"
+    @click.capture="ignoreSecondClick"
+    @dblclick.capture="ignoreSecondClick"
     @keydown="onKeydown"
     @pointerdown="rectangle.start"
     @pointermove="rectangle.move"
@@ -160,6 +162,14 @@ function open(line) {
   const { scope, path } = spot.value
   const above = scope === SCOPE.FOLDER && path ? `${path}/` : ''
   openFolder(line.place, above + line.name)
+}
+
+// The first click of a double one opens a folder: the second falls on what this one holds, which nobody aimed at.
+let isJustOpened = false
+watch(spot, () => (isJustOpened = true))
+function ignoreSecondClick(event) {
+  if (event.detail < 2) isJustOpened = false
+  else if (isJustOpened) event.stopPropagation()
 }
 
 const list = ref(null)

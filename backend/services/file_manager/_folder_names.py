@@ -38,7 +38,8 @@ from services.media_names import (
 )
 from services.media_names._catalogue import AskLater
 
-from ._home import _NEIGHBOURS, _folders_in, habit_around, habit_of
+from ._folders import NEIGHBOURS, folders_in
+from ._home import habit_around, habit_of
 from ._view import _is_one_thing
 
 logger = logging.getLogger("mediakeeper.file_manager")
@@ -75,11 +76,11 @@ async def name_folders(paths: Sequence[str], catalogue: Catalogue, ignored: Sequ
     def look_at_all() -> list[_Seen | None]:
         @cache
         def seasons_in(folder: Path) -> list[str]:
-            return [one.name for one in _folders_in(folder) if is_season_folder(one.name, ignored)]
+            return [one.name for one in folders_in(folder) if is_season_folder(one.name, ignored)]
 
         @cache
         def shows_in(library: Path) -> list[Path]:
-            return _folders_in(library)[:_NEIGHBOURS]
+            return folders_in(library)[:NEIGHBOURS]
 
         return [_look(path, ignored, seasons_in, shows_in) for path in paths]
 

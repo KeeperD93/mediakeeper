@@ -18,6 +18,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — each file has its new name beside it, already filled in and open to changes. The line says whether the name is certain or to be checked, and nothing uncertain is ticked by itself.
 - New media manager — the model of names and the automatic replacements are the same for every administrator, and apply to every name proposed.
 - New media manager — "Rename and put away" sends each file to the folder of its title, the one that is already there or a new one. The folders are shown before anything moves.
+- New media manager — libraries kept by letter, by year, by genre or by collection stay that way. A title that is already there is found in its subfolder, and a new one goes to its letter or its year.
+- New media manager — a title that has no folder yet goes to the place chosen for its kind: series, anime, documentary or film. That choice is kept for the next ones, and can be changed when putting away.
 - New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
 - New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.

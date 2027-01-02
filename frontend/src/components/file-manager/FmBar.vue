@@ -71,7 +71,7 @@ import { computed, ref } from 'vue'
 import { ArrowDown, ArrowUp, Search } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
-import { SORT } from '@/constants/fileManager'
+import { NAME_STATE, SORT } from '@/constants/fileManager'
 
 const { listing, lines, filter, sort, sortBy, tickedLines, tickAll, showsOthers } = useFileManager()
 const { named, settled, hidesSettled } = useFileManager()
@@ -80,7 +80,13 @@ const input = ref(null)
 
 const notShown = computed(() => listing.value.others.length + listing.value.unnamed)
 const hasLines = computed(() => listing.value.items.length > 0 || notShown.value > 0)
-const nToChange = computed(() => named.value.size - settled.value.size)
+// Those whose name was looked for: nothing says yet that the others are to change.
+const nToChange = computed(
+  () =>
+    [...named.value].filter(
+      ([path, { state }]) => state !== NAME_STATE.WAITING && !settled.value.has(path),
+    ).length,
+)
 const isAllTicked = computed(
   () => lines.value.length > 0 && tickedLines.value.length === lines.value.length,
 )

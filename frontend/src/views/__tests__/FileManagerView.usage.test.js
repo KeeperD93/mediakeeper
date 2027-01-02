@@ -102,6 +102,21 @@ describe('new media manager — from a folder to another', () => {
     expect(focused()).toBe('Show 7')
   })
 
+  it('opens a folder by a double click, and does nothing to what is under the mouse then', async () => {
+    await open(SERIES, { place: 'series' })
+    await click(line('Show 7').querySelector('.fm-open'), { detail: 1 })
+    expect(names()).toEqual(['backdrops', 'Season 1', 'Season 2'])
+    await click(line('Season 1').querySelector('.fm-open'), { detail: 2 })
+    line('Season 1').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))
+    await flushPromises()
+    expect(page.router.currentRoute.value.query.path).toBe('Show 7')
+    await click(line('Season 1').querySelector('.fm-open'), { detail: 1 })
+    await click(line('a.mkv'), { detail: 2 })
+    expect(tickedNames()).toEqual([])
+    await click(line('a.mkv'), { detail: 1 })
+    expect(tickedNames()).toEqual(['a.mkv'])
+  })
+
   it('goes from a season to the next, whatever is beside them', async () => {
     await open(SERIES, { place: 'series', path: 'Show 7/Season 1' })
     const shown = [...document.querySelectorAll('.fm-season')].map(one => one.textContent.trim())
@@ -134,6 +149,28 @@ describe('new media manager — from a folder to another', () => {
 })
 
 describe('new media manager — the keyboard', () => {
+  it('writes at once in a window that was opened to write', async () => {
+    await open({
+      '/api/media/folder/downloads': listing([folder(`${AT}/Show`), file(`${AT}/a.mkv`)], {
+        here: AT,
+      }),
+    })
+    const written = () => document.activeElement.classList[0]
+    await click(button('New folder'))
+    expect(written()).toBe('fm-folder-name')
+    await press('Escape')
+    line('Show').focus()
+    await press('F2')
+    expect(written()).toBe('fm-folder-name')
+    expect(document.activeElement.selectionEnd).toBe('Show'.length)
+    await press('Escape')
+    await click(document.querySelector('.fm-title'))
+    expect(written()).toBe('fm-tw-input')
+    await press('Escape')
+    await click(document.querySelector('.fm-model'))
+    expect(written()).toBe('fm-mw-input')
+  })
+
   it('ticks with Shift and the arrows, one line more or one line less', async () => {
     await open({
       '/api/media/folder/downloads': listing('abcd'.split('').map(one => file(`${AT}/${one}.mkv`))),

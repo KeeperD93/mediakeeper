@@ -18,6 +18,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — chaque fichier a son nouveau nom en face de lui, déjà rempli et modifiable. La ligne dit si le nom est sûr ou à vérifier, et rien d'incertain n'est coché d'office.
 - Nouveau Gestionnaire — le modèle des noms et les remplacements automatiques sont les mêmes pour tous les administrateurs, et s'appliquent à tous les noms proposés.
 - Nouveau Gestionnaire — « Renommer et ranger » envoie chaque fichier dans le dossier de son titre, celui qui existe déjà ou un nouveau. Les dossiers sont montrés avant le moindre déplacement.
+- Nouveau Gestionnaire — les médiathèques rangées par lettre, par année, par genre ou par collection gardent leur rangement. Un titre déjà là est retrouvé dans son sous-dossier, et un nouveau va à sa lettre ou à son année.
+- Nouveau Gestionnaire — un titre qui n'a pas encore de dossier va à l'emplacement choisi pour son genre : série, animé, documentaire ou film. Ce choix est retenu pour les suivants, et se change au moment de ranger.
 - Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
 - Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.

@@ -14,7 +14,7 @@ from ._audio import audio_in, without_release_words
 from ._catalogue import AskLater, Catalogue, Found, bears
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
-from ._read import read_episode_title, read_title, stem_of
+from ._read import Told, read_episode_title, read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
 from ._write import Changes, Values, fill_model, write_name
 
@@ -25,6 +25,10 @@ class Library(Protocol):
     """What somebody already has."""
     def among(self, shows: Sequence[dict]) -> list[dict]:
         """Those of these shows that are put away there."""
+        ...
+
+    def holds(self, show: dict, episodes: Collection[Told]) -> bool:
+        """Whether one of these episodes of a show that is put away there is there too."""
         ...
 
 
@@ -114,8 +118,13 @@ async def _by_what_is_there(selection: Selection, group: Group, found: Found) ->
         if one is found.best or any(bears(one, words) for title in group.titles for words in title.titles)
     ]
     of_its_year = [one for one in may_be if not years or any(abs(int(one.get("year") or 0) - year) <= 1 for year in years)]
-    there = await asyncio.to_thread(selection.library.among, of_its_year)
-    return found._replace(best=there[0], is_sure=True) if len(there) == 1 else found
+    library = selection.library
+    there = await asyncio.to_thread(library.among, of_its_year)
+    if len(there) != 1:
+        return found
+    # Its next episodes, no doubt. One that is there already may be that of the other show, which is new.
+    told = [selection.clues[i].told for i in group.members]
+    return found._replace(best=there[0], is_sure=not await asyncio.to_thread(library.holds, there[0], told))
 
 
 def _unnamed(selection: Selection, group: Group, state: State, why: Why | None = None) -> dict[int, NamedFile]:
