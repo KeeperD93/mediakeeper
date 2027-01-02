@@ -19,7 +19,7 @@
           <span class="dd-badge" :class="main.badgeClass">{{ $t(main.typeKey) }}</span>
           <span class="ddc-when">{{ main.date }}</span>
         </div>
-        <h2 class="ddc-news-title">{{ main.title }}</h2>
+        <h2 :ref="titleOf(main.id)" class="ddc-news-title">{{ main.title }}</h2>
         <div
           v-if="main.lead"
           ref="firstRef"
@@ -30,19 +30,25 @@
           <NewsText :html="main.lead" />
         </div>
         <NewsText v-if="mainOpen && main.rest" class="ddc-text" :html="main.rest" />
-        <div v-if="hasMore" class="ddc-links">
-          <button
-            type="button"
-            class="ddc-link-button"
-            :aria-expanded="mainOpen ? 'true' : 'false'"
-            @click="toggleMain"
-          >
-            {{
-              $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
-            }}
-          </button>
-        </div>
       </div>
+      <NewsReactions
+        v-if="hasMore || main.reactions"
+        :reactions="main.reactions"
+        :over="main.over"
+        @react="$emit('react', main.id, $event)"
+      >
+        <button
+          v-if="hasMore"
+          type="button"
+          class="ddc-link-button"
+          :aria-expanded="mainOpen ? 'true' : 'false'"
+          @click="toggleMain"
+        >
+          {{
+            $t(mainOpen ? 'portal.dailyDigest.news.readLess' : 'portal.dailyDigest.news.readMore')
+          }}
+        </button>
+      </NewsReactions>
     </article>
 
     <div v-if="rows.length" class="ddc-box ddc-morelist">
@@ -75,11 +81,17 @@
               :aria-label="$t('portal.dailyDigest.news.new')"
             />
             <span class="dd-badge" :class="row.view.badgeClass">{{ $t(row.view.typeKey) }}</span>
-            <span class="ddc-row-title">{{ row.view.title }}</span>
+            <span :ref="titleOf(row.key)" class="ddc-row-title">{{ row.view.title }}</span>
             <span class="ddc-when">{{ row.view.date }}</span>
           </button>
           <div v-if="openId === row.key" class="ddc-rowbody">
             <NewsText :html="row.view.html" />
+            <NewsReactions
+              v-if="row.view.reactions"
+              :reactions="row.view.reactions"
+              :over="row.view.over"
+              @react="$emit('react', row.view.id, $event)"
+            />
           </div>
         </template>
       </template>
@@ -103,10 +115,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Megaphone } from 'lucide-vue-next'
+import { useTitlesOnScreen } from '@/composables/portal/useTitlesOnScreen'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
 import DigestReleaseRow from './DigestReleaseRow.vue'
+import NewsReactions from './NewsReactions.vue'
 import NewsText from './NewsText.vue'
 import '@/assets/styles/portal/daily-digest-compact-news.css'
 
@@ -118,7 +132,8 @@ const props = defineProps({
   // The XP boosts running now, a row each, always in sight.
   boosts: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['read', 'seen', 'open-release'])
+// `shown`: the news whose title is on screen. `seen`: the one whose whole text is.
+const emit = defineEmits(['shown', 'read', 'seen', 'react', 'open-release'])
 
 const layout = computed(() => newsLayout(props.news, props.release, props.boosts))
 const main = computed(() => layout.value.main)
@@ -133,6 +148,8 @@ const moreOpen = ref(false)
 const shownRows = computed(() =>
   moreOpen.value ? rows.value : rows.value.filter(row => !isRead(row)),
 )
+
+const titleOf = useTitlesOnScreen(ids => emit('shown', ids))
 
 const mainOpen = ref(false)
 const openId = ref(null)

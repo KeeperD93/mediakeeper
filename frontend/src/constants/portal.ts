@@ -20,6 +20,7 @@ export const PORTAL_TAB = Object.freeze({
   CATEGORY: 'portal-category',
   SETTINGS: 'portal-settings',
   CHANGELOG: 'portal-changelog',
+  NEWS: 'portal-news',
   WRAPPED: 'portal-wrapped',
 } as const)
 

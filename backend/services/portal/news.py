@@ -2,13 +2,13 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.portal_content import INVALID_IMAGE_URL, START_AT_MUST_PRECEDE_END_AT
 from core.datetimes import assume_utc
-from core.pagination import build_cursor_response, decode_cursor
+from core.pagination import build_cursor_response, decode_cursor, encode_cursor
 from models.portal.news import News, NewsRead
 from services.instance_time import to_local
 from services.portal import strip_tags_and_trim
@@ -40,12 +40,14 @@ def _validate_window(start_at, end_at) -> None:
         raise NewsInputError(START_AT_MUST_PRECEDE_END_AT)
 
 
+def started_at(now: datetime) -> ColumnElement[bool]:
+    """The clause keeping the news that came out, those that are over included."""
+    return News.start_at.is_(None) | (News.start_at <= now)
+
+
 def live_at(now: datetime) -> ColumnElement[bool]:
     """The clause keeping the news on show at ``now``."""
-    return (
-        ((News.start_at.is_(None)) | (News.start_at <= now))
-        & ((News.end_at.is_(None)) | (News.end_at > now))
-    )
+    return started_at(now) & (News.end_at.is_(None) | (News.end_at > now))
 
 
 async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
@@ -60,6 +62,7 @@ async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
         type=data.get("type", "announcement"),
         pinned=data.get("pinned", False),
         notify_discord=data.get("notify_discord", False),
+        reactions_enabled=data.get("reactions_enabled", True),
         start_at=start_at,
         end_at=end_at,
     )
@@ -75,23 +78,34 @@ async def list_news(
     cursor: str | None = None,
     limit: int = 20,
     respect_schedule: bool = True,
+    past: bool | None = None,
 ) -> dict:
-    query = select(News).order_by(News.pinned.desc(), News.id.desc())
-    count_q = select(func.count(News.id))
+    """A page of the news, the pinned ones first. ``past``: those that are over alone, the latest first,
+    or all the others."""
+    now = datetime.now(UTC)
+    kept = [live_at(now)] if respect_schedule else []
+    if past is not None:
+        is_over = News.end_at.is_not(None) & (News.end_at <= now)
+        kept.append(is_over if past else ~is_over)
+    query = select(News).where(*kept)
+    # Once over, a pinned news goes back among the others.
+    query = query.order_by(News.id.desc()) if past else query.order_by(News.pinned.desc(), News.id.desc())
 
-    if respect_schedule:
-        now = datetime.now(UTC)
-        active = live_at(now)
-        query = query.where(active)
-        count_q = count_q.where(active)
+    after = decode_cursor(cursor, int_fields=("id", "pinned")) if cursor else None
+    if after and after.get("id"):
+        older = News.id < after["id"]
+        if not past:
+            # Where the last page ended in this very order: an old pinned news comes before a later one.
+            unpinned = not_(News.pinned)
+            older = or_(unpinned, older) if after.get("pinned") else and_(unpinned, older)
+        query = query.where(older)
 
-    cursor_data = decode_cursor(cursor)
-    if cursor_data and cursor_data.get("id"):
-        query = query.where(News.id < cursor_data["id"])
-
-    total = (await db.execute(count_q)).scalar() or 0
+    total = await db.scalar(select(func.count(News.id)).where(*kept)) or 0
     items = [_serialize(n) for n in (await db.execute(query.limit(limit))).scalars().all()]
-    return build_cursor_response(items, total, limit)
+    page = build_cursor_response(items, total, limit)
+    if page["next_cursor"]:
+        page["next_cursor"] = encode_cursor({"id": items[-1]["id"], "pinned": int(items[-1]["pinned"])})
+    return page
 
 
 async def get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
@@ -137,19 +151,19 @@ async def list_active_for_user(db: AsyncSession, user_id: int, *, limit: int) ->
         .order_by(News.pinned.desc(), News.id.desc())
         .limit(limit)
     )
-    return [
-        {
-            "id": n.id,
-            "title": n.title,
-            "content": content_html(n.content),
-            "image_url": n.image_url,
-            "type": n.type,
-            "pinned": n.pinned,
-            "created_at": to_local(n.created_at, UTC).isoformat() if n.created_at else None,
-            "is_new": read_id is None,
-        }
-        for n, read_id in rows.all()
-    ]
+    return [{**as_members_read(n), "is_new": read_id is None} for n, read_id in rows.all()]
+
+
+def as_members_read(n: News) -> dict:
+    return {
+        "id": n.id,
+        "title": n.title,
+        "content": content_html(n.content),
+        "image_url": n.image_url,
+        "type": n.type,
+        "pinned": n.pinned,
+        "created_at": to_local(n.created_at, UTC).isoformat() if n.created_at else None,
+    }
 
 
 async def _get_read(db: AsyncSession, news_id: int, user_id: int) -> NewsRead | None:
@@ -199,7 +213,7 @@ async def update_news(db: AsyncSession, news_id: int, data: dict) -> dict:
         data = {**data, "content": kept}
     for key in (
         "title", "content", "image_url", "type", "pinned",
-        "notify_discord", "start_at", "end_at",
+        "notify_discord", "reactions_enabled", "start_at", "end_at",
     ):
         if key in data:
             val = data[key]
@@ -230,6 +244,8 @@ def _serialize(n: News) -> dict:
         "image_url": n.image_url,
         "type": n.type,
         "pinned": n.pinned,
+        "reactions_enabled": n.reactions_enabled,
+        "counted_from_start": n.counted_from_start,
         "start_at": n.start_at.isoformat() if n.start_at else None,
         "end_at": n.end_at.isoformat() if n.end_at else None,
         "created_at": n.created_at.isoformat() if n.created_at else None,

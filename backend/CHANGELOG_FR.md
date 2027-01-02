@@ -10,7 +10,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Action
+- Confidentialité — MediaKeeper enregistre maintenant qui a vu et ouvert une actualité, et avec quel smiley chacun y a réagi. Si le texte de confidentialité de l'installation a été modifié, l'y ajouter ; de même après avoir remis les réglages d'une sauvegarde plus ancienne.
+- Actualités et sondages — les actualités terminées et les résultats de sondages déjà montrés redeviennent visibles pour les membres, même ceux arrivés depuis. Avant la mise à jour, supprimer ce qui ne doit plus être lu, comme un code ou un lien.
+
 ### Added
+- Actualités — rien ne disait si une actualité était lue. Chaque ligne montre maintenant combien de membres l'ont vue et ouverte, et leurs réactions ; un clic donne les noms et les dates.
+- Actualités — les membres peuvent réagir à une actualité avec un smiley. Un réglage permet de couper les réactions, actualité par actualité.
+- Actualités — les actualités terminées étaient mêlées aux autres. Elles ont maintenant leur historique, sous celles en cours, avec leurs chiffres ; les membres peuvent aussi les relire, tant qu'elles ne sont pas supprimées.
+- Sondages — un résultat montré aux membres disparaissait après quelques jours. Il reste maintenant dans leur page « Actualités et sondages », sans les noms ; un résultat jamais montré n'y est pas.
 - Doublons — un fichier supprimé était perdu tout de suite. Il attend maintenant dans une corbeille, 30 jours ou le délai choisi, et peut être remis en place. La place n'est libérée qu'ensuite.
 - Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
 - Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.
@@ -56,6 +64,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
 - Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit parmi les versions assez hautes, et si aucune ne l'est, la plus haute reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
+- Actualités — quand la liste ne pouvait pas être lue, elle s'affichait vide. Elle le dit maintenant, et propose de réessayer.
+- Actualités — au-delà de vingt actualités, une ancienne actualité épinglée revenait une seconde fois après « Charger plus ». Chacune ne s'affiche maintenant qu'une fois.
 - Aide — dans l'éditeur d'un article, la même taille de texte ne pouvait pas être choisie deux fois de suite. Le menu suit maintenant le texte sélectionné.
 - Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.

@@ -21,7 +21,7 @@ from models.portal.follow import FollowedSeries, SeriesFollow
 from models.portal.full_recalc_undo import FullRecalcUndo
 from models.portal.help import HelpArticle, HelpArticleTranslation
 from models.portal.login_history import UserLoginHistory
-from models.portal.news import News, NewsRead
+from models.portal.news import News, NewsActivity, NewsRead
 from models.portal.notification_settings import UserNotificationSettings
 from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
@@ -49,7 +49,7 @@ __all__ = [
     "UserLoginHistory", "EmbyTmdbIndex", "RemovedTitle", "SeriesOutline", "AccountSignIn",
     "MediaRequest", "RequestBlacklist", "RequestQuota",
     "Ticket", "TicketReply",
-    "News", "NewsRead",
+    "News", "NewsActivity", "NewsRead",
     "Poll", "PollAnswer",
     "Achievement", "UserAchievement", "FinishedSeries", "FullRecalcUndo",
     "ChatRoom", "ChatMessage", "ChatMute", "ChatReport",

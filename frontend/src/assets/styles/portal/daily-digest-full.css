@@ -195,6 +195,9 @@
 .dd-foot .dd-cta {
   width: 100%;
 }
+.dd-foot .dd-link {
+  justify-content: center;
+}
 .dd-foot-text {
   margin: 0;
   font-size: var(--portal-text-sm);

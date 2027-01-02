@@ -65,8 +65,21 @@
           <label class="pt-field-label" :for="`${uid}-end`">
             {{ $t('portal.admin.news.endAtLabel') }}
           </label>
-          <input :id="`${uid}-end`" v-model="form.end_at" type="datetime-local" class="pt-input" />
+          <input
+            :id="`${uid}-end`"
+            v-model="form.end_at"
+            type="datetime-local"
+            class="pt-input"
+            :aria-describedby="`${uid}-end-hint`"
+          />
+          <p :id="`${uid}-end-hint`" class="pt-field-hint">
+            {{ $t('portal.admin.news.endAtHint') }}
+          </p>
           <PopupSwitch v-model="form.pinned" :label="$t('portal.admin.news.pinnedLabel')" />
+          <PopupSwitch
+            v-model="form.reactions_enabled"
+            :label="$t('portal.admin.news.reactionsLabel')"
+          />
         </div>
         <!-- Out of the scrolled part: a refusal is seen wherever the form stands. -->
         <p v-if="refusal" class="pt-form-error" role="alert">{{ refusal }}</p>
@@ -238,10 +251,13 @@ useFocusTrap({ active: ref(true), containerRef: panelRef, onEscape: close })
     flex-basis: 0;
   }
 }
+.pt-field-hint,
 .pt-field-count {
   margin-top: var(--space-1);
   color: var(--text-muted);
   font-size: var(--text-xs);
+}
+.pt-field-count {
   text-align: right;
 }
 .pt-field-count--over {

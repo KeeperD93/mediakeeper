@@ -244,6 +244,13 @@ ROWS: dict[str, list[dict]] = {
         {"article_id": 101, "lang": "fr", "title": "Essai", "body_html": "<p>Écrit ici</p>", "updated_at": ago(80)},
     ],
     "news_reads": [{"news_id": 101, "user_id": 101, "read_at": ago(11)}],
+    "news_activity": [
+        {
+            "news_id": 101, "user_id": 101, "seen_at": ago(11), "opens": 2, "first_opened_at": ago(11),
+            "last_opened_at": ago(10), "reaction": "love", "reacted_at": ago(10),
+        },
+        {"news_id": 101, "user_id": 105, "seen_at": ago(9), "opens": 0},
+    ],
     "polls": [
         {
             "id": 101, "author_id": 101, "question": "Quel film ?", "options": ["Comédie", "Drame"], "free_text": True,
@@ -329,9 +336,19 @@ ON_PURPOSE = {
     "user_achievements.notified": {"101": "True"},
 }
 
-# The tables and the columns the migrations rename, "table" or "table.column", with their new
-# name, or None for what they take away: anything else that is gone is a loss. An entry goes
-# with those of ``ON_PURPOSE``, which use the new names.
+# The lines the migrations add on purpose to a text, by column. They go as those of ``ON_PURPOSE``.
+ADDED: dict[str, tuple[str, ...]] = {
+    # 112: the privacy text says what is kept of the news and of the polls.
+    "settings.value": (
+        "  <li>Actualités vues et ouvertes, avec les dates et le nombre d'ouvertures, et vos réactions : les administrateurs les voient avec votre nom</li>\n",
+        "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n",
+        "  <li>News you saw and opened, with the dates and how many times, and your reactions: the administrators see them with your name</li>\n",
+        "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n", ", lecture des actualités", ", readership of the news",
+    ),
+}
+
+# The tables and the columns the migrations rename, "table" or "table.column", with their new name, or None for what they
+# take away: anything else that is gone is a loss. An entry goes with those of ``ON_PURPOSE``, which use the new names.
 MOVED: dict[str, str | None] = {}
 
 # What members wrote or earned, and a running server leaves alone: all the check of the image
@@ -443,9 +460,15 @@ def _where_expected(before: dict) -> dict:
     return expected
 
 
+def _without_added(column: str, text: str) -> str:
+    for line in ADDED.get(column, ()):
+        text = text.replace(line, "")
+    return text
+
+
 def losses(before: dict, after: dict, *, free: set[str] = CATALOGUES) -> list[str]:
-    """What an update should have kept: rows, and their values but for ``ON_PURPOSE``. New rows
-    and new columns are fine, and so is whatever happens to the ``free`` tables."""
+    """What an update should have kept: rows, and their values but for ``ON_PURPOSE`` and ``ADDED``.
+    New rows and new columns are fine, and so is whatever happens to the ``free`` tables."""
     before, found = _where_expected(before), []
     for name in sorted(before.keys() - free):
         rows = after.get(name, {})
@@ -455,7 +478,8 @@ def losses(before: dict, after: dict, *, free: set[str] = CATALOGUES) -> list[st
         for key, values in before[name].items():
             for column, value in values.items() if key in rows else ():
                 now = rows[key].get(column, "no such column any more")
-                if now not in (value, ON_PURPOSE.get(f"{name}.{column}", {}).get(key)):
+                wanted = (value, ON_PURPOSE.get(f"{name}.{column}", {}).get(key))
+                if now not in wanted and _without_added(f"{name}.{column}", now) != value:
                     changed.setdefault(f"{name}.{column}", {})[key] = now
         found += [f"{column}: {len(new)} rows changed, {dict(list(new.items())[:5])}" for column, new in changed.items()]
     return found
