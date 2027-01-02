@@ -168,6 +168,7 @@
       "backup_restore_failed": "Échec de la restauration de la sauvegarde.",
       "backup_key_mismatch": "Restauration annulée, rien n'a été modifié. Les secrets de cette sauvegarde ne peuvent pas être lus avec la clé de chiffrement actuelle de cette installation. Si vous avez sa clé d'origine, remettez-la en place et redémarrez, comme l'explique la documentation. Sinon, décochez « Configuration des outils » pour restaurer le reste d'une archive, puis recochez-la pour vos prochaines sauvegardes.",
       "backup_directory_invalid": "Dossier de sauvegarde invalide.",
+      "backup_directory_missing": "Votre installation ne déclare aucun dossier pour les sauvegardes. Ajoutez BACKUP_PATH à votre fichier docker-compose, avec un dossier de votre machine monté dans le conteneur, puis relancez docker compose up -d (un simple redémarrage ne suffit pas). Le guide de déploiement (« Backup folder ») montre les lignes à ajouter.",
       "user_profile_failed": "Impossible de récupérer le profil utilisateur.",
       "csrf_origin_mismatch": "Requête bloquée : l'origine de la page ne correspond pas au serveur (proxy/CORS mal configuré ?).",
       "csrf_token_invalid": "Jeton de sécurité invalide.",
@@ -1752,6 +1753,7 @@
       "name_too_long": "Ce nom est trop long pour ce disque, sous-titres compris : raccourcissez-le.",
       "place_not_freed": "Le fichier qui devait lui laisser sa place n'a pas bougé : rien n'a été fait.",
       "volume_away": "Le disque d'où il venait n'est pas là : rebranchez-le, puis annulez de nouveau.",
+      "place_away": "Le disque de cet emplacement ne semble pas branché : son dossier est vide ou a disparu, alors qu'il contenait quelque chose. Si c'est normal, créez-y un dossier, puis recommencez.",
       "done_twice": "Il est aux deux endroits : le déplacement a été coupé. Comparez les deux, puis supprimez celui de trop.",
       "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
       "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
@@ -2256,7 +2258,7 @@
       "next": "Suivant",
       "welcome": {
         "title": "Bienvenue dans le nouveau Gestionnaire",
-        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer peuvent toujours s'annuler."
+        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer s'annulent, tant que le fichier n'a pas changé depuis."
       },
       "places": {
         "title": "Vos emplacements",
@@ -2303,6 +2305,7 @@
       "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
     },
     "emptied": {
+      "subtitles": "Dont {n} sous-titre, qui n'a pas pu suivre une vidéo. | Dont {n} sous-titres, qui n'ont pas pu suivre une vidéo.",
       "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
       "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
       "left": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec : {n} fichiers.",
@@ -2830,13 +2833,16 @@
     "created": "Backup créé avec succès",
     "createdIncomplete": "Sauvegarde créée, mais sans : {parts}. Consultez les journaux.",
     "createdIncompleteNoRetention": "Sauvegarde créée, mais sans : {parts}. La rétention attend une sauvegarde complète ; consultez les journaux.",
+    "oldRemoved": "1 ancienne sauvegarde effacée, selon la politique de rétention. | {n} anciennes sauvegardes effacées, selon la politique de rétention.",
     "deleted": "Backup supprimé",
     "deleteConfirm": "Supprimer ce backup ?",
     "restoredParts": "Restauration effectuée : {parts}.",
     "restoredNothing": "Rien n'a été restauré parmi les parties cochées.",
     "restoreSecretsSkipped": "1 secret illisible n'a pas été restauré : la valeur actuelle reste inchangée. | {n} secrets illisibles n'ont pas été restaurés : les valeurs actuelles restent inchangées.",
     "restoreNoDatabase": "La base de données ne se restaure pas ici : suivez la procédure manuelle décrite dans la documentation.",
-    "restoreConfirm": "Restaurer ce backup ? Les données actuelles seront écrasées.",
+    "restoreConfirm": "Sauvegarde du {date} ({size}). {limits} Elle remplacera :",
+    "importConfirm": "Fichier « {name} » ({size}). {limits} Il remplacera, s'il les contient :",
+    "restoreLimits": "La base de données (membres, demandes, historique) ne se restaure pas ici : elle reste telle quelle. Seule une autre sauvegarde permettra de revenir en arrière.",
     "destinationTitle": "Destination des sauvegardes",
     "destinationDesc": "Répertoire où les fichiers de backup sont stockés.",
     "availableDirs": "Disponibles :",
@@ -2853,6 +2859,8 @@
     "retentionCountLabel": "Nombre de sauvegardes complètes à conserver avec la base de données, et autant sans",
     "retentionDaysUnit": "jours",
     "retentionCountUnit": "avec la base, et autant sans",
+    "keepLastComplete": "Toujours garder les trois dernières sauvegardes complètes",
+    "keepLastCompleteHint": "Celles qui contiennent la base de données et où rien ne manque, même plus vieilles que la durée choisie ou en plus du nombre choisi.",
     "retentionSaved": "Politique de rétention enregistrée",
     "retentionDaysRange": "La durée de conservation doit être comprise entre 1 et {max} jours.",
     "retentionCountRange": "Le nombre de sauvegardes conservées doit être compris entre 1 et {max}.",
@@ -3787,7 +3795,8 @@
       "search": "Recherche",
       "calendar": "Calendrier",
       "parties": "Soirées ciné",
-      "wrapped": "Rétrospective"
+      "wrapped": "Rétrospective",
+      "news": "Actualités et sondages"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 message non lu | Chat, {n} messages non lus",
@@ -5236,6 +5245,30 @@
         "maintenance": "Maintenance",
         "event": "Événement",
         "other": "Autre"
+      },
+      "reactions": {
+        "title": "Réactions",
+        "react": "Réagir à cette actualité",
+        "more": "Plus de réactions",
+        "less": "Moins de réactions",
+        "names": {
+          "like": "J'aime",
+          "love": "J'adore",
+          "laugh": "Drôle",
+          "wow": "Surprenant",
+          "sad": "Triste",
+          "party": "Bravo"
+        },
+        "count": "{name} : aucune réaction | {name} : {n} réaction | {name} : {n} réactions",
+        "saved": "Votre réaction est enregistrée : {name}.",
+        "removed": "Votre réaction est retirée.",
+        "failed": "Votre réaction n'est pas partie. Réessayez.",
+        "refused": {
+          "not_found": "Cette actualité n'existe plus.",
+          "news_over": "Cette actualité est terminée : elle ne prend plus de réactions.",
+          "news_reactions_off": "Les réactions viennent d'être coupées sur cette actualité.",
+          "news_another_account": "Un autre compte s'est connecté dans ce navigateur : rien n'a été envoyé."
+        }
       }
     },
     "polls": {
@@ -6385,13 +6418,14 @@
         "imagePreviewFailed": "Cette image ne s'affiche pas : vérifiez l'adresse.",
         "startAtLabel": "Date de début (optionnelle)",
         "endAtLabel": "Date de fin (optionnelle)",
+        "endAtHint": "Une actualité terminée reste lisible dans « Actualités et sondages ». Pour que les membres ne la voient plus du tout, supprimez-la.",
         "pinnedLabel": "Épingler cette actualité",
         "pinnedBadge": "Épinglée",
         "scheduledBadge": "Planifiée",
         "expiredBadge": "Expirée",
         "editButton": "Modifier",
         "deleteButton": "Supprimer",
-        "confirmDelete": "Supprimer définitivement cette actualité ?",
+        "confirmDelete": "Supprimer définitivement cette actualité ? Ses vues, ses ouvertures et ses réactions partent avec elle.",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
         "count": "{n} / {max} caractères",
@@ -6422,7 +6456,40 @@
           "content_required": "Le contenu est obligatoire.",
           "content_too_long": "Le contenu est trop long : 10 000 caractères au plus, sans compter la mise en forme.",
           "not_found": "Cette actualité n'existe plus."
-        }
+        },
+        "reactionsLabel": "Les membres peuvent réagir avec un smiley",
+        "stats": {
+          "seen": "Pas encore vue | Vue par {n} membre | Vue par {n} membres",
+          "opens": "Jamais ouverte | Ouverte {n} fois | Ouverte {n} fois",
+          "openers": "par {n} membre | par {n} membres",
+          "reactions": "{n} réaction | {n} réactions",
+          "cut": "Réactions coupées",
+          "show": "Voir qui",
+          "hide": "Masquer"
+        },
+        "uncounted": {
+          "seen": "Aucune vue comptée",
+          "opened": "Aucune ouverture comptée",
+          "why": "Parue avant la mise à jour qui compte les vues et les ouvertures : celles d'avant ne sont pas toutes connues."
+        },
+        "audience": {
+          "title": "Qui a vu cette actualité",
+          "seen": "Vue ({n})",
+          "opened": "Ouverte ({n})",
+          "reacted": "Réactions ({n})",
+          "seenOn": "Vue le {date}",
+          "openedOn": "Ouverte une fois, le {first} | Ouverte {n} fois, du {first} au {last}",
+          "reactedOn": "{name}, le {date}",
+          "none": {
+            "seen": "Personne ne l'a encore vue.",
+            "opened": "Personne ne l'a ouverte.",
+            "reacted": "Personne n'a réagi."
+          },
+          "hint": "« Vue » : le titre s'est affiché chez ce membre. « Ouverte » compte chaque « Lire la suite » et chaque ligne dépliée ; deux clics à moins de dix secondes n'en font qu'un."
+        },
+        "currentTitle": "En cours et à venir",
+        "currentEmpty": "Aucune actualité en cours",
+        "pastTitle": "Historique"
       },
       "polls": {
         "title": "Sondages",
@@ -6501,7 +6568,8 @@
         "leaveTitle": "Fermer sans enregistrer ?",
         "leaveMessage": "Ce que vous avez écrit sera perdu.",
         "leave": "Fermer",
-        "stay": "Continuer"
+        "stay": "Continuer",
+        "resultKept": "Une fois ce délai passé, le résultat reste dans « Actualités et sondages », sans les noms."
       },
       "req": {
         "title": "Demandes",
@@ -7142,6 +7210,19 @@
     "type": {
       "tv": "Série",
       "movie": "Film"
+    },
+    "newsHistory": {
+      "title": "Actualités et sondages",
+      "subtitle": "Les actualités déjà parues et les résultats des sondages terminés.",
+      "news": {
+        "title": "Actualités",
+        "empty": "Aucune actualité pour l'instant.",
+        "over": "Cette actualité est terminée."
+      },
+      "polls": {
+        "title": "Sondages terminés",
+        "empty": "Aucun résultat de sondage pour l'instant."
+      }
     }
   }
 }

@@ -13,6 +13,7 @@ from constants.file_gestures import (
     LEFT_IN_TRASH,
     MOVE_FAILED,
     NOT_EMPTIED,
+    PLACE_AWAY,
     SAME,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
@@ -24,6 +25,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
+from ._places import has_left
 from ._trash import give_way, is_place_empty, put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -77,6 +79,9 @@ def _do_without_moving(part: Part, line: Line) -> str | None:
 def _what_changed(line: Line) -> str | None:
     """Whether the files are still those the plan was made for: it may have waited for hours behind the other lines."""
     main = line.files[0]
+    if line.place and has_left(*line.place):
+        # Unplugged since: its folder is empty, and would be filled.
+        return PLACE_AWAY
     if not is_there(main.before):
         return SOURCE_NOT_FOUND
     if main.was and not main.was.fits(mark_of(main.before)):
@@ -99,13 +104,15 @@ def _carry(part: Part, line: Line) -> None:
     moved: list[tuple[Path, Path]] = []
     try:
         if part in {Part.WHOLE, Part.BACK}:
-            pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
+            for folder in dict.fromkeys(target.parent for _, target in reversed(pairs)):
+                folder.mkdir(parents=True, exist_ok=True)
         for src, target in pairs:
             _sync_move(src, target, replace=False, goes_back=goes_back)
             moved.append((src, target))
     except BaseException as exc:
         if not (isinstance(exc, MoveStopped) and exc.code in _IN_PLACE and len(moved) == len(pairs) - 1):
-            _bring_back(moved)
+            # There without its video: nobody would look for it, were it not named.
+            line.blocker = ", ".join(_bring_back(moved)) or line.blocker
             if part in {Part.WHOLE, Part.BACK}:
                 remove_empty(line.made)
         raise
@@ -146,12 +153,16 @@ def _move_on(line: Line, src: Path, place: Path) -> None:
     _sync_move(src, place, replace=old is not None, room=room_of(old))
 
 
-def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:
+def _bring_back(moved: Sequence[tuple[Path, Path]]) -> list[str]:
+    """Put back what had moved, and give the names of those that could not be."""
+    left = []
     for src, target in reversed(moved):
         try:
             _sync_move(target, src, replace=False, goes_back=True)
         except OSError:
             logger.exception("[FILES] Could not be put back: %r", str(target))
+            left.append(target.name)
+    return left
 
 
 def _note(line: Line) -> None:

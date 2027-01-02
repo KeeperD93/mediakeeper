@@ -53,6 +53,7 @@
       </option>
       <option :value="null">{{ $t('portal.admin.polls.never') }}</option>
     </select>
+    <p v-if="form.resultDays" class="apg-hint">{{ $t('portal.admin.polls.resultKept') }}</p>
   </template>
 </template>
 
@@ -113,6 +114,11 @@ const warning = computed(() => {
   border-radius: var(--radius-input);
   color: var(--text-primary);
   font-size: var(--text-sm);
+}
+.apg-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
 }
 .apg-warning {
   margin: var(--space-2) 0 0;

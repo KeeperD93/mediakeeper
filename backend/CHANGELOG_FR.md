@@ -10,7 +10,15 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 
 ## [Unreleased]
 
+### Action
+- Confidentialité — MediaKeeper enregistre maintenant qui a vu et ouvert une actualité, et avec quel smiley chacun y a réagi. Si le texte de confidentialité de l'installation a été modifié, l'y ajouter ; de même après avoir remis les réglages d'une sauvegarde plus ancienne.
+- Actualités et sondages — les actualités terminées et les résultats de sondages déjà montrés redeviennent visibles pour les membres, même ceux arrivés depuis. Avant la mise à jour, supprimer ce qui ne doit plus être lu, comme un code ou un lien.
+
 ### Added
+- Actualités — rien ne disait si une actualité était lue. Chaque ligne montre maintenant combien de membres l'ont vue et ouverte, et leurs réactions ; un clic donne les noms et les dates.
+- Actualités — les membres peuvent réagir à une actualité avec un smiley. Un réglage permet de couper les réactions, actualité par actualité.
+- Actualités — les actualités terminées étaient mêlées aux autres. Elles ont maintenant leur historique, sous celles en cours, avec leurs chiffres ; les membres peuvent aussi les relire, tant qu'elles ne sont pas supprimées.
+- Sondages — un résultat montré aux membres disparaissait après quelques jours. Il reste maintenant dans leur page « Actualités et sondages », sans les noms ; un résultat jamais montré n'y est pas.
 - Doublons — un fichier supprimé était perdu tout de suite. Il attend maintenant dans une corbeille, 30 jours ou le délai choisi, et peut être remis en place. La place n'est libérée qu'ensuite.
 - Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
 - Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.
@@ -21,6 +29,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — les médiathèques rangées par lettre, par année, par genre ou par collection gardent leur rangement. Un titre déjà là est retrouvé dans son sous-dossier, et un nouveau va à sa lettre ou à son année.
 - Nouveau Gestionnaire — un titre qui n'a pas encore de dossier va à l'emplacement choisi pour son genre : série, animé, documentaire ou film. Ce choix est retenu pour les suivants, et se change au moment de ranger.
 - Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — les sous-titres suivent leur vidéo même sous un autre nom, comme « French.srt » ou ceux d'un dossier « Subs ». Ils prennent le nom de la vidéo et gardent leur langue.
+- Nouveau Gestionnaire — quand le disque d'un emplacement n'est plus branché, il ne reste que son dossier, vide. Rien n'y est envoyé : ces fichiers seraient cachés au retour du disque.
 - Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
 - Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés : image, langues, durée, taille et date. Aucun n'est remplacé sans l'avoir demandé.
@@ -41,6 +51,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 - Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
+- Administrateurs — la liste des administrateurs de la configuration du serveur s'applique maintenant aussi au portail. Un administrateur sans compte Emby y est déconnecté quand son nom en est retiré, comme il l'est du tableau de bord. Un compte relié à Emby garde le rôle qu'il a dans la page « Utilisateurs », où il se change.
 
 ### Fixed
 - Statistiques — une série recréée par Emby pouvait recevoir les lectures d'une autre du même nom, et un seul épisode celles de tout un import. MediaKeeper compare maintenant leurs numéros quand il les connaît, et laisse un tel import de côté.
@@ -58,11 +69,20 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
 - Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit parmi les versions assez hautes, et si aucune ne l'est, la plus haute reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
+- Actualités — quand la liste ne pouvait pas être lue, elle s'affichait vide. Elle le dit maintenant, et propose de réessayer.
+- Actualités — au-delà de vingt actualités, une ancienne actualité épinglée revenait une seconde fois après « Charger plus ». Chacune ne s'affiche maintenant qu'une fois.
 - Aide — dans l'éditeur d'un article, la même taille de texte ne pouvait pas être choisie deux fois de suite. Le menu suit maintenant le texte sélectionné.
 - Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.
 - Administration du portail — au clavier, après un enregistrement refusé, la touche Tab passait derrière la fenêtre, par exemple celle d'une actualité. Elle y reste maintenant.
 - Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
+- Sauvegardes — après un long arrêt du serveur, la première sauvegarde réussie effaçait toutes les anciennes. Les trois dernières complètes restent maintenant toujours, et une case permet de ne pas les garder.
+- Sauvegardes — sans dossier de sauvegarde, la page affichait « Échec du chargement », et créer une sauvegarde échouait sans dire pourquoi. Elle explique maintenant quoi ajouter à votre fichier docker-compose, et le Planificateur aussi.
+- Sauvegardes — restaurer une archive abîmée affichait une erreur générale. Le message dit maintenant que l'archive est invalide, pour que vous en choisissiez une autre.
+- Sauvegardes — « Importer & restaurer » remplaçait vos réglages dès le fichier choisi, et « Restaurer » ne disait pas quoi. Une fenêtre nomme maintenant la sauvegarde, ce qu'elle remplacera et ce qui ne changera pas, avant toute modification.
+- Démarrage — avec un partage réseau ou une clé USB branché sur le dossier des sauvegardes ou des journaux, MediaKeeper pouvait refuser de démarrer. Il démarre maintenant, et le journal dit seulement s'il ne peut pas y écrire.
+- Guide de restauration — il remplaçait la base sans en garder de copie. Il contrôle maintenant l'archive d'abord, dit combien de comptes elle contient, garde la base en place pour pouvoir revenir en arrière, et liste ce qui est à refaire ensuite.
+- Guides de mise à jour et des incidents — après une mise à jour ratée, ils faisaient remettre une sauvegarde sans raison. Ils disent maintenant que remettre la version précédente suffit, car rien n'a été écrit dans la base.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — renommer retirait la virgule d'un titre, comme « Un jour, une nuit », et collait les mots autour d'une barre oblique. La virgule reste maintenant, et la barre devient une espace.
 - Gestionnaire de médias — dans « Configuration », le format des noms, les règles de remplacement et les profils s'enregistraient sans changer aucun nom. Ils s'appliquent maintenant, et sont les mêmes pour tous les administrateurs.
@@ -88,6 +108,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Notifications Discord — rallumées après plusieurs semaines, elles annonçaient des dizaines de titres arrivés depuis longtemps. Seuls ceux de la dernière journée sont maintenant annoncés.
 - Notifications Discord — un redémarrage pendant l'envoi des ajouts renvoyait ceux qui étaient déjà partis. L'envoi reprend maintenant où il s'était arrêté.
 - Remontées — un signalement accepté juste avant un redémarrage pouvait disparaître sans avoir été envoyé. Il revient maintenant dans la liste à traiter.
+- Affiches — quand TMDB répondait par une erreur, une affiche pouvait rester absente une semaine dans le navigateur, avec le cache d'images activé. Elle est maintenant redemandée dès la visite suivante.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

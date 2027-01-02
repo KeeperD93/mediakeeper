@@ -77,6 +77,7 @@ from core.rate_limit import (
     rate_limit_exceeded_handler,
 )
 from core.security_headers import SecurityHeadersMiddleware
+from services.path_config import BackupDirectoryMissing
 from services.portal._html_tidy import HtmlRefused
 
 setup_logging()
@@ -209,6 +210,13 @@ async def html_refused_handler(request: Request, exc: HtmlRefused):
     """One answer for every text of the editor: news, help, donation, privacy."""
     logger.warning("[HTML] %s %s refused: %s", request.method, safe_request_url(request), exc)
     return JSONResponse(status_code=400, content={"detail": exc.code})
+
+
+@app.exception_handler(BackupDirectoryMissing)
+async def backup_directory_missing_handler(_request: Request, exc: BackupDirectoryMissing):
+    """One answer for every route of the backups: none works without their folder."""
+    logger.warning("[backup] %s", exc)
+    return JSONResponse(status_code=409, content={"detail": exc.code})
 
 
 @app.exception_handler(Exception)

@@ -18,7 +18,7 @@ from api.backup._schemas import BackupRequest
 from services.backup import BackupResult, apply_retention_for_setting, get_retention_days
 from services.scheduler._handlers import _handler_backup
 from services.settings import set_setting
-from tests._backup_archives import write_archive
+from tests._backup_archives import keep_only, write_archive
 
 ADMIN = SimpleNamespace(username="tester")
 
@@ -102,7 +102,7 @@ async def test_manual_create_applies_retention(db_session, workspace_tmp_path, m
     """The manual /create endpoint enforces retention immediately, like the
     scheduled backup — otherwise manual backups pile up until the next auto run."""
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-2")  # keep the 2 most recent
+    await keep_only(db_session, 2)
 
     for name, age in (("old1", 3), ("old2", 2), ("old3", 1)):
         write_archive(backup_dir, name, age_days=age)
@@ -146,7 +146,7 @@ async def test_incomplete_manual_backup_is_reported_and_keeps_older_ones(
 ):
     """A backup missing a part must not push complete ones out of a keep-N window."""
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "complete", age_days=1)
 
     async def _fake_create(db, components=None, label=""):
@@ -165,7 +165,7 @@ async def test_incomplete_manual_backup_is_reported_and_keeps_older_ones(
 @pytest.mark.asyncio
 async def test_apply_now_reports_the_backups_removed(db_session, workspace_tmp_path, monkeypatch):
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "older", age_days=2)
     write_archive(backup_dir, "newer", age_days=1)
     monkeypatch.setenv("BACKUP_PATH", str(backup_dir))
@@ -179,7 +179,7 @@ async def test_apply_now_reports_the_backups_removed(db_session, workspace_tmp_p
 @pytest.mark.asyncio
 async def test_scheduled_backup_applies_retention(db_session, workspace_tmp_path, monkeypatch):
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "previous", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):
@@ -198,7 +198,7 @@ async def test_incomplete_scheduled_backup_fails_the_task_and_keeps_older_ones(
     db_session, workspace_tmp_path, monkeypatch,
 ):
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "complete", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):
@@ -250,7 +250,7 @@ async def test_a_manual_backup_missing_only_its_log_files_keeps_retention(
     """The log files are optional and never restored: their failure is reported
     but must not hold retention up for good."""
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "older", age_days=1)
 
     async def _fake_create(db, components=None, label=""):
@@ -270,7 +270,7 @@ async def test_a_scheduled_backup_missing_only_its_log_files_still_succeeds(
     db_session, workspace_tmp_path, monkeypatch, caplog,
 ):
     backup_dir = Path(workspace_tmp_path)
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "older", age_days=1)
 
     async def _fake_create(db, components=None, label="", progress_cb=None):

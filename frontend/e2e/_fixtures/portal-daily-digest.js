@@ -130,7 +130,11 @@ export const DIGEST = {
 // replaces some of what the digest holds.
 export async function openDigest(page, compact, changes = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
+  await page.addInitScript(() => {
+    window.localStorage.setItem('mediakeeper_locale', 'fr')
+    // The greeting follows the hour and pushes the news down a phone: always the longest one.
+    Date.prototype.getHours = () => 3
+  })
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
     pageHandlers: portalListsHandlers(),
@@ -138,7 +142,12 @@ export async function openDigest(page, compact, changes = {}) {
       {
         name: 'portal-daily-digest-open',
         match: url => url.pathname === '/api/portal/daily-digest',
-        handler: jsonResponse({ dismissed: false, compact, digest: { ...DIGEST, ...changes } }),
+        handler: jsonResponse({
+          dismissed: false,
+          compact,
+          member: DEFAULT_VIEWER_PROFILE.user_id,
+          digest: { ...DIGEST, ...changes },
+        }),
       },
     ],
   })
@@ -149,5 +158,7 @@ export async function openDigest(page, compact, changes = {}) {
     'aria-checked',
     String(compact),
   )
+  // They move the lines as they come: a place measured before would be wrong.
+  await page.evaluate(() => document.fonts.ready.then(() => null))
   return tracker
 }

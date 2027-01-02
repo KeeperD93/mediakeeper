@@ -77,6 +77,8 @@ class Line:
     made: list[Path] = field(default_factory=list)
     # The numbers of the folders around its first place: whether that disk is still there.
     around: list[int] = field(default_factory=list)
+    # The place it goes to, and its number when the gesture was planned. Not written: it is for the time of the gesture.
+    place: tuple[Path, int] | None = None
     # How it ended, and the file in the way, if one was.
     result: str | None = None
     blocker: str | None = None

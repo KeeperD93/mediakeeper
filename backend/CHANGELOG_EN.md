@@ -10,7 +10,15 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Action
+- Privacy — MediaKeeper now records who saw and opened a news item, and which smiley each member reacted with. If the privacy text of the installation was changed, add it there; the same after the settings of an older backup were put back.
+- News and polls — the news items that are over and the poll results already shown become visible again to the members, even those who joined since. Before updating, delete what should no longer be read, such as a code or a link.
+
 ### Added
+- News — nothing said whether a news item was read. Each row now shows how many members saw and opened it, and their reactions; a click gives the names and the dates.
+- News — members can react to a news item with a smiley. A setting turns the reactions off, one news item at a time.
+- News — the news items that are over were mixed with the others. They now have their own history, below the current ones, with their numbers; the members can read them again too, as long as they are not deleted.
+- Polls — a result shown to the members went away after a few days. It now stays in their "News and polls" page, without the names; a result never shown is not there.
 - Duplicates — a deleted file was gone at once. It now waits in a trash, for 30 days or the time chosen, and can be put back. Its space is only freed afterwards.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
@@ -21,6 +29,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — libraries kept by letter, by year, by genre or by collection stay that way. A title that is already there is found in its subfolder, and a new one goes to its letter or its year.
 - New media manager — a title that has no folder yet goes to the place chosen for its kind: series, anime, documentary or film. That choice is kept for the next ones, and can be changed when putting away.
 - New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — subtitles follow their video even under another name, as "French.srt" or those of a "Subs" folder. They take the name of the video and keep their language.
+- New media manager — when the disk of a place is no longer plugged in, only its folder is left, empty. Nothing is sent there: these files would be hidden once the disk is back.
 - New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
 - New media manager — when a file is already there, the two are compared: picture, languages, duration, size and date. Neither is replaced unless asked to.
@@ -41,6 +51,7 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.
 - Media Manager — the language of the titles was chosen in each browser. It is now the same for every administrator.
+- Administrators — the list of administrators in the configuration of the server now applies to the portal too. An administrator without an Emby account is signed out there when their name is taken off it, as they are from the dashboard. An account linked to Emby keeps the role it has on the "Users" page, where it can be changed.
 
 ### Fixed
 - Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
@@ -58,11 +69,20 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides between the versions that are high enough, and when none is, the highest stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- News — when the list could not be read, it showed as empty. It now says so, and offers to try again.
+- News — past twenty news items, an old pinned one came back a second time after "Load more". Each now shows once.
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
 - Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
 - Dashboard — a member who had only left Emby open could show as "watching", paused and without a title, and count among what is playing. Only what is really playing or paused shows now.
+- Backups — after a long stop of the server, the first successful backup deleted all the older ones. The last three complete ones now always stay, and a box allows not keeping them.
+- Backups — without a backup folder, the page showed "Failed to load", and creating a backup failed without saying why. It now explains what to add to your docker-compose file, and so does the Scheduler.
+- Backups — restoring a damaged archive showed a general error. The message now says that the archive is invalid, so that you can pick another one.
+- Backups — "Import & restore" replaced your settings as soon as a file was chosen, and "Restore" did not say what it replaced. A window now names the backup, what it will replace and what will not change, before anything is modified.
+- Startup — with a network share or a USB drive mounted on the folder of the backups or of the logs, MediaKeeper could refuse to start. It now starts, and the log only says so when it cannot write there.
+- Restore guide — it replaced the database without keeping a copy. It now checks the archive first, says how many accounts it holds, keeps the database in place so that you can go back, and lists what to do again afterwards.
+- Update and incident guides — after a failed update, they had you restore a backup for no reason. They now say that putting the previous version back is enough, as nothing was written to the database.
 - Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — renaming removed the comma of a title, such as "One day, one night", and glued together the words around a slash. The comma now stays, and the slash becomes a space.
 - Media Manager — in "Configuration", the name format, the replacement rules and the profiles were saved but changed no name. They now apply, and are the same for every administrator.
@@ -88,6 +108,7 @@ This section intentionally has no date so it is not shown to users.
 - Discord notifications — switched on again after weeks, they announced dozens of titles that had long been there. Only those of the last day are announced now.
 - Discord notifications — a restart while the additions were being sent sent again those that had already left. It now goes on where it stopped.
 - Feedback — a report accepted just before a restart could disappear without having been sent. It now comes back to the list to handle.
+- Posters — when TMDB answered with an error, a poster could stay missing for a week in the browser, with the image cache turned on. It is now asked for again on the next visit.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

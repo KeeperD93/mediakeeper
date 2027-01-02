@@ -8,6 +8,7 @@ import {
   GESTURE,
   GESTURE_LINES_MAX,
   GESTURE_STATUS,
+  LINE_NOT_DONE,
   LINE_OVER,
   NAME_TAKEN_THERE,
 } from '@/constants/fileManager'
@@ -137,7 +138,9 @@ export function useGestures(whenOver) {
               (one.existing || one.can_join || one.existing_beside.length),
           )
     if (taken.length) toCompare.value = { gesture: told, lines: taken }
-    const others = failed.filter(one => !taken.includes(one))
+    // What somebody stopped is no failure: the bar says how many files are left.
+    const isLeft = one => told.status === GESTURE_STATUS.STOPPED && one.result === LINE_NOT_DONE
+    const others = failed.filter(one => !taken.includes(one) && !isLeft(one))
     if (others.length) failures.value = { gesture: told, lines: others }
     if (told.done && EMPTIES.includes(told.kind)) await lookForEmptied(told)
   }

@@ -65,7 +65,9 @@ async def test_the_password_changes_even_when_the_bell_breaks(
 
 
 @pytest.mark.asyncio
-async def test_a_password_the_administrator_resets_is_told_to_its_owner(db_session, admin_user):
+async def test_a_password_the_administrator_resets_is_told_to_its_owner(db_session, admin_user, monkeypatch):
+    # Only the accounts of the backoffice have a password that opens something.
+    monkeypatch.setenv("MK_ADMIN_USERS", "admin,alice")
     user, profile = await make_portal_user(db_session, username="alice", emby_user_id=None)
     profile.source = "local"
 

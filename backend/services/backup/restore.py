@@ -1,8 +1,11 @@
 """Restore a backup ZIP or a single JSON."""
 import asyncio
+import errno
 import json
 import logging
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -31,6 +34,7 @@ from constants.push import (
     VAPID_SUBJECT_SETTING,
 )
 from core.database import lock_until_commit
+from core.file_validation import InvalidArchiveError
 from models.scheduler_task import SchedulerTask
 from models.settings import Setting
 from models.user import User
@@ -38,12 +42,12 @@ from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
+from ._state import ENCRYPTION_KEY_ARCHIVE_NAME, KEEP_LAST_COMPLETE_KEY
 from .attempts import INCOMPLETE_ATTEMPTS_KEY
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
 
 logger = logging.getLogger("mediakeeper.backup")
 
-ENCRYPTION_KEY_ARCHIVE_NAME = "secrets/.encryption_key"
 
 # Not the configuration a backup carries: an old announcement date, or an older mark of
 # what the members were told, would announce it all again; an old retention would delete
@@ -70,6 +74,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     HELP_STARTERS_GIVEN_SETTING,
     HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
+    KEEP_LAST_COMPLETE_KEY,
     LACKING_KEY,
     LIBRARY_ACCESS_SETTING,
     LIBRARY_LANGUAGES_SETTING,
@@ -106,6 +111,25 @@ _ENCRYPTION_KEY_MISSING_HINT = (
 
 class InvalidBackupArchiveError(Exception):
     """Raised when the provided archive is not a valid ZIP backup."""
+
+
+@contextmanager
+def open_archive(zip_path: Path) -> Iterator[zipfile.ZipFile]:
+    """The archive to restore. Cut short, damaged, locked by a password, packed again in a way
+    Python does not read: each has an error of its own, and all of them say the same here."""
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            yield zf
+    except InvalidArchiveError:
+        raise  # a check of the caller, which names its own reason
+    except Exception as e:
+        # The disk gives a number with its error; damaged bzip2 data, none, and a damaged index sends the
+        # reading before the start of the file (EINVAL).
+        if isinstance(e, OSError) and e.errno not in (None, errno.EINVAL):
+            raise
+        # Not %r: of a text that cannot be decoded, it would write the settings in the log.
+        logger.warning("[backup] The archive to restore cannot be read: %s: %s", type(e).__name__, e)
+        raise InvalidBackupArchiveError("invalid_or_corrupted_zip") from e
 
 
 class BackupRestoreError(Exception):
@@ -276,17 +300,14 @@ def _read_restore_plan(zip_path: Path, opts: dict) -> tuple[list[tuple[str, obje
         "scheduler": _restore_scheduler,
         "watchlist": _restore_watchlist,
     }
-    try:
-        with zipfile.ZipFile(zip_path) as zf:
-            names = zf.namelist()
-            plan = [
-                (part, json.loads(zf.read(f"{part}.json")), handler)
-                for part, handler in handlers.items()
-                if opts.get(part) and f"{part}.json" in names
-            ]
-            return plan, _inspect_encryption_key(zf)
-    except zipfile.BadZipFile:
-        raise InvalidBackupArchiveError("invalid_or_corrupted_zip") from None
+    with open_archive(zip_path) as zf:
+        names = zf.namelist()
+        plan = [
+            (part, json.loads(zf.read(f"{part}.json")), handler)
+            for part, handler in handlers.items()
+            if opts.get(part) and f"{part}.json" in names
+        ]
+        return plan, _inspect_encryption_key(zf)
 
 
 async def restore_backup(

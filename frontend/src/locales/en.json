@@ -168,6 +168,7 @@
       "backup_restore_failed": "Failed to restore the backup.",
       "backup_key_mismatch": "Restore cancelled, nothing was changed. This backup's secrets cannot be read with this installation's current encryption key. If you have its original key, put it back in place and restart, as the documentation explains. Otherwise, untick \"Tool configuration\" to restore the rest of an archive, then tick it again for your next backups.",
       "backup_directory_invalid": "Invalid backup directory.",
+      "backup_directory_missing": "Your installation names no folder for the backups. Add BACKUP_PATH to your docker-compose file, with a folder of your machine mounted in the container, then run docker compose up -d again (a plain restart is not enough). The deployment guide (\"Backup folder\") shows the lines to add.",
       "user_profile_failed": "Could not load the user profile.",
       "csrf_origin_mismatch": "Request blocked: the page origin doesn't match the server (proxy/CORS misconfigured?).",
       "csrf_token_invalid": "Invalid security token.",
@@ -1752,6 +1753,7 @@
       "name_too_long": "This name is too long for this disk, subtitles included: make it shorter.",
       "place_not_freed": "The file that was to leave it its place did not move: nothing was done.",
       "volume_away": "The disk it came from is not there: plug it in again, then undo once more.",
+      "place_away": "The disk of this place does not seem to be plugged in: its folder is empty or gone, and something was in it. If that is as it should be, make a folder in it, then try again.",
       "done_twice": "It is in both places: the move was cut short. Compare the two, then delete the one too many.",
       "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
       "half_deleted": "MediaKeeper was stopped during this action: this folder is still there, but may have lost some of its files. Check it.",
@@ -2256,7 +2258,7 @@
       "next": "Next",
       "welcome": {
         "title": "Welcome to the new media manager",
-        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can always be undone."
+        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can be undone, as long as the file has not changed since."
       },
       "places": {
         "title": "Your places",
@@ -2303,11 +2305,12 @@
       "notMulti": "The name announces several languages, but the file holds only one."
     },
     "emptied": {
+      "subtitles": "Among them, {n} subtitle that could not follow a video. | Among them, {n} subtitles that could not follow a video.",
       "do": "Delete the emptied folder… | Delete {n} emptied folders…",
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
-      "left": "There is no film nor episode left in it. What remains goes with it: {n} file. | There is no film nor episode left in them. What remains goes with them: {n} files.",
+      "left": "There is no film nor episode left. What remains goes too: {n} file. | There is no film nor episode left. What remains goes too: {n} files.",
       "nothing": "Nothing is left inside.",
-      "leftForGood": "There is no film nor episode left in it. What remains goes too, for good: {n} file. | There is no film nor episode left in them. What remains goes too, for good: {n} files."
+      "leftForGood": "There is no film nor episode left. What remains goes too, for good: {n} file. | There is no film nor episode left. What remains goes too, for good: {n} files."
     },
     "already": {
       "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",
@@ -2830,13 +2833,16 @@
     "created": "Backup created successfully",
     "createdIncomplete": "Backup created, but without: {parts}. Check the logs.",
     "createdIncompleteNoRetention": "Backup created, but without: {parts}. Retention waits for a complete backup; check the logs.",
+    "oldRemoved": "1 old backup deleted, under the retention policy. | {n} old backups deleted, under the retention policy.",
     "deleted": "Backup deleted",
     "deleteConfirm": "Delete this backup?",
     "restoredParts": "Restore completed: {parts}.",
     "restoredNothing": "Nothing was restored from the ticked parts.",
     "restoreSecretsSkipped": "1 unreadable secret was not restored: the current value is left unchanged. | {n} unreadable secrets were not restored: the current values are left unchanged.",
     "restoreNoDatabase": "The database is not restored here: follow the manual procedure described in the documentation.",
-    "restoreConfirm": "Restore this backup? Current data will be overwritten.",
+    "restoreConfirm": "Backup of {date} ({size}). {limits} It will replace:",
+    "importConfirm": "File \"{name}\" ({size}). {limits} It will replace, if it holds them:",
+    "restoreLimits": "The database (members, requests, history) is not restored here: it stays as it is. Only another backup will let you go back.",
     "destinationTitle": "Backup destination",
     "destinationDesc": "Directory where backup files are stored.",
     "availableDirs": "Available:",
@@ -2853,6 +2859,8 @@
     "retentionCountLabel": "Number of complete backups to keep with the database, and as many without",
     "retentionDaysUnit": "days",
     "retentionCountUnit": "with the database, and as many without",
+    "keepLastComplete": "Always keep the last three complete backups",
+    "keepLastCompleteHint": "Those that hold the database and lack nothing, even older than the duration set or beyond the number set.",
     "retentionSaved": "Retention policy saved",
     "retentionDaysRange": "The retention period must be between 1 and {max} days.",
     "retentionCountRange": "The number of backups kept must be between 1 and {max}.",
@@ -3787,7 +3795,8 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Year in review"
+      "wrapped": "Year in review",
+      "news": "News and polls"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -5236,6 +5245,30 @@
         "maintenance": "Maintenance",
         "event": "Event",
         "other": "Other"
+      },
+      "reactions": {
+        "title": "Reactions",
+        "react": "React to this news item",
+        "more": "More reactions",
+        "less": "Fewer reactions",
+        "names": {
+          "like": "Like",
+          "love": "Love",
+          "laugh": "Funny",
+          "wow": "Surprising",
+          "sad": "Sad",
+          "party": "Bravo"
+        },
+        "count": "{name}: no reactions | {name}: {n} reaction | {name}: {n} reactions",
+        "saved": "Your reaction is saved: {name}.",
+        "removed": "Your reaction is removed.",
+        "failed": "Your reaction was not sent. Try again.",
+        "refused": {
+          "not_found": "This news item no longer exists.",
+          "news_over": "This news item is over: it takes no more reactions.",
+          "news_reactions_off": "Reactions have just been turned off for this news item.",
+          "news_another_account": "Another account signed in on this browser: nothing was sent."
+        }
       }
     },
     "polls": {
@@ -6385,13 +6418,14 @@
         "imagePreviewFailed": "This image does not load: check the address.",
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
+        "endAtHint": "A news item that is over can still be read in “News and polls”. To take it away from the members for good, delete it.",
         "pinnedLabel": "Pin this news item",
         "pinnedBadge": "Pinned",
         "scheduledBadge": "Scheduled",
         "expiredBadge": "Expired",
         "editButton": "Edit",
         "deleteButton": "Delete",
-        "confirmDelete": "Permanently delete this news entry?",
+        "confirmDelete": "Delete this news item for good? Its views, its openings and its reactions go with it.",
         "editMode": "Edit news entry",
         "editSave": "Save",
         "count": "{n} / {max} characters",
@@ -6422,7 +6456,40 @@
           "content_required": "The content is required.",
           "content_too_long": "The content is too long: 10,000 characters at most, formatting not counted.",
           "not_found": "This news item no longer exists."
-        }
+        },
+        "reactionsLabel": "Members can react with a smiley",
+        "stats": {
+          "seen": "Not seen yet | Seen by {n} member | Seen by {n} members",
+          "opens": "Never opened | Opened {n} time | Opened {n} times",
+          "openers": "by {n} member | by {n} members",
+          "reactions": "{n} reaction | {n} reactions",
+          "cut": "Reactions off",
+          "show": "See who",
+          "hide": "Hide"
+        },
+        "uncounted": {
+          "seen": "No views counted",
+          "opened": "No openings counted",
+          "why": "Out before the update that counts views and openings: the earlier ones are not all known."
+        },
+        "audience": {
+          "title": "Who saw this news item",
+          "seen": "Seen ({n})",
+          "opened": "Opened ({n})",
+          "reacted": "Reactions ({n})",
+          "seenOn": "Seen on {date}",
+          "openedOn": "Opened once, on {first} | Opened {n} times, from {first} to {last}",
+          "reactedOn": "{name}, on {date}",
+          "none": {
+            "seen": "Nobody has seen it yet.",
+            "opened": "Nobody opened it.",
+            "reacted": "Nobody reacted."
+          },
+          "hint": "“Seen”: the title showed on this member's screen. “Opened” counts each “Read more” and each row unfolded; two clicks less than ten seconds apart are one."
+        },
+        "currentTitle": "Current and upcoming",
+        "currentEmpty": "No current news",
+        "pastTitle": "History"
       },
       "polls": {
         "title": "Polls",
@@ -6501,7 +6568,8 @@
         "leaveTitle": "Close without saving?",
         "leaveMessage": "What you wrote will be lost.",
         "leave": "Close",
-        "stay": "Continue"
+        "stay": "Continue",
+        "resultKept": "Past that time, the result stays in “News and polls”, without the names."
       },
       "req": {
         "title": "Requests",
@@ -7142,6 +7210,19 @@
     "type": {
       "tv": "TV show",
       "movie": "Movie"
+    },
+    "newsHistory": {
+      "title": "News and polls",
+      "subtitle": "The news that came out, and the results of the finished polls.",
+      "news": {
+        "title": "News",
+        "empty": "No news yet.",
+        "over": "This news item is over."
+      },
+      "polls": {
+        "title": "Finished polls",
+        "empty": "No poll result yet."
+      }
     }
   }
 }

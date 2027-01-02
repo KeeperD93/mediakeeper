@@ -39,7 +39,7 @@ After three wrong passwords in five minutes, the name or the address you type fr
 | ---- | ------------------------------------------------------------------------------------------------ |
 | `0`  | Reset succeeded. The new password is on `stdout`.                                                |
 | `1`  | The named user does not exist. Check the spelling or list users via `psql`.                      |
-| `2`  | The named user exists but is not on the backoffice allow-list. Use the portal admin tools.       |
+| `2`  | The named user exists but `MK_ADMIN_USERS` does not name it. See below.                           |
 
 The script writes to `stderr` on the non-zero paths so a wrapper script can distinguish "no such user" from "wrong account type".
 
@@ -59,6 +59,8 @@ docker exec -w /app/backend mediakeeper \
 ```
 
 The script refuses to reset a portal-only account (exit code `2`). Use the regular **Users** admin page for those.
+
+The administrators are the accounts named in `MK_ADMIN_USERS`, in the compose file: `admin` alone when it is not set, several names separated by commas otherwise. When yours is refused with `Account not allowed on the backoffice.`, on a new host for instance, add its name there and run `docker compose -f docker-compose.prod.yml up -d`.
 
 ## An account that was disabled
 

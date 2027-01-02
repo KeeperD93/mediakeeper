@@ -16,7 +16,13 @@ vi.mock('@/composables/useAuth', () => ({ useAuth: () => ({ user: account }) }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => confirm }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 vi.mock('@/composables/portal/usePortalNews', () => ({
-  usePortalNews: () => ({ news, hasMore: ref(false), loading: ref(false), ...api }),
+  usePortalNews: ({ past } = {}) => ({
+    news: past ? ref([]) : news,
+    failed: ref(false),
+    hasMore: ref(false),
+    loading: ref(false),
+    ...api,
+  }),
 }))
 
 import RichTextEditor from '@/components/common/rich-text/RichTextEditor.vue'

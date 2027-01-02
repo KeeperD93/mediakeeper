@@ -23,6 +23,8 @@ vi.mock('vue-i18n', async importOriginal => ({
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost, apiPut }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
+const ALICE = 42
+const SEEN = '/api/portal/news/seen'
 const DISMISS = '/api/portal/daily-digest/dismiss'
 
 const news = (id, extra = {}) => ({
@@ -239,7 +241,11 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await nextTick()
 
     expect(wrapper.find('.dd-new-mini').exists()).toBe(false)
-    expect(postedUrls()).toEqual(['/api/portal/news/read/8?dismissed=true'])
+    expect(postedUrls()).toEqual([
+      SEEN,
+      '/api/portal/news/8/opened',
+      '/api/portal/news/read/8?dismissed=true',
+    ])
 
     await wrapper.find('.dd-cta').trigger('click')
     expect(postedUrls().filter(url => url.includes('/news/read/'))).toHaveLength(1)
@@ -250,7 +256,60 @@ describe('PortalDailyDigestOverlay.vue', () => {
 
     await wrapper.find('.dd-cta').trigger('click')
 
-    expect(postedUrls()).toEqual([DISMISS])
+    expect(postedUrls()).toEqual([SEEN, DISMISS])
+  })
+
+  it('opened by a notification while it reads by itself, sees and reads the newest item', async () => {
+    const answers = []
+    apiGet.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    wrapper = mount(PortalDailyDigestOverlay, { props: { open: false, auto: true } })
+    await wrapper.setProps({ open: true })
+    const items = [news(8, { is_new: true }), news(7)]
+    // The one kept for the hour, which the page asks by itself, does not know the item yet.
+    for (const [place, list] of [items.slice(1), items].entries()) {
+      answers[place]({ dismissed: false, compact: false, digest: digest({ news: list }) })
+      await flushPromises()
+    }
+    expect(wrapper.get('.dd-news-title').text()).toBe('Test news 8')
+
+    await wrapper.find('.dd-cta').trigger('click')
+    expect(postedUrls()).toEqual([SEEN, '/api/portal/news/read/8?dismissed=true', DISMISS])
+  })
+
+  it('reads once when it is asked for as the page opens', async () => {
+    await open({ digest: digest() }, { open: true, auto: true })
+    expect(apiGet.mock.calls).toEqual([['/api/portal/daily-digest?force=true']])
+    expect(wrapper.emitted('settled')).toHaveLength(1)
+  })
+
+  it('leaves a smiley on the item pressed, kept from one view to the other', async () => {
+    const none = () => ({ reactions: { counts: {}, mine: null } })
+    const items = [news(7, none()), news(8, { ...none(), is_new: true }), news(9)]
+    await open({ digest: digest({ news: items }), member: ALICE })
+    expect(wrapper.findAll('.nre')).toHaveLength(1)
+    await wrapper.find('.dd-more-row').trigger('click')
+    apiPut.mockResolvedValueOnce({ reactions: { counts: { love: 1 }, mine: 'love' } })
+
+    await wrapper.get('.dd-more-body [aria-label="portal.news.reactions.more"]').trigger('click')
+    await wrapper.get('.dd-more-body [data-smiley="love"]').trigger('click')
+    await flushPromises()
+
+    expect(apiPut).toHaveBeenLastCalledWith('/api/portal/news/8/reaction', {
+      member: ALICE,
+      reaction: 'love',
+    })
+    const pressed = scope => scope.findAll('[aria-pressed="true"]')
+    expect(pressed(wrapper.get('.dd-more-body'))).toHaveLength(1)
+    expect(pressed(wrapper.get('.dd-news'))).toHaveLength(0)
+
+    apiPut.mockResolvedValueOnce({ compact: true })
+    await wrapper.find('.dd-switch').trigger('click')
+    await wrapper.find('.ddc-row-item, .ddc-row-more').trigger('click')
+    await wrapper.find('.ddc-row-item').trigger('click')
+    expect(pressed(wrapper)).toHaveLength(1)
+    // Each title is said once, whatever the view: the last one waited behind « +N ».
+    const said = apiPost.mock.calls.filter(([url]) => url === SEEN)
+    expect(said).toEqual([[SEEN, { member: ALICE, news: [7, 8, 9] }]])
   })
 
   it('opens at once, even with nothing new, and only the window rises in', async () => {

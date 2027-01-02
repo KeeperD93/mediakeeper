@@ -12,11 +12,27 @@ from pathlib import Path
 from typing import Iterable
 
 from constants.duplicate_trash import TRASH_FOLDER
+from core.errors import CodedError
 
 PATH_ROOTS_ENV = "MEDIAKEEPER_PATH_ROOTS"
 BACKUP_PATH_ENV = "BACKUP_PATH"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_ROOT = Path("/data")
+
+
+class BackupDirectoryMissing(CodedError, RuntimeError):
+    """No folder for the backups; ``code`` is safe to send to the client."""
+
+    def __init__(self) -> None:
+        super().__init__("backup_directory_missing")
+
+    def __str__(self) -> str:
+        return (
+            f"{BACKUP_PATH_ENV} is required when running with {DATA_ROOT} "
+            "mounted. Configure it through your compose override "
+            "(see docker-compose.override.example.yml) so backups land on "
+            "a host-managed bind mount, not inside the application volume."
+        )
 
 
 def _split_env_paths(raw: str) -> list[str]:
@@ -190,12 +206,7 @@ def get_backup_dir() -> Path:
         # backups inside the same Docker volume as the PostgreSQL cluster
         # they are meant to protect, defeating their purpose during a volume
         # corruption or cryptolocker incident.
-        raise RuntimeError(
-            f"{BACKUP_PATH_ENV} is required when running with {DATA_ROOT} "
-            "mounted. Configure it through your compose override "
-            "(see docker-compose.override.example.yml) so backups land on "
-            "a host-managed bind mount, not inside the application volume."
-        )
+        raise BackupDirectoryMissing
     return (PROJECT_ROOT / "backups").resolve(strict=False)
 
 

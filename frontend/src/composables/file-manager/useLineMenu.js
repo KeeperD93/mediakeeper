@@ -18,8 +18,10 @@ import {
   Undo2,
 } from 'lucide-vue-next'
 import { useCopy } from '@/composables/useCopy'
+import { useToast } from '@/composables/useToast'
 import { NAME_STATE, SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
+import { TOAST_TYPE } from '@/constants/toast'
 import { useFileManager } from './useFileManager'
 
 /** What the list does: ``open`` a folder, ``edit`` a name, choose where to ``move``, ``tell`` what a file holds. */
@@ -42,9 +44,13 @@ export function useLineMenu({ open, edit, move, tell }) {
   } = useFileManager()
   const { t } = useI18n()
   const { copy } = useCopy()
+  const { showToast } = useToast()
   const menu = ref(null)
   // The files a title is being chosen for.
   const titled = ref(null)
+
+  // The menu is closed by then: nothing else says that it is done.
+  const copyName = async name => (await copy(name)) && showToast(t('common.copied'), TOAST_TYPE.OK)
 
   const item = (key, icon, act, more) => ({
     label: t(`fileManager.menu.${key}`),
@@ -93,7 +99,7 @@ export function useLineMenu({ open, edit, move, tell }) {
         : []),
       item(isKept ? 'name' : 'keep', Lock, () => keepName(path, !isKept)),
       ...(one.state === NAME_STATE.MINE ? [item('proposed', Undo2, () => forgetTyped(path))] : []),
-      ...(one.name ? [item('copy', Copy, () => copy(one.name))] : []),
+      ...(one.name ? [item('copy', Copy, () => copyName(one.name))] : []),
     ]
   }
 

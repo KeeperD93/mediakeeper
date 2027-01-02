@@ -74,3 +74,14 @@ def opens_by_link(profile: UserProfile, username: str) -> bool:
     return bool(profile.emby_user_id) and not (
         profile.source == SOURCE_LOCAL and administers(profile, username)
     )
+
+
+def has_a_way_in(profile: UserProfile, username: str) -> bool:
+    """Whether something still signs in to this account as it stands: the media server, or its own
+    password. A local account has neither once its name has left ``MK_ADMIN_USERS``, whatever its
+    role: what it has open goes too."""
+    return (
+        profile.source != SOURCE_LOCAL
+        or has_its_own_password(profile, username)
+        or opens_by_link(profile, username)
+    )

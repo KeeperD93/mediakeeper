@@ -78,7 +78,7 @@ async def test_fetch_writes_to_disk_then_serves_from_cache(monkeypatch):
     """First call downloads + writes; second call reads disk only."""
     monkeypatch.setattr(image_cache, "_enabled", True)
     tmdb_url = "https://image.tmdb.org/t/p/w300/abc.jpg"
-    fake_bytes = b"FAKE_PNG_BYTES"
+    fake_bytes = b"\xff\xd8\xff test"
 
     fake_resp = MagicMock()
     fake_resp.status_code = 200
@@ -122,7 +122,7 @@ async def test_clear_cache_empties_dir_and_resets_counters(monkeypatch):
     """After clear, no files, zero hits/misses."""
     monkeypatch.setattr(image_cache, "_enabled", True)
     tmdb_url = "https://image.tmdb.org/t/p/w300/abc.jpg"
-    fake_bytes = b"BYTES"
+    fake_bytes = b"\xff\xd8\xff test"
 
     fake_resp = MagicMock()
     fake_resp.status_code = 200
@@ -264,7 +264,7 @@ async def test_fetch_or_serve_dispatches_to_hardcoded_tmdb_host():
     """
     fake_resp = MagicMock()
     fake_resp.status_code = 200
-    fake_resp.content = b"x"
+    fake_resp.content = b"\xff\xd8\xff test"
     fake_resp.headers = {"content-type": "image/jpeg"}
 
     fake_client = MagicMock()
@@ -287,7 +287,7 @@ async def test_fetch_or_serve_dispatches_to_hardcoded_tmdb_host():
 # How much room it takes
 
 IMAGE = "https://image.tmdb.org/t/p/w500/test.jpg"
-WHOLE = b"x" * 100
+WHOLE = b"\xff\xd8\xff" + b"x" * 97
 
 
 @pytest.fixture

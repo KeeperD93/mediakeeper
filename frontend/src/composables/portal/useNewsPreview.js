@@ -20,7 +20,8 @@ export function useNewsPreview(form, createdAt) {
     try {
       const { content } = await previewNews(form.content)
       const created_at = createdAt ?? new Date().toISOString()
-      item.value = { ...payloadOf(form), id: 0, content, created_at, is_new: true }
+      const reactions = form.reactions_enabled ? { counts: {}, mine: null } : null
+      item.value = { ...payloadOf(form), id: 0, content, created_at, is_new: true, reactions }
     } catch (e) {
       console.error('[useNewsPreview.open]', e)
       error.value = newsRefusal(e, 'portal.admin.news.preview.failed')

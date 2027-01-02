@@ -22,8 +22,9 @@ from services.duplicate_trash import (
 )
 from services.settings import set_setting
 
-# One file in less than the patience a disk is given, ten of them in more.
-PATIENCE_S, A_FILE_S, FILES = 0.5, 0.1, 10
+# One file in less than the patience a disk is given, ten of them in more. And enough of it for a machine
+# that runs everything else meanwhile: half a second without a turn was taken for a silent disk.
+PATIENCE_S, A_FILE_S, FILES = 1.5, 0.2, 10
 SIDE_BY_SIDE_S = 20
 
 

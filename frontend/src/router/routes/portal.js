@@ -43,6 +43,12 @@ export const portalRoutes = [
     meta: { titleKey: 'portal.routeTitles.changelog', portal: true },
   },
   {
+    path: 'news',
+    name: 'portal-news',
+    component: () => import('@/views/portal/PortalNewsHistory.vue'),
+    meta: { titleKey: 'portal.routeTitles.news', portal: true },
+  },
+  {
     path: 'credits',
     name: 'portal-credits',
     component: () => import('@/views/portal/PortalCreditsView.vue'),

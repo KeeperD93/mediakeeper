@@ -24,7 +24,7 @@ from constants.push import (
 from models.portal.profile import UserProfile
 from models.portal.push_subscription import PushSubscription
 from models.user import User
-from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.account_state import ACTIVE_ACCOUNT, has_a_way_in
 from services.portal.push._keys import account_mark, read_keys
 
 logger = logging.getLogger("mediakeeper.portal.push")
@@ -162,9 +162,10 @@ async def ready_devices(
     db: AsyncSession, user_ids: Iterable[int], *, signed_out: bool = False,
 ) -> dict[int, list[PushSubscription]]:
     """The devices of these accounts a message can go to now, by account: none for
-    an account closed since, and none of those set aside. Nor those ``signed_out``, unless asked."""
-    rows = await db.scalars(
-        select(PushSubscription)
+    an account closed since or that nothing signs in to any more, and none of those set aside.
+    Nor those ``signed_out``, unless asked."""
+    rows = await db.execute(
+        select(PushSubscription, UserProfile, User.username)
         .join(User, User.id == PushSubscription.user_id)
         .outerjoin(UserProfile, UserProfile.user_id == PushSubscription.user_id)
         .where(
@@ -179,8 +180,9 @@ async def ready_devices(
         .order_by(PushSubscription.id)
     )
     devices: dict[int, list[PushSubscription]] = {}
-    for device in rows:
-        devices.setdefault(device.user_id, []).append(device)
+    for device, profile, username in rows:
+        if profile is None or has_a_way_in(profile, username):
+            devices.setdefault(device.user_id, []).append(device)
     return devices
 
 

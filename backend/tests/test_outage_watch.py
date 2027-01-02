@@ -51,7 +51,9 @@ def disk_reads_of_the_loop() -> Iterator[list[Path]]:
     read, loop = [], threading.get_ident()
     with pytest.MonkeyPatch.context() as patch:
         for name in ("resolve", "exists", "is_dir"):
-            def noted(self, *args, _real=getattr(Path, name), **kwargs):
+            real = getattr(Path, name)
+
+            def noted(self, *args, _real=real, **kwargs):
                 if threading.get_ident() == loop:
                     read.append(self)
                 return _real(self, *args, **kwargs)

@@ -48,7 +48,7 @@ async def test_proxy_image_reuses_memory_cache(db_session):
 
     client = SimpleNamespace(
         get=AsyncMock(return_value=_fake_response(
-            content=b"poster-bytes",
+            content=b"\xff\xd8\xff poster-bytes",
             headers={"content-type": "image/jpeg"},
         ))
     )
@@ -61,7 +61,7 @@ async def test_proxy_image_reuses_memory_cache(db_session):
         first = await emby_service.proxy_image(db_session, "12345")
         second = await emby_service.proxy_image(db_session, "12345")
 
-    assert first == (b"poster-bytes", "image/jpeg")
+    assert first == (b"\xff\xd8\xff poster-bytes", "image/jpeg")
     assert second == first
     assert client.get.await_count == 1
     emby_service.invalidate_emby_config_cache()
@@ -71,12 +71,12 @@ async def test_a_picture_is_small_unless_a_large_one_is_asked_for(services, alic
     """One of two heights, never that of whoever asks. Each is kept apart, for the next ones to find theirs."""
     images._reset_image_caches()
     for path in ("/Items/f1/Images/Primary", "/Items/f1/Images/Backdrop", "/Users/u1/Images/Primary"):
-        services.gives[path] = lambda request: f"{request.url.params['maxHeight']} high"
+        services.gives[path] = lambda request: b"GIF89a %s high" % request.url.params["maxHeight"].encode()
 
     async def drawn(address: str) -> str:
         answer = await alice.get(f"/api/emby/{address}")
         assert answer.status_code == 200, answer.text
-        return answer.text
+        return answer.text.removeprefix("GIF89a ")
 
     for _ in range(2):
         assert [await drawn(f"image/f1{more}") for more in ("", "?type=Primary", "?type=Primary&large=true")] == [

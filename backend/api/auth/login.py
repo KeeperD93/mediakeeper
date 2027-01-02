@@ -98,7 +98,10 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Asy
         )
     # The password is right: refusing the backoffice is no guess to count.
     if not is_backoffice_admin(user.username):
-        logger.warning("[LOGIN] Backoffice refused for user=%r from %s", req.username, client_ip)
+        logger.warning(
+            "[LOGIN] Backoffice refused for user=%r from %s: MK_ADMIN_USERS does not name this account",
+            req.username, client_ip,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=BACKOFFICE_FORBIDDEN,

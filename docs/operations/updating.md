@@ -52,7 +52,7 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml logs -f --tail=200 mediakeeper
 ```
 
-The new container reuses your existing `mk_data` volume, so settings, accounts, achievements, requests, and uploads are preserved. The startup runs Alembic migrations automatically; wait for `>> Applying Alembic migrations...` to be followed by `>> Starting MediaKeeper...` before you stop tailing the logs. If a migration fails, the container stops there and says `Alembic migrations failed`.
+The new container reuses your existing `mk_data` volume, so settings, accounts, achievements, requests, and uploads are preserved. The startup runs Alembic migrations automatically; wait for `>> Applying Alembic migrations...` to be followed by `>> Starting MediaKeeper...` before you stop tailing the logs. If a migration fails, the container stops there, says `Alembic migrations failed`, and starts again, over and over: stop it with `docker compose -f docker-compose.prod.yml stop`. Nothing was written to the database, however many `Running upgrade` lines the log shows: put the previous version back, without restoring anything.
 
 ### Pinning an exact version
 
@@ -100,7 +100,7 @@ docker compose -f docker-compose.prod.yml up -d
 ```
 
 > [!WARNING]
-> **The image alone does not bring the database back.** Migrations are forward-only by design: if the update ran one, the older image does not know the database any more and stops at start. Restore the backup taken **before** the upgrade you are rolling back from. Section 5 of [`backup-restore.md`](backup-restore.md) gives the commands, and does it before step 3.
+> **The image alone does not bring the database back.** Migrations are forward-only by design: if the update ran one, the older image does not know the database any more and stops at start, with `Can't locate revision` in its log. Restore the backup taken **before** the upgrade you are rolling back from. Section 5 of [`backup-restore.md`](backup-restore.md) gives the commands, and does it before step 3.
 
 An older version may not read the sign-ins of a newer one: everyone then signs in again, once.
 

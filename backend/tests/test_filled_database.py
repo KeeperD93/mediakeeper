@@ -24,6 +24,7 @@ from models.base import Base
 from models.portal.social import VALID_PRIVACY
 from services.portal.achievements import check_all_achievements, seed_achievements
 from tests._filled_database import (
+    ADDED,
     MOVED,
     ON_PURPOSE,
     ROWS,
@@ -84,7 +85,7 @@ async def test_every_table_gets_rows(db_session):
     # A renamed column would be left out without a word.
     known = {f"{table.name}.{column.name}" for table in Base.metadata.tables.values() for column in table.c}
     rows = {f"{table}.{column}" for table, rows in ROWS.items() if table not in MOVED for row in rows for column in row}
-    assert sorted(((rows - MOVED.keys()) | ON_PURPOSE.keys()) - known) == []
+    assert sorted(((rows - MOVED.keys()) | ON_PURPOSE.keys() | ADDED.keys()) - known) == []
     # What is still there is compared as it is.
     assert sorted(MOVED.keys() & (known | Base.metadata.tables.keys())) == []
 
@@ -134,6 +135,16 @@ def test_only_what_is_said_to_move_may_go(monkeypatch):
     # A rename written as a removal and a new column leaves the values behind.
     after["a"]["1"]["new"] = after["d"]["1"]["kept"] = "None"
     assert losses(before, after) == ["a.new: 1 rows changed, {'1': 'None'}", "d.kept: 1 rows changed, {'1': 'None'}"]
+
+
+def test_only_the_lines_said_to_be_added_may_come(monkeypatch):
+    before = {"a": {"1": {"text": "x\ny\n"}}}
+    after = {"a": {"1": {"text": "x\nnew\ny\n"}}}
+    assert losses(before, after) == ["a.text: 1 rows changed, {'1': 'x\\nnew\\ny\\n'}"]
+    monkeypatch.setitem(ADDED, "a.text", ("new\n",))
+    assert losses(before, after) == []
+    after["a"]["1"]["text"] = "x\nnew\n"  # a line lost under cover of the one added
+    assert losses(before, after) == ["a.text: 1 rows changed, {'1': 'x\\nnew\\n'}"]
 
 
 async def test_a_migration_that_changes_a_value_is_seen_in_any_column(db_session):

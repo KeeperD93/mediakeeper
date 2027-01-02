@@ -43,6 +43,13 @@ SPECIALS_FOLDERS: Final[frozenset[str]] = frozenset({
     "especiales", "especiais", "speciali",
 })
 
+# What a video is called when it is none of a film or of a show. TMDB has a film of each of these names.
+UNTITLED: Final[frozenset[str]] = frozenset({
+    "intro", "outro", "opening", "ending", "credits", "générique", "generique", "menu", "sample", "trailer", "teaser",
+    "extrait", "video", "vidéo", "film", "movie", "untitled", "sans titre", "test", "making of", "bonus", "pilot", "pilote",
+    "interview", "bande annonce", "bande-annonce", "featurette", "extras",
+})
+
 # Tells a release from a title whatever the list of words to ignore: what follows is never the title.
 SURE_TAGS: Final[tuple[str, ...]] = (
     r"\d{3,4}[pi]", "4k", "uhd", r"\d{3,4}x\d{3,4}", r"[xh][ .]?26[456]", "hevc", "av1", "xvid", "divx",

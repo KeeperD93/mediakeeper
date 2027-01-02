@@ -37,7 +37,12 @@
           <span
             v-if="task.last_error"
             class="str-meta-error"
-            :title="$t('scheduler.lastErrorDetail', { type: task.last_error })"
+            :title="
+              $t(
+                `common.apiError.${task.last_error}`,
+                $t('scheduler.lastErrorDetail', { type: task.last_error }),
+              )
+            "
           >
             {{
               $t(

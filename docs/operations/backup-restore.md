@@ -125,6 +125,12 @@ backup, manual or automatic:
   list, each one holds the encryption key.
 - **Disabled** keeps them all.
 
+**Always keep the last three complete backups**, ticked at first, adds to
+the first two: the three most recent ones that hold `pg_dump.sql` and lack
+nothing asked for stay, however old they are, even when you only keep one.
+Unticked, the first backup made after a stop longer than the duration set
+deletes every older one.
+
 Whatever the setting, three kinds of backups are never deleted
 automatically: the one just made, the last one that holds `pg_dump.sql`,
 even once the database part is no longer ticked, and any archive that
@@ -154,6 +160,8 @@ Before starting the restore, confirm you have:
   container runtime (Docker Engine or compatible) **OR** a native
   PostgreSQL 16 client (`psql` ≥ 16). The drill that produced this
   runbook was run from Windows 11 + Docker Desktop on WSL2.
+- **An archive your own installation made.** Never replay one that comes
+  from somebody else.
 - **Read access to the backup source** — typically read-only SSH onto
   the NAS pointing at `BACKUP_PATH`. **Never rely on the NAS being
   writable**; copy the ZIP off it before doing anything.
@@ -405,28 +413,62 @@ Its image must be the version the backup comes from, or a newer one: an
 older one does not know that database, and stops at start.
 
 - **The instance still starts**: restore on it. Its volume keeps the
-  profile pictures, which the archive does not hold.
+  profile pictures, which the archive does not hold. Before you go on,
+  write down what changed since the backup and will have to be done again
+  (section 5.4): afterwards, nothing tells it any more.
 - **It no longer starts, or the host is new**: start an empty one with
   `docker compose -f docker-compose.prod.yml up -d`. On the same host,
   keep the old volume: first rename `mk_data` in the compose file, to
   `mk_data_new` for instance, in the `volumes:` of the service and in
-  those at the end of the file.
+  those at the end of the file. On a new host, first put back the compose
+  file you kept (section 8). `MK_ADMIN_USERS` above all: without it, an
+  administrator who is not called `admin` is refused at sign-in
+  (`Account not allowed on the backoffice.`), and an `admin` account is
+  created beside theirs.
 
 Wait until `docker ps` shows the container as `healthy`. Pick a moment
 when nobody uses it: what is written during the restore is lost.
 
 ### 5.2 Replay the dump, put the key back, restart
 
-```bash
-# From the folder of the archive.
-unzip -o mediakeeper_backup_YYYYMMDD_HHMMSS.zip pg_dump.sql secrets/.encryption_key -d restore
-docker exec mediakeeper mkdir -p /restore
-docker cp restore/pg_dump.sql mediakeeper:/restore/pg_dump.sql
-```
+Only use an archive your own installation made. First copy those of the
+backup folder somewhere else: once the instance is back, its next backup
+deletes the old ones by the retention policy.
 
 ```bash
-# Stops at the first line that fails. The first one checks that the dump is whole.
+# From the folder of the archive. Nothing is replaced yet.
+rm -f restore/pg_dump.sql restore/secrets/.encryption_key
+docker exec mediakeeper mkdir -p /restore
+docker exec mediakeeper rm -f /restore/pg_dump.sql
+unzip -tq mediakeeper_backup_YYYYMMDD_HHMMSS.zip pg_dump.sql &&
+unzip -o mediakeeper_backup_YYYYMMDD_HHMMSS.zip pg_dump.sql -d restore &&
+docker cp restore/pg_dump.sql mediakeeper:/restore/pg_dump.sql &&
+docker exec mediakeeper awk '/^COPY public.users /{on=1; next} on && /^\\\.$/{print n+0, "accounts in this backup"; exit} on{n++}' /restore/pg_dump.sql
+unzip -tq mediakeeper_backup_YYYYMMDD_HHMMSS.zip secrets/.encryption_key &&
+unzip -o mediakeeper_backup_YYYYMMDD_HHMMSS.zip secrets/.encryption_key -d restore
+```
+
+It says how many accounts the backup holds. If that is not what you
+expect, take another archive: `1` is most often an empty installation,
+which only has its `admin`. Without that line, the database of the
+archive is damaged, or missing.
+
+```bash
+# Keeps the database and the key in place, to be able to go back.
+before=before-restore-$(date +%Y%m%d-%H%M%S)
+docker exec mediakeeper pg_dump -U mediakeeper -d mediakeeper_db \
+  --clean --if-exists --no-owner --no-acl -f /restore/before.sql &&
+docker cp mediakeeper:/restore/before.sql $before.sql
+docker cp mediakeeper:/data/.encryption_key $before.key
+```
+
+If `pg_dump` fails there, the database in place is damaged: go on, there
+is nothing better to keep.
+
+```bash
+# Stops at the first line that fails. The first two check that the dump is whole, and that this image knows its version.
 docker exec mediakeeper grep -q "^-- PostgreSQL database dump complete" /restore/pg_dump.sql &&
+docker exec mediakeeper sh -c 'version=$(sed -n "/^COPY public.alembic_version /{n;p;}" /restore/pg_dump.sql); [ -n "$version" ] && grep -rqwF "$version" /app/backend/alembic/versions || { echo "This image does not know the database of this backup: use the version it comes from, or a newer one."; false; }' &&
 docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
   -v ON_ERROR_STOP=1 --single-transaction \
   -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public" -f /restore/pg_dump.sql &&
@@ -445,7 +487,8 @@ which cannot read the secrets of the backup: the file is replaced, and
 the restart gives it back to the account of the application. If your
 deployment sets `MEDIAKEEPER_ENCRYPTION_KEY`, the variable wins over the
 file: write the key of the archive there, and run `up -d` instead of the
-last two lines. If `unzip` finds no key, the archive holds none: see section 3.
+last two lines. If `unzip` finds no key, the archive holds none: see
+section 3, and leave out the `docker cp` line.
 
 At the restart, `alembic upgrade head` does nothing when the dump
 matches the image, and applies the missing migrations otherwise.
@@ -455,14 +498,27 @@ older tag in the compose file and run
 `docker compose -f docker-compose.prod.yml up -d` instead. Restarted,
 the newer image would migrate the database once more.
 
+**To go back to what was there before the restore**, put the copy in the
+place of the dump, then run the last block again:
+
+```bash
+docker exec mediakeeper mkdir -p /restore
+docker cp before-restore-YYYYMMDD-HHMMSS.sql mediakeeper:/restore/pg_dump.sql
+mkdir -p restore/secrets
+cp before-restore-YYYYMMDD-HHMMSS.key restore/secrets/.encryption_key
+```
+
 ### 5.3 Clean up
 
-The two files hold your data and your key:
+These files hold your data and your key:
 
 ```bash
 docker exec mediakeeper rm -rf /restore
 rm -rf restore
 ```
+
+Those named `before-restore` hold them too, and are the only way back:
+keep them until the end of section 6.
 
 After a start on an empty volume, the profile pictures are still in the
 `avatars` folder of the old one, when you have it:
@@ -483,11 +539,67 @@ after a full SQL restore. It is mostly useful when you want to
 re-apply a *partial* backup (settings-only, etc.) on top of an
 otherwise healthy database.
 
-A full database restore goes back to the date of the backup: a person
-erased since then gets their account back. If the backup still holds
-their deletion request, the purge erases them again when its delay
-ends. Otherwise no administrator screen schedules a deletion: only
-that person can request it again.
+A full database restore takes the accounts back to the date of the
+backup. **Before you open the service to your users again**, do once more
+what was done since then:
+
+- the passwords changed: the former ones open the accounts again. Start
+  with the administrators;
+- the accounts disabled, and the end of access brought forward;
+- the roles and the rights taken away;
+- the addresses and the accounts blocked, or unblocked;
+- the Emby user an account is linked to, when it changed.
+
+The administration journal goes back to that date as well: it no longer
+tells any of this. While the instance still starts, before the restore,
+this keeps a copy of it, as private as the database, to delete once read:
+
+```bash
+docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
+  -c "COPY (SELECT * FROM admin_audit_log ORDER BY id) TO STDOUT CSV HEADER" > admin-journal.csv
+```
+
+A person erased since the backup gets their account back, with all it
+held. If the backup still holds their deletion request, the purge erases
+them again when its delay ends. Otherwise, erase them again yourself,
+before anybody creates an account:
+
+1. List who was erased, as far back as the log files go. Only the lines
+   dated after the backup count:
+
+   ```bash
+   docker exec mediakeeper sh -c 'grep -h "\[GDPR\] purging user_id=" /data/logs/*'
+   ```
+
+   An instance started on an empty volume has none of these logs: ask
+   the old volume, when you have it.
+
+   ```bash
+   docker run --rm -v <old_volume>:/from:ro --entrypoint sh ghcr.io/keeperd93/mediakeeper:beta \
+     -c 'grep -h "\[GDPR\] purging user_id=" /from/logs/*'
+   ```
+
+2. Turn **Privacy mode** on, in the settings of the portal
+   administration, if it is off: turned on later, it would push the
+   dates below back.
+3. Set the date of these accounts, by their numbers, in place of
+   `<number>`. The first command shows whose they are: what follows is
+   for good. A number the database does not know is of an account
+   created after the backup: there is nothing left to erase.
+
+   ```bash
+   docker exec mediakeeper psql -U mediakeeper -d mediakeeper_db \
+     -c "SELECT id, username FROM users WHERE id IN (<number>, <number>)"
+   ```
+
+   ```bash
+   docker exec -i mediakeeper psql -U mediakeeper -d mediakeeper_db <<'SQL'
+   UPDATE users SET deletion_requested_at = now(), pending_deletion_at = now()
+   WHERE id IN (<number>, <number>);
+   SQL
+   ```
+
+4. Run **GDPR purge of pending deletions** in **Settings → Scheduler**.
 
 The sign-ins go back to that date too, those signed out since
 included. Once the application is up, have everyone sign in again:
@@ -524,9 +636,14 @@ service to users:
       Fernet key is right.
 - [ ] Scheduled tasks visible in the admin UI list match what the
       source instance had.
+- [ ] Passwords, disabled accounts, ends of access, roles, rights,
+      blocks and Emby links changed since the backup are changed again,
+      and the people erased since are erased again (section 5.4).
 - [ ] No errors of the form
       `[ENCRYPTION] Failed to decrypt a value` in the application
       logs after the first few minutes of uptime.
+- [ ] Once all of this is right, and only then, the `before-restore`
+      files of section 5.2 are deleted: they hold your data and your key.
 
 ---
 
@@ -620,6 +737,11 @@ that folder is lost with the host, so are they: copy the archives to
 another machine or disk yourself, and keep that copy private, each one
 holds the encryption key.
 
+Keep the compose file with them, filled in as you use it, and the `.env`
+file if you have one. No backup holds them: the folders, the
+administrators (`MK_ADMIN_USERS`), the reverse proxy and the address of
+the site are written only there.
+
 ### What this runbook does not cover
 
 - **Incident triage and escalation.** Who decides to roll back,
@@ -639,6 +761,11 @@ v1.0.0-rc.10 put on an empty instance of a newer version, on an instance
 whose database no longer started, and on an updated instance to go back
 to v1.0.0-rc.10. Each time every row came through, and the encrypted
 settings could be read.
+
+Its commands changed since, and were played again on 2027-01-02 on a
+v1.0.0-rc.11 container, with made-up accounts: a damaged archive and one
+of a newer version changed nothing, a good one was restored with its key,
+then what was there before was put back.
 
 The drill of section 4 was validated on 2026-05-02 against a real
 production-like environment:
