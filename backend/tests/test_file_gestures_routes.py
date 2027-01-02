@@ -163,9 +163,9 @@ async def test_a_long_gesture_is_answered_before_its_end(authed_client, media, m
     assert (await _undo(authed_client, told)).json()["detail"] == "gesture_running"
     assert (await authed_client.delete(ROUTE)).json() == {"forgotten": 0}
     release.set()
-    async with asyncio.timeout(5):
-        while (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["status"] in OPEN_STATUSES:
-            await asyncio.sleep(0.01)
+    # Not by asking again and again: a busy machine makes of it more questions than the server takes in a minute.
+    await asyncio.wait([work.task for work in _runner._works.values()], timeout=30)
+    assert (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["status"] == "done"
     assert tree(media).keys() == {"b.mkv"}
 
 
