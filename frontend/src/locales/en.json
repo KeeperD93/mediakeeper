@@ -953,6 +953,8 @@
       },
       "deleteOne": "Permanently delete this file? The space is freed right away.",
       "deleteAll": "Permanently delete {count} file and free {size}? | Permanently delete {count} files and free {size}?",
+      "lastCopy": "The version that was kept was not found as it was: this may be your last copy.",
+      "lastCopies": "For {count} of them, the version that was kept was not found as it was: this may be your last copy. | For {count} of them, the version that was kept was not found as it was: these may be your last copies.",
       "restored": "{name}: put back",
       "restoredAs": "The original name was taken: the file came back as \"{name}\".",
       "deleted": "{n} file deleted | {n} files deleted",

@@ -953,6 +953,8 @@
       },
       "deleteOne": "Supprimer définitivement ce fichier ? La place est libérée tout de suite.",
       "deleteAll": "Supprimer définitivement {count} fichier et libérer {size} ? | Supprimer définitivement {count} fichiers et libérer {size} ?",
+      "lastCopy": "La version gardée n'a pas été retrouvée telle quelle : c'est peut-être votre dernière copie.",
+      "lastCopies": "Pour {count} d'entre eux, la version gardée n'a pas été retrouvée telle quelle : c'est peut-être votre dernière copie. | Pour {count} d'entre eux, la version gardée n'a pas été retrouvée telle quelle : ce sont peut-être vos dernières copies.",
       "restored": "{name} : remis en place",
       "restoredAs": "Le nom d'origine était repris : le fichier est revenu sous « {name} ».",
       "deleted": "{n} fichier supprimé | {n} fichiers supprimés",

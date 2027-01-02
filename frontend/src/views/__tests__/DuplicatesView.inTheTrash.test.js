@@ -132,6 +132,28 @@ describe('duplicates page — in the trash', () => {
     expect(toasts()).toEqual(['25 files deleted'])
   })
 
+  it.each([
+    [[{}], ''],
+    [[{}, {}], ''],
+    [[{ replaced: false }], 'was not found as it was: this may be your last copy.'],
+    [
+      [{}, { replaced: false }, { state: 'unknown', replaced: false }],
+      'For 2 of them, the version that was kept was not found as it was: these may be your last copies.',
+    ],
+    [[{}, { state: 'missing', replaced: false }], ''],
+  ])('to delete what may be the last copy is asked as such: %o', async (entries, said) => {
+    server.trash = entries.map((more, n) => waiting(n + 1, more))
+    await openPage()
+
+    await click(button('Empty the trash'))
+    if (said) expect(question()).toContain(said)
+    else expect(question()).not.toContain('last cop')
+    await click(button('Cancel', find('.mk-confirm-panel')))
+    await click(button('Delete now'))
+
+    expect(question().includes('this may be your last copy')).toBe(entries[0].replaced === false)
+  })
+
   it('what is no longer there is not said to stay, nor lost when its disk is unplugged', async () => {
     server.trash = [waiting(1)]
     await openPage()

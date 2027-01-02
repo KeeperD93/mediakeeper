@@ -138,10 +138,20 @@ export function useDuplicateTrash({ afterGesture }) {
     showToast(t(`duplicates.trash.${key}`, { name: done.name }), TOAST_TYPE.OK)
   }
 
+  // The daily task never lets these go: only a person decides, and has to know it.
+  function lastCopies(entries) {
+    const count = entries.filter(
+      ({ state, replaced }) => !replaced && state !== TRASH_STATE.MISSING,
+    ).length
+    if (!count) return ''
+    if (entries.length === 1) return ` ${t('duplicates.trash.lastCopy')}`
+    return ` ${t('duplicates.trash.lastCopies', { count }, count)}`
+  }
+
   async function erase(entries, message) {
     const confirmed = await mkConfirm({
       title: t('common.confirmTitle.delete'),
-      message,
+      message: message + lastCopies(entries),
       items: entries.map(({ title, name }) => [title, name].filter(Boolean).join(' · ')),
       variant: 'danger',
       confirmLabel: t('common.delete'),
