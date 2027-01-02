@@ -172,13 +172,13 @@ def test_bare_numbers_complete_the_files_that_say_nothing_season_by_season():
     assert alone == {3}
 
 
-@pytest.mark.parametrize("name", [
-    "s" * 20_000, "1x" * 10_000, "(" * 20_000, "[" * 20_000, "2019 " * 4_000, "- " * 10_000, "e1" * 10_000,
-])
-def test_a_name_made_to_slow_the_reading_down_does_not(name):
-    start = time.perf_counter()
+@pytest.mark.parametrize("part", ["s", "1x", "(", "[", "2019 ", "- ", "e1"])
+def test_a_name_made_to_slow_the_reading_down_does_not(part):
+    # As long as a path can be. The time is that of the reading alone, whatever else the machine does.
+    name = part * (4096 // len(part))
+    start = time.process_time()
     read_name(name)
     season_of_folder(name)
     read_title(name, DEFAULT_RELEASE_TAGS, this_year=2027)
     bare_episodes([name], IN_SEASON)
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < 1

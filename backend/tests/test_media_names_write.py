@@ -111,9 +111,9 @@ def test_an_expression_that_could_hang_the_server_is_refused(expression, is_safe
 ])
 def test_the_slowest_expressions_allowed_stay_quick(expression):
     assert is_safe_expression(expression)
-    start = time.perf_counter()
+    start = time.process_time()
     write_name("a" * 2000, "", Changes(rules=(Rule(expression, "", is_expression=True),)))
-    assert time.perf_counter() - start < 3
+    assert time.process_time() - start < 3
 
 
 def test_replacements_that_lengthen_each_other_stay_in_bounds():
