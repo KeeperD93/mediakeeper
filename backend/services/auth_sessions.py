@@ -42,7 +42,7 @@ from core.security import (
 from models.closed_session import ClosedSession
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.account_state import is_expired, never_let_in
+from services.portal.account_state import has_a_way_in, is_expired, never_let_in
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.session_gate import is_address_blocked, is_portal_closed
 
@@ -123,6 +123,8 @@ async def load_portal_session(
     _ensure_open(claims, user, closed, profile and profile.tokens_invalidated_at)
     if profile is None:
         raise _refused(PROFILE_MISSING, status.HTTP_403_FORBIDDEN)
+    if not has_a_way_in(profile, user.username):
+        raise _refused(SESSION_REVOKED)
     if not profile.account_active:
         raise _refused(ACCOUNT_DISABLED, status.HTTP_403_FORBIDDEN)
     # The task that switches the account off may be late, or paused.

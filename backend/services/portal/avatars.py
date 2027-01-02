@@ -19,6 +19,7 @@ from typing import Final
 
 from fastapi import HTTPException, UploadFile
 
+from core.relayed_media import picture_type
 from services.path_config import DATA_ROOT
 from services.portal import strip_tags_and_trim  # noqa: F401  (kept for future hooks)
 
@@ -26,9 +27,8 @@ logger = logging.getLogger("mediakeeper.portal.avatars")
 
 AVATAR_DIR: Final[Path] = DATA_ROOT / "avatars"
 
-ALLOWED_EXTENSIONS: Final[set[str]] = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-ALLOWED_MIME_TYPES: Final[set[str]] = {
-    "image/jpeg", "image/png", "image/webp", "image/gif",
+_TYPE_BY_EXTENSION: Final[dict[str, str]] = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
 }
 MAX_AVATAR_BYTES: Final[int] = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_SIZE: Final[int] = 256 * 1024
@@ -58,26 +58,6 @@ def avatar_path_for(filename: str) -> Path:
     return target
 
 
-def _detected_image_extension(header: bytes) -> str | None:
-    if header.startswith(b"\xff\xd8\xff"):
-        return ".jpg"
-    if header.startswith(b"\x89PNG\r\n\x1a\n"):
-        return ".png"
-    if header.startswith((b"GIF87a", b"GIF89a")):
-        return ".gif"
-    if len(header) >= 12 and header.startswith(b"RIFF") and header[8:12] == b"WEBP":
-        return ".webp"
-    return None
-
-
-def _extension_matches_detected(raw_ext: str, detected_ext: str | None) -> bool:
-    if detected_ext is None:
-        return False
-    if raw_ext in {".jpg", ".jpeg"}:
-        return detected_ext == ".jpg"
-    return raw_ext == detected_ext
-
-
 async def save_avatar(user_id: int, file: UploadFile) -> str:
     """Persist the uploaded image and return the stored filename.
 
@@ -87,10 +67,10 @@ async def save_avatar(user_id: int, file: UploadFile) -> str:
     _ensure_dir()
 
     raw_ext = Path(file.filename or "").suffix.lower()
-    if raw_ext not in ALLOWED_EXTENSIONS:
+    if raw_ext not in _TYPE_BY_EXTENSION:
         raise HTTPException(status_code=400, detail="avatar_extension_not_allowed")
 
-    if file.content_type and file.content_type not in ALLOWED_MIME_TYPES:
+    if file.content_type and file.content_type not in _TYPE_BY_EXTENSION.values():
         raise HTTPException(status_code=400, detail="avatar_mime_not_allowed")
 
     stored_name = f"{user_id}_{int(time.time() * 1000)}{raw_ext}"
@@ -124,8 +104,7 @@ async def save_avatar(user_id: int, file: UploadFile) -> str:
         target.unlink()
         raise HTTPException(status_code=400, detail="avatar_empty")
 
-    detected_ext = _detected_image_extension(bytes(header))
-    if not _extension_matches_detected(raw_ext, detected_ext):
+    if picture_type(bytes(header)) != _TYPE_BY_EXTENSION[raw_ext]:
         target.unlink()
         raise HTTPException(status_code=400, detail="avatar_invalid_image")
 

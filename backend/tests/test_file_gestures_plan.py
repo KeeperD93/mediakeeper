@@ -24,7 +24,15 @@ from services.file_gestures import _work
 from services.file_gestures._line import Mark, mark_of, seen_at
 from services.file_gestures._plan import plan_moves
 from services.file_gestures._wanted import Wanted
-from tests._gestures_bench import back, rename, results, run, tree, write
+from tests._gestures_bench import (
+    back,
+    rename,
+    results,
+    run,
+    tree,
+    unplugged,
+    write,
+)
 from tests._media_helpers import link_folder, needs_symlinks, single_media_root
 
 pytestmark = pytest.mark.asyncio
@@ -246,14 +254,12 @@ async def test_nothing_is_put_back_on_a_disk_that_is_away(media, monkeypatch):
     write(disk / "Movie.mkv")
     [line] = (await run([Wanted(str(disk / "Movie.mkv"), folder=str(media / "Films"))])).values()
     line.around = line.around[:1]  # as if the disk were mounted there
-    disk.rmdir()
-    write(media / "x", "takes the number of the folder that went")
-    disk.mkdir()
 
-    [undone] = (await run([back(line)])).values()
+    with unplugged(disk):
+        [undone] = (await run([back(line)])).values()
 
-    assert undone.result == VOLUME_AWAY
-    assert "Films/Movie.mkv" in tree(media)
+        assert undone.result == VOLUME_AWAY
+        assert "Films/Movie.mkv" in tree(media)
 
 
 @pytest.mark.parametrize(("make", "code"), [

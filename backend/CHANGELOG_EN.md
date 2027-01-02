@@ -49,6 +49,7 @@ This section intentionally has no date so it is not shown to users.
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
 - Sign-in — the wiki icon now opens the GitHub wiki.
 - Media Manager — the language of the titles was chosen in each browser. It is now the same for every administrator.
+- Administrators — the list of administrators in the configuration of the server now applies to the portal too. An administrator without an Emby account is signed out there when their name is taken off it, as they are from the dashboard. An account linked to Emby keeps the role it has on the "Users" page, where it can be changed.
 
 ### Fixed
 - Statistics — a series Emby created again could receive the plays of another one of the same name, and a single episode those of a whole import. MediaKeeper now compares their numbers when it knows them, and leaves such an import aside.
@@ -95,6 +96,7 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
 - Media manager — videos in .ts, .m2ts, .webm or .mpg were missing from the list. They are now there.
 - Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
+- Posters — when TMDB answered with an error, a poster could stay missing for a week in the browser, with the image cache turned on. It is now asked for again on the next visit.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

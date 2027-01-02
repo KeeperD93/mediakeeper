@@ -175,6 +175,8 @@ class SlowServices:
         request = httpx.Request("GET", str(url))
         if self.status is None:
             raise httpx.ReadTimeout("no answer", request=request)
+        if self.status == 200 and "/Images/" in request.url.path:
+            return httpx.Response(200, content=b"\xff\xd8\xff test", headers={"content-type": "image/jpeg"}, request=request)
         body = _FROM_EMBY.get(request.url.path, _ITEMS) if request.url.host == "emby.test" else _FROM_TMDB
         return httpx.Response(self.status, json=body if self.status == 200 else {}, request=request)
 

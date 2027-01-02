@@ -17,7 +17,6 @@ from services.settings import (
     TOOLS_DEFINITION,
     get_settings_map,
     get_tools_config,
-    get_active_media_source,
     set_settings_map,
 )
 from services.media_manager import get_categories, save_categories
@@ -185,16 +184,6 @@ async def save_tool(
         from services.emby import invalidate_emby_config_cache
         invalidate_emby_config_cache()
     return {"success": True, "tool": tool_key, "enabled": req.enabled}
-
-
-@router.get("/media-source")
-async def media_source(
-    db: AsyncSession = Depends(get_db),
-    _:  User         = Depends(get_current_user),
-):
-    """Return the active media source and its connection info."""
-    source = await get_active_media_source(db)
-    return source or {"source": None}
 
 
 @router.get("/donation")
