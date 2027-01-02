@@ -48,6 +48,13 @@ def seasons_in(show: Path, ignored: Sequence[str]) -> list[str]:
         return []
 
 
+def split_season(name: str, ignored: Sequence[str]) -> tuple[str, str] | None:
+    """The title and the season of a folder that says both and no more, as "Show S01" beside "Show S02"."""
+    titles = read_title(name, ignored).titles
+    season = name[len(titles[-1]):].lstrip(" -") if titles and name.startswith(titles[-1]) else ""
+    return (name[: len(name) - len(season)], season) if season and is_season_folder(season, ignored) else None
+
+
 def is_tidy(name: str, ignored: Sequence[str]) -> bool:
     """Whether a folder bears the name of a title, its year perhaps, and no more: that of a release says more."""
     told = read_title(name, ignored)

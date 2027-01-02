@@ -13,6 +13,7 @@ from ._read import (
     bare_episodes,
     is_season_folder,
     read_name,
+    read_numbered_so,
     read_title,
     season_of_folder,
     stem_of,
@@ -117,6 +118,12 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
                 # Alone, no other confirms that it is one: looked at again once the season is known.
                 told = clues[i].told._replace(first=number, last=number) if len(silent) > 1 else clues[i].told
                 clues[i] = clues[i]._replace(is_series=True, told=told)
+            continue
+        # A file of another kind beside them, as their opening, and no place is that of the number of them all.
+        for i in silent:
+            if told_so := read_numbered_so(places[i].name):
+                found[i], number = told_so
+                clues[i] = clues[i]._replace(is_series=True, told=clues[i].told._replace(first=number, last=number))
     return found
 
 

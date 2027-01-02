@@ -250,9 +250,9 @@ export async function mockFileManager(
     '/api/media/naming/folders': request =>
       request.postDataJSON().paths.map(path => ({ path, name: null, state: 'unknown', why: null })),
     '/api/media/homes': request => {
-      const { titles, new_series } = request.postDataJSON()
-      const place = new_series ?? 'series'
-      return titles.map(({ season }) => {
+      const { titles } = request.postDataJSON()
+      return titles.map(({ season, place: said }) => {
+        const place = said ?? 'series'
         const inside = `${SHOW}/Season ${two(season)}`
         const is_there = season <= 3
         return { place, folder: `/media/${place}/${inside}`, inside, is_there, is_known: is_there }

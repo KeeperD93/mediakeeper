@@ -8,7 +8,14 @@ from typing import NamedTuple
 
 from services.media_names import is_season_folder, read_title, same_title, stem_of
 
-from ._folders import WITH_ITS_YEAR_RE, folders_in, is_tidy, seasons_in, videos_in
+from ._folders import (
+    WITH_ITS_YEAR_RE,
+    folders_in,
+    is_tidy,
+    seasons_in,
+    split_season,
+    videos_in,
+)
 
 _LETTERS_RE = re.compile(r"([^\W\d_])(?:\s*[-–]\s*([^\W\d_]))?")
 _YEARS_RE = re.compile(r"((?:19|20)\d{2})(?:\s*[-–]\s*((?:19|20)\d{2}))?")
@@ -97,13 +104,7 @@ def _read_shelf(folder: Path, ignored: Sequence[str]) -> Shelf | None:
         )
     if 2 * sure <= len(names):
         return None
-    return Shelf(folder, span, [one for one in inside if is_tidy(one.name, ignored) or _is_a_season(one.name, ignored)], films)
-
-
-def _is_a_season(name: str, ignored: Sequence[str]) -> bool:
-    """Whether a folder is that of one season, beside those of the others: "Show S01"."""
-    titles = read_title(name, ignored).titles
-    return bool(titles) and name.startswith(titles[-1]) and is_season_folder(name[len(titles[-1]):], ignored)
+    return Shelf(folder, span, [one for one in inside if is_tidy(one.name, ignored) or split_season(one.name, ignored)], films)
 
 
 class Shelves:

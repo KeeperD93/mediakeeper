@@ -28,7 +28,7 @@
 </template>
 
 <script setup>
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 
@@ -40,7 +40,14 @@ defineProps({
 const emit = defineEmits(['close'])
 const titleId = useId()
 const panel = ref(null)
-useFocusTrap({ active: ref(true), containerRef: panel, onEscape: () => emit('close') })
+// The field the window was opened to write in, when it has one.
+const first = computed(() => panel.value?.querySelector('[data-first]') ?? panel.value)
+useFocusTrap({
+  active: ref(true),
+  containerRef: panel,
+  initialFocusRef: first,
+  onEscape: () => emit('close'),
+})
 </script>
 
 <style scoped>

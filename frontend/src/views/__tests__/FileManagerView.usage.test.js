@@ -149,6 +149,28 @@ describe('new media manager — from a folder to another', () => {
 })
 
 describe('new media manager — the keyboard', () => {
+  it('writes at once in a window that was opened to write', async () => {
+    await open({
+      '/api/media/folder/downloads': listing([folder(`${AT}/Show`), file(`${AT}/a.mkv`)], {
+        here: AT,
+      }),
+    })
+    const written = () => document.activeElement.classList[0]
+    await click(button('New folder'))
+    expect(written()).toBe('fm-folder-name')
+    await press('Escape')
+    line('Show').focus()
+    await press('F2')
+    expect(written()).toBe('fm-folder-name')
+    expect(document.activeElement.selectionEnd).toBe('Show'.length)
+    await press('Escape')
+    await click(document.querySelector('.fm-title'))
+    expect(written()).toBe('fm-tw-input')
+    await press('Escape')
+    await click(document.querySelector('.fm-model'))
+    expect(written()).toBe('fm-mw-input')
+  })
+
   it('ticks with Shift and the arrows, one line more or one line less', async () => {
     await open({
       '/api/media/folder/downloads': listing('abcd'.split('').map(one => file(`${AT}/${one}.mkv`))),

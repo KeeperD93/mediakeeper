@@ -7,6 +7,7 @@ import {
   gestures,
   open,
   POST,
+  proposing,
   ROUTE,
   server,
   told,
@@ -186,9 +187,9 @@ describe('new media manager — where files go', () => {
     const asked = []
     const answer = is_known => (_, body) => {
       asked.push(body)
-      return body.titles.map(() => ({
-        place: is_known ? 'series' : (body.new_series ?? 'series'),
-        folder: `/media/${is_known ? 'series' : (body.new_series ?? 'series')}/Show/S01`,
+      return body.titles.map(({ place }) => ({
+        place: is_known ? 'series' : (place ?? 'series'),
+        folder: `/media/${is_known ? 'series' : (place ?? 'series')}/Show/S01`,
         inside: 'Show/S01',
         is_there: is_known,
         is_known,
@@ -210,11 +211,10 @@ describe('new media manager — where files go', () => {
           is_series: true,
           season: 1,
           audio: 'MULTI',
+          place: null,
         },
       ],
       here: 'downloads',
-      new_series: null,
-      new_films: null,
       language: '',
     })
     expect(document.querySelector('.fm-pa-list').textContent).toContain('Series › Show › S01')
@@ -241,6 +241,63 @@ describe('new media manager — where files go', () => {
     })
     // The place said for new series is the one shown next time.
     expect(localStorage.getItem('mk_file_manager_series')).toBe('downloads')
+  })
+
+  it('asks where the new titles of each kind go, and remembers it for that kind alone', async () => {
+    const files = { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Anime - 01.mkv', 'c.mkv': 'Film.mkv' }
+    const asked = []
+    const titles = [
+      { is_series: true, title: 'Show' },
+      { is_series: true, title: 'Anime', genre_ids: [10765, 16], language: 'ja' },
+      { is_series: false, title: 'Film', genre_ids: [99], language: 'fr' },
+    ]
+    await open(files, {
+      '/api/media/naming/propose': () => ({
+        ...proposing(files),
+        files: proposing(files).files.map((one, title) => ({ ...one, title })),
+        titles: titles.map(({ is_series, ...one }) => ({
+          is_series,
+          found: { year: '2005', original: '', ...one },
+          others: [],
+          is_sure: true,
+          seasons: [],
+          missing: [],
+        })),
+      }),
+      '/api/media/homes': (_, body) => {
+        asked.push(body.titles.map(one => one.place))
+        return body.titles.map(({ title, place }) => ({
+          place: place ?? 'series',
+          folder: `/media/${place ?? 'series'}/${title}`,
+          inside: title,
+          is_there: false,
+          is_known: false,
+        }))
+      },
+    })
+    await click(button('Rename and put away…'))
+    const choices = () => [...document.querySelectorAll('.fm-pa-place')]
+    expect(choices().map(one => one.firstChild.textContent.trim())).toEqual([
+      'New series in:',
+      'New anime in:',
+      'New documentary films in:',
+    ])
+    const select = choices()[1].querySelector('select')
+    select.value = 'downloads'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(asked).toEqual([
+      [null, null, null],
+      ['series', 'downloads', 'series'],
+    ])
+    await click(button('Put away 3 files'))
+    const kept = ['series', 'series_anime', 'films_documentary', 'films']
+    expect(kept.map(kind => localStorage.getItem(`mk_file_manager_${kind}`))).toEqual([
+      'series',
+      'downloads',
+      'series',
+      null,
+    ])
   })
 
   it.each([

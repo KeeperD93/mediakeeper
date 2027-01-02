@@ -19,7 +19,9 @@ from services.media_manager.files import _has_listable_name
 from services.media_manager.naming import build_movie_name, build_series_folder_name
 from services.media_names import (
     SeasonName,
+    Told,
     mark_with,
+    read_name,
     read_season_name,
     read_title,
     same_title,
@@ -37,6 +39,7 @@ from ._folders import (
     folders_in,
     is_tidy,
     seasons_in,
+    split_season,
     tell_episodes,
     videos_in,
 )
@@ -57,6 +60,8 @@ class Title(NamedTuple):
     season: int | None
     # The languages of its files, as far as their names tell.
     audio: str = ""
+    # The key of the place it goes to when it has no folder yet, if it was said.
+    place: str | None = None
 
     def is_named(self, words: str) -> bool:
         return same_title(words, self.title) or same_title(words, self.original)
@@ -184,6 +189,7 @@ class _Place:
             return has_seasons or has_episodes and not by_habit
         return bool(videos) and not has_seasons and not has_episodes
 
+    @cached_property
     def keeps_films_apart(self) -> bool:
         """Whether each film has a folder of its own here, as most of its neighbours do."""
         loose = sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
@@ -197,11 +203,25 @@ class _Place:
             return " ".join(filter(None, (habit.for_season(season), mark_with(habit.mark, audio))))
         return season_folder_name(season, self.language)
 
+    def _season_beside(self, title: Title) -> Path | None:
+        """"Show S03", where "Show S01" and "Show S02" stand side by side."""
+        for folder, told, number in self._read:
+            if number and title.season and any(map(title.is_named, told.titles)) and (said := split_season(folder.name, self.ignored)):
+                habit = read_season_name(said[1], as_model=True)
+                return folder.with_name(said[0] + habit.for_season(title.season)) if habit else None
+        return None
+
+    def _keeps_it_flat(self, show: Path, season: int) -> bool:
+        """Whether the episodes of a show stand straight in its folder: those of this season, or any where no show has
+        folders for its seasons."""
+        videos = [] if self.seasons_in(show) else self.videos_in(show)
+        return any(read_name(one).season == season for one in videos) or tell_episodes(videos) and not self.has_habits
+
     def home_of(self, title: Title) -> tuple[Path, bool]:
         """The folder of a title, and whether it is there."""
         own = self.folder_of(title)
         if not title.is_series:
-            if own is None and not self.keeps_films_apart():
+            if own is None and not self.keeps_films_apart:
                 shelf = self.shelves.of_film(partial(self._is_film, title)) or self.shelves.for_new(title.title, title.year)
                 return shelf, shelf.is_dir()
             target = own or self.shelves.for_new(title.title, title.year) / build_movie_name(title.title, str(title.year or ""))
@@ -210,11 +230,15 @@ class _Place:
         flat = None if title.season is None else self.folder_of(title, title.season)
         if flat and not own:
             return flat, True
+        if not own and (beside := self._season_beside(title)):
+            return beside, False
         show = own or self.shelves.for_new(title.title, title.year) / build_series_folder_name(title.title, str(title.year or ""))
         if title.season is None:
             return show, show.is_dir()
         seasons = folders_in(show) if own else []
         there = next((one for one in seasons if season_of_folder(one.name) == title.season), None)
+        if own and not there and self._keeps_it_flat(own, title.season):
+            return own, True
         target = there or show / self.season_name(title.season, own, title.audio)
         return target, target.is_dir()
 
@@ -241,15 +265,28 @@ class PutAway:
 
     def among(self, shows: Sequence[dict]) -> list[dict]:
         """Those of them with a folder that says their title and their year, and that holds seasons or episodes."""
-        return [show for show in shows if show.get("year") and self._has(show)]
+        return [show for show in shows if self._of(show)]
 
-    def _has(self, show: dict) -> bool:
+    def holds(self, show: dict, episodes: Collection[Told]) -> bool:
+        """Whether one of these episodes is in the folder of the show, or in that of its season."""
+        there = {
+            (season_of_folder(place.name) if told.season is None else told.season, told.first)
+            for folder in self._of(show) for place in (folder, *self._seasons_of(folder)) for told in map(read_name, videos_in(place))
+        }
+        # Without a season, it is counted from the first one.
+        return any((1 if one.season is None else one.season, one.first) in there for one in episodes if one.first is not None)
+
+    def _of(self, show: dict) -> list[Path]:
+        if not show.get("year"):
+            return []
         title = Title(show["title"], show.get("original") or "", int(show["year"]), is_series=True, season=None)
-        return any(
-            told.year == title.year and title.is_alone_in(folder.name)
+        return [
+            folder for folder, told in self._folders() if told.year == title.year and title.is_alone_in(folder.name)
             and (seasons_in(folder, self._ignored) or tell_episodes(videos_in(folder)))
-            for folder, told in self._folders()
-        )
+        ]
+
+    def _seasons_of(self, show: Path) -> list[Path]:
+        return [show / name for name in seasons_in(show, self._ignored)]
 
     def _read(self) -> list[tuple[Path, TitleRead]]:
         found = []
@@ -264,10 +301,10 @@ class PutAway:
 
 def find_homes(
     roots: Mapping[str, str], titles: Sequence[Title], ignored: Sequence[str], language: str, *,
-    here: str, new_series: str | None, new_films: str | None, libraries: Sequence[LibraryFolder] = (),
+    here: str, libraries: Sequence[LibraryFolder] = (),
 ) -> list[Home | None]:
-    """Where each of these titles goes: where it already has its folder, else in the place said for those of its kind,
-    the one that looks most like it when none was. ``None`` when that place cannot be read. ``here``: the place the
+    """Where each of these titles goes: where it already has its folder, else in the place said for it, the one that
+    looks most like its kind when none was. ``None`` when that place cannot be read. ``here``: the place the
     files are in. ``libraries``: what the media server reads, if it says so."""
     places: dict[str, _Place] = {}
     folders = {key: folder for key, root in roots.items() if (folder := _ensure_within_media_roots(root))}
@@ -278,10 +315,10 @@ def find_homes(
             logger.warning("[HOMES] Place not read: %r (%s)", str(folder), exc)
     kinds = kinds_of({key: place.root for key, place in places.items()}, libraries)
     usual = {
-        True: new_series or _usual(places, kinds, here, series=True),
-        False: new_films or _usual(places, kinds, here, series=False),
+        is_series: _usual(places, kinds, here, series=is_series)
+        for is_series in {title.is_series for title in titles if not title.place}
     }
-    return [_home(places, kinds, title, here, usual[title.is_series]) for title in titles]
+    return [_home(places, kinds, title, here, title.place or usual[title.is_series]) for title in titles]
 
 
 def _is_read_for(kinds: Kinds, key: str, *, series: bool) -> bool:

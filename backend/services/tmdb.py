@@ -167,6 +167,7 @@ async def _search_tmdb(media_type: str, query: str, db: AsyncSession | None = No
             "tmdb_url": f"https://www.themoviedb.org/{url_segment}/{r.get('id')}",
             "type":     media_type,
             "genre_ids": r.get("genre_ids", []),
+            "language":  r.get("original_language", ""),
         } for r in results]
 
     except Exception:

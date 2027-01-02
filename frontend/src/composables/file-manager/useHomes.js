@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { mediaManagerFailureMessage } from '@/composables/mediaManagerErrors'
-import { ALREADY, KIND } from '@/constants/fileManager'
+import { ALREADY, KIND, kindOf } from '@/constants/fileManager'
 import { useFileManager } from './useFileManager'
 import { keepUsual, readUsual } from './recentPlaces'
 
@@ -38,18 +38,17 @@ export function useHomes(lines) {
           season: isSeries ? (one.season ?? null) : null,
         },
         season,
+        kind: kindOf(isSeries, found),
       },
     ]
   })
   titled.forEach(one => (one.title.audio = commonAudio(audios.get(one.season))))
-  const kindOf = title => (title.is_series ? KIND.SERIES : KIND.FILMS)
 
   /** Where new titles of this kind went last time. At first, the server looks for the likeliest place. */
   const usualPlace = kind => places.value.find(one => one.key === readUsual(kind))?.key ?? null
-  const newPlaces = ref({
-    [KIND.SERIES]: usualPlace(KIND.SERIES),
-    [KIND.FILMS]: usualPlace(KIND.FILMS),
-  })
+  const newPlaces = ref(
+    Object.fromEntries(Object.values(KIND).map(kind => [kind, usualPlace(kind)])),
+  )
 
   // The folders, each with the files that go there.
   const homes = ref([])
@@ -75,15 +74,18 @@ export function useHomes(lines) {
   async function look() {
     if (!titled.length) return
     const mine = ++turn
-    const asked = new Map(titled.map(({ title }) => [JSON.stringify(title), title]))
+    const asked = new Map(
+      titled.map(({ title, kind }) => [
+        JSON.stringify(title),
+        { ...title, place: newPlaces.value[kind] },
+      ]),
+    )
     isReading.value = true
     error.value = ''
     try {
       const found = await apiPost('/api/media/homes', {
         titles: [...asked.values()],
         here: spot.value.place.key,
-        new_series: newPlaces.value[KIND.SERIES],
-        new_films: newPlaces.value[KIND.FILMS],
         language: naming.value?.language ?? '',
       })
       if (mine !== turn) return
@@ -125,16 +127,16 @@ export function useHomes(lines) {
   function show(byTitle) {
     const byFolder = new Map()
     const kinds = new Map()
-    for (const { line, title } of titled) {
+    for (const { line, title, kind } of titled) {
       const home = byTitle.get(JSON.stringify(title))
-      if (!home?.is_known) kinds.set(kindOf(title), home?.place)
+      if (!home?.is_known) kinds.set(kind, home?.place)
       if (!home) continue
       const one = byFolder.get(home.folder) ?? { ...home, lines: [] }
       one.lines.push(line)
       byFolder.set(home.folder, one)
     }
     homes.value = [...byFolder.values()]
-    toSay.value = [...kinds.keys()]
+    toSay.value = Object.values(KIND).filter(kind => kinds.has(kind))
     kinds.forEach((place, kind) => {
       if (place) newPlaces.value[kind] = place
     })

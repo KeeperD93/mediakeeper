@@ -51,6 +51,14 @@ _BARE_PLACES = (
     re.compile(r"^(.*?\s-\s)(\d{1,4})(?=\s|$)"),
     re.compile(r"^(.*[\s_-])(\d{1,4})$"),
 )
+# Where a number can be nothing else, whatever the files around it: "[Team] Show - 12 [1080p]", "Show - 1101 VOSTFR",
+# "Planet.2of6". A year is that of a film.
+_EPISODE_NUMBER = r"(?P<number>(?!(?:19|20)\d{2}(?!\d))\d{1,4})(?:v\d)?"
+_NUMBERED_SO = tuple(re.compile(one, re.IGNORECASE) for one in (
+    rf"^\[[^\[\]]+\]\s*(?P<words>.+?\s-\s){_EPISODE_NUMBER}(?=[\s\[(]|$)",
+    rf"^(?P<words>.+?\s-\s){_EPISODE_NUMBER}\s(?:vost(?:fr|a)?|subfrench)(?![a-z0-9])",
+    r"^(?P<words>.+?[\s._-])\(?(?P<number>\d{1,3})\s?(?:sur|of)\s?\d{1,3}(?![a-z0-9])",
+))
 
 
 class Told(NamedTuple):
@@ -105,6 +113,13 @@ def read_episode_title(name: str) -> str:
     title = _GROUPS_RE.sub(" ", match["title"])
     sure = _SURE_RE.search(title)
     return " ".join((title[: sure.start()] if sure else title).split()).strip(_EDGES)
+
+
+def read_numbered_so(name: str) -> tuple[str, int] | None:
+    """The words before the number of an episode, and this number, where nothing else can be meant."""
+    text = _readable(name)
+    match = next(filter(None, (one.search(text) for one in _NUMBERED_SO)), None)
+    return (match["words"], int(match["number"])) if match else None
 
 
 def _find_season(text: str) -> re.Match[str] | None:
