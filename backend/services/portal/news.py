@@ -40,12 +40,14 @@ def _validate_window(start_at, end_at) -> None:
         raise NewsInputError(START_AT_MUST_PRECEDE_END_AT)
 
 
+def started_at(now: datetime) -> ColumnElement[bool]:
+    """The clause keeping the news that came out, those that are over included."""
+    return News.start_at.is_(None) | (News.start_at <= now)
+
+
 def live_at(now: datetime) -> ColumnElement[bool]:
     """The clause keeping the news on show at ``now``."""
-    return (
-        ((News.start_at.is_(None)) | (News.start_at <= now))
-        & ((News.end_at.is_(None)) | (News.end_at > now))
-    )
+    return started_at(now) & (News.end_at.is_(None) | (News.end_at > now))
 
 
 async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
@@ -60,6 +62,7 @@ async def create_news(db: AsyncSession, author_id: int, data: dict) -> dict:
         type=data.get("type", "announcement"),
         pinned=data.get("pinned", False),
         notify_discord=data.get("notify_discord", False),
+        reactions_enabled=data.get("reactions_enabled", True),
         start_at=start_at,
         end_at=end_at,
     )
@@ -199,7 +202,7 @@ async def update_news(db: AsyncSession, news_id: int, data: dict) -> dict:
         data = {**data, "content": kept}
     for key in (
         "title", "content", "image_url", "type", "pinned",
-        "notify_discord", "start_at", "end_at",
+        "notify_discord", "reactions_enabled", "start_at", "end_at",
     ):
         if key in data:
             val = data[key]
@@ -230,6 +233,7 @@ def _serialize(n: News) -> dict:
         "image_url": n.image_url,
         "type": n.type,
         "pinned": n.pinned,
+        "reactions_enabled": n.reactions_enabled,
         "start_at": n.start_at.isoformat() if n.start_at else None,
         "end_at": n.end_at.isoformat() if n.end_at else None,
         "created_at": n.created_at.isoformat() if n.created_at else None,

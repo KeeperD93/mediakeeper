@@ -10,6 +10,9 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Action
+- Privacy — MediaKeeper now records who saw and opened a news item, and which smiley each member reacted with. If the privacy text of the installation was changed, add it there.
+
 ### Added
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.

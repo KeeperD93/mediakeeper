@@ -42,6 +42,7 @@
     "GET /api/portal/catalog/watch-providers",
     "GET /api/portal/featured/all",
     "GET /api/portal/news/admin",
+    "GET /api/portal/news/{news_id}/audience",
     "GET /api/portal/polls/admin",
     "GET /api/portal/push/status",
     "GET /api/portal/requests/admin",
@@ -302,6 +303,8 @@
     "POST /api/portal/follows/series/{tmdb_id}",
     "POST /api/portal/me/deletion-request",
     "POST /api/portal/news/read/{news_id}",
+    "POST /api/portal/news/{news_id}/opened",
+    "POST /api/portal/news/{news_id}/seen",
     "POST /api/portal/notifications/read-all",
     "POST /api/portal/notifications/{notif_id}/read",
     "POST /api/portal/polls/{poll_id}/answer",
@@ -316,7 +319,8 @@
     "POST /api/portal/social/ratings",
     "POST /api/portal/social/ratings/{rating_id}/like",
     "POST /api/portal/year-in-review/seen",
-    "PUT /api/portal/daily-digest/view"
+    "PUT /api/portal/daily-digest/view",
+    "PUT /api/portal/news/{news_id}/reaction"
   ],
   "member, maintenance included": [
     "GET /api/portal/auth/me",

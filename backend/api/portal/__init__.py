@@ -32,6 +32,7 @@ from api.portal.lists import router as lists_router
 from api.portal.lists_admin import router as lists_admin_router
 from api.portal.maintenance import router as maintenance_router
 from api.portal.news import router as news_router
+from api.portal.news_activity import router as news_activity_router
 from api.portal.notification_settings import (
     router as notification_settings_router,
 )
@@ -68,6 +69,7 @@ router.include_router(requests_router)
 router.include_router(tickets_router)
 router.include_router(feedback_router)
 router.include_router(news_router)
+router.include_router(news_activity_router)
 router.include_router(polls_router)
 router.include_router(polls_admin_router)
 router.include_router(achievements_router)

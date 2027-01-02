@@ -13,7 +13,7 @@ from models.user import User
 from models.portal.profile import UserProfile
 from api.portal.deps import get_current_profile, require_admin
 from services.portal import news as news_svc
-from services.portal import news_content
+from services.portal import news_audience, news_content
 
 logger = logging.getLogger("mediakeeper.portal.news")
 
@@ -29,6 +29,7 @@ class CreateNews(BaseModel):
     type: str = Field("announcement", pattern="^(announcement|additions|maintenance|event|other)$")
     pinned: bool = False
     notify_discord: bool = False
+    reactions_enabled: bool = True
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
 
@@ -41,6 +42,8 @@ class UpdateNews(BaseModel):
     image_url: Optional[str] = Field(None, max_length=500)
     type: Optional[str] = Field(None, pattern="^(announcement|additions|maintenance|event|other)$")
     pinned: Optional[bool] = None
+    # Left out, nothing changes: only what is sent is read.
+    reactions_enabled: bool = True
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
 
@@ -69,7 +72,8 @@ async def list_news_admin(
     db: AsyncSession = Depends(get_db),
 ):
     """Admin list — bypasses the schedule filter so future/expired posts stay visible."""
-    return await news_svc.list_news(db, cursor, limit, respect_schedule=False)
+    page = await news_svc.list_news(db, cursor, limit, respect_schedule=False)
+    return {**page, "items": await news_audience.with_stats(db, page["items"])}
 
 
 @router.get("/unread")

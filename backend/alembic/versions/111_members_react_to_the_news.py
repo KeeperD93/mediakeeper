@@ -1,0 +1,105 @@
+"""Members react to the news
+
+``news_activity`` holds what each member did with a news item: seen, opened, reacted to. One row
+each, gone with the account or with the news. ``news.reactions_enabled`` cuts the reactions of one.
+
+The news already read were seen, on the day they were read. Whether they were opened is not known:
+openings are counted from now on.
+
+The privacy text the installation started with says so, and that poll answers are kept. One an
+administrator has rewritten is theirs, and left alone.
+
+Revision ID: 111_members_react_to_the_news
+Revises: 110_the_lists_know_adult_titles
+Create Date: 2027-01-02
+"""
+import hashlib
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "111_members_react_to_the_news"
+down_revision = "110_the_lists_know_adult_titles"
+branch_labels = None
+depends_on = None
+
+_NEWS, _ACTIVITY, _ENABLED = "news", "news_activity", "reactions_enabled"
+
+# For each text: its key, the fingerprint of the one migration 040 wrote, the line to add after, and what to add.
+_PRIVACY_TEXTS = (
+    (
+        "gdpr.privacy_text_fr",
+        "666ef047f83b40f77bc98eaadb7fc9b99d5a3867ac71a3554779c2111eaf47de",
+        "  <li>Messages de chat</li>\n",
+        "  <li>Actualités vues et ouvertes, avec les dates, et vos réactions : les administrateurs les voient avec votre nom</li>\n"
+        "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n",
+    ),
+    (
+        "gdpr.privacy_text_en",
+        "e0713182f7ff1716cd839f8a1087cfa388deaa6c77445d42e7ee6aaa50bd61d0",
+        "  <li>Chat messages</li>\n",
+        "  <li>News you saw and opened, with the dates, and your reactions: the administrators see them with your name</li>\n"
+        "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n",
+    ),
+)
+_SETTINGS = sa.table("settings", sa.column("key", sa.String), sa.column("value", sa.Text))
+
+
+def _has_activity() -> bool:
+    return sa.inspect(op.get_bind()).has_table(_ACTIVITY)
+
+
+def _can_be_cut() -> bool:
+    return _ENABLED in {column["name"] for column in sa.inspect(op.get_bind()).get_columns(_NEWS)}
+
+
+def _privacy_text(key: str) -> str:
+    return op.get_bind().scalar(sa.select(_SETTINGS.c.value).where(_SETTINGS.c.key == key)) or ""
+
+
+def _store(key: str, text: str) -> None:
+    op.get_bind().execute(sa.update(_SETTINGS).where(_SETTINGS.c.key == key).values(value=text))
+
+
+def _is_the_first(text: str, fingerprint: str) -> bool:
+    return hashlib.sha256(text.encode()).hexdigest() == fingerprint
+
+
+def upgrade() -> None:
+    # The test database is built from the models, which already hold both.
+    if not _can_be_cut():
+        op.add_column(_NEWS, sa.Column(_ENABLED, sa.Boolean(), nullable=False, server_default=sa.true()))
+    if not _has_activity():
+        op.create_table(
+            _ACTIVITY,
+            sa.Column("id", sa.Integer(), primary_key=True),
+            sa.Column("news_id", sa.Integer(), sa.ForeignKey("news.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("opens", sa.Integer(), nullable=False),
+            sa.Column("first_opened_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("last_opened_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("reaction", sa.String(length=10), nullable=True),
+            sa.Column("reacted_at", sa.DateTime(timezone=True), nullable=True),
+            sa.UniqueConstraint("news_id", "user_id", name="uq_news_activity_member"),
+        )
+        op.create_index("ix_news_activity_user_id", _ACTIVITY, ["user_id"])
+        op.execute(
+            "INSERT INTO news_activity (news_id, user_id, seen_at, opens) "
+            "SELECT news_id, user_id, COALESCE(read_at, CURRENT_TIMESTAMP), 0 FROM news_reads"
+        )
+    for key, fingerprint, line, added in _PRIVACY_TEXTS:
+        text = _privacy_text(key)
+        if _is_the_first(text, fingerprint):
+            _store(key, text.replace(line, line + added))
+
+
+def downgrade() -> None:
+    for key, fingerprint, _line, added in _PRIVACY_TEXTS:
+        first = _privacy_text(key).replace(added, "")
+        if _is_the_first(first, fingerprint):
+            _store(key, first)
+    if _has_activity():
+        op.drop_table(_ACTIVITY)
+    if _can_be_cut():
+        op.drop_column(_NEWS, _ENABLED)

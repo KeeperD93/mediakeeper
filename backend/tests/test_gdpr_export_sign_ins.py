@@ -38,6 +38,7 @@ TABLES_EXPORTED = {
     "adult_mark_reports",
     "user_notification_settings",
     "poll_answers",
+    "news_activity",
 }
 TABLES_NOT_EXPORTED_YET = {
     "tickets", "ticket_replies", "feedback_reports", "chat_reports", "xp_ledger", "seasonal_progress",

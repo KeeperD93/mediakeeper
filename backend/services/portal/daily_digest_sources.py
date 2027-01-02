@@ -29,6 +29,7 @@ from services.portal.exclusions import get_exclusion_filters
 from services.portal.mk_events_crud import list_for_user as list_events_for_user
 from services.portal.news import count_new_for_user
 from services.portal.news import list_active_for_user as list_news_for_user
+from services.portal.news_activity import with_reactions
 from services.portal.personal_utils import _playback_user_filter
 from services.portal.profile_stats_playback import compute_streak
 from services.portal.profile_stats_ranking import (
@@ -164,6 +165,14 @@ async def latest_news(db: AsyncSession, user_id: int) -> list[dict]:
     except Exception as e:  # noqa: BLE001
         logger.debug("[DIGEST] news failed: %s", e)
         return []
+
+
+async def news_with_reactions(db: AsyncSession, user_id: int, news: list[dict]) -> list[dict]:
+    try:
+        return await with_reactions(db, user_id, news)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("[DIGEST] news reactions failed: %s", e)
+        return news
 
 
 async def new_news_count(db: AsyncSession, user_id: int) -> int:

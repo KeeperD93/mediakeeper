@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime, ForeignKey,
-    UniqueConstraint,
+    UniqueConstraint, true,
 )
 from datetime import datetime, timezone
 from models.base import Base
@@ -24,6 +24,8 @@ class News(Base):
                              nullable=False, index=True)
     pinned          = Column(Boolean, server_default="false", nullable=False)
     notify_discord  = Column(Boolean, server_default="false", nullable=False)
+    # Cut, the reactions already there are kept, and shown to the administrators only.
+    reactions_enabled = Column(Boolean, default=True, server_default=true(), nullable=False)
     # Optional scheduling window. ``start_at`` NULL = live immediately,
     # ``end_at`` NULL = never expires. The user-facing list endpoint
     # filters rows that fall outside the window; admins see everything.
@@ -52,3 +54,26 @@ class NewsRead(Base):
     read_at   = Column(DateTime(timezone=True),
                        default=lambda: datetime.now(timezone.utc))
     dismissed = Column(Boolean, server_default="false", nullable=False)
+
+
+class NewsActivity(Base):
+    """What a member did with a news item, one row each: seen, opened, reacted to.
+
+    Apart from ``NewsRead``, whose row takes the « New » mark off: a news seen and not read stays new.
+    Only ``services.portal.news_audience`` reads the names, for the administrators."""
+
+    __tablename__ = "news_activity"
+    __table_args__ = (
+        UniqueConstraint("news_id", "user_id", name="uq_news_activity_member"),
+    )
+
+    id              = Column(Integer, primary_key=True)
+    news_id         = Column(Integer, ForeignKey("news.id", ondelete="CASCADE"), nullable=False)
+    user_id         = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seen_at         = Column(DateTime(timezone=True), nullable=False)
+    opens           = Column(Integer, nullable=False, default=0)
+    first_opened_at = Column(DateTime(timezone=True), nullable=True)
+    last_opened_at  = Column(DateTime(timezone=True), nullable=True)
+    # One of ``constants.news_activity.NEWS_REACTIONS``, empty once taken back.
+    reaction        = Column(String(10), nullable=True)
+    reacted_at      = Column(DateTime(timezone=True), nullable=True)
