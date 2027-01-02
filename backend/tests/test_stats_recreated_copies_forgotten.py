@@ -9,6 +9,7 @@ from tests._recreated_copies_helpers import (
     NUMBERS,
     THEN,
     TRANSLATED,
+    a_copy,
     an_hour,
     homes,
 )
@@ -55,3 +56,23 @@ async def test_a_series_put_away_little_by_little_is_not_passed_over_for_a_copy(
     await an_hour(db_session, at, times=3, shows=beside, archives=[whole], uhd=elsewhere)
     await an_hour(db_session, at + 3 * HOUR, times=3, shows=beside, archives=[whole], uhd=[] if other == "beside it" else [copy])
     assert {one.rsplit("-", 1)[0] for one in await homes(db_session)} == {home}
+
+
+async def test_a_season_forgotten_of_a_series_made_again_since(db_session):
+    """Its plays bear the id it had before: the one that leaves now has its name."""
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2)], uhd=[a_copy()])
+    db_session.add_all(_plays(second=()))
+    await an_hour(db_session, THEN, times=2, shows=[_seasons("old", 2)], uhd=[a_copy()])
+    await an_hour(db_session, THEN + 2 * HOUR, times=SETTLED_READINGS + 2, shows=[_seasons("again", 2)], uhd=[a_copy()])
+    out = await an_hour(db_session, FORGOTTEN + 4 * HOUR, shows=[], uhd=[a_copy()])
+    assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
+
+
+@pytest.mark.parametrize("seen_since", [1, 2])
+async def test_the_very_files_played_do_not_say_no(db_session, seen_since):
+    """The series is there under its name, with too few of them to prove that it is the one."""
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2)], uhd=[a_copy()])
+    db_session.add_all(_plays(second=range(1, 1 + seen_since)))
+    await an_hour(db_session, THEN, times=2, shows=[_seasons("old", 2)], uhd=[a_copy()])
+    await an_hour(db_session, THEN + 2 * HOUR, times=SETTLED_READINGS + 2, shows=[_seasons("again", 2)], uhd=[a_copy()])
+    assert {one.rsplit("-", 1)[0] for one in await homes(db_session)} == {"old"}

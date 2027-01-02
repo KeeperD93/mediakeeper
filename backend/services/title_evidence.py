@@ -118,11 +118,16 @@ def _agreed(episodes: Collection[tuple[Clues, Clues]]) -> list[Clues]:
     return agreed if len(agreed) >= SAME_FILES_SHARE * len(timed) else []
 
 
+def hold_same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
+    """Whether most of those that can be compared last what was played, to the tick, however few they are."""
+    return bool(_agreed(episodes))
+
+
 def could_be_same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
     """Whether what is seen of a series, in part or before it was made again, can be the files played: enough to wait
     for it, never to give it the plays."""
     shared = {length for past, now in episodes for length in past.measured & now.measured}
-    return bool(_agreed(episodes)) and len(shared) >= SAME_FILES_RUNTIMES
+    return hold_same_files(episodes) and len(shared) >= SAME_FILES_RUNTIMES
 
 
 def are_same_files(episodes: Collection[tuple[Clues, Clues]], played: int, *, is_akin: bool) -> bool:

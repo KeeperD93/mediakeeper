@@ -27,6 +27,7 @@ from services.title_evidence import (
     are_same_files,
     compare_series,
     could_be_same_files,
+    hold_same_files,
 )
 
 _NONE = Episodes()
@@ -69,17 +70,23 @@ class Told(Enum):
 
 @dataclass(frozen=True)
 class Departures:
-    """From which libraries the titles played, and their series, left, and when, as long as these remember them: a week."""
+    """From which libraries the titles played left, and when, as long as these remember them: a week."""
 
     left: Mapping[str, Shelves] = field(default_factory=dict)
+    # The last series of each name played, watched or not: made again since, it has another id.
+    of_name: Mapping[str | None, Shelves] = field(default_factory=dict)
 
     def last_of(self, group: Group) -> Shelves:
-        """When the last of its series, watched or not, left each library: what they no longer remember left by then."""
-        last: dict[str, datetime] = {}
-        for one in group.ids | group.items:
-            for library_id, day in self.left.get(one, {}).items():
-                last[library_id] = max(day, last.get(library_id, day))
+        """When the last of its series left each library: what they no longer remember left by then."""
+        last = dict(self.of_name.get(group.key, {}))
+        for item_id in group.items:
+            _keep_last(last, self.left.get(item_id, {}))
         return last
+
+
+def _keep_last(last: dict[str, datetime], days: Shelves) -> None:
+    for library_id, day in days.items():
+        last[library_id] = max(day, last.get(library_id, day))
 
 
 def _was_beside(left: Shelves, shelves: Shelves) -> bool:
@@ -109,8 +116,11 @@ class Library:
         return pairs_of(group, self.series.get(series_id, _NONE))
 
     def can_tell(self, group: Group, series_id: str) -> bool:
-        """Whether anything of this series can be compared with what was played."""
+        """Whether anything of this series can be compared with what was played. The very same files, too few to prove that
+        it is the one, do not say that it is not. Unless it is a copy."""
         pairs = self.held_by(group, series_id)
+        if hold_same_files(pairs) and self.told_of(group, series_id) is not Told.COPY:
+            return False
         return compare_series(pairs).same is not None or any(past.measured and now.measured for past, now in pairs)
 
     def with_the_files_of(self, group: Group, akin: Collection[str]) -> list[str]:
@@ -212,15 +222,14 @@ async def _departures(db: AsyncSession, pasts: Collection[Past]) -> Departures:
         have just left."""
         return (read.get(library_id) or last) - timedelta(hours=missed) - _ALONG
 
-    # Of a series, once nothing of it is there. Its id can have been dealt to another since.
-    series = {(series_id, past.key) for past in pasts for series_id in past.series_ids}
-    for some in batched({series_id for series_id, _ in series}, CHUNK, strict=False):
-        for series_id, key, library_id, missed in await db.execute(
-            select(title.series_id, title.series_key, title.library_id, func.min(title.missed_readings))
-            .where(title.series_id.in_(some)).group_by(title.series_id, title.series_key, title.library_id).having(func.min(title.missed_readings) > 0)
+    # Of a series, once nothing of it is there.
+    of_name: dict[str | None, dict[str, datetime]] = defaultdict(dict)
+    for some in batched({past.key for past in pasts} - {None}, CHUNK, strict=False):
+        for key, library_id, missed in await db.execute(
+            select(title.series_key, title.library_id, func.min(title.missed_readings))
+            .where(title.series_key.in_(some)).group_by(title.series_key, title.series_id, title.library_id).having(func.min(title.missed_readings) > 0)
         ):
-            if (series_id, key) in series:
-                left[series_id][library_id] = left_since(library_id, missed)
+            _keep_last(of_name[key], {library_id: left_since(library_id, missed)})
     for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
         for item_id, library_id, missed in await db.execute(
             select(title.item_id, title.library_id, title.missed_readings).where(title.item_id.in_(some))
@@ -237,7 +246,7 @@ async def _departures(db: AsyncSession, pasts: Collection[Past]) -> Departures:
     # Whatever its library says, it was there when it was last watched.
     return Departures({
         item_id: {library_id: max(day, watched.get(item_id, day)) for library_id, day in days.items()} for item_id, days in left.items()
-    })
+    }, of_name)
 
 
 async def _read_files(db: AsyncSession, lengths: Collection[int]) -> tuple[dict[File, set[str]], list[str]]:
