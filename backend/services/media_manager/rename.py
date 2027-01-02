@@ -176,8 +176,6 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     if dest is None:
         logger.error("[RENAME] Containment rejected dest: old=%s new=%s", old_path, new_name)
         return {"error": "path_not_allowed"}
-    # Windows gives the name of what is there already, in its own capitals.
-    dest = dest.with_name(new_name)
 
     # SAFETY: never merge/delete when src and dest are the SAME path. Renaming
     # a folder to its own name used to trigger _merge_folder_into(src=dest)
@@ -198,8 +196,10 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     try:
         with claim(*places):
             if src.name.casefold() == new_name.casefold() and dest.exists() and dest.samefile(src):
-                await _change_capitals(src, dest)
-                return {"success": True, "new_path": str(dest)}
+                # Windows gave ``dest`` the capitals of what is there already.
+                renamed = dest.with_name(new_name)
+                await _change_capitals(src, renamed)
+                return {"success": True, "new_path": str(renamed)}
             if dest.exists():
                 # Even if dest.exists() is true, reject the merge when
                 # dest points to the same inode as src.
