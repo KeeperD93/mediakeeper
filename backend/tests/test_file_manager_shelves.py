@@ -32,6 +32,9 @@ def _film(name: str) -> str:
     ([f"Action/{_film('Test Movie (2019)')}", f"Comedy/{_film('Some Film (2001)')}"], ("Action/Test Movie (2019)", True, True)),
     ([f"Action/{_film('Another (1999)')}", f"Comedy/{_film('Some Film (2001)')}"], ("Test Movie (2019)", False, False)),
     (["Action/Test Movie (2019).mkv", "Action/Another (1999).mkv"], ("Action", True, False)),
+    (["Action/Test Movie (2019)/a.mkv", "Action/Another (1999)/b.mkv", "Action/Third.iso"], ("Action/Test Movie (2019)", True, True)),
+    # A film in two files is no show.
+    (["Test Movie/Test Movie - 01.avi", "Test Movie/Test Movie - 02.avi"], ("Test Movie", True, True)),
     (["Action/Test Movie/Test Movie.mkv", "Action/Another/Another.mkv"], ("Action/Test Movie", True, True)),
     ([f"Test Movie/{_film('Test Movie (1984)')}", f"Test Movie/{_film('Test Movie (2019)')}"], ("Test Movie/Test Movie (2019)", True, True)),
     # Most titles are beside the only shelf there is.
@@ -93,6 +96,17 @@ async def test_a_place_inside_another_is_no_shelf_of_it(authed_client, media, mo
     assert home == "films/Test Movie (2019)"
 
 
+@pytest.mark.parametrize(("there", "title", "home"), [
+    # By letter, or by genre, a show that bears the name of its shelf goes on it as the others.
+    (["H/Heroes/Season 1/a.mkv", "H/Homeland/Season 1/a.mkv"], "H", "H/H (2005)/Season 2"),
+    (["Action/Heroes/Season 1/a.mkv", "Action/Homeland/Season 1/a.mkv"], "Action", "Action (2005)/Season 2"),
+])
+async def test_a_show_called_as_a_shelf_is_not_the_shelf(authed_client, media, there, title, home):  # noqa: F811
+    _fill(media, *(f"series/{one}" for one in there))
+    [(folder, *_)] = await _homes(authed_client, media, SHOW | {"title": title})
+    assert folder == f"series/{home}"
+
+
 async def test_episodes_without_a_season_are_of_the_first(authed_client, media):  # noqa: F811
     _fill(media, "series/Anime/Test Show/Test Show - 001.mkv", "series/Anime/Another/Season 1/a.mkv")
     assert await _homes(authed_client, media, SHOW | {"season": 1}) == [("series/Anime/Test Show", True, True)]
@@ -104,6 +118,11 @@ async def test_the_film_to_put_away_is_not_the_one_that_is_there(authed_client, 
     _fill(media, "films/To sort/Test Movie (2019).mkv", "films/To sort/Another (1999).mkv", "films/Third (2001).mkv")
     assert await _homes(authed_client, media, FILM, here="films") == [("films", True, False)]
     assert await _homes(authed_client, media, FILM) == [("films/To sort", True, False)]
+
+
+async def test_a_film_stays_on_the_shelf_it_is_on(authed_client, media):  # noqa: F811
+    _fill(media, *(f"films/{one}" for one in ("Action/Test Movie (2019).mkv", "Action/Another (1999).mkv", "Comedy/Third (2001).mkv", "Comedy/Last (2002).mkv")))
+    assert await _homes(authed_client, media, FILM, here="films") == [("films/Action", True, False)]
 
 
 async def test_a_large_place_is_opened_once_for_a_while(authed_client, media, monkeypatch):  # noqa: F811

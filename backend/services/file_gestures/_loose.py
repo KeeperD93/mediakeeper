@@ -38,7 +38,10 @@ _SAME_CODE: Final[dict[str, str]] = {"français": "fr", "francais": "fr"}
 _SURE_LENGTH = 4
 _SPLIT_RE: Final[re.Pattern[str]] = re.compile(r"[\W_]+")
 _EPISODE_RE: Final[re.Pattern[str]] = re.compile(r"s\d{1,4}(?:e\d{1,4})*|\d{1,2}x\d{2,3}|e\d{2,4}")
-_RANK_RE: Final[re.Pattern[str]] = re.compile(r"\d{1,2}")
+_RANK_RE: Final[re.Pattern[str]] = re.compile(r"\d{1,4}")
+_SEQUEL_RE: Final[re.Pattern[str]] = re.compile(r"\d{1,2}")
+# "Movie VI": the sixth one, when another word says the language. Alone, "vi" is Vietnamese.
+_ROMAN: Final[frozenset[str]] = frozenset({"ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"})
 
 
 class _Subtitle(NamedTuple):
@@ -94,7 +97,7 @@ def find_loose(videos: Collection[Path], taken: Collection[Path]) -> dict[Path, 
             # In a place where files of all kinds arrive, "French.srt" is of nobody.
             if (owner := _owner_of(one, there, asked, takes_any=folder not in roots)) in videos:
                 mine[owner].append(one)
-        found |= {video: list(_name_all(video, _of_its_rank(some, video), taken)) for video, some in mine.items()}
+        found |= {video: list(_name_all(video, _of_its_rank(_of_its_title(some, video), video), taken)) for video, some in mine.items()}
     return found
 
 
@@ -122,16 +125,24 @@ def _bears_one_of(named: Collection[str], one: _Subtitle) -> bool:
 
 
 def _tells_another(name: _Name, video: _Name) -> bool:
-    """Whether a name is that of another episode, or of a title of another year."""
+    """Whether a name is that of another episode, of a title of another year, or of the next film: "Movie 2"."""
     told, its = name.told, video.told
     if told.first is not None:
         return (told.first, told.last) != (its.first, its.last) or len({told.season, its.season} - {None}) > 1
-    return None not in (name.year, video.year) and name.year != video.year
+    if video.title_words and video.title_words <= {_plain(word) for word in name.words}:
+        more = {word for word in name.words if _plain(word) not in video.title_words}
+        if any(map(_SEQUEL_RE.fullmatch, name.title_words - video.title_words)) or more & _ROMAN and (more - _ROMAN) & _LANGUAGES:
+            return True
+    if name.year is None or video.year is None:
+        return False
+    # Another country may date the same title a year apart.
+    is_same = any(same_title(one, other) for one in name.titles for other in video.titles)
+    return abs(name.year - video.year) > (1 if is_same else 0)
 
 
 def _says(name: _Name, video: _Name) -> bool:
     """Whether a name is that of a video, or a part of it, with a language perhaps: the same title and the same episode."""
-    if name.told.first is not None and _tells_another(name, video):
+    if _tells_another(name, video):
         return False
     known = {_plain(word) for word in video.words}
     own = [word for word in name.words if _plain(word) in known or name.told.first is not None and _EPISODE_RE.fullmatch(word)]
@@ -161,20 +172,37 @@ def _owner_of(one: _Subtitle, there: Sequence[Path], asked: Sequence[Path], *, t
     return there[0] if one.is_apart or takes_any and _is_bare(names[-1]) else None
 
 
+def _of_its_title(some: Sequence[_Subtitle], video: Path) -> Sequence[_Subtitle]:
+    """When one of them bears the title of the video, those of another title are of another video."""
+    its = _read(video.stem)
+
+    def says(one: _Subtitle) -> bool:
+        return any(_says(_read(text), its) for text in (one.around, one.path.stem) if text)
+
+    if not any(map(says, some)):
+        return some
+    return [one for one in some if says(one) or _is_bare(_read(one.path.stem))]
+
+
 def _of_its_rank(some: Sequence[_Subtitle], video: Path) -> Sequence[_Subtitle]:
     """Without those that are numbered as other episodes: "01", "02" and "03" beside the third one. With a language, a
-    number can be that of a track: "2_French", "3_English"."""
-    episode = _read(video.stem).told.first
-    if episode is None:
+    number is rather that of a track, "2_French", "3_English", but for "01.fr"."""
+    its = _read(video.stem).told
+    if its.first is None:
         return some
-    ranks: dict[tuple[str, ...], dict[Path, int]] = defaultdict(dict)
+    # "102" is the second one of the first season.
+    own = {its.first, (its.season or 1) * 100 + its.first}
+    ranks: dict[tuple[str, ...], dict[Path, str]] = defaultdict(dict)
     for one in some:
-        words = _read(one.path.stem).words
-        if _is_bare(_read(one.path.stem)) and (rank := next((int(word) for word in words if word.isdigit()), None)) is not None:
-            ranks[tuple(word for word in words if not word.isdigit())][one.path] = rank
+        name = _read(one.path.stem)
+        # One that is in the folder of its episode is of it, whatever its number.
+        if one.around and _read(one.around).told.first is not None or not _is_bare(name):
+            continue
+        if rank := next((word for word in name.words if word.isdigit()), None):
+            ranks[tuple(word for word in name.words if not word.isdigit())][one.path] = rank
     others = {
         path for language, told in ranks.items() for path, rank in told.items()
-        if rank != episode and (not language or episode in told.values())
+        if int(rank) not in own and (not language or any(one.startswith("0") for one in told.values()) and not own.isdisjoint(map(int, told.values())))
     }
     return [one for one in some if one.path not in others]
 
@@ -182,11 +210,20 @@ def _of_its_rank(some: Sequence[_Subtitle], video: Path) -> Sequence[_Subtitle]:
 def _marks_of(text: str, video: Path) -> list[str]:
     """What its name says of it, as a player reads it: "fr", "forced". Nothing of a word that may be of the title."""
     name, its = _read(text), _read(video.stem)
-    rest = [word for word in name.words if _plain(word) not in its.title_words]
+    words = [word for word in name.words if not _SEQUEL_RE.fullmatch(word)]
+    titles = [[_plain(word) for word in _words(one)] for one in its.titles]
+    if _is_bare(name) and not any(title and [_plain(word) for word in words[: len(title)]] == title for title in titles):
+        # "French" beside "The French Test": a language, and no word of the title. "It.fr" beside "It" starts with it.
+        rest = words
+    else:
+        rest = [word for word in words if _plain(word) not in its.title_words]
     # At the end of the name, or before anything else when the word is a whole one: "French (Canadian)".
     last = [*takewhile(_MARKS.__contains__, reversed(rest))][::-1]
     marks = last or [*takewhile(lambda word: word in _MARKS and (len(word) >= _SURE_LENGTH or _says(name, its)), rest)]
-    language = next((_SAME_CODE.get(word, short_lang(word)) for word in marks if word in _LANGUAGES and word not in _FLAGS), None)
+    told = [word for word in marks if word in _LANGUAGES and word not in _FLAGS]
+    # "The.Italian.Job.en": the last one, the others being of the title. "pt-BR": the first one, and its country.
+    is_first = _is_bare(name) or len(told) > 1 and len(told[-1]) == len(told[-2]) == 2
+    language = _SAME_CODE.get(word := told[0 if is_first else -1], short_lang(word)) if told else None
     flags = ["forced"] if _FORCED.intersection(marks) else []
     return [*filter(None, [language]), *flags, *(flag for flag in _KEPT_FLAGS if flag in marks)]
 

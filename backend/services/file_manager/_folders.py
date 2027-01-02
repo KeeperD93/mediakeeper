@@ -44,9 +44,11 @@ def videos_in(folder: Path) -> list[str]:
 
 
 def tell_episodes(videos: Sequence[str]) -> bool:
-    if any(read_name(name).first is not None or _LIKE_EPISODES_RE.search(name) for name in videos):
-        return True
-    # "Show - 001", "Show - 002". Without a zero, "Rocky 2" and "Rocky 3" are films.
+    return any(read_name(name).first is not None or _LIKE_EPISODES_RE.search(name) for name in videos)
+
+
+def tell_bare_episodes(videos: Sequence[str]) -> bool:
+    """"Show - 001", "Show - 002", in a folder that is known to be that of a show: a film in parts is numbered so too."""
     return any(_PADDED_RE.search(name) for name in videos) and bare_episodes(videos, lambda _: True) is not None
 
 

@@ -116,10 +116,10 @@ def _read_shelf(folder: Path, ignored: Sequence[str]) -> Shelf | None:
         return None
     try:
         inside = [one for one in folders_in(folder) if one.name.lower() not in _OF_A_FILM]
-        holds_a_disc = any(one.suffix.lower() in VIDEO_SUFFIXES - LISTED_SUFFIXES for one in folder.iterdir())
+        holds_its_disc = any(one.suffix.lower() in VIDEO_SUFFIXES - LISTED_SUFFIXES and same_title(one.stem, folder.name) for one in folder.iterdir())
     except OSError:
         return None
-    if holds_a_disc:
+    if holds_its_disc:
         # "2012/2012.iso": the page does not list it, and it is a film all the same.
         return None
     if any(is_season_folder(one.name, ignored) for one in inside):

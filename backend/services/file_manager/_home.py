@@ -40,6 +40,7 @@ from ._folders import (
     is_tidy,
     seasons_in,
     split_season,
+    tell_bare_episodes,
     tell_episodes,
     videos_in,
 )
@@ -119,8 +120,8 @@ class _Place:
         if season is not None or not title.is_series:
             return []
         return [
-            shelf.folder for shelf in self.shelves.all if title.is_alone_in(shelf.folder.name)
-            and not any(title.is_named(text) for one in shelf.titles for text in read_title(one.name, self.ignored).titles)
+            shelf.folder for shelf in self.shelves.all if shelf.span is None and title.is_alone_in(shelf.folder.name)
+            and not any(self.seasons_in(one) or any(map(title.is_named, read_title(one.name, self.ignored).titles)) for one in shelf.titles)
         ]
 
     def _is_of_the_other(self, title: Title, folder: Path) -> bool:
@@ -199,10 +200,14 @@ class _Place:
         return bool(videos) and not has_seasons and not has_episodes
 
     @cached_property
+    def _loose_films_here(self) -> int:
+        """How many videos stand straight in the place."""
+        return sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
+
+    @property
     def keeps_films_apart(self) -> bool:
         """Whether each film has a folder of its own here, as most of its neighbours do."""
-        loose = sum(1 for one in self.root.iterdir() if one.suffix.lower() in VIDEO_EXTENSIONS and not _is_link(one))
-        return len(self.folders) >= loose + len(self.shelves.films)
+        return len(self.folders) >= self._loose_films_here + len(self.shelves.films)
 
     def season_name(self, season: int, show: Path | None, audio: str) -> str:
         """That of most of the other seasons of the show, else of the shows beside it, else in the language of the
@@ -225,15 +230,17 @@ class _Place:
         when they tell none as "Show - 01", or any where no show has folders for its seasons."""
         videos = [] if self.seasons_in(show) else self.videos_in(show)
         told = {read_name(one).season for one in videos}
-        return season in told or tell_episodes(videos) and (season == 1 and None in told or not self.has_habits)
+        tells = tell_episodes(videos) or tell_bare_episodes(videos)
+        return season in told or tells and (season == 1 and None in told or not self.has_habits)
 
     def home_of(self, title: Title, *, is_here: bool) -> tuple[Path, bool]:
-        """The folder of a title, and whether it is there. ``is_here``: its files are in this place already, and the film
-        seen on a shelf is the very one to put away."""
+        """The folder of a title, and whether it is there. ``is_here``: its files are in this place already."""
         own = self.folder_of(title)
         if not title.is_series:
             if own is None and not self.keeps_films_apart:
-                there = None if is_here else self.shelves.of_film(partial(self._is_film, title))
+                # Seen in the only folder of a place whose films are side by side, it is the very one to put away.
+                is_waiting = is_here and len(self.shelves.all) == 1 and bool(self._loose_films_here)
+                there = None if is_waiting else self.shelves.of_film(partial(self._is_film, title))
                 shelf = there or self.shelves.for_new(title.title, title.year)
                 return shelf, shelf.is_dir()
             target = own or self.shelves.for_new(title.title, title.year) / build_movie_name(title.title, str(title.year or ""))

@@ -44,6 +44,8 @@ async def _put_away(client, lot, videos: dict[str, str]) -> tuple[dict, list[dic
     (["Subs/French/Test.Movie.srt", "Subs/English/Test.Movie.srt"], [".en.srt", ".fr.srt"]),
     (["Subs/French (Canadian).srt", "Subs/French.srt"], [".fr.2.srt", ".fr.srt"]),
     (["Subs/2_English (Commentary).srt", "Subs/3_English.srt"], [".en.commentary.srt", ".en.srt"]),
+    # The rank after the code, and a language that is also a word of the title.
+    (["Subs/fr_1.srt", "Subs/fr_2.srt", "Subs/eng_3.srt"], [".en.srt", ".fr.2.srt", ".fr.srt"]),
     # The one that bears its name keeps the plain one.
     (["Test.Movie.2020.1080p.fr.srt", "Subs/2_French.srt"], [".fr.2.srt", ".fr.srt"]),
 ])
@@ -64,6 +66,10 @@ async def test_they_follow_their_film_and_come_back(authed_client, media, lot, b
     ("It.2017.1080p.mkv", "It.fr.srt", ".fr.srt"), ("It.2017.1080p.mkv", "It.srt", ".srt"), ("No.2012.1080p.mkv", "No.fr.srt", ".fr.srt"),
     ("Là-haut.2009.1080p.mkv", "Subs/La-haut.fr.srt", ".fr.srt"), ("Mourir.Un.Jour.2021.mkv", "Subs/No.Time.to.Try.2021.fr.srt", ".fr.srt"),
     ("The.Italian.Test.2003.mkv", "The.Italian.Test.2003.en.srt", ".en.srt"), ("Le.Test.italien.2003.mkv", "Subs/The.Italian.Test.2003.en.srt", ".en.srt"),
+    ("The.French.Test.2021.mkv", "French.srt", ".fr.srt"), ("The.English.Test.1996.mkv", "Subs/2_English.srt", ".en.srt"),
+    # Of another country, and dated a year apart.
+    (FILM, "Subs/Test.Movie.2019.fr.srt", ".fr.srt"), (FILM, "Test.Movie.VI.srt", ".vi.srt"),
+    ("Le.Test.italien.2003.mkv", "Subs/The.Italian.Test.en.srt", ".en.srt"), (FILM, "Test.Movie.pt-BR.srt", ".pt.srt"),
     # But one of the release is.
     ("Test.Movie.2020.FRENCH.1080p.mkv", "Test.Movie.2020.French.srt", ".fr.srt"),
 ])
@@ -76,7 +82,7 @@ async def test_the_language_is_not_read_in_the_title(authed_client, media, lot, 
 @pytest.mark.parametrize(("theirs", "others"), [
     ("Subs/Show.S01E02.fr.srt", ["Subs/Show.S01E01.fr.srt", "Subs/Show.S01E03.fr.srt"]),
     ("Subs/Show.S01E02.1080p.WEB/2_French.srt", ["Subs/Show.S01E01.1080p.WEB/2_French.srt"]),
-    ("Subs/02.fr.srt", ["Subs/01.fr.srt", "Subs/03.fr.srt"]), ("02.srt", ["01.srt", "03.srt"]),
+    ("Subs/02.fr.srt", ["Subs/01.fr.srt", "Subs/03.fr.srt"]), ("02.srt", ["01.srt", "03.srt"]), ("Subs/102.srt", ["Subs/101.srt", "Subs/103.srt"]),
 ])
 async def test_the_last_episode_of_a_season_takes_its_own_alone(authed_client, media, lot, theirs, others):  # noqa: F811
     """The rest of the season has left, its subtitles have not."""
@@ -86,6 +92,16 @@ async def test_the_last_episode_of_a_season_takes_its_own_alone(authed_client, m
     told = tree(media)
     assert [text for name, text in told.items() if name.startswith("Films/") and not name.endswith(".mkv")] == [theirs]
     assert {f"Downloads/Lot/{name}" for name in others} <= told.keys()
+
+
+async def test_the_number_of_a_track_is_not_that_of_an_episode(authed_client, media, lot):  # noqa: F811
+    """A folder for each episode, its tracks numbered from 2: all of them follow, the second and the third episodes too."""
+    episodes = [f"Show.S01E0{n}.1080p.WEB" for n in range(1, 5)]
+    for episode in episodes:
+        for track in ("2_English", "3_English", "4_French"):
+            write(lot / "Subs" / episode / f"{track}.srt")
+    await _put_away(authed_client, lot, {f"{episode}.mkv": f"{n}.mkv" for n, episode in enumerate(episodes)})
+    assert [name for name in tree(media) if name.startswith("Downloads")] == []
 
 
 async def test_two_that_wait_aside_do_not_take_one_name(media):  # noqa: F811
@@ -131,6 +147,9 @@ async def test_each_episode_has_its_own(authed_client, media, lot, beside):  # n
     # Of another film, of another episode, or of nobody that can be told.
     ([FILM, "Other.Movie.fr.srt"], "Other.Movie.fr.srt"),
     ([FILM, "Subs/Other.Movie.2019.fr.srt"], "Subs/Other.Movie.2019.fr.srt"),
+    ([FILM, "Subs/Other.Movie.fr.srt", "Subs/Test.Movie.fr.srt"], "Subs/Other.Movie.fr.srt"),
+    ([FILM, "Subs/Test.Movie.2.fr.srt"], "Subs/Test.Movie.2.fr.srt"),
+    ([FILM, "Test.Movie.VI.fr.srt"], "Test.Movie.VI.fr.srt"),
     ([FILM, "Test.Movie.2.2021.1080p.mkv", "French.srt"], "French.srt"),
     (["Test.Movie.2.2021.1080p.mkv", "Test.Movie.fr.srt"], "Test.Movie.fr.srt"),
     (["Show.S01E01.1080p.mkv", "Show.S01E02.fr.srt"], "Show.S01E02.fr.srt"),

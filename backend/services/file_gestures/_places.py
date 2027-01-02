@@ -23,6 +23,22 @@ logger = logging.getLogger("mediakeeper.file_gestures")
 PLACES_SETTING: Final[str] = "media_manager.place_numbers"
 
 
+def is_empty(folder: Path) -> bool:
+    """Whether nothing is in it but what the system writes by itself."""
+    with os.scandir(folder) as inside:
+        return all(one.name in _REBUILT_BY_THE_SYSTEM for one in inside)
+
+
+def has_left(place: Path, number: int) -> bool:
+    """Whether the disk of a place went since it had this number. Some shares give a folder another one now and then: one
+    that holds something is there."""
+    now = number_of(place)
+    try:
+        return now is None or now != number and is_empty(place)
+    except OSError:
+        return True
+
+
 def number_of(folder: Path) -> int | None:
     try:
         return folder.stat().st_ino
@@ -54,15 +70,14 @@ class Places:
     def _look(self, root: Path) -> bool:
         try:
             number = root.stat().st_ino
-            with os.scandir(root) as inside:
-                is_empty = all(one.name in _REBUILT_BY_THE_SYSTEM for one in inside)
+            holds_nothing = is_empty(root)
         except FileNotFoundError:
             # Of several places on one disk, none is left: they would be made again in its stead.
             return str(root) in self.numbers
         except OSError:
             # Whatever goes there says why it could not.
             return False
-        if is_empty:
+        if holds_nothing:
             return self.numbers.get(str(root), number) != number
         self.numbers[str(root)] = number
         return False

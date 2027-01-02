@@ -25,7 +25,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
-from ._places import number_of
+from ._places import has_left
 from ._trash import give_way, is_place_empty, put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -79,7 +79,7 @@ def _do_without_moving(part: Part, line: Line) -> str | None:
 def _what_changed(line: Line) -> str | None:
     """Whether the files are still those the plan was made for: it may have waited for hours behind the other lines."""
     main = line.files[0]
-    if line.place and number_of(line.place[0]) != line.place[1]:
+    if line.place and has_left(*line.place):
         # Unplugged since: its folder is empty, and would be filled.
         return PLACE_AWAY
     if not is_there(main.before):

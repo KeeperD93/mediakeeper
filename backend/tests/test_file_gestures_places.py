@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from constants.file_gestures import DONE, MOVE_FAILED, PLACE_AWAY
 from services import file_gestures, media_manager
-from services.file_gestures import _runner, _work
+from services.file_gestures import _places, _runner, _work
 from services.file_gestures._places import PLACES_SETTING
 from services.settings import get_setting, set_setting
 from tests._gestures_bench import rename, results, run, tree, unplugged, write
@@ -90,6 +90,17 @@ async def test_a_disk_unplugged_in_the_middle_takes_nothing_more(authed_client, 
     told = await _ask(authed_client, "move", *({"path": str(places / "downloads" / f"{name}.mkv"), "folder": str(places / "films")} for name in "abc"))
     assert [line["result"] for line in await _lines(authed_client, told)] == [DONE, PLACE_AWAY, PLACE_AWAY]
     assert (done, list((places / "films").iterdir())) == (["a.mkv"], [])
+
+
+async def test_a_share_that_numbers_its_folder_again_is_still_there(authed_client, places, monkeypatch):
+    """Some do once they forgot it: it is not empty, and the next files go on."""
+    for name in "abc":
+        write(places / "downloads" / f"{name}.mkv")
+    real, numbers = _places.number_of, iter(range(1_000, 2_000))
+    monkeypatch.setattr(_places, "number_of", lambda folder: next(numbers) if folder == places / "films" else real(folder))
+    write(places / "films" / "z.mkv")
+    told = await _ask(authed_client, "move", *({"path": str(places / "downloads" / f"{name}.mkv"), "folder": str(places / "films")} for name in "abc"))
+    assert [line["result"] for line in await _lines(authed_client, told)] == [DONE] * 3
 
 
 async def test_a_file_comes_back_to_a_folder_that_was_made_again(authed_client, places):
