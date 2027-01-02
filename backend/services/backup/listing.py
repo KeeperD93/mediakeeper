@@ -8,9 +8,10 @@ import threading
 import time
 import zipfile
 from collections import Counter
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from enum import Enum, auto
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from ._state import (
     DATABASE_ENTRY,
     get_retention_days,
     is_complete_without,
+    keeps_last_complete,
     resolve_backup_dir,
 )
 
@@ -32,6 +34,19 @@ _BACKUP_FILENAME_RE = re.compile(
 # Listing, deletion and retention run in worker threads (asyncio.to_thread):
 # one lock keeps them from tripping over a file another one just removed.
 _FILES_LOCK = threading.Lock()
+
+
+class _Kind(Enum):
+    """What a backup counts as, for those of which the most recent never go."""
+
+    DATABASE = auto()
+    COMPLETE = auto()  # it holds the database, and nothing asked for is missing
+
+
+# How many of each kind never go, whatever the policy; then what the box of the screen adds,
+# which says "three" in words (backup.keepLastComplete).
+_NEVER_GO: Mapping[_Kind, int] = {_Kind.DATABASE: 1}
+_LAST_COMPLETE: Mapping[_Kind, int] = {_Kind.COMPLETE: 3}
 
 
 def _mtime(f: Path) -> float | None:
@@ -54,6 +69,11 @@ class _Archive:
         # Before the manifest listed the failures, it said a part was in as soon as it
         # was asked for: the database the archive holds, or not, tells better.
         return self.has_database if self.failed is None else is_complete_without(self.failed)
+
+    @property
+    def kinds(self) -> set[_Kind]:
+        held = {_Kind.DATABASE: self.has_database, _Kind.COMPLETE: self.has_database and self.complete}
+        return {kind for kind, is_one in held.items() if is_one}
 
 
 def _read_archive(zip_path: Path) -> _Archive | None:
@@ -129,18 +149,19 @@ def _delete_backups(
     expired: Callable[[Path, float, _Archive], bool],
     *,
     just_made: Path | None = None,
+    never_go: Mapping[_Kind, int] = _NEVER_GO,
     why: str = "Retention",
 ) -> int:
     """Delete the backups for which ``expired``, asked from the newest to the oldest, is true.
     Returns the number removed.
 
-    Three never go: one that cannot be read, the last one that holds the database, and the one
-    ``just_made``. What is dated after that one bears a wrong date, or is of the other process (web /
-    worker), which can be cleaning up too and take ours for older: it stays, and does not count. A
-    link is not a backup.
+    Never go: one that cannot be read, the one ``just_made``, and the most recent of each kind, as
+    many as ``never_go`` says. What is dated after the one just made bears a wrong date, or is of the
+    other process (web / worker), which can be cleaning up too and take ours for older: it stays, and
+    does not count. A link is not a backup.
     """
     removed = 0
-    last_with_database: Path | None = None
+    staying: dict[_Kind, list[Path]] = {kind: [] for kind in never_go}
     with _FILES_LOCK:
         # Not glob: it takes a folder it cannot read for an empty one, and nobody would know.
         archives = [f for f in backup_dir.iterdir() if f.match("mediakeeper_backup_*.zip") and not f.is_symlink()]
@@ -154,11 +175,14 @@ def _delete_backups(
                 logger.warning("[backup] %s: %s kept, it cannot be read", why, f.name)
                 continue
             goes = expired(f, mtime, archive) and not is_newest
-            # Looked for again each time: the other process (web / worker) may have deleted it.
-            if archive.has_database and not (last_with_database and last_with_database.exists()):
-                last_with_database = f
-                continue
-            if not goes:
+            # Looked for again each time: the other process (web / worker) may have deleted some.
+            short_of = [
+                kind for kind in archive.kinds & never_go.keys()
+                if sum(one.exists() for one in staying[kind]) < never_go[kind]
+            ]
+            for kind in short_of:
+                staying[kind].append(f)
+            if short_of or not goes:
                 continue
             try:
                 f.unlink(missing_ok=True)
@@ -170,20 +194,32 @@ def _delete_backups(
     return removed
 
 
-def apply_retention(retention_days: int, backup_dir: Path, just_made: Path | None = None) -> int:
-    """Delete backups older than retention_days, but never the last one that holds
-    the database. Returns the number removed."""
+def apply_retention(
+    retention_days: int,
+    backup_dir: Path,
+    just_made: Path | None = None,
+    never_go: Mapping[_Kind, int] = _NEVER_GO,
+) -> int:
+    """Delete backups older than retention_days, but for those that never go.
+    Returns the number removed."""
     if retention_days <= 0:
         return 0
     # Plain timestamps: an absurd number of days cannot overflow a date.
     cutoff = time.time() - retention_days * 86400
-    return _delete_backups(backup_dir, lambda _, mtime, __: mtime < cutoff, just_made=just_made)
+    return _delete_backups(
+        backup_dir, lambda _, mtime, __: mtime < cutoff, just_made=just_made, never_go=never_go,
+    )
 
 
-def apply_retention_by_count(max_count: int, backup_dir: Path, just_made: Path | None = None) -> int:
+def apply_retention_by_count(
+    max_count: int,
+    backup_dir: Path,
+    just_made: Path | None = None,
+    never_go: Mapping[_Kind, int] = _NEVER_GO,
+) -> int:
     """Keep the N most recent complete backups that hold the database and the N most recent
-    that do not, and delete what is older than them, but never the last one that holds the
-    database. Returns the number removed."""
+    that do not, and delete what is older than them, but for those that never go.
+    Returns the number removed."""
     if max_count <= 0:
         return 0
     complete: Counter[bool] = Counter()  # by whether they hold the database
@@ -198,7 +234,7 @@ def apply_retention_by_count(max_count: int, backup_dir: Path, just_made: Path |
         complete[holds_it] += archive.complete
         return False
 
-    return _delete_backups(backup_dir, older_than_the_kept, just_made=just_made)
+    return _delete_backups(backup_dir, older_than_the_kept, just_made=just_made, never_go=never_go)
 
 
 def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
@@ -209,13 +245,20 @@ def delete_incomplete_backups(names: Collection[str], backup_dir: Path) -> int:
     )
 
 
-def apply_retention_for_setting(retention: int, backup_dir: Path, just_made: Path | None = None) -> int:
+def apply_retention_for_setting(
+    retention: int,
+    backup_dir: Path,
+    just_made: Path | None = None,
+    *,
+    keep_last_complete: bool = False,
+) -> int:
     """Apply the ``backup.retention_days`` policy. A negative value means "keep
     the N most recent complete ones of each kind" (count-based); a positive value
-    means "delete older than N days"."""
+    means "delete older than N days". ``keep_last_complete``: the box of the screen."""
+    never_go = {**_NEVER_GO, **_LAST_COMPLETE} if keep_last_complete else _NEVER_GO
     if retention < 0:
-        return apply_retention_by_count(abs(retention), backup_dir, just_made)
-    return apply_retention(retention, backup_dir, just_made)
+        return apply_retention_by_count(abs(retention), backup_dir, just_made, never_go)
+    return apply_retention(retention, backup_dir, just_made, never_go)
 
 
 async def apply_configured_retention(db: AsyncSession, just_made: Path | None = None) -> int:
@@ -224,5 +267,8 @@ async def apply_configured_retention(db: AsyncSession, just_made: Path | None = 
     (manual backup, "apply now", scheduled backup) goes through here so the
     paths can't diverge. Returns the number of backups removed."""
     retention = await get_retention_days(db)
+    keep_last_complete = await keeps_last_complete(db)
     backup_dir = await resolve_backup_dir(db)
-    return await asyncio.to_thread(apply_retention_for_setting, retention, backup_dir, just_made)
+    return await asyncio.to_thread(
+        apply_retention_for_setting, retention, backup_dir, just_made, keep_last_complete=keep_last_complete,
+    )

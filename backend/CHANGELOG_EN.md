@@ -61,6 +61,7 @@ This section intentionally has no date so it is not shown to users.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.
 - Portal administration — with the keyboard, after a refused save, the Tab key went behind the window, such as that of a news item. It now stays inside.
 - Dashboard — a member who had only left Emby open could show as "watching", paused and without a title, and count among what is playing. Only what is really playing or paused shows now.
+- Backups — after a long stop of the server, the first successful backup deleted all the older ones. The last three complete ones now always stay, and a box allows not keeping them.
 - Backups — a backup made with the logs, or of a large database, could be refused when putting it back although it was good. It is now accepted.
 - Media Manager — renaming removed the comma of a title, such as "One day, one night", and glued together the words around a slash. The comma now stays, and the slash becomes a space.
 - Media Manager — in "Configuration", the name format, the replacement rules and the profiles were saved but changed no name. They now apply, and are the same for every administrator.

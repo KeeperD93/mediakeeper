@@ -61,6 +61,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.
 - Administration du portail — au clavier, après un enregistrement refusé, la touche Tab passait derrière la fenêtre, par exemple celle d'une actualité. Elle y reste maintenant.
 - Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
+- Sauvegardes — après un long arrêt du serveur, la première sauvegarde réussie effaçait toutes les anciennes. Les trois dernières complètes restent maintenant toujours, et une case permet de ne pas les garder.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — renommer retirait la virgule d'un titre, comme « Un jour, une nuit », et collait les mots autour d'une barre oblique. La virgule reste maintenant, et la barre devient une espace.
 - Gestionnaire de médias — dans « Configuration », le format des noms, les règles de remplacement et les profils s'enregistraient sans changer aucun nom. Ils s'appliquent maintenant, et sont les mêmes pour tous les administrateurs.

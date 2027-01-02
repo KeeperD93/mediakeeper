@@ -6,6 +6,8 @@ import zipfile
 from collections.abc import Collection
 from pathlib import Path
 
+from services.settings import set_settings_map
+
 DATABASE_DUMP = "-- PostgreSQL database dump complete\n"
 
 
@@ -44,3 +46,8 @@ def remaining(folder: Path) -> set[str]:
         p.name.removeprefix("mediakeeper_backup_").removesuffix(".zip")
         for p in folder.glob("mediakeeper_backup_*.zip")
     }
+
+
+async def keep_only(db, count: int) -> None:
+    """The most recent ones alone, as many as said: without the box that keeps the last three complete ones."""
+    await set_settings_map(db, {"backup.retention_days": str(-count), "backup.keep_last_complete": "false"})

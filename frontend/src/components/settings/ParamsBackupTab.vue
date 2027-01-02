@@ -26,6 +26,7 @@
     <BackupRetentionSection
       v-model:retention-days="retentionDays"
       v-model:retention-count="retentionCount"
+      v-model:keep-last-complete="keepLastComplete"
       :retention-mode="retentionMode"
       @mode-change="onRetentionModeChange"
       @save="saveRetention"
@@ -64,6 +65,7 @@ const {
   retentionMode,
   retentionDays,
   retentionCount,
+  keepLastComplete,
   selectedComponents,
   COMPONENT_LABELS,
   formatSize,

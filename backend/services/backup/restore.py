@@ -35,6 +35,7 @@ from services.library_access import LIBRARY_ACCESS_SETTING
 from services.library_languages import LIBRARY_LANGUAGES_SETTING
 
 from ._restore_memory import apply_restored_settings, apply_restored_watchlist
+from ._state import KEEP_LAST_COMPLETE_KEY
 from .attempts import INCOMPLETE_ATTEMPTS_KEY
 from .restore_secrets import check_restored_secrets, is_unreadable_secret
 
@@ -66,6 +67,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     HELP_STARTERS_GIVEN_SETTING,
     HISTORY_IMPORTED_KEY,
     INCOMPLETE_ATTEMPTS_KEY,
+    KEEP_LAST_COMPLETE_KEY,
     LACKING_KEY,
     LIBRARY_ACCESS_SETTING,
     LIBRARY_LANGUAGES_SETTING,

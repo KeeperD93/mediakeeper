@@ -125,6 +125,12 @@ backup, manual or automatic:
   list, each one holds the encryption key.
 - **Disabled** keeps them all.
 
+**Always keep the last three complete backups**, ticked at first, adds to
+the first two: the three most recent ones that hold `pg_dump.sql` and lack
+nothing asked for stay, however old they are, even when you only keep one.
+Unticked, the first backup made after a stop longer than the duration set
+deletes every older one.
+
 Whatever the setting, three kinds of backups are never deleted
 automatically: the one just made, the last one that holds `pg_dump.sql`,
 even once the database part is no longer ticked, and any archive that

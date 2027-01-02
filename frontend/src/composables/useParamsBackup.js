@@ -2,13 +2,9 @@ import { ref, computed } from 'vue'
 import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import {
-  BACKUP_KEY_MISMATCH,
-  BACKUP_RETENTION_MAX_COUNT,
-  BACKUP_RETENTION_MAX_DAYS,
-  BACKUP_RETENTION_MODE,
-} from '@/constants/backup'
+import { BACKUP_KEY_MISMATCH } from '@/constants/backup'
 import { useI18n } from 'vue-i18n'
+import { useBackupRetention } from '@/composables/useBackupRetention'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBackupDate } from '@/utils/backupFormat'
 import { formatBytes } from '@/utils/bytes'
@@ -19,9 +15,6 @@ const backupCreating = ref(false)
 const backupRestoring = ref(null)
 const backupDirs = ref([])
 const backupDirInput = ref('/data/backups')
-const retentionMode = ref(BACKUP_RETENTION_MODE.DAYS)
-const retentionDays = ref(30)
-const retentionCount = ref(10)
 // Same parts as the scheduled backup (DEFAULT_COMPONENTS on the server), in
 // the order the screen lists them: the optional log files last.
 const selectedComponents = ref({
@@ -63,6 +56,8 @@ export function useParamsBackup() {
     else showToast(message, TOAST_TYPE.ERR)
   }
 
+  const { readRetention, ...retention } = useBackupRetention(showFailure)
+
   // True once the backups and their settings are on screen.
   async function loadBackupInfo() {
     backupLoading.value = true
@@ -71,14 +66,7 @@ export function useParamsBackup() {
       if (!data) return false
       backupInfo.value = data
       backupDirInput.value = data.backup_dir || '/data/backups'
-      if (data.retention_days === 0) retentionMode.value = BACKUP_RETENTION_MODE.OFF
-      else if (data.retention_days < 0) {
-        retentionMode.value = BACKUP_RETENTION_MODE.COUNT
-        retentionCount.value = Math.abs(data.retention_days)
-      } else {
-        retentionMode.value = BACKUP_RETENTION_MODE.DAYS
-        retentionDays.value = data.retention_days
-      }
+      readRetention(data)
       return true
     } catch (e) {
       showFailure('loadBackupInfo', e, 'common.apiError.loadFailed')
@@ -95,35 +83,6 @@ export function useParamsBackup() {
     } catch (e) {
       // Only the folder suggestions are missing: log it, no toast.
       console.error('[useParamsBackup.loadBackupDirs]', e)
-    }
-  }
-
-  function onRetentionModeChange(mode) {
-    retentionMode.value = mode
-  }
-
-  async function saveRetention() {
-    let days = 0
-    if (retentionMode.value !== BACKUP_RETENTION_MODE.OFF) {
-      // The server refuses anything outside the screen's range: say which one.
-      const byDays = retentionMode.value === BACKUP_RETENTION_MODE.DAYS
-      const value = byDays ? retentionDays.value : retentionCount.value
-      const max = byDays ? BACKUP_RETENTION_MAX_DAYS : BACKUP_RETENTION_MAX_COUNT
-      if (!Number.isInteger(value) || value < 1 || value > max) {
-        const key = byDays ? 'backup.retentionDaysRange' : 'backup.retentionCountRange'
-        showToast(t(key, { max }), TOAST_TYPE.ERR)
-        return
-      }
-      days = byDays ? value : -value
-    }
-    try {
-      const res = await apiFetch('/api/backup/retention', {
-        method: 'POST',
-        body: JSON.stringify({ days }),
-      })
-      if (res) showToast(t('backup.retentionSaved'), TOAST_TYPE.OK)
-    } catch (e) {
-      showFailure('saveRetention', e, 'backup.retentionSaveFailed')
     }
   }
 
@@ -167,6 +126,8 @@ export function useParamsBackup() {
       } else {
         showToast(t('backup.created'), TOAST_TYPE.OK)
       }
+      const { removed } = data
+      if (removed) showToast(t('backup.oldRemoved', { n: removed }, removed), TOAST_TYPE.INFO)
       await loadBackupInfo()
     } catch (e) {
       showFailure('createBackup', e, 'common.apiError.backup_create_failed')
@@ -278,9 +239,7 @@ export function useParamsBackup() {
     backupDirs,
     backupDirInput,
     backupDirLocked,
-    retentionMode,
-    retentionDays,
-    retentionCount,
+    ...retention,
     selectedComponents,
     COMPONENT_LABELS,
     formatSize: formatBytes,
@@ -288,8 +247,6 @@ export function useParamsBackup() {
     ensureLoaded,
     loadBackupInfo,
     loadBackupDirs,
-    onRetentionModeChange,
-    saveRetention,
     changeBackupDir,
     createBackup,
     downloadBackup,

@@ -15,6 +15,7 @@ from services.backup import (
     delete_backup,
     get_backup_path,
     get_retention_days,
+    keeps_last_complete,
     list_backups,
     resolve_backup_dir,
 )
@@ -38,6 +39,7 @@ async def backup_info(
         "backup_dir": str(backup_dir),
         "backup_dir_locked": is_backup_dir_locked(),
         "retention_days": await get_retention_days(db),
+        "keep_last_complete": await keeps_last_complete(db),
         "default_components": DEFAULT_COMPONENTS,
         # Off the event loop: listing opens every archive to read its manifest.
         "backups": await asyncio.to_thread(list_backups, backup_dir),
@@ -58,6 +60,7 @@ async def create_backup_endpoint(
         logger.error("[backup] Creation error: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail="backup_create_failed") from e
     dest = result.path
+    removed = 0
     # Enforce the retention policy right away, like the scheduled backup does,
     # so manual backups don't pile up until the next automatic run. A cleanup
     # failure must not mask a successful backup — log it and still return success.
@@ -66,7 +69,7 @@ async def create_backup_endpoint(
         logger.warning("[backup] retention suspended until a complete backup: %s is incomplete", dest.name)
     else:
         try:
-            await apply_configured_retention(db, dest)
+            removed = await apply_configured_retention(db, dest)
         except Exception as e:
             logger.warning("[backup] retention pass failed after manual backup: %s", e, exc_info=True)
     return {
@@ -75,6 +78,7 @@ async def create_backup_endpoint(
         "size_bytes": dest.stat().st_size,
         "failed_components": list(result.failed),
         "retention_skipped": not result.complete,
+        "removed": removed,
     }
 
 
