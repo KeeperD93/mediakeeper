@@ -81,8 +81,8 @@ async def _reset(username: str, *, session_factory=None) -> int:
             return 1
         if not is_backoffice_admin(user.username):
             sys.stderr.write(
-                f"refused: {username!r} is not a backoffice admin. Use the "
-                f"portal admin tools to manage non-admin accounts.\n"
+                f"refused: {username!r} is not a backoffice admin: MK_ADMIN_USERS "
+                f"does not name it. Use the portal admin tools to manage non-admin accounts.\n"
             )
             return 2
 

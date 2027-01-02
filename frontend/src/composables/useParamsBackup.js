@@ -3,12 +3,12 @@ import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import {
+  BACKUP_DIRECTORY_MISSING,
   BACKUP_KEY_MISMATCH,
-  BACKUP_RETENTION_MAX_COUNT,
-  BACKUP_RETENTION_MAX_DAYS,
-  BACKUP_RETENTION_MODE,
+  BACKUP_RESTORED_PARTS,
 } from '@/constants/backup'
 import { useI18n } from 'vue-i18n'
+import { useBackupRetention } from '@/composables/useBackupRetention'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBackupDate } from '@/utils/backupFormat'
 import { formatBytes } from '@/utils/bytes'
@@ -18,10 +18,8 @@ const backupLoading = ref(false)
 const backupCreating = ref(false)
 const backupRestoring = ref(null)
 const backupDirs = ref([])
-const backupDirInput = ref('/data/backups')
-const retentionMode = ref(BACKUP_RETENTION_MODE.DAYS)
-const retentionDays = ref(30)
-const retentionCount = ref(10)
+const backupDirInput = ref('')
+const backupDirMissing = ref(false)
 // Same parts as the scheduled backup (DEFAULT_COMPONENTS on the server), in
 // the order the screen lists them: the optional log files last.
 const selectedComponents = ref({
@@ -63,6 +61,8 @@ export function useParamsBackup() {
     else showToast(message, TOAST_TYPE.ERR)
   }
 
+  const { readRetention, ...retention } = useBackupRetention(showFailure)
+
   // True once the backups and their settings are on screen.
   async function loadBackupInfo() {
     backupLoading.value = true
@@ -70,18 +70,15 @@ export function useParamsBackup() {
       const data = await apiGet('/api/backup/info')
       if (!data) return false
       backupInfo.value = data
-      backupDirInput.value = data.backup_dir || '/data/backups'
-      if (data.retention_days === 0) retentionMode.value = BACKUP_RETENTION_MODE.OFF
-      else if (data.retention_days < 0) {
-        retentionMode.value = BACKUP_RETENTION_MODE.COUNT
-        retentionCount.value = Math.abs(data.retention_days)
-      } else {
-        retentionMode.value = BACKUP_RETENTION_MODE.DAYS
-        retentionDays.value = data.retention_days
-      }
+      backupDirMissing.value = false
+      backupDirInput.value = data.backup_dir
+      readRetention(data)
       return true
     } catch (e) {
-      showFailure('loadBackupInfo', e, 'common.apiError.loadFailed')
+      // The page itself says which folder to add, for as long as it takes to do it.
+      backupDirMissing.value = e?.message === BACKUP_DIRECTORY_MISSING
+      if (backupDirMissing.value) console.error('[useParamsBackup.loadBackupInfo]', e)
+      else showFailure('loadBackupInfo', e, 'common.apiError.loadFailed')
       return false
     } finally {
       backupLoading.value = false
@@ -95,35 +92,6 @@ export function useParamsBackup() {
     } catch (e) {
       // Only the folder suggestions are missing: log it, no toast.
       console.error('[useParamsBackup.loadBackupDirs]', e)
-    }
-  }
-
-  function onRetentionModeChange(mode) {
-    retentionMode.value = mode
-  }
-
-  async function saveRetention() {
-    let days = 0
-    if (retentionMode.value !== BACKUP_RETENTION_MODE.OFF) {
-      // The server refuses anything outside the screen's range: say which one.
-      const byDays = retentionMode.value === BACKUP_RETENTION_MODE.DAYS
-      const value = byDays ? retentionDays.value : retentionCount.value
-      const max = byDays ? BACKUP_RETENTION_MAX_DAYS : BACKUP_RETENTION_MAX_COUNT
-      if (!Number.isInteger(value) || value < 1 || value > max) {
-        const key = byDays ? 'backup.retentionDaysRange' : 'backup.retentionCountRange'
-        showToast(t(key, { max }), TOAST_TYPE.ERR)
-        return
-      }
-      days = byDays ? value : -value
-    }
-    try {
-      const res = await apiFetch('/api/backup/retention', {
-        method: 'POST',
-        body: JSON.stringify({ days }),
-      })
-      if (res) showToast(t('backup.retentionSaved'), TOAST_TYPE.OK)
-    } catch (e) {
-      showFailure('saveRetention', e, 'backup.retentionSaveFailed')
     }
   }
 
@@ -167,6 +135,8 @@ export function useParamsBackup() {
       } else {
         showToast(t('backup.created'), TOAST_TYPE.OK)
       }
+      const { removed } = data
+      if (removed) showToast(t('backup.oldRemoved', { n: removed }, removed), TOAST_TYPE.INFO)
       await loadBackupInfo()
     } catch (e) {
       showFailure('createBackup', e, 'common.apiError.backup_create_failed')
@@ -197,18 +167,40 @@ export function useParamsBackup() {
     }
   }
 
-  async function restoreBackup(filename) {
-    const ok = await mkConfirm({
+  const tickedParts = () => BACKUP_RESTORED_PARTS.filter(part => selectedComponents.value[part])
+
+  const onlyThese = parts => ({
+    ...selectedComponents.value,
+    ...Object.fromEntries(BACKUP_RESTORED_PARTS.map(part => [part, parts.includes(part)])),
+  })
+
+  // Ask before these parts are replaced, named under the message. Without any, say so.
+  async function confirmRestore(parts, key, source) {
+    if (!parts.length) {
+      showRestoreResult({})
+      return false
+    }
+    return mkConfirm({
       title: t('common.confirmTitle.restore'),
-      message: t('backup.restoreConfirm'),
+      message: t(key, { ...source, limits: t('backup.restoreLimits') }),
+      items: parts.map(part => COMPONENT_LABELS.value[part]),
       variant: 'warn',
+      confirmLabel: t('common.restore'),
     })
-    if (!ok) return
+  }
+
+  async function restoreBackup({ filename, created_at, size_bytes, components = {} }) {
+    // An archive that cannot be read lists nothing: the server says so.
+    const isListed = Object.keys(components).length > 0
+    const parts = tickedParts().filter(part => !isListed || components[part])
+    const source = { date: formatBackupDate(created_at), size: formatBytes(size_bytes) }
+    if (!(await confirmRestore(parts, 'backup.restoreConfirm', source))) return
     backupRestoring.value = filename
     try {
       const res = await apiFetch('/api/backup/restore', {
         method: 'POST',
-        body: JSON.stringify({ filename, components: selectedComponents.value }),
+        // Those the question named, and no other.
+        body: JSON.stringify({ filename, components: onlyThese(parts) }),
       })
       if (res) showRestoreResult((await res.json()).results)
     } catch (e) {
@@ -221,11 +213,13 @@ export function useParamsBackup() {
   async function uploadRestore(e) {
     const file = e.target.files[0]
     if (!file) return
+    const source = { name: file.name, size: formatBytes(file.size) }
     const isJson = file.name.endsWith('.json')
     const fd = new FormData()
     fd.append('file', file)
     fd.append('components', JSON.stringify(selectedComponents.value))
     try {
+      if (!(await confirmRestore(tickedParts(), 'backup.importConfirm', source))) return
       const endpoint = isJson ? '/api/backup/upload-restore-json' : '/api/backup/upload-restore'
       const res = await apiFetch(endpoint, { method: 'POST', body: fd })
       if (!res) return
@@ -278,9 +272,8 @@ export function useParamsBackup() {
     backupDirs,
     backupDirInput,
     backupDirLocked,
-    retentionMode,
-    retentionDays,
-    retentionCount,
+    backupDirMissing,
+    ...retention,
     selectedComponents,
     COMPONENT_LABELS,
     formatSize: formatBytes,
@@ -288,8 +281,6 @@ export function useParamsBackup() {
     ensureLoaded,
     loadBackupInfo,
     loadBackupDirs,
-    onRetentionModeChange,
-    saveRetention,
     changeBackupDir,
     createBackup,
     downloadBackup,

@@ -21,7 +21,7 @@ from services.backup.attempts import INCOMPLETE_ATTEMPTS_KEY
 from services.scheduler import _handlers
 from services.scheduler._handlers import _handler_backup
 from services.settings import get_setting, set_setting
-from tests._backup_archives import DATABASE_DUMP, remaining, write_archive
+from tests._backup_archives import DATABASE_DUMP, keep_only, remaining, write_archive
 from tests._postgres_database import needs_postgres
 
 DUMP_FAILS = None
@@ -117,7 +117,7 @@ async def test_the_dump_holds_no_connection(db_session, backup_dir, monkeypatch)
 
 async def test_both_ways_of_making_a_backup_say_which_one_they_made(db_session, backup_dir, bench):
     """Whatever the dates of the others say, that one stays."""
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "ahead", age_days=-400)
 
     scheduled = await bench()
@@ -142,7 +142,7 @@ async def test_the_note_of_the_tries_does_not_come_back_with_a_restore(db_sessio
 ])
 async def test_an_archive_is_on_the_disk_before_older_ones_go(db_session, backup_dir, bench, monkeypatch, code, is_made):
     """A full disk may only say so then. A share that cannot do it is no reason to have no backup."""
-    await set_setting(db_session, "backup.retention_days", "-1")
+    await keep_only(db_session, 1)
     write_archive(backup_dir, "good", age_days=1)
 
     def answer(_descriptor):
