@@ -7,6 +7,9 @@ import AxeBuilder from '@axe-core/playwright'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import { ADMIN_SIGN_IN_ANSWER } from './_fixtures/portal-auth-mocks.js'
 
+// On WebKit, once the worker of the app is there, a page sends its requests past the mocks.
+test.use({ serviceWorkers: 'block' })
+
 /** Opens the news tab on `items`, and returns what the server was sent. */
 async function openNews(page, items = []) {
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
