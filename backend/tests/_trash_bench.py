@@ -1,6 +1,7 @@
 """Files put in the trash as the Duplicates page puts them, without the page."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -30,6 +31,10 @@ def put_id(media: Path, film: Path, *kept: Path, every: bool = False) -> str:
     assert put(film, *kept, every=every) is None
     [entry_id] = {entry["id"] for entry in _trash.read_trash(media / TRASH)} - before
     return entry_id
+
+
+def change_card(card: Path, **values) -> None:
+    card.write_text(json.dumps({**json.loads(card.read_text()), **values}))
 
 
 def waiting(media: Path) -> list[dict]:

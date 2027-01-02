@@ -10,6 +10,7 @@
 import logging
 import os
 import re
+import time
 from pathlib import Path
 from typing import NamedTuple
 
@@ -32,6 +33,8 @@ logger = logging.getLogger("mediakeeper.duplicates")
 CONTENT = "content"
 RETURNING, LEAVING = ".returning", ".leaving"
 _ID_LENGTH = 32
+# A card is on the disk before its file leaves its folder: for a while, an entry that holds nothing is no file gone.
+_ARRIVING_S = 3600
 _ENTRY_RE = re.compile(r"([0-9a-f]{32})(\.returning|\.leaving)?")
 
 
@@ -111,8 +114,8 @@ def _describe(entry: Path, counted: int) -> dict | None:
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable in the trash: %r (%s)", str(entry), exc)
         card, names = None, [""]
-    if not names and (mark or card is None or is_back(entry, card)):
-        return None  # nothing ever went in, or all of it came out
+    if not names and (mark or card is None or is_back(entry, card) or abs(time.time() - card.at) < _ARRIVING_S):
+        return None  # nothing ever went in, or not yet, or all of it came out
     if mark:
         state = STATE_RETURNING if mark == RETURNING else STATE_LEAVING
     elif card is None:

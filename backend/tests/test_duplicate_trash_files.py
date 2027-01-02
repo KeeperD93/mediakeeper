@@ -7,9 +7,17 @@ import os
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, link_folder, media_root
+from _duplicates_bench import LONG_AGO, copy, link_folder, media_root
 from _media_helpers import needs_symlinks
-from _trash_bench import TRASH, media_folders, put, put_id, seen, waiting
+from _trash_bench import (
+    TRASH,
+    change_card,
+    media_folders,
+    put,
+    put_id,
+    seen,
+    waiting,
+)
 
 from services import media_manager
 from services.duplicate_trash import _gestures, _trash
@@ -244,16 +252,12 @@ _BROKEN = {
     "a list": lambda card: card.write_text("[1, 2]"),
     "nested for ever": lambda card: card.write_text("[" * 100_000),
     "without a place": lambda card: card.write_text('{"name": "Test Movie.mkv"}'),
-    "out of the media": lambda card: _change(card, folder="../outside"),
-    "a full path": lambda card: _change(card, folder=str(card.anchor)),
-    "into the trash": lambda card: _change(card, folder=TRASH),
-    "a path for a name": lambda card: _change(card, name="../Test Movie.mkv"),
-    "a hole in the name": lambda card: _change(card, name="Test\0Movie.mkv"),
+    "out of the media": lambda card: change_card(card, folder="../outside"),
+    "a full path": lambda card: change_card(card, folder=str(card.anchor)),
+    "into the trash": lambda card: change_card(card, folder=TRASH),
+    "a path for a name": lambda card: change_card(card, name="../Test Movie.mkv"),
+    "a hole in the name": lambda card: change_card(card, name="Test\0Movie.mkv"),
 }
-
-
-def _change(card: Path, **values) -> None:
-    card.write_text(json.dumps({**json.loads(card.read_text()), **values}))
 
 
 @pytest.mark.parametrize("broken", _BROKEN.values(), ids=_BROKEN)
@@ -284,7 +288,7 @@ def test_a_file_whose_card_says_nothing_is_still_listed_and_given_back(media, tm
 ])
 def test_what_a_card_says_badly_is_replaced(media, values, expected):
     entry_id = put_id(media, copy(media, "A"))
-    _change(media / TRASH / entry_id / "card.json", **values)
+    change_card(media / TRASH / entry_id / "card.json", **values)
 
     [entry] = waiting(media)
 
@@ -301,6 +305,7 @@ def test_a_content_replaced_by_a_link_leads_nowhere(media, tmp_path):
     (content / "Test Movie.mkv").unlink()
     content.rmdir()
     link_folder(content, outside.parent)
+    change_card(content.with_name("card.json"), at=LONG_AGO)
 
     assert waiting(media)[0]["state"] == "missing"
     assert give_back(media, entry_id) == "not_found"
@@ -308,6 +313,21 @@ def test_a_content_replaced_by_a_link_leads_nowhere(media, tmp_path):
 
     assert outside.read_text() == "secret"
     assert not (media / TRASH / entry_id).exists()
+
+
+def test_a_film_on_its_way_in_is_not_told_of_as_gone(media, monkeypatch):
+    """One reads the list while another fills it: to take that line off would be to delete the film."""
+    put_in_place, listed = _gestures._put_in_place, []
+
+    def look(src, target, *, replace):
+        listed.append(waiting(media))
+        put_in_place(src, target, replace=replace)
+
+    monkeypatch.setattr(_gestures, "_put_in_place", look)
+    entry_id = put_id(media, copy(media, "A"))
+
+    assert listed == [[]]
+    assert [(entry["id"], entry["state"]) for entry in waiting(media)] == [(entry_id, "here")]
 
 
 @pytest.mark.parametrize("leads", ["out of the media", "into the trash"])
