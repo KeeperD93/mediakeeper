@@ -12,7 +12,10 @@ from models.portal.profile import UserProfile
 from models.portal.xp_ledger import XpLedger
 from api.portal.deps import get_current_profile
 from services.portal import available as avail_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.available_localize import localize_emby_items
 from services.portal.surprise import get_surprise_pool
 from services.tmdb import get_media_detail, release_before_tmdb
@@ -114,6 +117,7 @@ async def surprise_pool(
         safe_check_all_achievements_in_new_session,
         viewer_id,
         "surprise_used",
+        only=BESIDE_WATCHING,
     )
     return {"items": items}
 

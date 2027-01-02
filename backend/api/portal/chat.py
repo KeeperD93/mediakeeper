@@ -35,7 +35,10 @@ from models.user import User
 from services.auth_sessions import load_portal_session, read_session
 from services.portal import chat as chat_svc
 from services.portal import chat_reports
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 router = APIRouter(prefix="/chat", tags=["portal-chat"])
@@ -228,6 +231,7 @@ async def send_message(
         safe_check_all_achievements_in_new_session,
         user.id,
         "chat_message",
+        only=BESIDE_WATCHING,
     )
     return result
 

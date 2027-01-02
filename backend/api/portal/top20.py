@@ -6,15 +6,17 @@ hit ``/api/portal/top20`` keep working unchanged. Only the file and
 the logger scope were renamed to reflect the real rank depth (20).
 """
 import logging
+import time
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy import select, func, desc, distinct
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.leaderboard import LeaderboardPeriod
-from core.database import get_db
+from core.database import get_db, release_connection
 from core.http_client import get_internal_client
 from core.i18n import get_request_locale
+from core.ttl_cache import TTLCache
 from models.user import User
 from models.portal.profile import UserProfile
 from models.playback_stats import PlaybackSession
@@ -44,8 +46,12 @@ _SERIES_ID_CACHE_MAX = 2000
 # playback aggregation + Emby/TMDB round-trips. Per-viewer title/synopsis
 # localisation is layered on at read time (its own TMDB cache keeps that cheap),
 # so the shared base cache never leaks one viewer's language to another.
-_TOP20_TTL_SECONDS = 600
-_top20_result_cache: dict[str, object] = {"payload": None, "at": None, "month": None}
+# One reading at a time: forty members arriving after a restart would otherwise ask
+# TMDB forty times over, be refused, and share a row without its lengths.
+_rankings = TTLCache(ttl_seconds=600)
+# How long the media server, then TMDB, are asked about one title after another: silent,
+# each question waits for its own limit, and the row for the twenty of them.
+_ASKING_SECONDS = 6.0
 
 
 async def _enrich_top20_meta(items: list[dict], db: AsyncSession) -> None:
@@ -54,13 +60,17 @@ async def _enrich_top20_meta(items: list[dict], db: AsyncSession) -> None:
     The lookup is cheap thanks to the TMDB meta cache (24h TTL). Items
     without a tmdb_id stay untouched, and per-item TMDB failures are
     logged but never propagated — a single hiccup must not kill the
-    whole payload.
+    whole payload. Past ``_ASKING_SECONDS``, the rest stays untouched too.
     """
+    until = time.monotonic() + _ASKING_SECONDS
     for it in items:
         tid = it.get("tmdb_id")
         mtype = it.get("media_type")
         if not tid or not mtype:
             continue
+        if time.monotonic() >= until:
+            logger.warning("[TOP20] TMDB is too slow, some titles go without their length")
+            break
         try:
             meta = await get_meta_cached(int(tid), mtype, db)
         except Exception as e:
@@ -118,19 +128,17 @@ async def get_top20(
     the combined list — so a dominant-movies month still surfaces
     up to 20 movies, and a series-heavy month up to 20 series.
     """
-    now = datetime.now(UTC)
-    here = now.astimezone(await get_instance_zone(db))
+    here = datetime.now(UTC).astimezone(await get_instance_zone(db))
     month_start = period_bounds(LeaderboardPeriod.MONTH, here).start
-    cached_at = _top20_result_cache["at"]
-    if (
-        _top20_result_cache["payload"] is not None
-        and _top20_result_cache["month"] == month_start
-        and cached_at is not None
-        and (now - cached_at).total_seconds() < _TOP20_TTL_SECONDS
-    ):
-        base = _top20_result_cache["payload"]
-        return {"items": await localize_emby_items(db, base["items"], locale)}
+    month = str(month_start)
+    if not _rankings.is_fresh(month):
+        await release_connection(db)  # whoever waits for the reading of another holds none
+    items = await _rankings.get_or_set(month, lambda: _ranking(db, month_start))
+    return {"items": await localize_emby_items(db, items, locale)}
 
+
+async def _ranking(db: AsyncSession, month_start: datetime | None) -> list[dict]:
+    """The row everybody shares, its titles as the library names them."""
     # Get Emby config for series poster lookup. ``emby_url`` is the
     # internal URL used by the backend itself; ``public_url`` is what
     # we hand out in user-facing deep links (HTTPS when configured).
@@ -190,7 +198,7 @@ async def get_top20(
     def _watch_link(item_id: str | None) -> str:
         return build_emby_deep_link(public_url, item_id, server_id)
 
-    items = []
+    items: list[dict] = []
     for r in movies:
         items.append({
             "id": r.item_id,
@@ -206,9 +214,10 @@ async def get_top20(
             "availability": "full",
         })
 
+    until = time.monotonic() + _ASKING_SECONDS
     for r in series:
         series_id = None
-        if emby_url and emby_key:
+        if emby_url and emby_key and time.monotonic() < until:
             series_id = await _find_series_id(r.series_name, emby_url, emby_key)
 
         poster_id = series_id or ""
@@ -272,6 +281,4 @@ async def get_top20(
     # showing an empty " · ".
     await _enrich_top20_meta(items, db)
 
-    base = {"items": items}
-    _top20_result_cache.update(payload=base, at=now, month=month_start)
-    return {"items": await localize_emby_items(db, base["items"], locale)}
+    return items

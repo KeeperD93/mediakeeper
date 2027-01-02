@@ -10,7 +10,7 @@ here writes: ``achievements.check_all_achievements`` alone unlocks, pays and ann
   - ``_load``, ``_rows``, ``_inventory``, ``_counters``, ``_lists``   the database side of it, read only;
     ``_shared`` what of it is the same for everybody
   - ``_doubts``     what was lost since, that no date can be worked out without
-  - ``_registry``   ``RULES``, and the order they are asked in
+  - ``_registry``   ``RULES``, the order they are asked in, and those no play can move
   - ``_viewing``    films, series and episodes watched to the end; ``_series`` whole seasons and series,
     ``_finished`` those the libraries hold no more
   - ``_titles``     year, language, genres, library and picture of a title
@@ -37,7 +37,7 @@ from ._play import (
 )
 from ._player import Need, Player, Rule
 from ._progress import Progress
-from ._registry import RULES, rule_key
+from ._registry import BESIDE_WATCHING, RULES, rule_key
 from ._rows import finished_at, load_others, on_clock
 from ._series import FINISHED
 from ._shared import Shared
@@ -45,6 +45,7 @@ from ._titles import libraries_left, things_counted
 from ._works import SETTLING, Inventory, Library, are_known
 
 __all__ = [
+    "BESIDE_WATCHING",
     "COMPETITOR_POSITIONS",
     "EPISODE",
     "FINISHED",

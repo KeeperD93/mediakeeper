@@ -23,7 +23,7 @@ from constants.tmdb_status import TMDB_TERMINAL_STATUSES
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.request import MediaRequest
 from services.portal import notifications as notif_svc
-from services.portal.achievements import safe_check_all_achievements
+from services.portal.achievements import BESIDE_WATCHING, safe_check_all_achievements
 from services.watchlist_scanner._emby import EmbyUnavailable, _get_emby_episodes
 from services.watchlist_scanner._tmdb import _tmdb_season, _tmdb_series
 from services.watchlist_tracking import get_ignored
@@ -79,7 +79,7 @@ async def fulfill_open_requests(db: AsyncSession) -> int:
 
     for user_id in requesters:
         await safe_check_all_achievements(
-            db, user_id=user_id, source="request_status_change",
+            db, user_id=user_id, source="request_status_change", only=BESIDE_WATCHING,
         )
     if flipped:
         logger.info("[REQUEST] %s request(s) marked available", flipped)

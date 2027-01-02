@@ -32,6 +32,8 @@ This section intentionally has no date so it is not shown to users.
 - Notifications — with a keyboard, after "Load more", the Tab key left the window. It now goes to the first notification added.
 - Home — the same title could come up twice in the banner. It is now there once.
 - Chat — when two members opened the portal at the same moment for the very first time, the chat stopped answering everybody. This no longer happens, and a chat already in that state works again.
+- Chat — on a large installation, a lively conversation could slow the whole portal down. It no longer does.
+- Home — the "Top 20" row could take more than a minute to come when TMDB did not answer, and stay without the length of its titles after a restart. It now comes in a few seconds, and its list is prepared once for everybody.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

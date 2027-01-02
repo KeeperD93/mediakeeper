@@ -91,6 +91,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Listes de l'administration — deux administrateurs qui ajoutaient quelque chose au même moment (épisode ignoré, titre suivi, exclusion des statistiques) perdaient l'un des deux choix. Les deux sont maintenant gardés.
 - Double clic — un message signalé, une alerte lue, un doublon ignoré ou un réglage enregistré pour la première fois pouvaient donner une erreur, ou compter deux fois. Le geste est maintenant pris une seule fois.
 - Accueil du portail — un titre mis en avant deux fois passait deux fois dans la bannière. Il n'y est plus qu'une fois, et l'ajouter de nouveau après l'avoir désactivé le remet en avant.
+- Bibliothèque — un seul film mal renseigné dans Emby (numéro TMDB ou année impossible, nom très long) arrêtait la mise à jour de toute la bibliothèque : plus rien ne passait « Disponible ». Il est maintenant laissé de côté, et les autres continuent.
+- Grandes installations — chaque message du chat, demande ou sondage faisait recompter tous les trophées, et pouvait ralentir tout le portail. Seuls les trophées concernés sont maintenant vérifiés.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

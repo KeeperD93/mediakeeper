@@ -25,7 +25,7 @@ from tests._portal_profile_helpers import make_portal_user
 
 @pytest_asyncio.fixture
 async def lounge(db_session, make_user, monkeypatch):
-    async def _no_achievements(*_args):
+    async def _no_achievements(*_args, **_more):
         return None
 
     monkeypatch.setattr(chat, "safe_check_all_achievements_in_new_session", _no_achievements)

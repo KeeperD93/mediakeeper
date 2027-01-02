@@ -17,11 +17,11 @@ from services.background_tasks import BackgroundTaskManager
 from services.portal.emby_index import (
     _enrich,
     _sync,
-    _upsert_index,
     ask_about_all_watched,
 )
 from services.scheduler import TASK_DEFINITIONS, Scheduler
 from services.settings import set_setting
+from tests._emby_index_helpers import upsert as _upsert_index
 from tests._empty_schema import empty_schema
 from tests._postgres_database import needs_postgres, somebody_waits
 

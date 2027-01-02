@@ -34,6 +34,8 @@ utilisateurs.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
 - Accueil — un même titre pouvait passer deux fois dans la bannière. Il n'y est plus qu'une fois.
 - Chat — si deux membres ouvraient le portail au même instant pour la toute première fois, le chat ne répondait plus à personne. Cela n'arrive plus, et un chat déjà dans cet état remarche.
+- Chat — sur une grande installation, une discussion animée pouvait ralentir tout le portail. Ce n'est plus le cas.
+- Accueil — la rangée « Top 20 » pouvait mettre plus d'une minute à venir quand TMDB ne répondait pas, et rester sans la durée de ses titres après un redémarrage. Elle arrive maintenant en quelques secondes, et sa liste n'est préparée qu'une fois pour tous.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

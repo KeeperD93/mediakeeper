@@ -188,8 +188,11 @@ async def create_list(db: AsyncSession, user_id: int, data: dict) -> dict:
     list_id = lst.id  # a failed check below expires ``lst``
     # Curator family is gated on the count of public lists; trigger so the
     # Bronze tier unlocks immediately on the first eligible list.
-    from services.portal.achievements import safe_check_all_achievements
-    await safe_check_all_achievements(db, user_id, source="list_created")
+    from services.portal.achievements import (
+        BESIDE_WATCHING,
+        safe_check_all_achievements,
+    )
+    await safe_check_all_achievements(db, user_id, source="list_created", only=BESIDE_WATCHING)
     return {"success": True, "id": list_id}
 
 
@@ -242,9 +245,12 @@ async def update_list(
         # (or demote it back). Re-run the check so the count stays in sync
         # with what the family actually rewards.
         if "privacy" in changes:
-            from services.portal.achievements import safe_check_all_achievements
+            from services.portal.achievements import (
+                BESIDE_WATCHING,
+                safe_check_all_achievements,
+            )
             await safe_check_all_achievements(
-                db, user_id, source="list_privacy_changed",
+                db, user_id, source="list_privacy_changed", only=BESIDE_WATCHING,
             )
     return {"success": True, "id": list_id, "changes": list(changes.keys())}
 

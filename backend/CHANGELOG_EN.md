@@ -91,6 +91,8 @@ This section intentionally has no date so it is not shown to users.
 - Lists of the administration — two administrators adding something at the same moment (ignored episode, followed title, exclusion from the statistics) lost one of the two choices. Both are now kept.
 - Double click — a message reported, an alert read, a duplicate ignored or a setting saved for the first time could give an error, or count twice. It is now taken once.
 - Portal home — a title featured twice came up twice in the banner. It is now there once, and adding it again after turning it off features it again.
+- Library — a single film with odd details in Emby (impossible TMDB number or year, very long name) stopped the update of the whole library: nothing became "Available" any more. It is now left aside, and the others go on.
+- Large installations — every chat message, request or poll had all the trophies counted again, and could slow the whole portal down. Only the trophies concerned are now checked.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -15,7 +15,10 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import polls
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.daily_digest_cache import invalidate_cache
 
 router = APIRouter(prefix="/polls", tags=["portal-polls"])
@@ -90,7 +93,7 @@ async def answer_poll(
     # with its time, and would name whoever just answered. It then comes with what they do next.
     if xp:
         invalidate_cache(user_id)  # the digest shows the level
-        background_tasks.add_task(safe_check_all_achievements_in_new_session, user_id, "poll_answered")
+        background_tasks.add_task(safe_check_all_achievements_in_new_session, user_id, "poll_answered", only=BESIDE_WATCHING)
     return {"ok": True, "xp": xp}
 
 

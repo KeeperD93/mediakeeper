@@ -13,7 +13,10 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import mk_events as mk_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.image_urls import safe_image_url
 from services.portal.mk_events_marathon import (
     MarathonError,
@@ -168,6 +171,7 @@ async def create_mk_event(
         safe_check_all_achievements_in_new_session,
         user.id,
         "event_created",
+        only=BESIDE_WATCHING,
     )
     return result
 

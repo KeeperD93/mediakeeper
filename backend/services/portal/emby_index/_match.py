@@ -3,6 +3,7 @@ import logging
 import re
 import unicodedata
 
+from constants.db_limits import MAX_DB_INT
 from core.http_client import get_external_client
 from services.tmdb import TMDB_BASE, _tmdb_headers_sync
 
@@ -10,10 +11,12 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 
 def _coerce_int(value) -> int | None:
+    """The number of a title on TMDB, ``None`` for what cannot be one: nobody checks what is typed in the media server."""
     try:
-        return int(value) if value else None
-    except (ValueError, TypeError):
+        number = int(value or 0)
+    except (ValueError, TypeError, OverflowError):
         return None
+    return number if 0 < number <= MAX_DB_INT else None
 
 
 def _normalise_title(title: str) -> str:

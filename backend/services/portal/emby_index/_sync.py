@@ -15,7 +15,7 @@ from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
 
 from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
-from ._index_ops import _upsert_index
+from ._index_ops import FoundTitle, record_titles
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
 from ._outlines import outline_gone_series
 from ._purge import purge_removed, recall_returned
@@ -24,6 +24,8 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 # As many items as the media server gives well within the time limit of a request.
 _PAGE_SIZE = 2000
+# The year of a title, for what the media server gives as one.
+_YEARS = range(1800, 10_000)
 
 
 def _parse_emby_date_created(value: object) -> datetime | None:
@@ -60,10 +62,9 @@ def _parse_emby_date_created(value: object) -> datetime | None:
             frac = frac[:6]
         text = f"{head}.{frac}{offset}"
     try:
-        parsed = datetime.fromisoformat(text)
-    except ValueError:
+        return to_utc(datetime.fromisoformat(text))
+    except (ValueError, OverflowError):
         return None
-    return to_utc(parsed)
 
 
 async def _fetch_items(
@@ -167,15 +168,17 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
     seen_by_type: dict[str, set[str]] = {"movie": set(), "tv": set()}
     purge_ok_by_type: dict[str, bool] = {"movie": False, "tv": False}
 
+    refused = 0
     for item_type, media_type in [("Movie", "movie"), ("Series", "tv")]:
+        found: list[FoundTitle] = []
         try:
             items, whole = await _fetch_items(client, url, headers, item_type, recent_limit)
             for item in items:
                 emby_id = item["Id"]
                 seen_by_type[media_type].add(emby_id)
 
-                name = item.get("Name", "")
-                year = item.get("ProductionYear")
+                name = item.get("Name") or ""
+                year = item.get("ProductionYear") if item.get("ProductionYear") in _YEARS else None
                 providers = item.get("ProviderIds", {})
 
                 raw_tmdb = providers.get("Tmdb") or providers.get("tmdb")
@@ -202,11 +205,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
                     continue
 
                 date_created = _parse_emby_date_created(item.get("DateCreated"))
-                await _upsert_index(
-                    db, emby_id, tmdb_id_int, media_type, name,
-                    production_year=year if isinstance(year, int) else None,
-                    date_created=date_created,
-                )
+                found.append(FoundTitle(emby_id, tmdb_id_int, media_type, name, year, date_created))
                 counters[matched_via] += 1
 
             # Enable purge only AFTER the whole listing has been walked
@@ -217,6 +216,8 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
         except Exception as e:
             logger.error("[EMBY_INDEX] Error syncing %s: %s", item_type, e)
+        # Out of the ``try``: what came before an error is recorded as well.
+        refused += await record_titles(db, found)
 
     await recall_returned(db)
 
@@ -234,7 +235,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
         await outline_gone_series(db, left)
 
     await db.commit()
-    synced = counters["tmdb"] + counters["imdb"] + counters["search"]
+    synced = counters["tmdb"] + counters["imdb"] + counters["search"] - refused
     mode = "Recent sync" if recent_limit else "Sync"
     logger.info(
         "[EMBY_INDEX] %s done: %s synced (tmdb=%s, imdb=%s, search=%s), "

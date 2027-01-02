@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from core.datetimes import to_utc
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
-from services.portal.emby_index import _sync, _upsert_index, sync_emby_tmdb_index
+from services.portal.emby_index import _sync, sync_emby_tmdb_index
+from tests._emby_index_helpers import upsert as _upsert_index
 
 
 @pytest.mark.asyncio

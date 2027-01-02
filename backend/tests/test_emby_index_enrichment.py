@@ -15,11 +15,11 @@ from models.portal.removed_title import RemovedTitle
 from services.portal.emby_index import (
     _enrich,
     _sync,
-    _upsert_index,
     ask_about_all_watched,
     sync_emby_tmdb_index,
 )
 from services.settings import set_setting
+from tests._emby_index_helpers import upsert as _upsert_index
 
 SAGA = {
     "original_language": "en", "belongs_to_collection": {"id": 77, "name": "Test Saga"},

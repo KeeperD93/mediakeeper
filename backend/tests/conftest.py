@@ -231,11 +231,14 @@ def _reset_top20_caches():
     tests so a cached payload from one test never leaks into another that
     seeds a different playback fixture."""
     from api.portal import top20 as _top20
-    _top20._series_id_cache.clear()
-    _top20._top20_result_cache.update({"payload": None, "at": None})
+    def forget() -> None:
+        _top20._series_id_cache.clear()
+        _top20._rankings.invalidate()
+        _top20._rankings._locks.clear()  # a lock two visitors waited for belongs to its test's loop
+
+    forget()
     yield
-    _top20._series_id_cache.clear()
-    _top20._top20_result_cache.update({"payload": None, "at": None})
+    forget()
 
 
 @pytest.fixture(autouse=True)

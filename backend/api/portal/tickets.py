@@ -11,7 +11,10 @@ from models.portal.profile import UserProfile
 from api.portal._member_picks import TicketSeasons
 from api.portal.deps import require_admin, require_permission
 from services.portal import tickets as ticket_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.emby import search as emby_search
 from services.portal.admin_users_constants import ROLE_ADMIN
 
@@ -117,6 +120,7 @@ async def create_ticket(
         safe_check_all_achievements_in_new_session,
         user.id,
         "ticket_created",
+        only=BESIDE_WATCHING,
     )
     return result
 

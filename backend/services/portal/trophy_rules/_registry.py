@@ -4,7 +4,7 @@ from ._calendar import RULES as _CALENDAR
 from ._company import RULES as _COMPANY
 from ._endurance import RULES as _ENDURANCE
 from ._held import MASTERIES, STANDING_RULES
-from ._player import Rule
+from ._player import Need, Rule
 from ._series import RULES as _SERIES
 from ._titles import RULES as _TITLES
 from ._viewing import RULES as _VIEWING
@@ -38,6 +38,10 @@ RULES: dict[str, Rule] = {
     **_EVERY_RULE,  # a rule missing from the order is still asked, after the others
     **MASTERIES,
 }
+
+# Those no play can move, for what a member does beside watching: a message, a request, a list. The others follow the
+# end of a play, and read the history of everybody: asked at each message, they held the portal back.
+BESIDE_WATCHING = frozenset(key for key, rule in RULES.items() if rule.needs <= {Need.COUNTERS, Need.PROFILE})
 
 
 def rule_key(achievement_id: str, condition_type: str) -> str | None:
