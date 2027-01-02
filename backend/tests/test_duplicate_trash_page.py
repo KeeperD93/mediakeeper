@@ -228,8 +228,8 @@ async def test_a_media_folder_that_does_not_answer_hides_none_of_the_others(auth
         released.set()
 
     assert ([entry["id"] for entry in told["items"]], told["silent"]) == ([entry_id], ["Mute", "Away"])
-    # Once by the list, once by the deletion: where the versions kept stand is not asked of a silent disk.
-    assert waited == [mute] * 2
+    # Once by the list: neither for where the versions kept stand, nor by the deletion that follows.
+    assert waited == [mute]
     assert answers == [{"error": "no_answer"}, {"success": True, "name": TEST_MOVIE}]
 
 

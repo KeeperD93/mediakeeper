@@ -9,7 +9,7 @@ from services.duplicate_whole import why_not_whole
 from services.media_manager import _ensure_within_media_roots
 from services.path_config import is_in_trash
 
-from ._disks import ask, one_more_read
+from ._disks import ask, is_silent, one_more_read
 from ._trash import Kept, trash_of
 
 logger = logging.getLogger("mediakeeper.duplicates")
@@ -20,6 +20,8 @@ ANSWER_TIMEOUT_S = 15
 async def ask_each[T](folders: Iterable[str], work: Callable[..., T], *args) -> dict[str, T | None]:
     """What ``work`` finds in each of these media folders, ``None`` for one that is away or does not answer."""
     async def one(folder: str) -> T | None:
+        if is_silent(folder):
+            return None
         try:
             return await ask(folder, work, folder, *args, seconds=ANSWER_TIMEOUT_S)
         except OSError as exc:  # a ``TimeoutError`` is one

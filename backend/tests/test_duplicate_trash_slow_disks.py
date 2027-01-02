@@ -10,7 +10,7 @@ import pytest
 from _duplicates_bench import copy, media_root
 from _trash_bench import START, put
 
-from services.duplicate_trash import _cards, _folders, _page, _task
+from services.duplicate_trash import _cards, _disks, _folders, _page, _task
 
 # One file in less than the patience a disk is given, ten of them in more.
 PATIENCE_S, A_FILE_S, FILES = 0.5, 0.1, 10
@@ -72,6 +72,48 @@ async def test_a_disk_that_stops_half_way_is_silent(media, slow, monkeypatch):
             assert await _folders.ask_each([str(media)], _page._read) == {str(media): None}
     finally:
         released.set()
+
+
+@pytest.fixture
+def stuck(monkeypatch):
+    """A disk that answers nothing until told to. What was asked of it."""
+    monkeypatch.setattr(_folders, "ANSWER_TIMEOUT_S", 0.05)
+    released, asked = threading.Event(), []
+
+    def work(folder):
+        asked.append(folder)
+        released.wait(SIDE_BY_SIDE_S)
+        return []
+
+    yield work, asked, released
+    released.set()
+
+
+async def test_a_silent_disk_is_not_waited_for_at_every_question(media, stuck):
+    """The page sends two hundred files by twenties: each batch would wait for it."""
+    work, asked, released = stuck
+    folder = str(media)
+    for _ in range(5):
+        assert await _folders.ask_each([folder], work) == {folder: None}
+    assert asked == [folder]
+
+    released.set()
+
+    async with asyncio.timeout(SIDE_BY_SIDE_S):
+        while await _folders.ask_each([folder], work) != {folder: []}:
+            await asyncio.sleep(0.01)
+
+
+async def test_a_silent_disk_is_asked_again_after_a_while(media, monkeypatch, stuck):
+    """What was asked first may never come back: the disk was replaced meanwhile."""
+    work, asked, _ = stuck
+    folder = str(media)
+    await _folders.ask_each([folder], work)
+    clock = _disks.time.monotonic
+    monkeypatch.setattr(_disks.time, "monotonic", lambda: clock() + 61)
+
+    assert await _folders.ask_each([folder], lambda _folder: ["its files"]) == {folder: ["its files"]}
+    assert asked == [folder]
 
 
 async def test_what_nobody_waits_for_any_more_never_begins(media, monkeypatch):
