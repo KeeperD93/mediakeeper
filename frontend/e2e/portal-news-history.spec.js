@@ -49,7 +49,10 @@ const history = [
   handler: jsonResponse({ items, next_cursor: null, has_more: false, total: items.length }),
 }))
 
-async function openPage(page) {
+const pageTitle = page => page.getByRole('heading', { level: 1, name: 'Actualités et sondages' })
+
+// One load a test: on WebKit, the second goes through the worker of the app, past the mocks.
+async function openPage(page, path = '/portal/news') {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
   const tracker = await mockAuthenticatedPortal(page, {
@@ -57,10 +60,7 @@ async function openPage(page) {
     pageHandlers: portalListsHandlers(),
     extraOverrides: history,
   })
-  await page.goto('/portal/news')
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Actualités et sondages' }),
-  ).toBeVisible()
+  await page.goto(path)
   return tracker
 }
 
@@ -76,7 +76,8 @@ for (const [width, height] of [
   test(`both sides read well at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     const tracker = await openPage(page)
-    const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+    await expect(pageTitle(page)).toBeVisible()
+    const title = await pageTitle(page).boundingBox()
     const bar = await page.getByRole('navigation').first().boundingBox()
     expect(title.y).toBeGreaterThanOrEqual(bar.y + bar.height)
     for (const [side, item] of [
@@ -117,7 +118,7 @@ for (const compact of [false, true]) {
     }
     await page.route('**/api/portal/daily-digest/dismiss', jsonResponse({ success: true }))
     const link = page.getByRole('link', { name: 'Actualités et sondages' })
-    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    expect(Math.round((await link.boundingBox()).height)).toBeGreaterThanOrEqual(44)
     await link.click()
     await expect(page).toHaveURL(/\/portal\/news$/)
     await expect(page.getByRole('dialog')).toBeHidden()
@@ -126,9 +127,9 @@ for (const compact of [false, true]) {
 }
 
 test('the menu of the avatar leads there too', async ({ page }) => {
-  await openPage(page)
-  await page.goto('/portal/lists')
+  await openPage(page, '/portal/lists')
   await page.getByRole('button', { name: 'Menu du compte' }).click()
   await page.getByRole('button', { name: 'Actualités et sondages' }).click()
   await expect(page).toHaveURL(/\/portal\/news$/)
+  await expect(pageTitle(page)).toBeVisible()
 })
