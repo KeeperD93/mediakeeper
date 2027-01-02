@@ -111,17 +111,29 @@ def _lengths(runtimes: Iterable[int]) -> int:
     return lengths
 
 
+def _agreed(episodes: Collection[tuple[Clues, Clues]]) -> list[Clues]:
+    """Those listed that last what was played, to the tick. None, unless most of those that can be compared do."""
+    timed = [(past, now) for past, now in episodes if past.measured and now.measured]
+    agreed = [now for past, now in timed if past.measured & now.measured]
+    return agreed if len(agreed) >= SAME_FILES_SHARE * len(timed) else []
+
+
+def could_be_same_files(episodes: Collection[tuple[Clues, Clues]]) -> bool:
+    """Whether what is seen of a series, in part or before it was made again, can be the files played: enough to wait
+    for it, never to give it the plays."""
+    return len({length for now in _agreed(episodes) for length in now.measured}) >= SAME_FILES_RUNTIMES
+
+
 def are_same_files(episodes: Collection[tuple[Clues, Clues]], played: int, *, is_akin: bool) -> bool:
     """Whether what a series holds are the very files played, whatever it is called: the runtimes agree to the
     tick, for most of the episodes that can be compared. ``episodes``: those of the ``played`` it holds, half at least.
     ``is_akin``: the media server gives it as an answer to the name that was played."""
-    timed = [(past, now) for past, now in episodes if past.measured and now.measured]
-    agreed = [now for past, now in timed if past.measured & now.measured]
+    agreed = _agreed(episodes)
     # One of them can have been played under several ids.
     akin = SAME_FILES_RUNTIMES if len(set(agreed)) >= _EPISODES_ENOUGH else _SAME_FILES_RENAMED
     return (
         _lengths(max(now.measured) for now in agreed) >= (akin if is_akin else _SAME_FILES_ANYWHERE)
-        and len(agreed) >= SAME_FILES_SHARE * len(timed) and 2 * len({now for _, now in episodes}) >= played
+        and 2 * len({now for _, now in episodes}) >= played
     )
 
 

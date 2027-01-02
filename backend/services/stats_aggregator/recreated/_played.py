@@ -16,6 +16,8 @@ from services.stats_aggregator.recreated._lookup import MOVIE, Number
 from services.title_evidence import Clues
 
 EPISODE = "Episode"
+# Where a file stands in its series, and how long it lasts, to the tick.
+type File = tuple[Number, int]
 
 
 def clues_of(rows: Iterable[Row]) -> Clues:
@@ -108,6 +110,11 @@ class Group:
     def places(self) -> list[tuple[Number, Clues]]:
         """Where each id stood, and what is known of it: when it was that of a single episode."""
         return [(number, past.clues) for past in self.pasts if len(past.numbers) == 1 for number in past.numbers if None not in number]
+
+    @cached_property
+    def files(self) -> list[tuple[str, File]]:
+        """Each id, next to the files it was played from."""
+        return [(past.item_id, (number, length)) for past in self.pasts for number in past.numbers for length in past.clues.measured]
 
     @cached_property
     def played(self) -> int:
