@@ -67,6 +67,10 @@ VOLUME_AWAY: Final[str] = "volume_away"
 NOT_IN_TRASH: Final[str] = "not_in_trash"
 # The same of the one a file had taken the place of: that file, itself, is back.
 OLD_NOT_BACK: Final[str] = "old_not_back"
+# The new file never came, and the one it was to replace could not be given its place back: to be undone as well.
+LEFT_IN_TRASH: Final[str] = "left_in_trash"
+# What an undo has something to put back of.
+TO_TAKE_BACK: Final[frozenset[str]] = frozenset({DONE, LEFT_IN_TRASH})
 
 LINES_MAX: Final[int] = 2_000
 # What is kept: the last gestures always whole, the others as long as there is room.

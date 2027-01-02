@@ -43,6 +43,7 @@ from ._beside import files_beside, told_name
 from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
+from ._trash import is_out_of_reach
 from ._wanted import Wanted
 
 
@@ -142,6 +143,11 @@ def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Li
         line.result = VOLUME_AWAY
     elif entry := where_is(place, entry_id):
         line.files = [Carried(entry, place, None, trashed=entry_id)]
+    elif one.seen and one.seen.fits(mark_of(place)):
+        # Put back from the other page since, or it never left.
+        line.files, line.result = [Carried(place, place, one.seen)], SAME
+    elif is_out_of_reach(place):
+        line.result = VOLUME_AWAY
     else:
         line.result = NOT_IN_TRASH
     return line

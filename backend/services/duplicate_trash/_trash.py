@@ -76,10 +76,18 @@ def content_of(entry: Path) -> list[Path]:
         return []
 
 
+def _trashes_above(place: Path) -> list[Path]:
+    return [trash for folder in _media_roots() if folder in place.parents and (trash := trash_of(str(folder)))]
+
+
+def has_trash(place: Path) -> bool:
+    """Whether a trash that may hold what was at this place is there: none is, once its disk is away."""
+    return any(trash.is_dir() for trash in _trashes_above(place))
+
+
 def where_is(place: Path, entry_id: str) -> Path | None:
     """The entry that holds what was at this place, whatever its mark. ``None`` once it holds nothing any more."""
-    trashes = [trash_of(str(folder)) for folder in _media_roots() if folder in place.parents]
-    places = (trash / (entry_id + mark) for trash in trashes if trash for mark in ("", RETURNING, LEAVING))
+    places = (trash / (entry_id + mark) for trash in _trashes_above(place) for mark in ("", RETURNING, LEAVING))
     return next(filter(content_of, places), None)
 
 

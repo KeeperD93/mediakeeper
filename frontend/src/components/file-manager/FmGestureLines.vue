@@ -18,7 +18,11 @@
         {{ line.beside ? $t('fileManager.failures.beside', { n: line.beside }, line.beside) : '' }}
         {{
           line.left.length
-            ? $t('fileManager.failures.left', { names: line.left.join(', ') }, line.left.length)
+            ? $t(
+                `fileManager.failures.${line.returns ? 'leftInTrash' : 'left'}`,
+                { names: line.left.join(', ') },
+                line.left.length,
+              )
             : ''
         }}
         {{

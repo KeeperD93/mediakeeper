@@ -9,6 +9,7 @@ from constants.file_gestures import (
     DESTINATION_EXISTS,
     DONE,
     FILE_REPLACED,
+    LEFT_IN_TRASH,
     MOVE_FAILED,
     NOT_EMPTIED,
     SAME,
@@ -21,7 +22,7 @@ from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
-from ._trash import give_way, put_in, room_of, take_out
+from ._trash import give_way, is_place_empty, put_in, room_of, take_out
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -31,6 +32,30 @@ _IN_PLACE = frozenset({"source_kept", "source_changed"})
 
 def do(part: Part, line: Line) -> str:
     """Move the files of a line, or delete them; how it ended. Nothing else works on them meanwhile."""
+    if ended := _do_without_moving(part, line):
+        return ended
+    main = line.files[0]
+    try:
+        _carry(part, line)
+    except MoveStopped as stopped:
+        logger.warning("[FILES] Stopped (%s): %r", stopped.code, str(main.before))
+        if stopped.code not in _IN_PLACE:
+            return LEFT_IN_TRASH if is_place_empty(line) else stopped.code
+        _note(line)
+        return stopped.code
+    except OSError as exc:
+        logger.exception("[FILES] Not moved: %r → %r", str(main.before), str(main.after))
+        refused = MOVE_FAILED if exc.errno != errno.EEXIST else DESTINATION_EXISTS
+        return LEFT_IN_TRASH if is_place_empty(line) else refused
+    if part in {Part.WHOLE, Part.BACK}:
+        _note(line)
+        remove_empty(line.leaves)
+        return give_way(line)
+    return DONE
+
+
+def _do_without_moving(part: Part, line: Line) -> str | None:
+    """How a line ended that only deletes, puts in the trash or takes out of it, or that can no longer be done."""
     main = line.files[0]
     if line.is_husk:
         remove_empty(line.leaves)
@@ -44,22 +69,7 @@ def do(part: Part, line: Line) -> str:
         return refusal
     if main.after is None:
         return put_in(line, main.trashed) if main.trashed else _delete(line)
-    try:
-        _carry(part, line)
-    except MoveStopped as stopped:
-        logger.warning("[FILES] Stopped (%s): %r", stopped.code, str(main.before))
-        if stopped.code not in _IN_PLACE:
-            return stopped.code
-        _note(line)
-        return stopped.code
-    except OSError as exc:
-        logger.exception("[FILES] Not moved: %r → %r", str(main.before), str(main.after))
-        return MOVE_FAILED if exc.errno != errno.EEXIST else DESTINATION_EXISTS
-    if part in {Part.WHOLE, Part.BACK}:
-        _note(line)
-        remove_empty(line.leaves)
-        return give_way(line)
-    return DONE
+    return None
 
 
 def _what_changed(line: Line) -> str | None:

@@ -202,6 +202,9 @@ def _take(trash: Path, entry_id: str, mark: str, *, also: str = "") -> Path | No
 
     ``also``: under which mark it may be taken too."""
     taken = trash / (entry_id + mark)
+    if _name_taken(trash / entry_id):
+        # Its file came back once, and went in again since: what the first time left there holds the name.
+        drop_empty(taken)
     for name in dict.fromkeys((entry_id, entry_id + also)):
         try:
             os.rename(trash / name, taken)

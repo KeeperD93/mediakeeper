@@ -7,16 +7,20 @@ from constants.duplicate_errors import TRASH_REFUSED
 from constants.file_gestures import (
     DESTINATION_EXISTS,
     DONE,
+    LEFT_IN_TRASH,
     NOT_DONE,
     NOT_IN_TRASH,
     OLD_NOT_BACK,
+    SAME,
+    VOLUME_AWAY,
 )
 from services.duplicate_trash import _gestures, _sweep
 from services.duplicate_trash._trash import LEAVING, entries, read_trash
-from services.file_gestures import _runner, _trash, to_take_back
+from services.file_gestures import _runner, _trash, _work, to_take_back
 from services.file_gestures._judge import judge
 from services.file_gestures._line import Line, mark_of
 from services.file_gestures._plan import plan_deletions, plan_moves
+from services.file_gestures._store import read_lines
 from services.file_gestures._wanted import Wanted
 from services.file_gestures._work import do
 from services.media_manager import _transfer
@@ -146,6 +150,83 @@ async def test_an_old_one_that_could_not_come_back_is_asked_again(authed_client,
     assert (await _undo(authed_client, told)).status_code == 409
 
 
+@pytest.mark.parametrize("is_cut", [False, True])
+async def test_an_old_one_that_could_not_have_its_place_back_is_told(authed_client, media, db_session, monkeypatch, is_cut):  # noqa: F811
+    """The disk turns read-only between the two renames, or is away when MediaKeeper starts again after a stop there."""
+    old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
+    before = tree(media)
+    put = _transfer._put_in_place
+
+    def refuse(src, target, *, replace):
+        if src == new:
+            raise PermissionError(target)
+        put(src, target, replace=replace)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(_transfer, "_put_in_place", refuse)
+        broken.setattr(_trash, "give_back", lambda *_: "restore_failed")
+        line = {"path": str(new), "folder": str(media / "films"), "replaces": {"size": 3, "mtime": old.stat().st_mtime}}
+        told = await _ask(authed_client, "move", line)
+        if is_cut:
+            [(judged, _)] = await read_lines(db_session, told["id"])
+            judged.result = None
+            assert judge(judged) == LEFT_IN_TRASH
+    [line] = await _lines(authed_client, told)
+    assert (line["result"], told["undoable"], in_trash(media)) == (LEFT_IN_TRASH, 1, [("a.mkv", "old")])
+    # Asked before its disk is back: nothing is lost by it.
+    (media / "films").rename(media / "films away")
+    (media / TRASH).rename(media / "trash away")
+    [away] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert away["result"] == VOLUME_AWAY
+    (media / "films away").rename(media / "films")
+    (media / "trash away").rename(media / TRASH)
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert (tree(media), in_trash(media)) == (before, [])
+    assert (await _undo(authed_client, told)).status_code == 409
+
+
+async def test_a_disk_that_goes_as_its_files_come_back_does_not_lose_them(authed_client, media, monkeypatch):  # noqa: F811
+    told = await _ask(authed_client, "trash", {"path": str(write(media / "films/a.mkv", "a"))})
+    out = _work.take_out
+
+    def gone_first(line):
+        (media / "films").rmdir()
+        (media / TRASH).rename(media / "trash away")
+        return out(line)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(_work, "take_out", gone_first)
+        [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert line["result"] == VOLUME_AWAY
+    (media / "trash away").rename(media / TRASH)
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert tree(media) == {"films/a.mkv": "a"}
+
+
+async def test_what_could_not_follow_its_video_out_of_the_trash_is_told(authed_client, media, monkeypatch):  # noqa: F811
+    for name in ("a.mkv", "a-poster.jpg"):
+        write(media / "films" / name, name)
+    told = await _ask(authed_client, "trash", {"path": str(media / "films/a.mkv")})
+    assert tree(media) == {}
+    put = _gestures._put_in_place
+
+    def refuse(src, target, *, replace):
+        if target.suffix == ".jpg":
+            raise PermissionError(target)
+        put(src, target, replace=replace)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(_gestures, "_put_in_place", refuse)
+        back = (await _undo(authed_client, told)).json()
+    [line] = await _lines(authed_client, back)
+    assert (line["result"], line["returns"], line["left"]) == (DONE, True, ["a-poster.jpg"])
+    assert (list(tree(media)), in_trash(media)) == (["films/a.mkv"], [("a-poster.jpg", "a-poster.jpg")])
+    # The other page lists it, half way, and finishes.
+    [entry] = read_trash(media / TRASH)
+    assert (await authed_client.post(f"{URL}/restore", json={"ids": [entry["id"]]})).json()["results"][0]["success"]
+    assert sorted(tree(media)) == ["films/a-poster.jpg", "films/a.mkv"]
+
+
 async def test_an_old_one_deleted_since_is_told_and_no_longer_waited_for(authed_client, media):  # noqa: F811
     _, told = await _replaced(authed_client, media, 1)
     [entry] = read_trash(media / TRASH)
@@ -202,8 +283,9 @@ async def test_put_back_from_the_other_page_it_is_no_longer_there_to_take_back(a
     [entry] = read_trash(media / TRASH)
     assert (await authed_client.post(f"{URL}/restore", json={"ids": [entry["id"]]})).json()["results"][0]["success"]
     [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
-    assert line["result"] == NOT_IN_TRASH
+    assert line["result"] == SAME
     assert sorted(tree(media)) == sorted(f"films/{name}" for name, _ in before)
+    assert (await _undo(authed_client, told)).status_code == 409
 
 
 async def test_it_does_not_come_back_beside_another_one(authed_client, media):  # noqa: F811

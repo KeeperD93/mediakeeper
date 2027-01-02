@@ -1750,7 +1750,8 @@
       "trash_refused": "No trash is possible at this place: nothing was done. Start again with \"Delete right away\" ticked.",
       "trash_full": "The disk is full, even for the trash: nothing was done. Start again with \"Delete right away\" ticked.",
       "not_in_trash": "It is no longer in the trash: it was put back or deleted since.",
-      "old_not_back": "This file is back, but the one whose place it had taken is no longer in the trash: it was put back or deleted since."
+      "old_not_back": "This file is back, but the one whose place it had taken is no longer in the trash: it was put back or deleted since.",
+      "left_in_trash": "The new file could not take the place, and the old one stayed in the trash. \"Undo this action\" puts it back."
     }
   },
   "fileManager": {
@@ -2113,6 +2114,7 @@
       "blocker": "In the way: {name}.",
       "beside": "With {n} file that goes with it. | With {n} files that go with it.",
       "left": "Left in place: {names}. | Left in place: {names}.",
+      "leftInTrash": "Left in the trash: {names}. | Left in the trash: {names}.",
       "replaced": "Took the place of: {names}.",
       "undone": "Undone since."
     },

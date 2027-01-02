@@ -100,6 +100,8 @@ class ToldLine(BaseModel):
     # How many files went with it, the names of those that stayed, and of those it takes the place of.
     beside: int
     left: list[str]
+    # It came out of the trash: what stayed is in there.
+    returns: bool
     replaced: list[str]
     # Of these, the ones that are not in the trash.
     lost: list[str]
@@ -122,6 +124,7 @@ class ToldLine(BaseModel):
         replaced = line.replaced if line.result == DONE else []
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
+            returns=line.returns,
             replaced=[one.before.name for one in replaced], lost=[one.before.name for one in replaced if not one.trashed],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())

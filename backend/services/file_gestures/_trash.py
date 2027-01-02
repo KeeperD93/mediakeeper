@@ -15,8 +15,15 @@ from constants.file_gestures import (
     NOT_IN_TRASH,
     NOT_KNOWN,
     OLD_NOT_BACK,
+    VOLUME_AWAY,
 )
-from services.duplicate_trash import give_back, put_asked, where_is
+from services.duplicate_trash import (
+    content_of,
+    give_back,
+    has_trash,
+    put_asked,
+    where_is,
+)
 from services.media_manager._io import MoveStopped
 
 from ._beside import told_name
@@ -52,11 +59,22 @@ def take_out(line: Line) -> str:
     if is_there(one.after):
         line.blocker = one.after.name
         return DESTINATION_EXISTS
-    return _take_out(one.after, one.trashed)
+    ended = _take_out(one.after, one.trashed)
+    if ended == DONE and (entry := where_is(one.after, one.trashed)):
+        # The video came first: what went with it and could not follow is still to be taken out, from the other page.
+        line.left += [path.name for path in content_of(entry)]
+    return ended
+
+
+def is_out_of_reach(place: Path) -> bool:
+    """Whether the disk of this place looks away: what is not found is not lost for that."""
+    return not (place.parent.is_dir() or has_trash(place))
 
 
 def _take_out(place: Path, entry_id: str) -> str:
     entry = where_is(place, entry_id)
+    if entry is None and is_out_of_reach(place):
+        return VOLUME_AWAY
     told = give_back(entry.parent, entry_id) if entry else ALREADY_DONE
     if isinstance(told, str):
         return NOT_IN_TRASH if told == ALREADY_DONE else MOVE_FAILED
@@ -121,4 +139,10 @@ def bring_home(old: Carried) -> None:
         logger.error("[FILES] Left in the trash (%s): %r", told, str(old.before))
 
 
-__all__ = ["bring_home", "give_way", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+def is_place_empty(line: Line) -> bool:
+    """Whether a file that was to be replaced is no longer in its place, nor any other: it is in the trash, or its disk
+    is away, and then nobody can tell."""
+    return any(old.trashed and not is_there(old.before) for old in line.replaced)
+
+
+__all__ = ["bring_home", "give_way", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]

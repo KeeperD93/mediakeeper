@@ -4,7 +4,15 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from constants.file_gestures import DONE, HALF_DELETED, NOT_DONE, NOT_KNOWN, SAME, TWICE
+from constants.file_gestures import (
+    DONE,
+    HALF_DELETED,
+    LEFT_IN_TRASH,
+    NOT_DONE,
+    NOT_KNOWN,
+    SAME,
+    TWICE,
+)
 from services.duplicate_trash import where_is
 from services.media_manager._io import _is_link
 from services.media_manager._transfer import _sync_move
@@ -12,7 +20,7 @@ from services.media_manager._transfer import _sync_move
 from ._line import Carried, Line, is_there, mark_of
 from ._order import same_name
 from ._plan import is_disk_there
-from ._trash import bring_home, judge_return, note_left, room_of
+from ._trash import bring_home, is_place_empty, judge_return, note_left, room_of
 
 logger = logging.getLogger("mediakeeper.file_gestures")
 
@@ -26,12 +34,11 @@ def judge(line: Line) -> str:
         return judge_return(line)
     if main.after is None:
         return _judge_deletion(line)
-    try:
-        return _judge_move(line, main)
-    finally:
-        # What left its place for another file that never came has it back.
-        for old in (*line.replaced, *line.give_way):
-            bring_home(old)
+    ended = _judge_move(line, main)
+    # What left its place for another file that never came has it back.
+    for old in (*line.replaced, *line.give_way):
+        bring_home(old)
+    return LEFT_IN_TRASH if ended != DONE and is_place_empty(line) else ended
 
 
 def _judge_move(line: Line, main: Carried) -> str:
