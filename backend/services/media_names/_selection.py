@@ -21,6 +21,11 @@ _NO_TITLE = Title([], None)
 _DATE_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})[ ._-](0[1-9]|1[0-2])[ ._-](0[1-9]|[12]\d|3[01])(?!\d)")
 
 
+def simple_title(text: str) -> str:
+    """A title without its signs nor its capitals."""
+    return "".join(filter(str.isalnum, text.casefold()))
+
+
 class Place(NamedTuple):
     """Where a file is: the folder of the media, those below it, the outermost first, and its name."""
     root: str
@@ -34,12 +39,23 @@ class Place(NamedTuple):
     @property
     def is_bonus(self) -> bool:
         """Whether the file is an extra of a film or of a show, and none itself."""
-        # Straight in a place of the media, "Shorts" can be the folder of short films.
-        outer, inner = self.folders[:1], self.folders[1:]
-        return (
-            any(folder.lower() in AMBIENCE_FOLDERS for folder in outer)
-            or any(folder.lower() in BONUS_FOLDERS for folder in inner)
-            or bool(BONUS_ENDING.search(stem_of(self.name)))
+        return bool(BONUS_ENDING.search(stem_of(self.name))) or any(
+            # Straight in a place of the media, "Shorts" can be the folder of short films.
+            folder.lower() in (BONUS_FOLDERS if depth else AMBIENCE_FOLDERS) and not self._is_title(depth)
+            for depth, folder in enumerate(self.folders)
+        )
+
+    def _is_title(self, depth: int) -> bool:
+        """Whether a folder is that of a show of this very name, as "Extras": it has seasons, or its files say so. Or
+        that of short films, in no folder of a title, when they tell their year."""
+        folder, above, below = simple_title(self.folders[depth]), self.folders[:depth], self.folders[depth + 1:]
+        told = read_title(self.name, ())
+        titles = set(map(simple_title, told.titles))
+        if folder in titles or any(season_of_folder(one) is not None for one in below):
+            return True
+        outer = [read_title(one, ()) for one in above]
+        return folder == "shorts" and told.year is not None and not any(
+            one.year or titles & set(map(simple_title, one.titles)) for one in outer
         )
 
 
@@ -102,7 +118,7 @@ def _read_bare(places: Sequence[Place], clues: list[Clue]) -> dict[int, str]:
             for i, number in zip(silent, bare.numbers, strict=True):
                 found[i] = bare.words
                 # Alone, no other confirms that it is one: looked at again once the season is known.
-                told = Told(None, number, number) if len(silent) > 1 else clues[i].told
+                told = clues[i].told._replace(first=number, last=number) if len(silent) > 1 else clues[i].told
                 clues[i] = clues[i]._replace(is_series=True, told=told)
     return found
 

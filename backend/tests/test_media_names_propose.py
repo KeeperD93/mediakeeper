@@ -304,6 +304,22 @@ async def test_the_title_meant_among_those_tmdb_gives(words, year, titles, best,
     assert (found.best and found.best["id"], found.is_sure) == (best, is_sure)
 
 
+async def test_the_only_title_of_a_year_is_not_taken_for_a_film_dated_by_another_country(db_session, fake_tmdb):  # noqa: F811
+    fake_tmdb.films[14] = ("Le making of de Test Movie", "Le making of de Test Movie", "2020-02-01")
+    told = await proposed(db_session, ["Test.Movie.2020.1080p.mkv"])
+    assert _lines(told) == [("Test Movie (2019).mkv", State.SURE, None)]
+    # Of a title TMDB has under another name, the only answer of that year still is the one.
+    fake_tmdb.films = {12: fake_tmdb.films[12]}
+    told = await proposed(db_session, ["Voyage.2001.mkv"])
+    assert _lines(told) == [("Le Voyage (2001).mkv", State.SURE, None)]
+
+
+@pytest.mark.parametrize("words", ["S2", "2nd Season", "Season 2"])
+async def test_a_season_beside_a_bare_number_is_that_of_the_episode(db_session, words):
+    told = await proposed(db_session, [f"Test Show {words} - 0{n}.mkv" for n in (5, 6)])
+    assert _lines(told) == [(f"Test Show - S02E0{n} - Part 2.{n}.mkv", State.SURE, None) for n in (5, 6)]
+
+
 async def test_tmdb_silent_about_the_episodes_of_a_title_that_is_known(db_session, fake_tmdb):  # noqa: F811
     fake_tmdb.status_code = 500
     told = await proposed(db_session, [SEASON + "show.s01e01.mkv"], title={"id": 1, "is_series": True, "title": "Test Show"})
@@ -344,8 +360,10 @@ async def test_a_page_with_too_many_titles_is_answered_in_several_times(db_sessi
 @pytest.mark.parametrize("path", [
     "Test Show (2005)/backdrops/theme.mp4", "backdrops/Test Show.mp4", "Test Movie (2019)/Featurettes/Test Movie.mkv",
     "Test.Movie.2019-trailer.mkv", "Test.Movie.2019/sample.mkv", "Test.Movie.2019.sample.mkv",
+    "Test Show/Extras/Test Show S01E01 Making of.mkv", "Test Movie (2019)/Shorts/Test.Movie.2019.mkv",
+    "Test Movie/Shorts/Test.Movie.2019.mkv", "Films/Trailers/Test Movie (2019).mkv",
 ])
-async def test_an_extra_keeps_its_name(db_session, fake_tmdb, path):
+async def test_an_extra_keeps_its_name(db_session, fake_tmdb, path):  # noqa: F811
     told = await proposed(db_session, [path, "Test.Movie.2019.1080p.mkv"])
     assert (told.files[0].name, told.files[0].state, told.files[0].why) == (None, State.UNKNOWN, Why.BONUS)
     assert told.files[1].name == "Test Movie (2019).mkv"
@@ -354,12 +372,17 @@ async def test_an_extra_keeps_its_name(db_session, fake_tmdb, path):
     assert (await proposed(db_session, [path], files=chosen)).files[0].name == f"Test Movie (2019).{path[-3:]}"
 
 
-@pytest.mark.parametrize("path", ["The.Interview.2019.mkv", "Shorts/Test.Movie.2019.mkv", "Test.Movie.2019.Short.mkv"])
-async def test_a_film_is_not_taken_for_an_extra(db_session, fake_tmdb, path):
+@pytest.mark.parametrize("path", [
+    "The.Interview.2019.mkv", "Shorts/Test.Movie.2019.mkv", "Test.Movie.2019.Short.mkv", "Test.Movie.2019.x264-SCENE.mkv",
+    "crime-scene.mkv", "the-interview.mkv", "Test Show/Season 1/test.show.s01e02-short.mkv", "Test Show-S01E03-Deleted.mkv",
+    # All in one place: a show, or films, of a name that extras bear too.
+    "Series/Extras/Season 1/Extras - S01E01.mkv", "Series/Extras/Extras.S01E01.mkv", "Films/Shorts/Test Movie (2019).mkv",
+])
+async def test_a_film_or_an_episode_is_not_taken_for_an_extra(db_session, fake_tmdb, path):  # noqa: F811
     assert (await proposed(db_session, [path])).files[0].why is not Why.BONUS
 
 
-async def test_the_folder_that_says_more_of_the_title_comes_first(db_session, fake_tmdb):
+async def test_the_folder_that_says_more_of_the_title_comes_first(db_session, fake_tmdb):  # noqa: F811
     fake_tmdb.series[6] = ("Test Show and the Long Name", "Test Show and the Long Name", "2012-01-01", {1: 3})
     told = await proposed(db_session, [f"Test Show and the Long Name/Test Show - 0{n}.mkv" for n in (1, 2)])
     assert [one.name for one in told.files] == [f"Test Show and the Long Name - S01E0{n} - Part 1.{n}.mkv" for n in (1, 2)]
@@ -375,12 +398,12 @@ async def test_the_folder_that_says_more_of_the_title_comes_first(db_session, fa
     ("The.Italian.Job/The.English.Title.mkv", ""),
     ("The.Italian.Job.2003.1080p.mkv", ""),
 ])
-async def test_the_language_a_release_announces(db_session, fake_tmdb, path, audio):
+async def test_the_language_a_release_announces(db_session, fake_tmdb, path, audio):  # noqa: F811
     fake_tmdb.films[20] = ("The Italian Job", "The Italian Job", "2003-05-01")
     fake_tmdb.films[21] = ("The English Title", "The English Title", "1996-01-01")
     assert (await proposed(db_session, [path])).files[0].audio == audio
 
 
-async def test_a_season_tmdb_does_not_have_is_to_be_checked(db_session, fake_tmdb):
+async def test_a_season_tmdb_does_not_have_is_to_be_checked(db_session, fake_tmdb):  # noqa: F811
     told = await proposed(db_session, ["Test.Show.S17E41.MULTi.1080p.mkv"])
     assert _lines(told) == [("Test Show - S17E41 - Épisode 41.mkv", State.CHECK, Why.SEASON_NOT_ON_TMDB)]

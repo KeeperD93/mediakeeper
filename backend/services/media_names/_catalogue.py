@@ -57,6 +57,10 @@ def _year_of(result: dict) -> int | None:
     return int(result["year"]) if re.fullmatch(r"\d{4}", result.get("year") or "") else None
 
 
+def _bears(result: dict, words: str) -> bool:
+    return same_title(words, result["title"]) or same_title(words, result.get("original") or "")
+
+
 def choose(results: list[dict], words: str, year: int | None) -> Found:
     """The result that bears this title, the most popular first as TMDB gives them.
 
@@ -64,7 +68,7 @@ def choose(results: list[dict], words: str, year: int | None) -> Found:
     """
     if not results:
         return Found(None)
-    same = [one for one in results if same_title(words, one["title"]) or same_title(words, one.get("original") or "")]
+    same = [one for one in results if _bears(one, words)]
     if year is None:
         return Found((same or results)[0], results, len(same) == 1)
     # A release may be dated by another country.
@@ -131,8 +135,9 @@ class Catalogue:
         guess = Found(None)
         for words in title.titles:
             results = await self._search(words, title.year, is_series)
-            if results == [] and title.year:
-                results = await self._search(words, None, is_series)
+            if results is not None and title.year and not any(_bears(one, words) for one in results):
+                # Dated by another country, perhaps: the only title of that year can be another one, as its "making of".
+                results = await self._search(words, None, is_series) or results
             if results is None:
                 return guess._replace(is_silent=True)
             found = choose(results, words, title.year)

@@ -5,13 +5,16 @@ import time
 from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from threading import Thread
+from typing import cast
 
 from constants.file_gestures import (
     CONTENTS_CHANGED,
     DONE,
     ITEM_BUSY,
     NOT_DONE,
+    NOT_KNOWN,
     OPEN_STATUSES,
     PLACE_NOT_FREED,
     SAME,
@@ -19,6 +22,7 @@ from constants.file_gestures import (
     Status,
 )
 from core import database
+from core.datetimes import assume_utc
 from services.media_manager._claims import claim, in_use
 from services.media_manager.files import count_files
 
@@ -38,6 +42,11 @@ _WRITE_EVERY_S = 1.0
 _STOP_S = 5.0
 # The time left to each copy cut short, as the application starts.
 _SETTLE_S = 60.0
+_LOOK_AGAIN_S = 0.1
+# The time somebody who looks waits for it: it goes on without them.
+_LOOK_S = 3.0
+# A gesture is written a moment before it begins.
+_ABOUT_TO_BEGIN = timedelta(minutes=1)
 
 
 @dataclass
@@ -55,6 +64,12 @@ class _Start:
     """Whether what the last stop left was settled, and whose turn it is to settle."""
     is_over = False
     turn = asyncio.Lock()
+    # What is being settled, by gesture, and the judgements a disk does not answer.
+    settled: dict[str, asyncio.Task]
+    unanswered: set[asyncio.Task]
+
+    def __init__(self) -> None:
+        self.settled, self.unanswered = {}, set()
 
 
 _start = _Start()
@@ -177,6 +192,31 @@ async def _do_claimed(part: Part, line: Line) -> str:
         return await asyncio.to_thread(do, part, line)
 
 
+async def _judge_claimed(line: Line) -> str:
+    """Judge a line once nothing else works on its files: a gesture asked since may."""
+    paths = line.paths()
+    while in_use(*paths):  # noqa: ASYNC110 -- nothing tells when a claim ends
+        await asyncio.sleep(_LOOK_AGAIN_S)
+    with claim(*paths):
+        return await asyncio.to_thread(judge, line)
+
+
+async def _judge_all(lines: Sequence[Line]) -> None:
+    """Judge these lines from the last one: each finds its place as it left it. Once a disk does not answer, the others
+    are not asked: each would hold a thread of the application for ever."""
+    for i, line in enumerate(reversed(lines)):
+        judging = asyncio.create_task(_judge_claimed(line))
+        _start.unanswered.add(judging)
+        judging.add_done_callback(_start.unanswered.discard)
+        await asyncio.wait({judging}, timeout=_SETTLE_S)
+        if not judging.done():
+            logger.warning("[FILES] No answer from its disk: %r", line.asked)
+            for other in lines[: len(lines) - i]:
+                other.result = NOT_KNOWN
+            return
+        line.result = judging.result()
+
+
 async def _write(gesture_id: str, lines: Sequence[Line]) -> None:
     if lines:
         async with database.AsyncSessionLocal() as db:
@@ -199,21 +239,32 @@ async def count_going(wanted: Sequence[Wanted]) -> dict:
     return await _files_of(lines) | {"left": [name for line in lines for name in line.left]}
 
 
-async def settle_left(gesture_id: str) -> None:
+async def settle_left(told: store.Told) -> None:
     """Settle a gesture that is said to be under way and that nothing does any more, once the start is over: before,
-    a copy it cut short may still be put in its place."""
-    if _start.is_over and gesture_id not in _works:
-        await _settle(gesture_id)
+    a copy it cut short may still be put in its place. One that was just written is about to begin."""
+    is_young = datetime.now(UTC) - cast(datetime, assume_utc(told.asked_at)) < _ABOUT_TO_BEGIN
+    if not _start.is_over or told.id in _works or told.status == Status.ASKED and is_young:
+        return
+    settling = _start.settled.get(told.id)
+    if settling is None:
+        settling = _start.settled[told.id] = asyncio.create_task(_settle(told.id))
+        settling.add_done_callback(lambda _: _start.settled.pop(told.id, None))
+    await asyncio.wait({settling}, timeout=_LOOK_S)
+    if settling.done() and (wrong := settling.exception()):
+        raise wrong
 
 
 async def settle_interrupted(copies: Sequence[Thread] = ()) -> None:
     """Judge what a brutal stop left half way, once the ``copies`` it cut short are settled: they are part of it.
     A share that no longer answers may hold one of these for ever: its gesture is then judged as the disks are."""
-    for copy in copies:
-        await asyncio.to_thread(copy.join, _SETTLE_S)
+    # Read first: one asked while the copies are waited for is under way, not left behind.
     async with database.AsyncSessionLocal() as db:
         left = await store.open_gestures(db)
+    for copy in copies:
+        await asyncio.to_thread(copy.join, _SETTLE_S)
     for gesture_id in left:
+        if gesture_id in _works:
+            continue
         with suppress(Exception):
             await _settle(gesture_id)
     _start.is_over = True
@@ -233,9 +284,7 @@ async def _settle_alone(gesture_id: str) -> None:
         told = [line for line, _ in await store.read_lines(db, gesture_id)] if found.status == Status.RUNNING else []
     lines = [line for line in told if line.result is None]
     try:
-        # From the last one: each finds its place as it left it.
-        for line in reversed(lines):
-            line.result = await asyncio.to_thread(judge, line)
+        await _judge_all(lines)
     except Exception:
         logger.exception("[FILES] Gesture %s could not be judged", gesture_id)
         raise

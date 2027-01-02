@@ -29,8 +29,8 @@ BONUS_FOLDERS: Final[frozenset[str]] = AMBIENCE_FOLDERS | {
     "behind the scenes", "bonus", "deleted scenes", "extras", "featurettes", "interviews", "sample", "samples",
     "scenes", "shorts", "trailers",
 }
-# The same by the end of a name: "Test Movie-trailer". With a dash: "The.Interview" is a film.
+# The same by the end of a name: "Test Movie-trailer". Of those media servers know, "scene", "short" and "interview" are
+# left out: they end the names of films, and of releases.
 BONUS_ENDING: Final[re.Pattern[str]] = re.compile(
-    r"(?:-(?:trailer|sample|featurette|behindthescenes|deleted|deletedscene|interview|scene|short)|\.sample|^sample|^trailer)\d{0,2}$",
-    re.IGNORECASE,
+    r"(?:-(?:trailer|sample|featurette|behindthescenes|deletedscene)|\.sample|^sample|^trailer)\d{0,2}$", re.IGNORECASE,
 )

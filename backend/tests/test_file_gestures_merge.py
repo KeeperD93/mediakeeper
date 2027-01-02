@@ -94,7 +94,9 @@ async def test_folders_that_hold_nothing_join_too(authed_client, media):  # noqa
     write(media / "series/Show/a.mkv")
     (media / "new/Show/Season 1").mkdir(parents=True)
     line = {"path": str(media / "new/Show"), "folder": str(media / "series"), "merges": True}
-    assert (await _ask(authed_client, "move", line))["status"] == "done"
+    told = await _ask(authed_client, "move", line)
+    # No file went: there is nothing to put back, and the page does not offer it.
+    assert (told["status"], told["undoable"]) == ("done", 0)
     assert list((media / "new").iterdir()) == []
 
     write(media / "new/Show/Season 2/b.mkv")
@@ -104,3 +106,30 @@ async def test_folders_that_hold_nothing_join_too(authed_client, media):  # noqa
     assert list((media / "new").iterdir()) == []
     assert (await _undo(authed_client, told)).json()["status"] == "done"
     assert tree(media).keys() == {"series/Show/a.mkv", "new/Show/Season 2/b.mkv"}
+    assert (await authed_client.get(f"{ROUTE}/{told['id']}")).json()["undoable"] == 0
+
+
+@pytest.mark.parametrize("disc", ["BDMV", "VIDEO_TS"])
+async def test_two_discs_are_never_mixed(authed_client, media, disc):  # noqa: F811
+    """Their parts bear the same names: neither would play again."""
+    for name in ("new", "films"):
+        write(media / name / "Movie" / disc / "STREAM/00001.m2ts", name)
+    write(media / "new/Movie" / disc / "STREAM/00002.m2ts")
+    before = tree(media)
+    for path, folder in (("new/Movie", "films"), (f"new/Movie/{disc}", "films/Movie")):
+        line = {"path": str(media / path), "folder": str(media / folder)}
+        told = await _ask(authed_client, "move", line)
+        assert [one["can_join"] for one in (await authed_client.get(f"{ROUTE}/{told['id']}/lines")).json()] == [False]
+        assert (await _ask(authed_client, "move", line | {"merges": True}))["done"] == 0
+    assert tree(media) == before
+
+
+async def test_a_disc_joins_the_rest_as_a_whole(authed_client, media):  # noqa: F811
+    for name in ("new/Movie/BDMV/STREAM/00001.m2ts", "new/Movie/BDMV/index.bdmv", "new/Movie/extra.nfo", "films/Movie/Movie.mkv"):
+        write(media / name)
+    told = await _ask(authed_client, "move", {"path": str(media / "new/Movie"), "folder": str(media / "films"), "merges": True})
+    assert (told["status"], told["total"]) == ("done", 2)
+    assert tree(media).keys() == {
+        "films/Movie/BDMV/STREAM/00001.m2ts", "films/Movie/BDMV/index.bdmv", "films/Movie/extra.nfo", "films/Movie/Movie.mkv",
+    }
+    assert not (media / "new/Movie").exists()

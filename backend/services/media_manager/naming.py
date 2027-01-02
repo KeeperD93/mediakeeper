@@ -9,7 +9,10 @@ def sanitize_filename(name: str, kept: str = "") -> str:
     Split and joined, in linear time: ``\\s*:\\s*`` was quadratic on a long run of spaces.
     """
     name = re.sub(r'[/\\]', ' ', name)
-    name = ''.join(sign for sign in name if sign not in '<>"|?*' or sign in kept)
+    left = ''.join(sign for sign in name if sign not in '<>"|?*' or sign in kept)
+    stem, dot, extension = left.rpartition('.')
+    # "Who is it ?.mkv" leaves no space before its extension.
+    name = f'{stem.rstrip()}.{extension}' if dot and extension.isalnum() and left != name else left
     if ':' in name and ':' not in kept:
         name = ' - '.join(part.strip() for part in name.split(':'))
     return ' '.join(name.split())

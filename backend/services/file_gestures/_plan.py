@@ -20,6 +20,7 @@ from constants.file_gestures import (
     TARGET_CHANGED,
     VOLUME_AWAY,
 )
+from constants.video_files import VIDEO_SUFFIXES
 from services.media_manager._copies import folders_around
 from services.media_manager._io import _is_link
 from services.media_manager._paths import (
@@ -32,8 +33,8 @@ from services.media_manager._paths import (
 from services.media_manager._scratch import _longest_name
 from services.media_manager.naming import sanitize_filename
 
-from ._beside import files_beside
-from ._line import Carried, Line, is_there, mark_of
+from ._beside import files_beside, told_name
+from ._line import Carried, Line, is_as_seen, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
 from ._wanted import Wanted
 
@@ -61,11 +62,15 @@ def plan_deletions(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
         if src is not None and line.result is None:
             line.is_folder = src.is_dir() and not _is_link(src)
             line.files = [Carried(src, None, mark_of(src))]
+            line.around = folders_around(src)
         lines.append(line)
     _refuse_twice(lines)
     good = [line for line in lines if line.result is None]
     for line, own in _companions([line for line in good if not line.is_folder]):
-        line.files += [Carried(path, None, mark_of(path)) for path in own]
+        # Another video only goes when it is asked for itself, were it a trailer.
+        videos = [path for path in own if path.suffix.lower() in VIDEO_SUFFIXES]
+        line.left += [path.name for path in videos]
+        line.files += [Carried(path, None, mark_of(path)) for path in own if path not in videos]
     return lines, [(Part.WHOLE, line) for line in good]
 
 
@@ -74,7 +79,7 @@ def _why_not_read(src: Path | None, one: Wanted) -> str | None:
         return PATH_NOT_ALLOWED
     if not is_there(src):
         return SOURCE_NOT_FOUND
-    if one.seen and not one.seen.fits(mark_of(src)):
+    if one.seen and not is_as_seen(src, one.seen):
         return FILE_REPLACED
     return None
 
@@ -156,14 +161,14 @@ def _name(line: Line, one: Wanted, own: str) -> str | None:
 
 
 def _refuse_twice(lines: list[Line]) -> None:
-    """A file asked for twice is done once."""
-    seen: set[str] = set()
+    """A file asked for twice is done once. Linux keeps apart two names that only differ by their capitals."""
+    seen: dict[str, Path] = {}
     for line in lines:
         if line.result is None:
-            spot = same_name(line.files[0].before)
-            if spot in seen:
+            path = line.files[0].before
+            other = seen.setdefault(same_name(path), path)
+            if other is not path and (str(other) == str(path) or _is_one_file(other, path)):
                 line.result = SAME
-            seen.add(spot)
 
 
 def _companions(lines: Sequence[Line]) -> Iterator[tuple[Line, list[Path]]]:
@@ -186,7 +191,7 @@ def _companions(lines: Sequence[Line]) -> Iterator[tuple[Line, list[Path]]]:
                     given.add(file)
             else:
                 left.append(file)
-        line.left = [path.name for path in left]
+        line.left = [told_name(path) for path in left]
         yield line, own + common
 
 
@@ -222,15 +227,25 @@ def _why_not(line: Line, one: Wanted) -> tuple[str | None, str | None]:
     is_taken = is_there(main.after) and same_name(main.after) != same_name(main.before)
     if is_taken and not line.is_folder and _is_one_file(main.before, main.after):
         return SAME_FILE, main.after.name
-    if one.replaces and is_taken:
+    return _take_agreed(line, one, is_taken=is_taken)
+
+
+def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None, str | None]:
+    """Note the files it may take the place of: those that were shown, as long as they are still the same."""
+    main = line.files[0]
+    agreed = dict(one.replaces_beside)
+    if one.replaces and is_taken and main.after:
         if line.is_folder or main.after.is_dir():
             return DESTINATION_EXISTS, main.after.name
-        if not one.replaces.fits(mark_of(main.after)):
-            return TARGET_CHANGED, main.after.name
-        # What goes with it stays, but for the names that are needed.
-        needed = {same_name(carried.after) for carried in line.files[1:] if carried.after}
-        own = [path for path in files_beside([main.after])[main.after].own if same_name(path) in needed]
-        line.replaced = [Carried(path, None, mark_of(path)) for path in (main.after, *own)]
+        agreed[main.after.name] = one.replaces
+    for carried in line.files:
+        # The other files of the one replaced stay: only the names that are needed are taken.
+        place = carried.after
+        seen = agreed.get(place.name) if place else None
+        if place and seen and is_there(place):
+            if not is_as_seen(place, seen):
+                return TARGET_CHANGED, place.name
+            line.replaced.append(Carried(place, None, mark_of(place)))
     return None, None
 
 
@@ -248,9 +263,8 @@ def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
     moving = [line for line in lines if line.result is None]
     sources = {same_name(one.before) for line in moving for one in line.files}
     for line in moving:
-        # Never in place of a file that has a line of its own.
-        if any(same_name(one.before) in sources for one in line.replaced):
-            line.result, line.blocker = DESTINATION_EXISTS, line.replaced[0].before.name
+        # One that has a line of its own is never replaced: that line frees its name, or this one is refused.
+        line.replaced = [one for one in line.replaced if same_name(one.before) not in sources]
     while True:
         kept = [line for line in lines if line.result is None]
         leaving = {same_name(one.before) for line in kept for one in line.files}

@@ -123,7 +123,11 @@ export function useGestures(whenOver) {
     const taken =
       told.kind === GESTURE.UNDO
         ? []
-        : failed.filter(one => one.result === NAME_TAKEN_THERE && (one.existing || one.can_join))
+        : failed.filter(
+            one =>
+              one.result === NAME_TAKEN_THERE &&
+              (one.existing || one.can_join || one.existing_beside.length),
+          )
     if (taken.length) toCompare.value = { gesture: told, lines: taken }
     const others = failed.filter(one => !taken.includes(one))
     if (others.length) failures.value = { gesture: told, lines: others }

@@ -63,10 +63,23 @@ def _files_inside(folder: Path, unreadable: list[OSError], whole: list[Path]) ->
             one for one in sorted((place / name for name in folders), key=by_name)
             if _has_listable_name(one.name) and not _is_link(one) and not is_path_within_backup_dir(one)
         ]
-        kept = [one for one in inside if one.name.upper() in DISC_FOLDERS or one.name.lower() in BONUS_FOLDERS]
+        kept = [one for one in inside if _is_one_thing(one)]
         whole += kept
         folders[:] = [one.name for one in inside if one not in kept]
         yield from sorted((place / name for name in names if name not in _REBUILT_BY_THE_SYSTEM), key=by_name)
+
+
+def _is_one_thing(folder: Path) -> bool:
+    """Whether what a folder holds is to be left in it: a disc, or the extras of a film or of a show. One that holds
+    seasons is a show of that name."""
+    if folder.name.upper() in DISC_FOLDERS:
+        return True
+    try:
+        return folder.name.lower() in BONUS_FOLDERS and not any(
+            season_of_folder(one.name) is not None for one in folder.iterdir() if one.is_dir()
+        )
+    except OSError:
+        return True
 
 
 def _together(folder: Path, opened: Sequence[str]) -> dict:
@@ -78,6 +91,9 @@ def _together(folder: Path, opened: Sequence[str]) -> dict:
         inside = _ensure_within_media_roots(str(folder / name))
         if inside is None or not inside.is_dir():
             unreadable.append(NotADirectoryError(name))
+        elif len(opened) > 1 and _is_one_thing(inside):
+            # Ticked along with the others. Alone, it is opened on purpose.
+            whole.append(inside)
         else:
             files.extend(_files_inside(inside, unreadable, whole))
     for reason in unreadable:

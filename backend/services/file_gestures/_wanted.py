@@ -14,6 +14,8 @@ class Wanted:
     # What the page saw there, and the file it agreed to replace.
     seen: Mark | None = None
     replaces: Mark | None = None
+    # The same for what goes with it: the names it agreed to take there, and what bears them.
+    replaces_beside: tuple[tuple[str, Mark], ...] = ()
     # This folder joins the one that has its name there: the person agreed to it.
     merges: bool = False
     # The very name it says, and no other file with it than those said: for what is taken back, or put together.
@@ -30,7 +32,8 @@ class Wanted:
     def to_json(self) -> dict:
         return {
             "path": self.path, "folder": self.folder, "name": self.name, "seen": _told(self.seen),
-            "replaces": _told(self.replaces), "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
+            "replaces": _told(self.replaces), "replaces_beside": [[name, _told(mark)] for name, mark in self.replaces_beside],
+            "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
             "made": list(self.made), "of_rank": self.of_rank,
         }
@@ -38,10 +41,11 @@ class Wanted:
     @classmethod
     def from_json(cls, told: dict) -> Self:
         return cls(
-            told["path"], told["folder"], told["name"], _mark(told["seen"]), _mark(told["replaces"]), told["merges"],
-            told["is_exact"], told["is_husk"],
-            tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), tuple(told["around"]),
-            tuple(told["made"]), told["of_rank"],
+            told["path"], told["folder"], told["name"], _mark(told["seen"]), _mark(told["replaces"]),
+            tuple((name, Mark(*mark)) for name, mark in told["replaces_beside"]),
+            merges=told["merges"], is_exact=told["is_exact"], is_husk=told["is_husk"],
+            files=tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), around=tuple(told["around"]),
+            made=tuple(told["made"]), of_rank=told["of_rank"],
         )
 
 

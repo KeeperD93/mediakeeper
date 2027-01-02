@@ -3,7 +3,6 @@ import errno
 import logging
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
 
 from constants.file_gestures import (
     DELETE_FAILED,
@@ -11,13 +10,14 @@ from constants.file_gestures import (
     DONE,
     FILE_REPLACED,
     MOVE_FAILED,
+    SAME,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
 )
 from services.media_manager._io import MoveStopped, _sync_delete, _sync_remove_emptied
 from services.media_manager._transfer import _sync_move
 
-from ._line import Carried, Line, is_there, mark_of
+from ._line import Carried, Line, is_as_agreed, is_there, mark_of
 from ._order import Part
 
 logger = logging.getLogger("mediakeeper.file_gestures")
@@ -31,15 +31,12 @@ def do(part: Part, line: Line) -> str:
     main = line.files[0]
     if line.is_husk:
         remove_empty(line.leaves)
-        return DONE
-    if part in {Part.WHOLE, Part.ASIDE} and (refusal := _what_changed(main)):
+        # Nothing of it is to be taken back.
+        return SAME
+    if part in {Part.WHOLE, Part.ASIDE} and (refusal := _what_changed(line)):
         return refusal
     if main.after is None:
         return _delete(line)
-    if line.replaced and not _is_as_agreed(line.replaced[0]):
-        # It may have waited for hours behind the other lines.
-        line.blocker = main.after.name
-        return TARGET_CHANGED
     try:
         _carry(part, line)
     except MoveStopped as stopped:
@@ -57,16 +54,16 @@ def do(part: Part, line: Line) -> str:
     return DONE
 
 
-def _what_changed(main: Carried) -> str | None:
-    """Whether the file is still the one the plan was made for."""
+def _what_changed(line: Line) -> str | None:
+    """Whether the files are still those the plan was made for: it may have waited for hours behind the other lines."""
+    main = line.files[0]
     if not is_there(main.before):
         return SOURCE_NOT_FOUND
-    return FILE_REPLACED if main.was and not main.was.fits(mark_of(main.before)) else None
-
-
-def _is_as_agreed(old: Carried) -> bool:
-    """Whether the file to replace is the one somebody agreed to lose, or is gone."""
-    return not is_there(old.before) or old.was is not None and old.was.fits(mark_of(old.before))
+    if main.was and not main.was.fits(mark_of(main.before)):
+        return FILE_REPLACED
+    changed = next((old.before.name for old in line.replaced if not is_as_agreed(old)), None)
+    line.blocker = changed or line.blocker
+    return TARGET_CHANGED if changed else None
 
 
 def _carry(part: Part, line: Line) -> None:
@@ -74,8 +71,8 @@ def _carry(part: Part, line: Line) -> None:
     pairs = [_from_to(part, one) for one in (*line.files[1:], line.files[0])]
     if part in {Part.WHOLE, Part.BACK}:
         pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
-    if line.replaced and part is Part.WHOLE:
-        _take_place(line)
+    if line.replaced and part in {Part.WHOLE, Part.BACK}:
+        _take_place(part, line)
         return
     moved: list[tuple[Path, Path]] = []
     try:
@@ -98,21 +95,20 @@ def _from_to(part: Part, one: Carried) -> tuple[Path, Path]:
     }[part]
 
 
-def _take_place(line: Line) -> None:
-    """Take the place of a file, then of those whose name what goes with it needs.
+def _take_place(part: Part, line: Line) -> None:
+    """Take the place of the files that were agreed to, the video first.
 
     Nothing of the old one goes before the new one is there, and the rest of what went with it stays."""
     main, *companions = line.files
-    _sync_move(main.before, cast(Path, main.after), replace=True)
-    agreed = {old.before for old in line.replaced[1:] if _is_as_agreed(old)}
+    src, place = _from_to(part, main)
+    _sync_move(src, place, replace=line.may_replace(place))
     for one in companions:
-        place = cast(Path, one.after)
+        src, place = _from_to(part, one)
         try:
-            _sync_move(one.before, place, replace=place in agreed)
+            _sync_move(src, place, replace=line.may_replace(place))
         except OSError:
-            logger.warning("[FILES] Left behind its video: %r", str(one.before), exc_info=True)
-            line.files.remove(one)
-            line.left.append(one.before.name)
+            logger.warning("[FILES] Left behind its video: %r", str(src), exc_info=True)
+            line.leave(one, src)
 
 
 def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:

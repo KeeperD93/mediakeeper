@@ -61,6 +61,7 @@ export const ended = (path, more) => ({
   is_undone: false,
   was: null,
   existing: null,
+  existing_beside: [],
   can_join: false,
   ...more,
 })

@@ -24,14 +24,22 @@
           {{ $t('fileManager.compare.folder') }}
         </span>
         <span v-else class="fm-cmp-sides">
-          <span>{{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}</span>
-          <span>{{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}</span>
-          <span v-if="alsoReplaced(line).length">
+          <template v-if="line.existing">
+            <span>
+              {{ $t('fileManager.compare.newOne') }} : {{ about(line.was, line.existing) }}
+            </span>
+            <span>
+              {{ $t('fileManager.compare.oldOne') }} : {{ about(line.existing, line.was) }}
+            </span>
+          </template>
+          <span v-if="line.existing_beside.length">
             {{
               $t(
-                'fileManager.compare.alsoReplaced',
-                { names: alsoReplaced(line).join(', ') },
-                alsoReplaced(line).length,
+                line.existing
+                  ? 'fileManager.compare.alsoReplaced'
+                  : 'fileManager.compare.besideOnly',
+                { names: line.existing_beside.map(one => one.name).join(', ') },
+                line.existing_beside.length,
               )
             }}
           </span>
@@ -93,8 +101,6 @@ const chooseForAll = one =>
   (chosen.value = lines.map((line, i) => (choicesOf(line).includes(one) ? one : chosen.value[i])))
 
 const nameOf = path => path.split('/').at(-1)
-/** What goes with the other one and has a name this one needs. */
-const alsoReplaced = ({ replaced, after }) => replaced.filter(name => name !== nameOf(after))
 function about(one, other) {
   const marks = [
     one.size > other.size && t('fileManager.compare.heavier'),
@@ -117,7 +123,9 @@ function apply() {
         path: line.path,
         folder,
         seen: line.was,
-        ...(chosen.value[i] === 'new' ? { name, replaces: line.existing } : { name: both }),
+        ...(chosen.value[i] === 'new'
+          ? { name, replaces: line.existing, replaces_beside: line.existing_beside }
+          : { name: both }),
       },
     ]
   })

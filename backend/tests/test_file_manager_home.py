@@ -191,3 +191,55 @@ async def test_films_side_by_side_tell_their_place_whatever_the_order_of_the_pla
     # Shows whose seasons are not read as such look like films in their folders.
     _fill(media, *(f"series/Show {n} (200{n})/backdrops/theme.mp4" for n in range(8)), "series/Show 9 (2009)/Season 1/a.mkv")
     assert await _homes(authed_client, media, FILM, new_films=None) == [("films", True, False)]
+
+
+def _shows(count: int = 13) -> list[str]:
+    return [f"series/Kept {number}/Season 1/a.mkv" for number in range(count)]
+
+
+async def test_a_download_with_the_folder_of_its_season_is_put_away_all_the_same(authed_client, media):
+    """Another one came with its seasons: shows only go through there."""
+    _fill(media, "downloads/Test Show/Test Show - S02E01.avi", "downloads/A.Whole.Show-TEAM/Season 1/x.S01E01.mkv", *_shows())
+    unsaid = {"new_series": None}
+    assert await _homes(authed_client, media, SHOW, **unsaid) == [("series/Test Show (2005)/Season 2", False, False)]
+    _fill(media, "series/Test Show (2005)/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW, **unsaid) == [("series/Test Show (2005)/Season 2", False, True)]
+
+
+@pytest.mark.parametrize("film", ["films/Test Show/Test.Show.1996.1080p.mkv", "films/Test Show/Test Show.mkv"])
+async def test_a_show_does_not_go_in_the_folder_of_the_film_of_its_title(authed_client, media, film):
+    _fill(media, film, *_shows(2))
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, False)]
+    _fill(media, "series/Test Show (2005)/Season 1/a.mkv")
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, True)]
+    # All in one place, they are side by side.
+    _fill(media, "series/Test Show/Test Show.mkv")
+    assert await _homes(authed_client, media, SHOW) == [("series/Test Show (2005)/Season 2", False, True)]
+
+
+@pytest.mark.parametrize(("there", "home"), [
+    # Of two places that have it: the one with its seasons, then the one of its year, then the one that is no release.
+    (["films/Test Show/b.mkv", "series/Test Show/Season 1/a.mkv"], "series/Test Show/Season 2"),
+    (["films/Test Show/Season 1/b.mkv", "series/Test Show (2005)/Season 1/a.mkv"], "series/Test Show (2005)/Season 2"),
+    (["films/Test.Show.S02.1080p-TEAM/a.mkv", "series/Test Show/Specials/a.mkv"], "series/Test Show/Saison 02"),
+])
+async def test_of_two_places_the_likeliest_is_taken(authed_client, media, there, home):
+    _fill(media, *there)
+    assert await _homes(authed_client, media, SHOW) == [(home, False, True)]
+
+
+async def test_shows_without_folders_for_their_seasons_tell_their_place_too(authed_client, media):
+    """Their episodes are straight in them: no show there is taken for a film, nor sent elsewhere."""
+    flat = [f"series/Kept {n} (200{n})/Kept {n} - S01E01.mkv" for n in range(6)]
+    _fill(media, *flat, "series/Test Show (2005)/Test Show - S02E01.mkv", "films/Another (2001)/a.mkv", "downloads/x.mkv")
+    unsaid = {"new_series": None, "new_films": None}
+    new = {"title": "New Show", "year": 2020, "is_series": True, "season": 1}
+    for here in ("downloads", "series"):
+        assert await _homes(authed_client, media, SHOW | {"season": None}, new | {"season": None}, FILM, here=here, **unsaid) == [
+            ("series/Test Show (2005)", True, True), ("series/New Show (2020)", False, False), ("films/Test Movie (2019)", False, False),
+        ]
+
+
+async def test_a_film_does_not_go_with_the_episodes_of_its_title(authed_client, media):
+    _fill(media, "series/Test Movie/Test Movie - S01E01.mkv", "films/Another (2001)/a.mkv")
+    assert await _homes(authed_client, media, FILM) == [("films/Test Movie (2019)", False, False)]

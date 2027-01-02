@@ -27,6 +27,19 @@ def mark_of(path: Path) -> Mark | None:
     return None if stat.S_ISDIR(found.st_mode) else Mark(found.st_size, found.st_mtime)
 
 
+def seen_at(path: Path) -> Mark | None:
+    """What a list tells of the file at ``path``: of a link, that of the file it leads to."""
+    try:
+        found = path.stat()
+    except OSError:
+        return mark_of(path)
+    return None if stat.S_ISDIR(found.st_mode) else Mark(found.st_size, found.st_mtime)
+
+
+def is_as_seen(path: Path, seen: Mark) -> bool:
+    return seen.fits(mark_of(path)) or seen.fits(seen_at(path))
+
+
 @dataclass
 class Carried:
     """One file of a line. ``after`` is ``None`` when it is to be deleted."""
@@ -49,7 +62,7 @@ class Line:
     is_husk: bool = False
     # Files that start with its name and stay, as nothing says that they are its own.
     left: list[str] = field(default_factory=list)
-    # Files it takes the place of, as was agreed: the video, then those whose name what goes with it needs.
+    # Files it takes the place of, as was agreed: that of the video, and those whose names what goes with it needs.
     replaced: list[Carried] = field(default_factory=list)
     # The folders made for it, the outermost first.
     made: list[Path] = field(default_factory=list)
@@ -72,9 +85,20 @@ class Line:
         """Everything it touches."""
         return [path for one in self.files for path in (one.before, one.after, one.via) if path] + [one.before for one in self.replaced]
 
-    def would_replace(self) -> list[str]:
-        """What has the names it asks for: to say it before anybody agrees to lose it."""
-        return [one.after.name for one in self.files if one.after and is_there(one.after)]
+    def in_the_way(self) -> list[tuple[str, Mark]]:
+        """What has the names that go with it: to say it before anybody agrees to lose it."""
+        found = ((one.after.name, seen_at(one.after)) for one in self.files[1:] if one.after)
+        return [(name, mark) for name, mark in found if mark]
+
+    def leave(self, one: Carried, at: Path) -> None:
+        """Tell that a file did not go with the others, and that nothing was replaced for it."""
+        self.files.remove(one)
+        self.left.append(at.name)
+        self.replaced = [old for old in self.replaced if old.before != one.after]
+
+    def may_replace(self, place: Path) -> bool:
+        """Whether somebody agreed to lose the file that is there, and it is still that one."""
+        return any(old.before == place and is_as_agreed(old) for old in self.replaced)
 
     def to_json(self) -> dict:
         def told(mark: Mark | None) -> list | None:
@@ -107,6 +131,11 @@ class Line:
             ],
             replaced=[Carried(Path(one), None, mark(was)) for one, was in told["replaced"]], made=[Path(one) for one in told["made"]], around=told["around"],
         )
+
+
+def is_as_agreed(old: Carried) -> bool:
+    """Whether the file to replace is the one somebody agreed to lose, or is gone."""
+    return not is_there(old.before) or old.was is not None and old.was.fits(mark_of(old.before))
 
 
 def is_there(path: Path) -> bool:

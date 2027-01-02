@@ -74,6 +74,20 @@ async def test_the_extras_of_a_show_are_neither_its_episodes_nor_taken_out(authe
     assert [one["name"] for one in (await _open(authed_client, "Show", "backdrops"))["items"]] == ["theme.mp4"]
 
 
+async def test_extras_ticked_among_other_folders_are_not_taken_out_either(authed_client, media):
+    for name in ("Season 1/a.mkv", "backdrops/theme.mp4", "extras/Making of.mkv"):
+        write_file(media / "Show" / name, "")
+    told = await _open(authed_client, "Show", "Season 1", "backdrops", "extras")
+    assert ([one["name"] for one in told["items"]], [one["name"] for one in told["others"]]) == (["a.mkv"], ["backdrops", "extras"])
+
+
+async def test_a_show_named_as_extras_are_is_a_show(authed_client, media):
+    for name in ("Extras/Season 1/a.mkv", "Show/Season 1/b.mkv"):
+        write_file(media / name, "")
+    told = await _open(authed_client, "", "Extras", "Show")
+    assert [one["name"] for one in told["items"]] == ["a.mkv", "b.mkv"]
+
+
 async def test_a_folder_gone_since_is_counted_as_not_read(authed_client, media):
     write_file(media / "Season 1" / "a.mkv", "")
     told = await _open(authed_client, "", "Season 1", "Season 9")

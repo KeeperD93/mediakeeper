@@ -1,13 +1,13 @@
 /** The names the server proposes for the files of the list, asked again at each change. */
 import { computed, ref, watch } from 'vue'
 import { useApi } from '@/composables/useApi'
-import { NAMED_AT_ONCE, NAME_CASE, SCOPE } from '@/constants/fileManager'
+import { NAMED_AT_ONCE, NAME_CASE, NAME_STATE, SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 
 /** The time for a word to be typed before the server is asked. */
 const PAUSE_MS = 250
-/** How many calls one list may need: each goes on from where the one before stopped. */
-const CALLS_MAX = 40
+/** Each call goes on from where the one before stopped: how many may bring no new name before the page gives up. */
+const IDLE_CALLS_MAX = 5
 
 const AS_READ = Object.freeze({
   title: null,
@@ -56,12 +56,16 @@ export function useProposal(folder, naming, isOff) {
       ...(naming.value && { naming: naming.value }),
     }
     try {
-      for (let call = 0; call < CALLS_MAX; call++) {
+      let waiting = Infinity
+      for (let idle = 0; idle < IDLE_CALLS_MAX;) {
         const found = await apiPost('/api/media/naming/propose', body)
         if (mine !== turn) return
         proposal.value = found
         hasFailed.value = false
         if (!found.is_partial) break
+        const left = found.files.filter(one => one.state === NAME_STATE.WAITING).length
+        idle = left < waiting ? 0 : idle + 1
+        waiting = Math.min(waiting, left)
       }
     } catch (e) {
       if (mine !== turn) return
