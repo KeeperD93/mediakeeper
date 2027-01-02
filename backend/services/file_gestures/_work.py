@@ -107,6 +107,8 @@ def _take_place(part: Part, line: Line) -> None:
     Nothing of the old one goes before the new one is there, and the rest of what went with it stays."""
     main, *companions = line.files
     src, place = _from_to(part, main)
+    # The old one may have gone since, and its folder with it.
+    place.parent.mkdir(parents=True, exist_ok=True)
     _sync_move(src, place, replace=line.may_replace(place))
     for one in companions:
         src, place = _from_to(part, one)

@@ -7,6 +7,7 @@ import pytest
 from constants.file_gestures import DESTINATION_EXISTS, DONE, TARGET_CHANGED
 from services.file_gestures import _work
 from services.file_gestures._line import Mark, mark_of
+from services.file_gestures._plan import plan_moves
 from services.file_gestures._wanted import Wanted
 from services.media_manager._io import MoveStopped
 from tests._gestures_bench import Part, back, rename, results, run, tree, write
@@ -225,3 +226,13 @@ async def test_two_files_that_a_disk_keeps_apart_are_compared(media, names):
     agreed = Wanted(source, name=name, replaces=mark_of(media / name), replaces_beside=tuple(refused.in_the_way()))
     assert results(await run([agreed])) == {names[0]: DONE}
     assert tree(media) == {name: names[0], name.replace(".mkv", ".fr.srt"): names[0].replace(".mkv", ".fr.srt")}
+
+
+async def test_the_old_one_and_its_folder_may_go_meanwhile(media):
+    """Somebody deletes them while the gesture waits for its turn: nothing is in the way any more."""
+    old, new = write(media / "films/Movie/Movie.mkv", "old"), write(media / "new/Movie.mkv", "better")
+    [line], _ = plan_moves([Wanted(str(new), folder=str(old.parent), replaces=mark_of(old))])
+    old.unlink()
+    old.parent.rmdir()
+    assert _work.do(Part.WHOLE, line) == DONE
+    assert tree(media) == {"films/Movie/Movie.mkv": "better"}
