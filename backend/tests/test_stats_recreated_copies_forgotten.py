@@ -41,13 +41,15 @@ def _plays(*, second=NUMBERS) -> list:
     return plays
 
 
-@pytest.mark.parametrize(("other", "home"), [("beside it", "old"), ("added since", "moved"), ("elsewhere", "moved")])
-async def test_a_series_put_away_little_by_little_is_not_passed_over_for_a_copy(db_session, other, home):
+@pytest.mark.parametrize(("other", "second", "home"), [
+    ("beside it", NUMBERS, "old"), ("beside it", (), "old"), ("added since", NUMBERS, "moved"), ("elsewhere", NUMBERS, "moved"),
+], ids=["beside it", "beside it, the second season never watched", "added since", "elsewhere"])
+async def test_a_series_put_away_little_by_little_is_not_passed_over_for_a_copy(db_session, other, second, home):
     """Its second season came to the other library when it left the first one."""
     copy = _seasons("copy", 1, 2, name="Essai (VF)", original="Test Series")
     beside, elsewhere = [copy] if other == "beside it" else [], [copy] if other == "elsewhere" else []
     await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2), *beside], archives=[], uhd=elsewhere)
-    db_session.add_all(_plays())
+    db_session.add_all(_plays(second=second))
     moved = {"name": TRANSLATED, "original": "Test Series"}
     await an_hour(
         db_session, THEN, times=SETTLED_READINGS + 2, shows=[_seasons("old", 2), *beside], archives=[_seasons("moved", 1, **moved)], uhd=elsewhere,
@@ -56,6 +58,18 @@ async def test_a_series_put_away_little_by_little_is_not_passed_over_for_a_copy(
     await an_hour(db_session, at, times=3, shows=beside, archives=[whole], uhd=elsewhere)
     await an_hour(db_session, at + 3 * HOUR, times=3, shows=beside, archives=[whole], uhd=[] if other == "beside it" else [copy])
     assert {one.rsplit("-", 1)[0] for one in await homes(db_session)} == {home}
+
+
+async def test_a_season_its_copy_received_before_the_last_one_left_settles_nothing(db_session):
+    copy = {"name": TRANSLATED, "original": "Test Series"}
+    await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1, 2, 3)], uhd=[_seasons("copy", 1, **copy)])
+    db_session.add_all(_plays())
+    await an_hour(db_session, THEN, times=SETTLED_READINGS + 2, shows=[_seasons("old", 2, 3)], uhd=[_seasons("copy", 1, **copy)])
+    at = FORGOTTEN + 2 * HOUR
+    await an_hour(db_session, at, shows=[_seasons("old", 3)], uhd=[_seasons("copy", 1, **copy)])
+    await an_hour(db_session, at + HOUR, times=5, shows=[_seasons("old", 3)], uhd=[_seasons("copy", 1, 2, **copy)])
+    out = await an_hour(db_session, at + 6 * HOUR, shows=[], uhd=[_seasons("copy", 1, 2, **copy)])
+    assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
 
 
 async def test_a_season_forgotten_of_a_series_made_again_since(db_session):
