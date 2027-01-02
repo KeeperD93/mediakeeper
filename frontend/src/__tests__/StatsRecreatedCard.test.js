@@ -61,6 +61,31 @@ describe('left aside', () => {
     expect(leftAside(wrapper)).toHaveLength(51)
     expect(leftAside(wrapper).at(-1)).toBe('et 21 autres épisodes et films')
   })
+
+  it.each([
+    [
+      'fr',
+      "les mêmes fichiers sont dans une autre bibliothèque, mais c'est peut-être une autre copie",
+    ],
+    ['en', 'the same files are in another library, but it may be another copy'],
+  ])('does not say how long the original is waited for, in %s', async (locale, said) => {
+    i18n.global.locale.value = locale
+    const wrapper = await look({
+      skipped: 6,
+      skipped_titles: [line('Test Series', 6, { reason: 'only_a_copy' })],
+    })
+
+    expect(leftAside(wrapper)[0]).toContain(said)
+    expect(leftAside(wrapper)[0]).not.toMatch(/jours?|semaine|days?|week/)
+  })
+})
+
+it.each([
+  ['fr', "si assez d'épisodes en ont été vus, il suit aussi les changements suivants"],
+  ['en', 'if enough of its episodes were watched, it also follows later changes'],
+])('says what it takes for the history to follow the next names, in %s', async (locale, said) => {
+  i18n.global.locale.value = locale
+  expect(text((await look({})).get('.tool-desc'))).toContain(said)
 })
 
 describe('to relink', () => {

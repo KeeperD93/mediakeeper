@@ -839,7 +839,7 @@
     },
     "recreated": {
       "title": "Titres recréés par le serveur média",
-      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement. Si une série rattachée a changé de nom à cette occasion, son historique prend le nouveau, et le suit s'il change encore ; des épisodes laissés de côté, car effacés depuis, peuvent le prendre aussi. Ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
+      "desc": "Quand un dossier est renommé, le serveur média recrée le titre sous un nouveau numéro : son historique n'est plus reconnu et il apparaît en double dans les classements. Le rattachement se fait tout seul au rafraîchissement. Si une série rattachée a changé de nom à cette occasion, son historique prend le nouveau ; si assez d'épisodes en ont été vus, il suit aussi les changements suivants. Des épisodes laissés de côté, car effacés depuis, peuvent prendre ce nom aussi. Ici, Vérifier montre ce qui serait rattaché, sans rien changer.",
       "look": "Vérifier",
       "relink": "Rattacher l'historique",
       "found": "{n} épisode ou film à rattacher | {n} épisodes et films à rattacher",
@@ -863,7 +863,7 @@
         "movie_not_found": "aucun film de ce nom sur le serveur média",
         "several_movies": "plusieurs films portent ce nom, rien ne dit lequel c'était",
         "title_uncertain": "un titre correspond, mais rien ne prouve que c'est le même",
-        "only_a_copy": "seule une autre copie a été trouvée, dans une autre bibliothèque : l'historique attend l'original, plusieurs jours s'il le faut",
+        "only_a_copy": "les mêmes fichiers sont dans une autre bibliothèque, mais c'est peut-être une autre copie : l'historique attend que l'original revienne",
         "nothing_to_match_on": "ni nom de série ni titre enregistré",
         "lookup_failed": "le serveur média n'a pas répondu pour ce titre"
       }
