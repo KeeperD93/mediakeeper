@@ -85,13 +85,14 @@ async def test_an_id_dealt_to_another_title_since_does_not_say_when_the_first_on
     assert await homes(db_session) == {"newer"}
 
 
-async def test_an_episode_numbered_again_before_it_left_still_says_when(db_session):
-    """The media server identified its series more than a week before: another name, other numbers, the same ids."""
+@pytest.mark.parametrize("changed", [{"ParentIndexNumber": 2}, {"RunTimeTicks": 20_000_000_001}], ids=["numbered again", "replaced by a better file"])
+async def test_an_episode_that_changed_before_it_left_still_says_when(db_session, changed):
+    """The media server identified its series more than a week before: another name, the same ids."""
     await an_hour(db_session, START, times=BEFORE, shows=[_seasons("old", 1)], uhd=[a_copy()])
     db_session.add_all(_plays(second=()))
     identified = _seasons("old", 1, name="Essai")
     for episode in identified["episodes"]:
-        episode["ParentIndexNumber"] = 2
+        episode |= changed
     await an_hour(db_session, THEN, times=SETTLED_READINGS + 2, shows=[identified], uhd=[a_copy()])
     out = await an_hour(db_session, FORGOTTEN + 2 * HOUR, shows=[], uhd=[a_copy()])
     assert (out["paired"], {line["reason"] for line in out["skipped_titles"]}) == (0, {"only_a_copy"})
