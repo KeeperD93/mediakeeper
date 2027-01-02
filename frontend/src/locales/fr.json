@@ -1782,7 +1782,8 @@
     "path": {
       "title": "Dossier ouvert",
       "all": "Tous les emplacements",
-      "together": "{n} dossier ouvert | {n} dossiers ouverts ensemble",
+      "together": "{n} élément ouvert | {n} éléments ouverts ensemble",
+      "gone": "« {name} » n'est plus là : voici le dossier qui le contenait.",
       "reload": "Relire le dossier",
       "around": "Dossiers voisins",
       "first": "Premier",
@@ -2000,7 +2001,7 @@
       "several_titles": "Ce dossier range plusieurs titres : aucun d'eux ne lui donne son nom. Tapez-le si vous voulez le changer.",
       "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
-      "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
+      "title_unsure": "Le titre trouvé n'est pas certain : vérifiez que c'est le bon, ou choisissez-en un autre.",
       "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
       "season_differs": "Le nom et le dossier n'annoncent pas la même saison. Celle du nom est proposée.",
       "season_guessed": "Ni le nom ni le dossier ne disent la saison.",
@@ -2049,7 +2050,7 @@
     "undo": {
       "do": "Annuler ce geste",
       "title": "Annuler ce geste ?",
-      "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
+      "rename": "{n} élément reprendra son ancien nom. | {n} éléments reprendront leur ancien nom.",
       "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
       "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers.",
       "trash": "{n} élément reviendra de la corbeille, à sa place. | {n} éléments reviendront de la corbeille, à leur place.",
@@ -2070,7 +2071,7 @@
         "trash": "Mise à la corbeille : {done} sur {total}"
       },
       "over": {
-        "rename": "{n} fichier renommé. | {n} fichiers renommés.",
+        "rename": "{n} élément renommé. | {n} éléments renommés.",
         "move": "{n} élément déplacé. | {n} éléments déplacés.",
         "extract": "{n} fichier extrait. | {n} fichiers extraits.",
         "delete": "{n} élément supprimé. | {n} éléments supprimés.",
@@ -2102,6 +2103,9 @@
     },
     "compare": {
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
+      "titleFolder": "Ce dossier existe déjà | {n} dossiers existent déjà",
+      "titleMixed": "Cet élément existe déjà | {n} éléments existent déjà",
+      "quality": "Comparer la qualité",
       "hint": "Comparez, puis choisissez. Les sous-titres et les images d'un fichier remplacé restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
       "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. Si vous gardez l'ancien, la vidéo reste où elle est. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}. Si vous gardez les anciens, la vidéo reste où elle est.",
@@ -2249,7 +2253,7 @@
       },
       "bar": {
         "title": "Trouver et cocher",
-        "text": "Filtrez, triez, cochez tout. Maj et Ctrl cochent plusieurs lignes, et un rectangle tracé à la souris aussi."
+        "text": "Filtrez, triez, cochez tout. Maj et Ctrl cochent plusieurs lignes, et un rectangle tracé à la souris aussi. Plusieurs dossiers cochés s'ouvrent ensemble, dans une seule liste."
       },
       "names": {
         "title": "Le titre reconnu",
@@ -2261,7 +2265,7 @@
       },
       "actions": {
         "title": "Renommer et ranger",
-        "text": "Ce qui est coché s'utilise ici : renommer sur place, ou ranger chaque fichier dans le dossier de son titre. Les sous-titres et les images suivent leur vidéo."
+        "text": "Dès que des lignes sont cochées, une barre s'ouvre en bas de la page : renommer sur place, ranger chaque fichier dans le dossier de son titre, déplacer, supprimer. Les sous-titres et les images suivent leur vidéo."
       },
       "duo": {
         "title": "Deux dossiers côte à côte",

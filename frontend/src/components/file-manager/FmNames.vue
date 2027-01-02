@@ -121,7 +121,7 @@ const areToolsOpen = ref(false)
 const titles = computed(() => proposal.value?.titles ?? [])
 // The title of the whole list, when it has only one.
 const only = computed(() => (titles.value.length === 1 ? titles.value[0] : null))
-const isSeries = computed(() => Boolean(only.value?.is_series))
+const isSeries = computed(() => titles.value.length > 0 && titles.value.every(one => one.is_series))
 const titleIcon = computed(() => (titles.value.length > 1 ? Files : Search))
 const titleLabel = computed(() => {
   if (isNaming.value && !proposal.value) return t('fileManager.names.looking')

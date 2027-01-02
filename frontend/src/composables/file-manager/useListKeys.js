@@ -15,7 +15,7 @@ const STEPS = Object.freeze({
 /** ``list``: the element that holds the lines. ``open``, ``edit`` and ``tell`` are done by it, to one of them. */
 export function useListKeys(list, { open, edit, tell }) {
   const { spot, filter, hidesSettled, lines, shown, showMore } = useFileManager()
-  const { ticked, tick, tickAll, untick, climb } = useFileManager()
+  const { ticked, tick, startRange, tickAll, untick, climb } = useFileManager()
   const stop = ref(0)
   watch([spot, filter, hidesSettled], () => (stop.value = 0))
 
@@ -27,8 +27,7 @@ export function useListKeys(list, { open, edit, tell }) {
     list.value?.querySelectorAll('.fm-line')[at]?.focus()
   }
   async function goBy(by, isRange) {
-    const start = lines.value[stop.value].path
-    if (isRange && !ticked.value.has(start)) tick(start)
+    if (isRange) startRange(lines.value[stop.value].path)
     await focusLine(stop.value + by)
     if (isRange) tick(lines.value[stop.value].path, { isRange: true })
   }

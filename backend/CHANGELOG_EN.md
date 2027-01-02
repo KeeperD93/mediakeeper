@@ -21,7 +21,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
 - New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
-- New media manager — when a file is already there, the two are compared by size and date. Neither is replaced unless asked to.
+- New media manager — when a file is already there, the two are compared: picture, languages, duration, size and date. Neither is replaced unless asked to.
+- New media manager — when several series have the same name, the one you already have is chosen. When you have none of them, or several, the title is still to be checked.
 - New media manager — a film in its extended, director's or 3D version keeps that mention at the end of its name.
 - New media manager — a guided tour presents the page the first time, with bubbles on each part. A question mark button starts it again.
 - New media manager — the details of a file show its picture, its audio tracks and its subtitles, and go to the next file without closing. They warn when a name announces several languages and the file holds only one.

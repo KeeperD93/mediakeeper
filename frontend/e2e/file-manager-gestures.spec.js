@@ -25,7 +25,7 @@ test('the ticked files are renamed, and the gesture is taken back with the keybo
 }) => {
   const sent = await open(page)
   await page.getByRole('button', { name: 'Rename here (6)' }).click()
-  await expect(actions(page)).toContainText('6 files renamed.')
+  await expect(actions(page)).toContainText('6 items renamed.')
   await page.keyboard.press('Control+z')
   // Not the button of the bar, that the question covers.
   await page.getByRole('dialog').getByRole('button', { name: 'Undo this action' }).click()
