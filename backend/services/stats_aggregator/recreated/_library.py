@@ -55,11 +55,11 @@ class Departures:
     left: Mapping[str, Shelves] = field(default_factory=dict)
 
     def is_copy(self, item_id: str, shelves: Shelves) -> bool:
-        """Whether what holds the file played was there beside it, in another library: the title played can still
-        come back, or be on its way under another id. In its own library the day proves nothing: made again, a film
-        keeps that of the one before."""
+        """Whether what holds the file played was there beside it, and lacks one of its libraries: the title played can
+        still come back, or be on its way under another id. In every one of them the day proves nothing: made again, a
+        film keeps that of the one before."""
         left = self.left.get(item_id, {})
-        return bool(left and shelves) and left.keys().isdisjoint(shelves) and min(shelves.values()) < max(left.values())
+        return bool(shelves) and not left.keys() <= shelves.keys() and min(shelves.values()) < max(left.values())
 
     def of_series(self, group: Group) -> "Departures":
         """What the libraries no longer remember left with the last of its series, at the latest, watched or not."""

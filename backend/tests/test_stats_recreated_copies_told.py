@@ -247,3 +247,19 @@ async def test_a_series_watched_while_it_moved_is_no_copy(db_session):
     await an_hour(db_session, THEN, shows=[watched()], uhd=[a_copy("new")])
     await an_hour(db_session, THEN + HOUR, times=2, shows=[], uhd=[a_copy("new")])
     assert await homes(db_session) == {"new"}
+
+
+async def test_a_copy_in_one_of_its_two_libraries_waits(db_session):
+    """A folder can be in two of them, and its copy in one."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], family=[watched(), a_copy()])
+    await _store(db_session, *seen())
+    await an_hour(db_session, THEN, shows=[], family=[a_copy()])
+    await an_hour(db_session, THEN + HOUR, times=2, shows=[watched("new")], family=[watched("new"), a_copy()])
+    assert await homes(db_session) == {"new"}
+
+
+async def test_the_copy_of_a_film_in_one_of_its_two_libraries_waits(db_session):
+    await an_hour(db_session, START, times=BEFORE, films=[a_film("old", "Test Movie")], films_family=[a_film("old", "Test Movie"), a_film("copy")])
+    await _store(db_session, film_seen())
+    out = await an_hour(db_session, THEN, films=[], films_family=[a_film("copy")])
+    assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "only_a_copy", "kind": "movie", "count": 1}]
