@@ -105,7 +105,7 @@ async function open(one) {
   if (opened.value === one.id) lines.value = found
 }
 const stateOf = ({ status, total, done }) =>
-  status === GESTURE_STATUS.DONE
+  status === GESTURE_STATUS.DONE || total === done
     ? ''
     : t(`fileManager.history.states.${status}`, { n: total - done }, total - done)
 

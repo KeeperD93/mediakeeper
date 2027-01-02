@@ -63,8 +63,11 @@ describe('new media manager — what waits in the trash', () => {
   })
 
   it('leads from what was deleted to the trash it waits in', async () => {
-    await open({}, { [`GET ${ROUTE}`]: [told({ id: 'x', kind: 'trash', lines: [1] })] })
+    const undone = told({ id: 'y', kind: 'undo', lines: [1] }, { status: 'partial' })
+    await open({}, { [`GET ${ROUTE}`]: [told({ id: 'x', kind: 'trash', lines: [1] }), undone] })
     await click(button('Last actions'))
+    // All of it was done, were there something to say of a line.
+    expect(document.querySelector('.fm-his').textContent).not.toContain('0 failed')
     expect(document.querySelector('.fm-his').textContent).toContain('1 item moved to the trash.')
     expect(document.querySelector('.fm-his-trash')).not.toBeNull()
   })

@@ -11,6 +11,7 @@ from constants.file_gestures import (
     NOT_IN_TRASH,
     OLD_BACK_ALONE,
     OLD_NOT_BACK,
+    SOURCE_NOT_FOUND,
     VOLUME_AWAY,
     Status,
 )
@@ -165,6 +166,31 @@ async def test_an_old_one_truly_gone_is_told_even_with_its_disk_there(authed_cli
     [line] = await _lines(authed_client, back)
     # The new one did leave: it counts, and the line says the rest.
     assert (line["result"], back["status"], back["done"]) == (OLD_NOT_BACK, "partial", 1)
+
+
+async def test_neither_of_them_is_anywhere(authed_client, media):  # noqa: F811
+    """The new one was deleted, and the old one left the trash: nothing moves, and nothing is said to."""
+    old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
+    told = await _replace(authed_client, old, new)
+    old.unlink()
+    _empty_the_trash(media)
+    back = (await _undo(authed_client, told)).json()
+    [line] = await _lines(authed_client, back)
+    assert (line["result"], back["done"], tree(media)) == (SOURCE_NOT_FOUND, 0, {})
+
+
+async def test_the_old_one_that_is_missing_is_named(authed_client, media):  # noqa: F811
+    for folder, content in (("films", "old"), ("new", "new")):
+        for name in ("a.mkv", "a.fr.srt"):
+            write(media / folder / name, content)
+    line = {"path": str(media / "new/a.mkv"), "folder": str(media / "films")}
+    line["replaces"] = {"size": 3, "mtime": (media / "films/a.mkv").stat().st_mtime}
+    [asked] = await _lines(authed_client, await _ask(authed_client, "move", line))
+    told = await _ask(authed_client, "move", line | {"replaces_beside": asked["existing_beside"]})
+    [gone] = (media / ".mediakeeper-trash").glob("*/content/a.fr.srt")
+    gone.unlink()
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert (line["result"], line["blocker"], tree(media)["films/a.mkv"]) == (OLD_NOT_BACK, "a.fr.srt", "old")
 
 
 async def test_its_place_taken_since_it_waits(authed_client, media):  # noqa: F811

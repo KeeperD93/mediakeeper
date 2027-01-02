@@ -22,7 +22,8 @@ scan, and comes back the same way once put back.
   days.json              the days counted for each file, and its delay
   <32 letters and digits>/
     card.json            where the file comes from
-    content/             the file, and its own subtitles
+    content/             the file, and what goes with it: subtitles, pictures,
+                         or a whole folder
 ```
 
 Nothing of it is in the database. Restoring an older backup, or installing
@@ -41,8 +42,8 @@ that was off keeps the files longer, and a clock that jumps years ahead takes
 them no sooner than a day or two.
 
 A file deleted from the Duplicates page leaves only while a version that was
-kept is still at its place, whole and of the same size. When none is, it may be the last one you have: it
-waits, the page says so, and you decide. So it does when you move that
+kept is still at its place, whole and of the same size. When none is, it may
+be the last one you have: it waits, the page says so, and you decide. So it does when you move that
 version to another folder, take a track out of it or put a better one in its
 stead. Renamed in its folder, it is found again by its size and its date, as
 long as it is the only video there to have both.
@@ -56,8 +57,8 @@ the task does not run.
 
 ## When a file cannot go to the trash
 
-It then keeps its place, and the page says why. You can always tick "Delete
-right away", which needs no trash.
+It then keeps its place, and the page says why. In all these cases but the
+last one, "Delete right away" still works: it needs no trash.
 
 - **No media folder on the disk of the file.** The trash is at the top of a
   media folder of the settings, and a file never changes disk: if
@@ -68,6 +69,8 @@ right away", which needs no trash.
 - **A pool of disks that refuses to make a folder on the disk of the file**
   (mergerfs with a policy that keeps existing paths, such as `epmfs`):
   another policy lets the trash work.
+- **MediaKeeper may not take the file out of its folder.** Deleting it for
+  good is refused too: give MediaKeeper the right to write in that folder.
 
 ## By hand
 

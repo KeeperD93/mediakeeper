@@ -16,6 +16,7 @@ from constants.file_gestures import (
     NOT_KNOWN,
     OLD_BACK_ALONE,
     OLD_NOT_BACK,
+    SOURCE_NOT_FOUND,
     VOLUME_AWAY,
 )
 from services.duplicate_trash import (
@@ -119,6 +120,9 @@ def give_way(line: Line) -> str:
     ended = [_come_back(old, old.trashed, line) for old in line.give_way if old.trashed]
     # It was no longer there to be taken back.
     is_alone = line.is_back and line.files[0].was is None
+    if is_alone and all(one == OLD_NOT_BACK for one in ended):
+        # Neither of them is anywhere: nothing moved.
+        return SOURCE_NOT_FOUND
     return next((one for one in ended if one != DONE), OLD_BACK_ALONE if is_alone else DONE)
 
 
@@ -126,6 +130,7 @@ def _come_back(old: Carried, entry_id: str, line: Line) -> str:
     if where_is(old.before, entry_id) is None:
         if is_home(old):
             return DONE
+        line.blocker = old.before.name
         return VOLUME_AWAY if is_away(old.before, old.around) else OLD_NOT_BACK
     if is_there(old.before):
         line.blocker = old.before.name

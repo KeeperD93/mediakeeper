@@ -41,7 +41,9 @@ async def test_the_folder_that_lets_nothing_go_is_told_from_a_disk_without_a_tra
 
 
 async def test_what_was_replaced_is_told_when_the_new_file_is_in_both_places(authed_client, media, monkeypatch):  # noqa: F811
+    """Its subtitles did not move then: the old one is at home, and not in the trash."""
     old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
+    write(media / "films/a.fr.srt", "old"), write(media / "new/a.fr.srt", "new")
     move = _work._sync_move
 
     def kept(src, target, **more):
@@ -50,7 +52,8 @@ async def test_what_was_replaced_is_told_when_the_new_file_is_in_both_places(aut
 
     monkeypatch.setattr(_work, "_sync_move", kept)
     line = {"path": str(new), "folder": str(media / "films"), "replaces": {"size": 3, "mtime": old.stat().st_mtime}}
-    [told] = await _lines(authed_client, await _ask(authed_client, "move", line))
+    beside = {"name": "a.fr.srt", "size": 3, "mtime": (media / "films/a.fr.srt").stat().st_mtime}
+    [told] = await _lines(authed_client, await _ask(authed_client, "move", line | {"replaces_beside": [beside]}))
     assert (told["result"], told["replaced"], told["lost"]) == ("source_kept", ["a.mkv"], [])
     assert in_trash(media) == [("a.mkv", "old")]
 

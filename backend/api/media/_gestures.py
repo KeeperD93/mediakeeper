@@ -124,7 +124,8 @@ class ToldLine(BaseModel):
         main = line.main
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
-        replaced = line.replaced if line.result in ARRIVED else []
+        # One whose place was not taken after all is at home.
+        replaced = [one for one in line.replaced if not gestures.is_home(one)] if line.result in ARRIVED else []
         gone = [
             (main, line.around)
         ] if main and main.trashed and after is None and line.result == DONE else [(one, one.around) for one in replaced]
