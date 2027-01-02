@@ -9,6 +9,7 @@ import { mount } from '@vue/test-utils'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
 
 import SchedulerTaskRow from '@/components/settings/SchedulerTaskRow.vue'
+import { TASK_CUT_SHORT } from '@/constants/scheduler'
 
 const RETRY_KEY = 'scheduler.retryPending'
 const noop = () => {}
@@ -52,6 +53,13 @@ describe('Scheduler retry notice', () => {
   it('announces a new attempt on a failed task that is on', () => {
     const w = mountRow(FAILED_TASK)
     expect(w.text()).toContain(RETRY_KEY)
+    w.unmount()
+  })
+
+  it('promises nothing soon for a run stopped because it did not end', () => {
+    const w = mountRow({ ...FAILED_TASK, last_error: TASK_CUT_SHORT })
+    expect(w.text()).not.toContain(RETRY_KEY)
+    expect(w.text()).toContain('scheduler.cutShort')
     w.unmount()
   })
 

@@ -107,7 +107,7 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         # Nothing was written: the previous results stay served as they were.
         _state.finish_scan(error=exc.code)
         raise
-    except Exception:
+    except BaseException:  # cut short by the scheduler too: nobody else would say it is over
         # The status shows a code; the caller logs the exception itself.
         _state.finish_scan(error=SCAN_FAILED)
         raise
@@ -204,7 +204,7 @@ async def incremental_scan(db: AsyncSession) -> dict:
         # Nothing was written: the previous results stay served as they were.
         _state.finish_scan(error=exc.code)
         raise
-    except Exception:
+    except BaseException:
         _state.finish_scan(error=SCAN_FAILED)
         raise
 

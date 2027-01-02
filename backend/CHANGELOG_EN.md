@@ -76,6 +76,9 @@ This section intentionally has no date so it is not shown to users.
 - Media Manager — a file whose episode TMDB does not have, as the second half of a double one, could be given the name of another. It now keeps its number, and its row says "Not on TMDB".
 - Media manager — videos in .ts, .m2ts, .webm or .mpg were missing from the list. They are now there.
 - Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
+- Scheduler — when the server started with a wrong date, almost every automatic task stopped until the next restart. Each one now goes on at its usual pace.
+- Scheduler — a task that no longer answered, on a frozen network drive for example, blocked all the next ones. It is now stopped after one hour or six depending on the task, and the others go on.
+- Users — an access that had come to its end stayed open for as long as a long scan of the library was running. It now closes without waiting for the scan to end.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

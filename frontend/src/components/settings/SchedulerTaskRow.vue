@@ -43,7 +43,7 @@
           </span>
           <template v-if="task.last_error && task.enabled">
             <span class="str-meta-sep">·</span>
-            <span>{{ $t('scheduler.retryPending') }}</span>
+            <span>{{ $t(wasCutShort ? 'scheduler.cutShort' : 'scheduler.retryPending') }}</span>
           </template>
         </div>
       </div>
@@ -121,6 +121,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CirclePlay, MoreVertical } from 'lucide-vue-next'
 import SchedulerTaskRowMenu from './SchedulerTaskRowMenu.vue'
+import { TASK_CUT_SHORT } from '@/constants/scheduler'
 import '@/assets/styles/settings/scheduler-task-row.css'
 
 const { t } = useI18n()
@@ -142,6 +143,8 @@ const props = defineProps({
 })
 
 const menuOpen = ref(false)
+// It waits for its usual turn: a retry soon after is for the other errors.
+const wasCutShort = computed(() => props.task.last_error === TASK_CUT_SHORT)
 const progressPercent = computed(() => {
   const p = props.task.progress
   if (!p || !p.total) return 0

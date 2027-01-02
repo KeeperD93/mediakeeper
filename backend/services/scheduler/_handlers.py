@@ -5,6 +5,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.background_jobs import SCAN_FAILED
+from core.async_utils import each_in_turn
 
 from ._progress import update_progress
 
@@ -129,11 +130,13 @@ async def _handler_progress_notifications(db: AsyncSession) -> None:
     )
     from services.portal.year_in_review import announce_year_in_review
 
-    await announce_started_boosts(db)
-    await announce_month_recap(db)
-    await announce_year_in_review(db)
-    await announce_top3_entries(db)
-    await warn_streaks_about_to_break(db)
+    await each_in_turn(db, [
+        ("boosts", announce_started_boosts),
+        ("month", announce_month_recap),
+        ("year", announce_year_in_review),
+        ("podium", announce_top3_entries),
+        ("streaks", warn_streaks_about_to_break),
+    ])
 
 
 async def _handler_library_notifications(db: AsyncSession) -> dict:
@@ -146,10 +149,7 @@ async def _handler_library_notifications(db: AsyncSession) -> dict:
     """
     from services.portal.follows import announce_new_episodes
     from services.portal.library_notifications import announce_library_arrivals
-    return {
-        "told": await announce_library_arrivals(db),
-        "episodes": await announce_new_episodes(db),
-    }
+    return await each_in_turn(db, [("told", announce_library_arrivals), ("episodes", announce_new_episodes)])
 
 
 async def _handler_portal_announcements(db: AsyncSession) -> dict:
@@ -163,13 +163,13 @@ async def _handler_portal_announcements(db: AsyncSession) -> dict:
         announce_new_version,
     )
 
-    return {
-        "news": await announce_live_news(db),
-        "version": await announce_new_version(db, PORTAL_VERSION),
-        "endings": await warn_of_ending_access(db),
-        "releases": await announce_releases(db),
-        "polls": await announce_polls(db),
-    }
+    return await each_in_turn(db, [
+        ("news", announce_live_news),
+        ("version", lambda db: announce_new_version(db, PORTAL_VERSION)),
+        ("endings", warn_of_ending_access),
+        ("releases", announce_releases),
+        ("polls", announce_polls),
+    ])
 
 
 async def _handler_poll_xp(db: AsyncSession) -> dict:
@@ -184,11 +184,7 @@ async def _handler_notification_summary(db: AsyncSession) -> dict:
     from services.portal.notification_summary import send_due_summaries
     from services.portal.push import close_windows
 
-    # The summaries first: trouble with the groups is no reason to keep them.
-    return {
-        "summaries": await send_due_summaries(db),
-        "groups": await close_windows(),
-    }
+    return await each_in_turn(db, [("summaries", send_due_summaries), ("groups", lambda _db: close_windows())])
 
 
 async def _handler_event_room_opening(db: AsyncSession) -> dict:

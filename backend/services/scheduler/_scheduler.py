@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from constants.background_jobs import TASK_CUT_SHORT
 from core.datetimes import assume_utc
 from core.instance_role import (
     TEST_ROLES,
@@ -22,6 +23,16 @@ from ._tasks import TASK_DEFINITIONS, held_back
 
 logger = logging.getLogger("mediakeeper.scheduler")
 
+# Past it a run is cut: one that never ends, as on a network share that froze, would hold the whole queue.
+# The largest libraries take minutes.
+_LIMIT_SEC = 6 * 3600
+_LIMIT_OF_A_FREQUENT_TASK_SEC = 3600
+
+
+def time_limit(defn: dict) -> float:
+    is_frequent = defn.get("default_sec", _LIMIT_SEC) <= _LIMIT_OF_A_FREQUENT_TASK_SEC
+    return _LIMIT_OF_A_FREQUENT_TASK_SEC if is_frequent else _LIMIT_SEC
+
 
 class Scheduler:
     """
@@ -33,10 +44,10 @@ class Scheduler:
 
     # Lightweight tasks excluded from the sequential queue: a movie night
     # reminder held behind a long scan would come after the start, and a member
-    # blocked on Emby would keep their pages open until its end.
+    # blocked on Emby, or whose access is over, would keep their pages open until its end.
     _LIGHTWEIGHT_TASKS = {
         "notifications", "log_cleanup", "event_room_opening", "portal_announcements",
-        "notification_summary", "emby_accounts_check", "poll_xp",
+        "notification_summary", "emby_accounts_check", "expire_users", "poll_xp",
     }
 
     # Retry delays after a failed run: one step per consecutive failure,
@@ -102,23 +113,29 @@ class Scheduler:
         is_quiet = self._config.get(key, {}).get("interval_sec", 86400) < self._QUIET_UNDER_SEC
         routine = logging.DEBUG if is_quiet else logging.INFO
         logger.log(routine, "[scheduler] Starting task : %s", key)
-        error = None
+        error, limit = None, asyncio.timeout(time_limit(defn))
         try:
-            async with AsyncSession(self._engine, expire_on_commit=False) as db:
-                await _mark_running(db, key)
-            async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
-                await defn["handler"](db)
+            async with limit:
+                async with AsyncSession(self._engine, expire_on_commit=False) as db:
+                    await _mark_running(db, key)
+                async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
+                    await defn["handler"](db)
         except Exception as e:
             # The admin screen and the alert name the exception class only; its
             # message (a path, a query) stays in the log.
-            error = type(e).__name__
+            error = TASK_CUT_SHORT if limit.expired() else type(e).__name__
             logger.exception("[scheduler] Task error %s: %s", key, e)
             # Once per outage: the retries that fail add none.
             await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
         else:
             outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         await self._write_end(key, error)
-        self._apply_run_outcome(key, error)
+        if limit.expired():
+            # Tried again soon, it would hold the queue again: the others get as long without it, at least.
+            free_until = asyncio.get_running_loop().time() + time_limit(defn)
+            self._timers[key] = max(self._timers.get(key, free_until), free_until)
+        else:
+            self._apply_run_outcome(key, error)
         logger.log(logging.INFO if error else routine, "[scheduler] Task %s done — %s", key, "ERROR" if error else "OK")
 
     async def _write_end(self, key: str, error: str | None) -> None:
@@ -186,8 +203,14 @@ class Scheduler:
         async with AsyncSession(self._engine, expire_on_commit=False) as db:
             result = await db.execute(select(SchedulerTask))
             for row in result.scalars().all():
+                last_run = assume_utc(row.last_run)
+                if last_run and last_run > now_dt:
+                    # The clock is late, or was ahead then: counted from now, and written for the next start too.
+                    logger.warning("[scheduler] %s: last run told for later (%s), counted from now", row.key, last_run)
+                    row.last_run = now_dt
                 last_runs[row.key] = row.last_run
                 last_statuses[row.key] = row.last_status
+            await db.commit()
 
         for key, cfg in self._config.items():
             interval = cfg.get("interval_sec", 86400)

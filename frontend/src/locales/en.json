@@ -2600,6 +2600,7 @@
     "runCount": "{n} run(s)",
     "lastError": "Last error",
     "retryPending": "New attempt within a few minutes",
+    "cutShort": "Stopped, it did not end",
     "lastErrorDetail": "The last run failed ({type}). Details are in the server logs.",
     "moreActions": "More actions",
     "description": "Description",

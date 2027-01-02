@@ -195,6 +195,10 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         logger.info("[healthcheck] Scan complete : %s items, %s issues", scanned, total_issues)
         return {"scanned": scanned, "issues": total_issues}
 
+    except asyncio.CancelledError:
+        # Cut short by the scheduler, whose task says so. In memory alone: the database can be what did not answer.
+        _scan_state.update(running=False, current_item="", error=SCAN_FAILED)
+        raise
     except Exception as e:
         if db.in_transaction():
             await db.rollback()

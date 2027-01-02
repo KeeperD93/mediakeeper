@@ -76,6 +76,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — un fichier dont TMDB n'a pas l'épisode, comme la seconde moitié d'un épisode double, pouvait recevoir le nom d'un autre. Il garde maintenant son numéro, et sa ligne dit « Absent de TMDB ».
 - Gestionnaire de médias — les vidéos en .ts, .m2ts, .webm ou .mpg n'apparaissaient pas dans la liste. Elles y sont maintenant.
 - Gestionnaire de médias — changer seulement les majuscules d'un nom pouvait être refusé, comme si un autre fichier le portait. Le changement se fait maintenant.
+- Planificateur — quand le serveur démarrait avec une mauvaise date, presque toutes les tâches automatiques s'arrêtaient jusqu'au redémarrage suivant. Chacune repart maintenant à son rythme habituel.
+- Planificateur — une tâche qui ne répondait plus, par exemple sur un disque réseau figé, bloquait toutes les suivantes. Elle est maintenant arrêtée au bout d'une heure ou de six selon la tâche, et les autres reprennent.
+- Utilisateurs — un accès arrivé à sa fin restait ouvert tant qu'une longue analyse de la bibliothèque tournait. Il se ferme maintenant sans attendre la fin de l'analyse.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

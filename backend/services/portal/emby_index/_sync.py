@@ -120,7 +120,7 @@ async def ask_about_all_watched(db: AsyncSession) -> None:
     left of it, while a full recalculation is awaited: it reads them all, and none waits for a library nobody has watched.
 
     It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
-    runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
+    runs its heavy tasks one at a time, and serving the requests is one of them."""
     awaited, tmdb_key = await is_recalculation_awaited(db), await _get_tmdb_key(db)
     if awaited and tmdb_key:
         await enrich_index(db, tmdb_key, all_watched=True)

@@ -15,4 +15,7 @@ export const TASK_STATUS = Object.freeze({
   FAILED: 'failed',
 } as const)
 
+/** The `last_error` of a run stopped because it did not end (`constants/background_jobs.py`). */
+export const TASK_CUT_SHORT = 'TimeLimitReached'
+
 export type TaskStatus = (typeof TASK_STATUS)[keyof typeof TASK_STATUS]
