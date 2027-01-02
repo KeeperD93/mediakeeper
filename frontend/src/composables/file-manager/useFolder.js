@@ -1,13 +1,18 @@
 /** What the list shows, and the way to go elsewhere. The place is kept in the address of the page. */
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
+import { useToast } from '@/composables/useToast'
 import {
   mediaManagerErrorMessage,
   mediaManagerFailureMessage,
 } from '@/composables/mediaManagerErrors'
 import { SCOPE } from '@/constants/fileManager'
+import { TOAST_TYPE } from '@/constants/toast'
 
+/** The code of a folder that was deleted, moved or renamed since. */
+const GONE = 'directory_not_found'
 const EMPTY = Object.freeze({ items: [], others: [], unnamed: 0, unreadable: 0, siblings: [] })
 
 /** The folders of a path, each with its own, to climb back to any of them. */
@@ -26,11 +31,24 @@ export const SECOND = Object.freeze({ place: 'place2', path: 'path2', open: 'ope
 export const without = (query, names) =>
   Object.fromEntries(Object.entries(query).filter(([key]) => !Object.values(names).includes(key)))
 
+/** The folder one comes back from, when this one is around it: its name in the list. */
+export function folderLeft(before, now) {
+  if (before.place?.key !== now.place?.key || now.scope !== SCOPE.FOLDER) return null
+  if (before.scope === SCOPE.TOGETHER && before.path === now.path) return before.opened[0]
+  const inside = now.path ? `${now.path}/` : ''
+  const isAround = before.scope === SCOPE.FOLDER && before.path !== now.path
+  return isAround && before.path.startsWith(inside)
+    ? before.path.slice(inside.length).split('/')[0]
+    : null
+}
+
 /** Opens places and folders, with ``places`` from ``usePlaces``, each time at its own ``names``. */
 export function useFolder(places, names = FIRST) {
   const route = useRoute()
   const router = useRouter()
   const { apiGet } = useApi()
+  const { showToast } = useToast()
+  const { t } = useI18n()
 
   const asked = computed(() => {
     const { place, path, open, all } = names
@@ -74,6 +92,8 @@ export function useFolder(places, names = FIRST) {
   // Places that could not be read, by name, when they are all shown.
   const unreadPlaces = ref([])
   let turn = 0
+  // Whether the list goes up from a folder that is gone: told once, however many are.
+  let isClimbing = false
 
   async function read({ key, label }, path, opened = []) {
     const query = new URLSearchParams({ path })
@@ -100,6 +120,16 @@ export function useFolder(places, names = FIRST) {
     }
   }
 
+  /** The folder is no longer there: the one around it is, or the one around that one. */
+  function leave(place, path) {
+    const names = path.split('/')
+    if (!isClimbing)
+      showToast(t('fileManager.path.gone', { name: names.at(-1) }), TOAST_TYPE.INFO, 6000)
+    isClimbing = true
+    const above = names.slice(0, -1).join('/')
+    return router.replace({ query: at({ place: place.key, ...(above && { path: above }) }) })
+  }
+
   /** Read again what is shown. Another place opened meanwhile is the one that counts. */
   async function reload() {
     const mine = ++turn
@@ -112,8 +142,10 @@ export function useFolder(places, names = FIRST) {
       if (mine !== turn) return
       listing.value = found
       error.value = ''
+      isClimbing = false
     } catch (e) {
       if (mine !== turn) return
+      if (e.code === GONE && path) return leave(place, path)
       console.error('[useFolder.reload]', e)
       listing.value = EMPTY
       error.value = e.code ? mediaManagerErrorMessage(e.code) : mediaManagerFailureMessage(e)
@@ -142,10 +174,12 @@ export function useFolder(places, names = FIRST) {
   const around = computed(() => {
     const { scope, path } = spot.value
     const { siblings } = listing.value
-    const at =
-      scope === SCOPE.FOLDER ? siblings.findIndex(one => one.name === path.split('/').at(-1)) : -1
-    if (at < 0 || siblings.length < 2) return null
-    return { all: siblings, at, previous: siblings[at - 1], next: siblings[at + 1] }
+    const here = scope === SCOPE.FOLDER && siblings.find(one => one.name === path.split('/').at(-1))
+    if (!here) return null
+    // From a season, one goes to the others: the extras beside them are none.
+    const all = here.season === null ? siblings : siblings.filter(one => one.season !== null)
+    const at = all.indexOf(here)
+    return all.length < 2 ? null : { all, at, previous: all[at - 1], next: all[at + 1] }
   })
   const openSibling = one => {
     if (!one) return

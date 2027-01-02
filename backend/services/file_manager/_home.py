@@ -12,7 +12,11 @@ from pydantic import BaseModel
 from constants.video_files import BONUS_ENDING
 from services.emby.library import LibraryFolder
 from services.media_manager._io import _is_link
-from services.media_manager._paths import VIDEO_EXTENSIONS, _ensure_within_media_roots
+from services.media_manager._paths import (
+    VIDEO_EXTENSIONS,
+    _ensure_within_media_roots,
+    _media_roots,
+)
 from services.media_manager.files import _has_listable_name, by_name
 from services.media_manager.naming import build_movie_name, build_series_folder_name
 from services.media_names import (
@@ -27,6 +31,7 @@ from services.media_names import (
     season_of_folder,
     usual_name,
 )
+from services.media_names import Title as TitleRead
 from services.path_config import is_path_within_backup_dir
 
 from ._libraries import kinds_of
@@ -255,6 +260,37 @@ def habit_of(seasons: Iterable[str], own: SeasonName | None = None) -> SeasonNam
 def habit_around(shows: Iterable[Iterable[str]], own: SeasonName | None = None) -> SeasonName | None:
     """The same for the seasons of several shows: each show counts once, however many it has."""
     return usual_name(filter(None, (habit_of(seasons, own) for seasons in shows)), own)
+
+
+class PutAway:
+    """The shows that have a folder in the places of the media: of several that bear one name, the one somebody already
+    has is the one meant."""
+
+    def __init__(self, ignored: Sequence[str]):
+        self._ignored = ignored
+        # Read at the first question only: most titles are certain without it.
+        self._folders = cache(self._read)
+
+    def among(self, shows: Sequence[dict]) -> list[dict]:
+        """Those of them with a folder that says their title and their year, and that holds seasons or episodes."""
+        return [show for show in shows if show.get("year") and self._has(show)]
+
+    def _has(self, show: dict) -> bool:
+        title = Title(show["title"], show.get("original") or "", int(show["year"]), is_series=True, season=None)
+        return any(
+            told.year == title.year and title.is_alone_in(folder.name)
+            and (_seasons_in(folder, self._ignored) or _tell_episodes(_videos_in(folder)))
+            for folder, told in self._folders()
+        )
+
+    def _read(self) -> list[tuple[Path, TitleRead]]:
+        found = []
+        for root in _media_roots():
+            try:
+                found += [(folder, read_title(folder.name, self._ignored)) for folder in _folders_in(root)]
+            except OSError as exc:
+                logger.warning("[HOMES] Place not read: %r (%s)", str(root), exc)
+        return [(folder, told) for folder, told in found if told.year]
 
 
 def find_homes(

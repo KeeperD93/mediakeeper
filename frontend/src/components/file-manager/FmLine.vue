@@ -42,7 +42,7 @@
       </button>
       <span v-else class="fm-file">{{ line.name }}</span>
       <i v-if="where" class="fm-tag fm-tag--where" :title="where">{{ where }}</i>
-      <i v-if="isNewFile" class="fm-tag fm-tag--new">{{ $t('fileManager.list.new') }}</i>
+      <i v-if="isNew" class="fm-tag fm-tag--new">{{ $t('fileManager.list.new') }}</i>
     </span>
     <template v-if="hasNames">
       <ArrowRight v-if="!isFolder" class="fm-arrow" :size="14" aria-hidden="true" />
@@ -106,9 +106,7 @@ const isFolder = computed(() => props.line.type === FILE_TYPE.FOLDER)
 const isTicked = computed(() => ticked.value.has(props.line.path))
 // Its files go to the folder that is open: of every place at once, there is none.
 const canExtract = computed(() => spot.value.scope === SCOPE.FOLDER)
-const isNewFile = computed(
-  () => !isFolder.value && Date.now() - props.line.mtime * 1000 < NEW_FILE_MS,
-)
+const isNew = computed(() => Date.now() - props.line.mtime * 1000 < NEW_FILE_MS)
 // Where it is from, when the list holds more than one folder.
 const where = computed(
   () =>

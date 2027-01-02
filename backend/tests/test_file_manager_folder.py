@@ -61,6 +61,13 @@ async def test_several_folders_opened_together_give_all_their_files(authed_clien
     assert [one["name"] for one in told["others"]] == ["a.srt"]
 
 
+async def test_the_files_ticked_beside_the_folders_open_with_them(authed_client, media):
+    for name in ("Season 1/a.mkv", "loose.mkv", "not ticked.mkv"):
+        write_file(media / "Show" / name, "")
+    told = await _open(authed_client, "Show", "Season 1", "loose.mkv")
+    assert ([(one["folder"], one["name"]) for one in told["items"]], told["unreadable"]) == ([("Season 1", "a.mkv"), ("", "loose.mkv")], 0)
+
+
 async def test_the_extras_of_a_show_are_neither_its_episodes_nor_taken_out(authed_client, media):
     for name in ("Show/Season 1/a.mkv", "Show/backdrops/theme.mp4", "Show/Season 1/Behind the Scenes/b.mkv", "Show/extras/BDMV/c.m2ts"):
         write_file(media / name, "")

@@ -9,6 +9,7 @@
         :placeholder="$t('fileManager.bar.filter')"
         :aria-label="$t('fileManager.bar.filter')"
         @keydown.esc.stop="filter = ''"
+        @keydown.down.prevent="emit('go')"
       />
     </label>
     <div class="fm-orders" role="group" :aria-label="$t('fileManager.bar.order')">
@@ -74,6 +75,7 @@ import { SORT } from '@/constants/fileManager'
 
 const { listing, lines, filter, sort, sortBy, tickedLines, tickAll, showsOthers } = useFileManager()
 const { named, settled, hidesSettled } = useFileManager()
+const emit = defineEmits(['go'])
 const input = ref(null)
 
 const notShown = computed(() => listing.value.others.length + listing.value.unnamed)

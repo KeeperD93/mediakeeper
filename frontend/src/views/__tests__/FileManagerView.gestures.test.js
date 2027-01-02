@@ -52,7 +52,7 @@ describe('new media manager — gestures', () => {
       ],
     })
     expect(body.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
-    expect(bar()).toContain('2 files renamed.')
+    expect(bar()).toContain('2 items renamed.')
   })
 
   it('does not give a name typed for a file to the one that takes its place', async () => {
@@ -90,7 +90,7 @@ describe('new media manager — gestures', () => {
     await click(button('Stop'))
     at = { status: 'stopped', done: 2 }
     await seconds(1)
-    expect(bar()).toContain('2 files renamed. Stopped before 1 other.')
+    expect(bar()).toContain('2 items renamed. Stopped before 1 other.')
     expect(document.querySelector('.fm-gl').textContent).toContain('c.mkv')
     expect(gestures().map(([method, address]) => `${method} ${address}`)).toEqual([
       POST,
@@ -113,7 +113,7 @@ describe('new media manager — gestures', () => {
     )
     await click(button('Rename here (1)'))
     await seconds(1)
-    expect(bar()).toContain('1 file renamed.')
+    expect(bar()).toContain('1 item renamed.')
     expect(gestures()).toHaveLength(1)
   })
 
@@ -155,7 +155,7 @@ describe('new media manager — gestures', () => {
     expect(shown).toContain('b.mkv')
     expect(shown).toContain('In the way: B.srt.')
     expect(shown).not.toContain('a.mkv')
-    expect(bar()).toContain('1 file renamed. 1 could not be.')
+    expect(bar()).toContain('1 item renamed. 1 could not be.')
   })
 
   it('takes the videos out of a folder, once they were shown', async () => {
@@ -269,7 +269,7 @@ describe('new media manager — gestures', () => {
       return told({ ...body, kind: 'undo', lines: [1] }, { undoes: id, undoable: 0 })
     }
     await press('z', { ctrlKey: true }, document.body)
-    expect(dialog().textContent).toContain('1 file takes its former name back.')
+    expect(dialog().textContent).toContain('1 item takes its former name back.')
     await answerYes()
     expect(bar()).toContain('1 item put back.')
     expect(button('Undo this action')).toBeUndefined()

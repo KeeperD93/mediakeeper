@@ -17,6 +17,60 @@ import { button, click, file, folder, line, listing, tickedNames } from './fileM
 useGestureBench()
 
 describe('new media manager — where files go', () => {
+  it('says what each of the two files holds', async () => {
+    const moved = { existing: { size: 9, mtime: 9 }, was: { size: 5, mtime: 1 } }
+    const inSeries = path => path.replace('downloads', 'series')
+    const films = {
+      [`${FOLDER}/a.mkv`]: {
+        duration_seconds: 5400,
+        video_tracks: [{ resolution: '2160p', codec: 'HEVC', hdr_type: 'HDR10' }],
+        audio_tracks: [
+          { language_code: 'fr' },
+          { language_code: 'fr' },
+          { language_code: 'en', is_commentary: true },
+        ],
+      },
+      '/media/series/a.mkv': { error: 'file_not_found' },
+    }
+    let isDown = true
+    await open(
+      { 'a.mkv': 'a.mkv', 'b.mkv': 'b.mkv' },
+      {
+        '/api/media/folder/series': listing([], { here: '/media/series' }),
+        '/api/media/metadata': query =>
+          films[query.get('path')] ?? (isDown ? new TypeError('Failed to fetch') : {}),
+        [POST]: (_, body) => {
+          server()[`${ROUTE}/${body.id}/lines`] = body.lines.map(({ path }) =>
+            ended(path, { after: inSeries(path), result: 'destination_exists', ...moved }),
+          )
+          return told(body, { status: 'partial', done: 0, undoable: 0 })
+        },
+      },
+    )
+    await click(button('Tick all'))
+    await click(button('Move…'))
+    await click(
+      [...document.querySelectorAll('.fm-where-place')].find(
+        one => one.textContent.trim() === 'Series',
+      ),
+    )
+    await click(button('Put it here'))
+    await flushPromises()
+    const said = () =>
+      [...document.querySelectorAll('.fm-cmp-list li')].map(row =>
+        [...row.querySelectorAll('em')].map(one => one.textContent),
+      )
+    expect(said()[0]).toEqual(['2160p · HEVC · HDR10 · French · 1h 30m 00s', expect.any(String)])
+    // What could not be read is asked again on demand.
+    expect(said()[1]).toEqual([])
+    isDown = false
+    films[`${FOLDER}/b.mkv`] = { video_tracks: [{ resolution: '720p' }] }
+    await click(button('Compare the quality'))
+    await flushPromises()
+    expect(said()[1]).toEqual(['720p'])
+    expect(button('Compare the quality')).toBeUndefined()
+  })
+
   it('compares a file with the one that has its place, and replaces it only when told to', async () => {
     const existing = { size: 512, mtime: 9 }
     const was = { size: 1024, mtime: 1 }

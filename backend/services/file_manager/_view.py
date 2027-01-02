@@ -91,13 +91,15 @@ def _is_a_show(folder: Path) -> bool:
 
 
 def _together(folder: Path, opened: Sequence[str]) -> dict:
-    """The files of several folders at once, each with the one it is in."""
+    """The files of several folders at once, each with the one it is in, and the files ticked beside them."""
     unreadable: list[OSError] = []
     files: list[Path] = []
     whole: list[Path] = []
     for name in opened:
         inside = _ensure_within_media_roots(str(folder / name))
-        if inside is None or is_in_trash(inside) or not inside.is_dir():
+        if inside is not None and not is_in_trash(inside) and inside.is_file():
+            files.append(inside)
+        elif inside is None or is_in_trash(inside) or not inside.is_dir():
             unreadable.append(NotADirectoryError(name))
         elif len(opened) > 1 and _is_one_thing(inside):
             # Ticked along with the others. Alone, it is opened on purpose.
@@ -109,7 +111,7 @@ def _together(folder: Path, opened: Sequence[str]) -> dict:
     told = _told(files)
     for line in told["items"]:
         place = Path(line["path"]).parent
-        line["folder"] = place.relative_to(folder).as_posix() if place.is_relative_to(folder) else place.name
+        line["folder"] = "/".join(place.relative_to(folder).parts) if place.is_relative_to(folder) else place.name
     told["others"] += filter(None, map(_leave_out, whole))
     return told | {"unreadable": len(unreadable)}
 

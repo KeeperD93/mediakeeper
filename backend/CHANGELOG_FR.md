@@ -21,7 +21,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
 - Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
-- Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
+- Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés : image, langues, durée, taille et date. Aucun n'est remplacé sans l'avoir demandé.
+- Nouveau Gestionnaire — quand plusieurs séries portent le même nom, celle que vous avez déjà est choisie. Si vous n'en avez aucune, ou plusieurs, le titre reste à vérifier.
 - Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
 - Nouveau Gestionnaire — une visite guidée présente la page la première fois, avec des bulles sur chaque partie. Un bouton en forme de point d'interrogation la relance.
 - Nouveau Gestionnaire — la fiche d'un fichier montre son image, ses pistes audio et ses sous-titres, et passe au fichier suivant sans se refermer. Elle prévient quand un nom annonce plusieurs langues et que le fichier n'en contient qu'une.

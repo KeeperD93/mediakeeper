@@ -1782,7 +1782,8 @@
     "path": {
       "title": "Open folder",
       "all": "All places",
-      "together": "{n} folder open | {n} folders open together",
+      "together": "{n} item open | {n} items open together",
+      "gone": "\"{name}\" is no longer there: here is the folder it was in.",
       "reload": "Read the folder again",
       "around": "Folders beside it",
       "first": "First",
@@ -2000,7 +2001,7 @@
       "several_titles": "This folder keeps several titles: none of them gives it its name. Type it if you want to change it.",
       "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
-      "title_unsure": "Several titles look alike: check that it is the right one.",
+      "title_unsure": "The title found is not certain: check that it is the right one, or choose another.",
       "tmdb_silent": "TMDB does not answer: the name comes from the file alone.",
       "season_differs": "The name and the folder tell two seasons. That of the name is proposed.",
       "season_guessed": "Neither the name nor the folder tells the season.",
@@ -2049,7 +2050,7 @@
     "undo": {
       "do": "Undo this action",
       "title": "Undo this action?",
-      "rename": "{n} file takes its former name back. | {n} files take their former names back.",
+      "rename": "{n} item takes its former name back. | {n} items take their former names back.",
       "move": "{n} item goes back to where it was. | {n} items go back to where they were.",
       "extract": "{n} file goes back to its folder. | {n} files go back to their folders.",
       "trash": "{n} item comes back from the trash, to its place. | {n} items come back from the trash, to their places.",
@@ -2070,7 +2071,7 @@
         "trash": "To the trash: {done} of {total}"
       },
       "over": {
-        "rename": "{n} file renamed. | {n} files renamed.",
+        "rename": "{n} item renamed. | {n} items renamed.",
         "move": "{n} item moved. | {n} items moved.",
         "extract": "{n} file extracted. | {n} files extracted.",
         "delete": "{n} item deleted. | {n} items deleted.",
@@ -2102,6 +2103,9 @@
     },
     "compare": {
       "title": "This file is already there | {n} files are already there",
+      "titleFolder": "This folder is already there | {n} folders are already there",
+      "titleMixed": "This item is already there | {n} items are already there",
+      "quality": "Compare the quality",
       "hint": "Compare them, then choose. The subtitles and the pictures of a replaced file stay, but for those the new one brings.",
       "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
       "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. If you keep the old one, the video stays where it is. | The place of the video is free, but that of the files that go with it is taken: {names}. If you keep the old ones, the video stays where it is.",
@@ -2249,7 +2253,7 @@
       },
       "bar": {
         "title": "Finding and ticking",
-        "text": "Filter, sort, tick all. Shift and Ctrl tick several lines, and so does a rectangle drawn with the mouse."
+        "text": "Filter, sort, tick all. Shift and Ctrl tick several lines, and so does a rectangle drawn with the mouse. Several ticked folders open together, in one list."
       },
       "names": {
         "title": "The title recognized",
@@ -2261,7 +2265,7 @@
       },
       "actions": {
         "title": "Renaming and putting away",
-        "text": "What is ticked is used here: rename on the spot, or put each file in the folder of its title. Subtitles and pictures follow their video."
+        "text": "As soon as lines are ticked, a bar opens at the bottom of the page: rename on the spot, put each file in the folder of its title, move, delete. Subtitles and pictures follow their video."
       },
       "duo": {
         "title": "Two folders side by side",

@@ -106,8 +106,25 @@ export function useNames(folder, lines, proposing) {
     change(next)
     source.value = next
   }
-  const typeName = (path, stem) => changed(typed, all => all.set(path, stem))
-  const forgetTyped = path => changed(typed, all => all.delete(path))
+  /** What is being typed for a file, as it is: a space at its end may be followed by a word. */
+  const typedAt = path => typed.value.get(path)
+  // The files that were ticked because a name was typed for them: what is typed is meant to be given.
+  const byTyping = new Set()
+  function tickTyped(path) {
+    const isMine = named.value.get(path)?.state === NAME_STATE.MINE
+    if (isMine === byTyping.has(path) || (isMine && lines.ticked.value.has(path))) return
+    lines.tickOne(path, isMine)
+    if (isMine) byTyping.add(path)
+    else byTyping.delete(path)
+  }
+  function typeName(path, stem) {
+    changed(typed, all => all.set(path, stem))
+    tickTyped(path)
+  }
+  function forgetTyped(path) {
+    changed(typed, all => all.delete(path))
+    tickTyped(path)
+  }
   /** What was decided by hand for these files: another one may come under the name they leave. */
   const forgetNames = paths => {
     ;[typed, kept].forEach(source => changed(source, all => paths.forEach(one => all.delete(one))))
@@ -145,13 +162,14 @@ export function useNames(folder, lines, proposing) {
       proposing.files.value
         .filter(({ path }) => {
           const { name, state } = named.value.get(path)
-          return name && state === NAME_STATE.SURE
+          return name && (state === NAME_STATE.SURE || byTyping.has(path))
         })
         .map(one => one.path),
     )
   }
   watch(proposing.proposal, tickSure)
   watch(folder.spot, () => {
+    byTyping.clear()
     typed.value = new Map()
     kept.value = new Set()
     given.value = new Map()
@@ -164,6 +182,7 @@ export function useNames(folder, lines, proposing) {
     toRename,
     toCheck,
     settled,
+    typedAt,
     typeName,
     forgetTyped,
     forgetNames,
