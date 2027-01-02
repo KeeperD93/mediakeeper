@@ -8,6 +8,7 @@ from . import (
     _browse,
     _categories,
     _folder,
+    _gestures,
     _metadata,
     _move,
     _names,
@@ -28,5 +29,6 @@ router.include_router(_metadata.router)
 router.include_router(_release_tags.router)
 router.include_router(_names.router)
 router.include_router(_folder.router)
+router.include_router(_gestures.router)
 
 __all__ = ["router"]

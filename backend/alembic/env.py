@@ -27,6 +27,7 @@ from models.user_preferences import UserPreference   # noqa: F401
 from models.watchlist_scans import WatchlistScan     # noqa: F401
 from models.notification_channels import NotificationChannel  # noqa: F401
 from models.ignored_duplicate import IgnoredDoublon    # noqa: F401
+from models.file_gesture import FileGesture, FileGestureLine  # noqa: F401
 from models.duplicate_cleanup import DoublonCleanup    # noqa: F401
 from models.notification_log import NotificationLog  # noqa: F401
 from models.scheduler_task import SchedulerTask      # noqa: F401

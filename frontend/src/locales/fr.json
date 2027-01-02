@@ -1665,7 +1665,17 @@
       "naming_language_unknown": "Cette langue n'est pas proposée : choisissez-en une dans la liste.",
       "naming_model_without_title": "Le modèle des films doit contenir le titre.",
       "naming_model_without_episode": "Le modèle des séries doit contenir le numéro de l'épisode ou sa date, sinon tous les fichiers porteraient le même nom.",
-      "naming_rule_not_safe": "Ce remplacement avancé ne peut pas être lu, ou serait trop long à appliquer : simplifiez-le."
+      "naming_rule_not_safe": "Ce remplacement avancé ne peut pas être lu, ou serait trop long à appliquer : simplifiez-le.",
+      "gesture_not_found": "Ce geste n'est plus dans la liste.",
+      "gesture_running": "Ce geste n'est pas fini : attendez ou arrêtez-le avant de l'annuler.",
+      "nothing_to_undo": "Il n'y a plus rien à annuler dans ce geste.",
+      "folder_into_itself": "Un dossier ne peut pas aller dans lui-même.",
+      "name_too_long": "Ce nom est trop long pour ce disque, sous-titres compris : raccourcissez-le.",
+      "place_not_freed": "Le fichier qui devait lui laisser sa place n'a pas bougé : rien n'a été fait.",
+      "volume_away": "Le disque d'où il venait n'est pas là : rebranchez-le, puis annulez de nouveau.",
+      "done_twice": "Il est aux deux endroits : le déplacement a été coupé. Comparez les deux, puis supprimez celui de trop.",
+      "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
+      "not_done": "Pas fait : le geste a été arrêté avant."
     }
   },
   "fileManager": {

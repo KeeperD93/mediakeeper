@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from constants import file_gestures
+
 _ROOT = Path(__file__).resolve().parents[2]
 _SERVICES = _ROOT / "backend" / "services"
 _SOURCES = [
@@ -74,7 +76,12 @@ def _codes(source: Path) -> set[str]:
     return set().union(*map(_codes_of, ast.walk(tree)))
 
 
-_CODES = set().union(*map(_codes, _SOURCES))
+# How a line of a gesture can end, but for the two that are no failure.
+_ENDS = {
+    value for name, value in vars(file_gestures).items()
+    if name.isupper() and isinstance(value, str) and name not in {"DONE", "SAME"}
+}
+_CODES = set().union(*map(_codes, _SOURCES)) | _ENDS
 
 
 def test_the_codes_left_out_still_exist():

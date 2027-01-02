@@ -1665,7 +1665,17 @@
       "naming_language_unknown": "This language is not offered: choose one from the list.",
       "naming_model_without_title": "The model for films must hold the title.",
       "naming_model_without_episode": "The model for series must hold the number of the episode or its date, or all the files would bear the same name.",
-      "naming_rule_not_safe": "This advanced replacement cannot be read, or would take too long to apply: make it simpler."
+      "naming_rule_not_safe": "This advanced replacement cannot be read, or would take too long to apply: make it simpler.",
+      "gesture_not_found": "This action is no longer in the list.",
+      "gesture_running": "This action is not over: wait for it or stop it before you undo it.",
+      "nothing_to_undo": "There is nothing left to undo in this action.",
+      "folder_into_itself": "A folder cannot go into itself.",
+      "name_too_long": "This name is too long for this disk, subtitles included: make it shorter.",
+      "place_not_freed": "The file that was to leave it its place did not move: nothing was done.",
+      "volume_away": "The disk it came from is not there: plug it in again, then undo once more.",
+      "done_twice": "It is in both places: the move was cut short. Compare the two, then delete the one too many.",
+      "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
+      "not_done": "Not done: the action was stopped before."
     }
   },
   "fileManager": {

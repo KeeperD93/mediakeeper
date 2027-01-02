@@ -1,0 +1,55 @@
+"""Which files go with a video: those that are its own, and none of a neighbour."""
+import os
+
+import pytest
+
+from services.file_gestures._beside import files_beside
+from tests._media_helpers import needs_symlinks
+
+
+def _told(folder, video: str, *others: str) -> tuple[set[str], set[str], set[str]]:
+    for name in (video, *others):
+        (folder / name).write_text("")
+    own, shared, left = files_beside([folder / video])[folder / video]
+    return {path.name for path in own}, {path.name for path, _ in shared}, {path.name for path in left}
+
+
+@pytest.mark.parametrize("name", [
+    "Movie.srt", "Movie.fr.srt", "Movie.pt-BR.forced.ass", "Movie.idx", "Movie.sub", "Movie.nfo", "Movie.jpg",
+    "Movie-poster.jpg", "Movie-fanart1.webp", "Movie-thumb.PNG",
+])
+def test_what_is_its_own(tmp_path, name):
+    assert _told(tmp_path, "Movie.mkv", name) == ({name}, set(), set())
+
+
+@pytest.mark.parametrize("name", ["Movie.sup", "Movie.fr.ac3", "Movie.fr.[Team].ass", "Movie-320-10.bif", "Movie (1).srt", "Movie.fr.nfo", "Movie_back.jpg"])
+def test_what_starts_with_its_name_and_says_no_more_is_named(tmp_path, name):
+    assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), {name})
+
+
+@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg"])
+def test_what_is_of_something_else_is_not_told(tmp_path, name):
+    assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), set())
+
+
+def test_the_files_of_a_neighbour_of_a_longer_name_are_his(tmp_path):
+    others = ("Movie-2.mkv", "Movie-2.jpg", "Movie-2.fr.srt", "Movie-2.sup", "Movie.fr.srt")
+    assert _told(tmp_path, "Movie.mkv", *others) == ({"Movie.fr.srt"}, set(), set())
+    assert _told(tmp_path, "Movie-2.mkv", *others) == ({"Movie-2.jpg", "Movie-2.fr.srt"}, set(), {"Movie-2.sup"})
+
+
+def test_what_two_versions_claim_is_shared(tmp_path):
+    (tmp_path / "Movie.avi").write_text("")
+    assert _told(tmp_path, "Movie.mkv", "Movie.fr.srt", "Movie.nfo") == (set(), {"Movie.fr.srt", "Movie.nfo"}, set())
+
+
+def test_a_folder_of_this_name_is_not_a_file(tmp_path):
+    (tmp_path / "Movie.srt").mkdir()
+    assert _told(tmp_path, "Movie.mkv") == (set(), set(), set())
+
+
+@needs_symlinks
+def test_a_link_belongs_to_another_folder(tmp_path):
+    (tmp_path / "elsewhere.srt").write_text("")
+    os.symlink(tmp_path / "elsewhere.srt", tmp_path / "Movie.srt")
+    assert _told(tmp_path, "Movie.mkv")[0] == set()
