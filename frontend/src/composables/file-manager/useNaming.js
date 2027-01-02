@@ -5,7 +5,7 @@ import { useToast } from '@/composables/useToast'
 import { mediaManagerFailureMessage } from '@/composables/mediaManagerErrors'
 import i18n from '@/i18n'
 import { TOAST_TYPE } from '@/constants/toast'
-import { forgetInBrowser, givenByBrowser } from './browserNaming'
+import { forgetInBrowser, givenByBrowser, isSameRule } from './browserNaming'
 
 const ROUTE = '/api/media/naming'
 const CHANGED = 'naming_changed'
@@ -42,7 +42,7 @@ export function useNaming(naming = ref(null)) {
     } catch (e) {
       if (e.message !== NOT_SAFE) throw e
     }
-    const isNew = rule => !naming.value.rules.some(one => one.find === rule.find)
+    const isNew = rule => !naming.value.rules.some(one => isSameRule(one, rule))
     const expressions = given.rules.filter(rule => rule.is_expression && isNew(rule))
     const refused = []
     naming.value = await save({
@@ -66,7 +66,7 @@ export function useNaming(naming = ref(null)) {
       const found = givenByBrowser(naming.value, t('fileManager.model.fromBrowser'))
       if (found) {
         const refused = await give(found.given)
-        const said = [t(`fileManager.model.${found.isAside ? 'takenAside' : 'takenOver'}`)]
+        const said = ['takenOver', ...found.said].map(key => t(`fileManager.model.${key}`))
         if (refused.length)
           said.push(t('fileManager.model.notTaken', { found: refused.join(' · ') }, refused.length))
         showToast(said.join(' '), refused.length ? TOAST_TYPE.WARN : TOAST_TYPE.INFO, 12000)

@@ -4,7 +4,7 @@ from ._catalogue import Catalogue, same_title
 from ._extras import extra_of
 from ._known import KnownFile, name_known
 from ._proposal import Asked, Proposal
-from ._propose import propose
+from ._propose import cuts_beside, propose
 from ._read import (
     Bare,
     Title,
@@ -49,6 +49,7 @@ __all__ = [
     "audio_in",
     "bare_episodes",
     "common_audio",
+    "cuts_beside",
     "extra_of",
     "fill_bare_numbers",
     "fill_model",

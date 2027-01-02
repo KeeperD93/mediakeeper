@@ -1,7 +1,6 @@
 """Once files went, or bear another name, the media server looks at its libraries again: one look for all the gestures in a row."""
 import asyncio
 import logging
-from contextlib import suppress
 
 from core import database
 from core.instance_role import may_reach_outside
@@ -42,8 +41,10 @@ async def look_before_leaving() -> None:
         return
     _Look.task.cancel()
     _Look.task = None
-    with suppress(TimeoutError):
+    try:
         await asyncio.wait_for(_look(), _LEAVING_S)
+    except Exception as exc:  # noqa: BLE001 -- the database may be gone already, and the rest has to be closed
+        logger.warning("[FILES] The media server was not asked to look again: %r", exc)
 
 
 async def _look() -> None:

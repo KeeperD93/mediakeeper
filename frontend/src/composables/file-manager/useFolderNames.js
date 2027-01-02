@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { mediaManagerFailureMessage } from '@/composables/mediaManagerErrors'
-import { NAME_STATE } from '@/constants/fileManager'
+import { NAME_STATE, NAME_WHY } from '@/constants/fileManager'
 
 /** How many calls a selection may need: each goes on from where the one before stopped. */
 const callsFor = nFolders => 5 + Math.ceil(nFolders / 10)
@@ -33,6 +33,18 @@ export function useFolderNames(folders, naming) {
       const { name, state, why } = told.get(row.path)
       return { ...row, name: name ?? row.current, state, why, isTicked: state === NAME_STATE.SURE }
     })
+    tellApart()
+  }
+
+  /** Two folders asked for in two calls can be given one name: what they hold may not be the same at all. */
+  function tellApart() {
+    const aim = row => `${row.path.slice(0, -row.current.length)}${row.name}`.toLowerCase()
+    const asked = rows.value.map(aim)
+    rows.value = rows.value.map((row, i) =>
+      row.state === NAME_STATE.SURE && asked.indexOf(asked[i]) !== asked.lastIndexOf(asked[i])
+        ? { ...row, state: NAME_STATE.CHECK, why: NAME_WHY.SAME_NAME, isTicked: false }
+        : row,
+    )
   }
 
   async function read() {

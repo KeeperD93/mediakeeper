@@ -99,7 +99,9 @@ async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypa
     ("S03", ["Season 1", "Season 02", "Season 04", "Season 11"], ("Season 03", "sure", None)),
     ("Season 3 - The House (VF)", ["Season 01"], ("Season 03 - The House (VF)", "sure", None)),
     ("Season 3 1080p WEB-DL", ["Season 1"], ("Season 3", "sure", None)),
-    ("S03.MULTI.1080p.WEB-DL.x264-TEAM", ["Season 1"], ("Season 3 MULTI", "sure", None)),
+    ("S03.MULTI.1080p.WEB-DL.x264-TEAM", ["Season 1"], ("Season 3", "sure", None)),
+    ("S03.VOSTFR.1080p.WEB-DL.x264-TEAM", ["Season 1 (VF)"], ("Season 3 (MULTI)", "sure", None)),
+    ("S03.Part.Two.1080p.WEB-DL", ["Season 1"], ("Season 3 Part Two", "sure", None)),
 ])
 async def test_the_folder_of_a_season(authed_client, media, folder, beside, named):  # noqa: F811
     _fill(media, *(f"series/Test Show/{one}/a.S01E01.mkv" for one in beside), f"series/Test Show/{folder}/Test.Show.S03E01.MULTi.1080p.mkv")

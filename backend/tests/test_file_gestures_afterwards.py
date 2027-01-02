@@ -72,6 +72,16 @@ async def test_stopped_before_the_look_mediakeeper_asks_for_it_first(authed_clie
     assert (looks, _afterwards._Look.task) == ([1], None)
 
 
+async def test_a_look_that_breaks_does_not_stop_the_rest_from_closing(monkeypatch, caplog):
+    async def gone(_):
+        raise ConnectionError("the database is closed")
+
+    monkeypatch.setattr(_afterwards, "refresh_library", gone)
+    _afterwards.look_again_soon()
+    await file_gestures.stop_all()
+    assert "the database is closed" in caplog.text
+
+
 @pytest.mark.parametrize(("error", "is_told"), [("no_active_media_source", False), ("emby_http_500", True)])
 async def test_only_a_look_that_failed_is_noted(monkeypatch, caplog, looks, error, is_told):
     async def refuse(_):

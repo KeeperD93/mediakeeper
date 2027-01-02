@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from ._audio import mark_of, mark_with
+from ._audio import mark_of, mark_with, without_release_words
 from ._read import _SURE_RE, _find_season
 
 # " - The House", "_Part two": a sign, then words without a number.
@@ -61,7 +61,10 @@ def read_season_name(name: str, *, as_model: bool = False) -> SeasonName | None:
     own = (after[: sure.start()] if sure else after).rstrip(" ._-–[(")
     if own and not _OWN_RE.fullmatch(own):
         return None
-    # "S01.MULTI.1080p": dots for spaces, as in a release.
+    if sure and not without_release_words(own.strip(" ._-–:")):
+        # "S01.MULTI.1080p": its language, which the mark of the folder says where the others bear one.
+        own = ""
+    # "S01.Part.Two.1080p": dots for spaces, as in a release.
     return SeasonName(found[0], re.sub(r"[._]+", " ", own) if own[:1] in {".", "_"} else own, mark)
 
 

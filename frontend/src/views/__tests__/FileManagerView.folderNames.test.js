@@ -69,14 +69,22 @@ describe('new media manager — names of folders', () => {
         ),
         [NAMES]: (_, { paths }) => {
           asked.push(paths.length)
-          return paths.map(path => ({ path, name: `${path.split('.')[1]}`, state: 'sure' }))
+          // The last one is given the name of the first: no answer holds both.
+          const nameOf = path => (path.endsWith('.119') ? '0' : path.split('.')[1])
+          return paths.map(path => ({ path, name: nameOf(path), state: 'sure' }))
         },
       },
     )
     await click(button('Tick all'))
     await click(button('Rename the folders…'))
     expect(asked).toEqual([50, 50, 20])
-    expect(rows().map(row => typed(row).value)).toEqual(many.map((_, i) => String(i)))
+    expect(rows().map(row => typed(row).value)).toEqual(many.map((_, i) => String(i % 119)))
+    expect(
+      rows()
+        .filter(row => !isTicked(row))
+        .map(row => rows().indexOf(row)),
+    ).toEqual([0, 119])
+    expect(rows()[119].textContent).toContain('Same name')
   })
 
   it('still lets them be typed when the server cannot tell', async () => {

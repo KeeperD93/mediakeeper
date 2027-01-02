@@ -50,6 +50,14 @@ async function load() {
   return naming.value
 }
 
+/** The sentences of the message, by their keys. */
+const message = () => {
+  const model = fr.fileManager.model
+  const [only, ...others] = toasts.value.map(toast => toast.message)
+  expect(others).toEqual([])
+  return ['takenOver', 'forAll', 'rulesOff', 'kept'].filter(key => only.includes(model[key]))
+}
+
 describe('what the previous page kept in the browser', () => {
   const RULES = [
     { id: 1, from: 'MULTI', to: '', type: 'replace', flags: '', enabled: true },
@@ -92,7 +100,7 @@ describe('what the previous page kept in the browser', () => {
         },
       ],
     })
-    expect(toasts.value.map(toast => toast.message)).toEqual([fr.fileManager.model.takenOver])
+    expect(message()).toEqual(['takenOver', 'forAll', 'kept'])
     expect(localStorage.getItem('mk_custom_rules')).toBeNull()
     expect(localStorage.getItem('mk_rename_profiles')).toBeNull()
     expect(JSON.parse(localStorage.getItem('mk_anomaly_rules'))).toEqual({ maxDots: 5 })
@@ -107,20 +115,72 @@ describe('what the previous page kept in the browser', () => {
 
     const naming = await load()
 
-    expect(naming).toMatchObject({ language: 'en-US', movie: '{year} {title}' })
+    expect(naming).toMatchObject({
+      language: 'en-US',
+      movie: '{year} {title}',
+      series: NAMING.series,
+    })
     expect(naming.rules.map(one => [one.find, one.is_on])).toEqual([
       ['a', true],
       ['MULTI', false],
       ['(\\d+)p', false],
     ])
-    const { fromBrowser, takenAside } = fr.fileManager.model
+    const { fromBrowser } = fr.fileManager.model
     expect(naming.saved).toMatchObject([
       { name: 'Mine' },
-      { name: fromBrowser, language: 'it-IT', movie: '{title} [{year}]' },
+      {
+        name: fromBrowser,
+        language: 'it-IT',
+        movie: '{title} [{year}]',
+        series: '{title} - S{season}E{episode} - {date}',
+      },
     ])
-    expect(toasts.value.map(toast => toast.message)).toEqual([takenAside])
+    expect(message()).toEqual(['takenOver', 'rulesOff', 'kept'])
     await load()
     expect(sent).toHaveLength(1)
+  })
+
+  it('keeps what a third browser had, under a name of its own', async () => {
+    keepAll()
+    const { fromBrowser } = fr.fileManager.model
+    const saved = [
+      { name: 'Mine', series: '{title} {episode}', movie: '{title}', language: '' },
+      { name: fromBrowser, series: '{title} {episode}', movie: '{title}', language: 'pl-PL' },
+    ]
+    const rules = [{ find: 'MULTI', replace: 'VF', is_expression: false, is_on: true }]
+    shared = { ...NAMING, language: 'en-US', movie: '{year} {title}', saved, rules }
+
+    const naming = await load()
+
+    expect(naming.saved.map(one => [one.name, one.language])).toEqual([
+      ['Mine', ''],
+      [fromBrowser, 'pl-PL'],
+      ['Mine (2)', 'de-DE'],
+      [`${fromBrowser} (2)`, 'it-IT'],
+    ])
+    // The same words replaced by others: both are there, and only the one of all is on.
+    expect(naming.rules.map(one => [one.find, one.replace, one.is_on])).toEqual([
+      ['MULTI', 'VF', true],
+      ['MULTI', '', false],
+      ['(\\d+)p', '[\\1]', false],
+    ])
+    expect(message()).toEqual(['takenOver', 'rulesOff', 'kept'])
+  })
+
+  it('changes no name of anybody once another browser gave something, were it a single rule', async () => {
+    keepAll()
+    shared = {
+      ...NAMING,
+      rules: [{ find: 'a', replace: '', is_expression: false, is_on: false }],
+    }
+    const naming = await load()
+    expect(naming).toMatchObject({
+      language: '',
+      series: NAMING.series,
+      movie: NAMING.movie,
+    })
+    expect(naming.rules.some(one => one.is_on)).toBe(false)
+    expect(naming.saved).toHaveLength(2)
   })
 
   it('gives what it still had when the page lost some of it', async () => {
