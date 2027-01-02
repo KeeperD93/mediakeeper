@@ -55,6 +55,22 @@ async def test_the_episodes_deleted_before_take_the_name_along(db_session):
     assert [after[f"lost-{n}"] for n in (1, 2)] == [(f"lost-{n}", TRANSLATED, "new") for n in (1, 2)]
 
 
+@pytest.mark.parametrize("again", ["Test-Series", "Test Series"], ids=["the spelling of the last ones", "that of the first ones"])
+@pytest.mark.parametrize("given", [None, "old"])
+async def test_those_that_bear_its_name_already_take_its_id_as_well(db_session, again, given):
+    """The server had changed the spelling before it made the series again: the first five were watched under the one,
+    the others under the other, and an episode of each was deleted."""
+    plays = plays_of("old", range(1, 11), series_id=given, title=story, seconds=of_a_file)
+    for play in plays[5:]:
+        play.series_name = "Test-Series"
+    left = [n for n in range(1, 13) if n not in (2, 7)]
+    await next_pass(db_session, held("new", left, name=again, title=story, seconds=of_a_file), plays=plays)
+    assert {(name, series_id) for _, name, series_id in (await history(db_session)).values()} == {(again, "new")}
+
+    await next_pass(db_session, held("new", left, name=TRANSLATED, title=story, seconds=of_a_file))
+    assert await _names(db_session) == {TRANSLATED}
+
+
 @pytest.mark.parametrize("names", [(TRANSLATED,), ("Test-Series", TRANSLATED)], ids=["translated", "spelt otherwise, translated since"])
 async def test_a_day_of_it_still_counts_as_one(db_session, names):
     """Ten episodes in a day won a trophy, that a full recalculation would take back with its XP."""

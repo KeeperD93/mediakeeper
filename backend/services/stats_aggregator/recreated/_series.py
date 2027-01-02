@@ -112,8 +112,8 @@ async def plan_moves(db: AsyncSession, found: Sequence[SeriesFound], known: Know
         new_names = one.new_names
         moved = [
             play for play in plays if play.item_id in one.back or play.series_id in followed and one.is_of(play)
-            # Left behind, they would cut a series in two, and a day of it with them.
-            or play.series_name in new_names and not has_a_rival and one.has_lost(play)
+            # Left behind, they would cut a series in two, and a day of it with them: at once, or the next time it is renamed.
+            or play.series_name in one.group.names and not has_a_rival and one.has_lost(play)
         ]
         ids |= {play.id: (play.series_id, one.id) for play in moved if play.series_id != one.id}
 
