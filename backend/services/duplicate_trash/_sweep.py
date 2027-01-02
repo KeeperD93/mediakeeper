@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from ._cards import DAYS, next_day, read_card, read_days, write_whole
 from ._gestures import drop_empty
-from ._trash import LEAVING, content_of, entries, id_of, is_back
+from ._trash import LEAVING, Kept, content_of, entries, id_of, is_back, kept_for
 
 logger = logging.getLogger("mediakeeper.duplicates")
 
@@ -16,7 +16,7 @@ class Due(NamedTuple):
 
     trash: Path
     entry_id: str
-    kept: list[str] | None = None
+    kept: list[Kept] | None = None
     every: bool = True
 
 
@@ -49,5 +49,4 @@ def _due(entry: Path, waited_enough: bool) -> list[Due]:
         return []
     if not waited_enough:
         return []
-    media_folder = entry.parent.parent
-    return [Due(entry.parent, id_of(entry), [str(media_folder / path) for path in card.kept], card.every)]
+    return [Due(entry.parent, id_of(entry), kept_for(entry, card), card.every)]

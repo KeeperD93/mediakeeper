@@ -59,12 +59,12 @@ def _done(entry: Path, card: Card | None, inside: list[Path]) -> Done:
     return Done(name, name, size_of(entry / CONTENT) if inside else 0)
 
 
-def put(hidden: Path, place: Path, title: str, kept: list[Path], *, every: bool) -> str | None:
+def put(hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], *, every: bool) -> str | None:
     """Put away the file of ``place``, which waits under the name ``hidden``, then its subtitles.
 
     A rename and nothing else: only a media folder on the same volume can take it, the highest one first, above the
     libraries of the media server when it can be. ``kept``: the versions that stand for it, or only do together
-    (``every``). The code says that none took it, and nothing has moved then."""
+    (``every``), and what each weighs. The code says that none took it, and nothing has moved then."""
     full = False
     for folder in sorted((root for root in _media_roots() if root in place.parents), key=lambda root: len(root.parts)):
         trash = trash_of(str(folder))
@@ -81,13 +81,16 @@ def put(hidden: Path, place: Path, title: str, kept: list[Path], *, every: bool)
     return errs.TRASH_FULL if full else errs.TRASH_REFUSED
 
 
-def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[Path], every: bool) -> Path:
+def _put_in(trash: Path, hidden: Path, place: Path, title: str, kept: list[tuple[Path, int]], every: bool) -> Path:
     folder, new = trash.parent, not _name_taken(trash)
     entry = trash / uuid4().hex
     card = Card(
         folder=place.parent.relative_to(folder).as_posix(), name=place.name, title=title[:TITLE_MAX],
         size=size_of(hidden), at=int(time.time()),
-        kept=[(path.relative_to(folder) if folder in path.parents else path).as_posix() for path in kept[:_KEPT_MAX]],
+        kept=[
+            ((path.relative_to(folder) if folder in path.parents else path).as_posix(), weighed)
+            for path, weighed in kept[:_KEPT_MAX]
+        ],
         every=every,
     )
     try:

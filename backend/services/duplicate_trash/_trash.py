@@ -11,6 +11,7 @@ import logging
 import os
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 from constants.duplicate_trash import (
     STATE_HERE,
@@ -82,6 +83,18 @@ def is_back(entry: Path, card: Card) -> bool:
     return _name_taken(entry.parent.parent / card.folder / card.name)
 
 
+class Kept(NamedTuple):
+    """A version that stood for a file of the trash, and all it takes to ask whether it still does."""
+
+    path: str
+    weighed: int
+    leaving: int  # what the file it stands for weighs
+
+
+def kept_for(entry: Path, card: Card) -> list[Kept]:
+    return [Kept(str(entry.parent.parent / path), weighed, card.size) for path, weighed in card.kept]
+
+
 def read_trash(trash: Path) -> list[dict]:
     """What the trash holds. An entry that cannot be read is told of too, and hides none of the others."""
     days = read_days(trash)
@@ -109,8 +122,7 @@ def _describe(entry: Path, counted: int) -> dict | None:
     described = {"id": id_of(entry), "state": state, "counted": counted}
     if card is None:
         return described | {"title": "", "name": shown(names[0]), "folder": "", "size": size, "at": 0, "kept": [], "every": True}
-    media_folder = entry.parent.parent
     return described | {
         "title": card.title, "name": shown(card.name), "folder": shown(card.folder), "size": card.size,
-        "at": card.at, "kept": [str(media_folder / path) for path in card.kept], "every": card.every,
+        "at": card.at, "kept": kept_for(entry, card), "every": card.every,
     }

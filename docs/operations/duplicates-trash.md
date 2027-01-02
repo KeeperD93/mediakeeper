@@ -33,9 +33,10 @@ The task "Empty the trash of the duplicates" runs once a day. It counts one
 day at most at each run, whatever the clock of the server says: a server
 that was off, or whose clock jumped, keeps the files longer, never less.
 
-A file leaves only while a version that was kept is still at its place. When
-none is, it may be the last one you have: it waits, the page says so, and
-you decide.
+A file leaves only while a version that was kept is still at its place, whole
+and of the same size. When none is, it may be the last one you have: it
+waits, the page says so, and you decide. So it does when you rename that
+version, take a track out of it or put a better one in its stead.
 
 On [a second instance](../deployment/README.md#a-second-instance-to-try-things-on)
 the task does not run.

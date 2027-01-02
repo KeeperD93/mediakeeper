@@ -31,7 +31,7 @@ async def list_trash(db: AsyncSession) -> dict:
         for entry in listed or ():
             # A disk and the pool it belongs to show the same one.
             found.setdefault(entry["id"], {**entry, "media_folder": folder})
-    there = await still_there((path for entry in found.values() for path in entry["kept"]), answers)
+    there = await still_there((version for entry in found.values() for version in entry["kept"]), answers)
     return {
         "items": [
             {

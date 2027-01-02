@@ -99,11 +99,12 @@ def test_what_is_due_says_what_was_kept(media):
     kept, elsewhere = copy(media, "Kept"), copy(media.parent, "Elsewhere")
     entry_id = put_id(media, copy(media, "Films"), kept, elsewhere)
     card = json.loads((media / TRASH / entry_id / "card.json").read_text())
-    assert card["kept"] == ["Kept/Test Movie.mkv", elsewhere.as_posix()]
+    assert card["kept"] == [["Kept/Test Movie.mkv", len("Kept")], [elsewhere.as_posix(), len("Elsewhere")]]
 
     due = _sweep.count_a_day(media / TRASH, 0, START)
 
-    assert due == [(media / TRASH, entry_id, [str(kept), str(elsewhere)], False)]
+    leaving = len("Films")
+    assert due == [(media / TRASH, entry_id, [(str(kept), 4, leaving), (str(elsewhere), 9, leaving)], False)]
 
 
 @pytest.mark.parametrize("kept, every, there, replaced", [

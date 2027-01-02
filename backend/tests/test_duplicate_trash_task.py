@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 import zipfile
 from pathlib import Path
 
 import pytest
-from _duplicates_bench import copy, link_folder, media_root
+from _duplicates_bench import copy, link_folder, media_root, shown
 from _trash_bench import (
     A_DAY,
     START,
@@ -25,7 +26,8 @@ from sqlalchemy import select
 from models.duplicate_cleanup import DoublonCleanup
 from services import media_manager
 from services.backup import restore_backup
-from services.duplicate_trash import _folders, _gestures, _task, empty_trash
+from services.duplicate_trash import _folders, _gestures, _task, empty_trash, list_trash
+from services.duplicates import Told, delete_copy
 from services.media_manager import categories
 from services.settings import set_setting
 
@@ -106,6 +108,49 @@ async def test_the_last_version_known_never_goes_alone(media, db_session, days_p
     await days_pass(50)
 
     assert "the film" in seen(media).values()
+    assert await gone(db_session) == []
+
+
+def _cut_short(kept: Path) -> None:
+    copy(kept.parent, "", "x" * 10, kept.name)
+
+
+def _half_of_it(kept: Path) -> None:
+    copy(kept.parent, "", "x" * 2500, kept.name)
+
+
+def _written_to_when_the_other_is_due(kept: Path) -> None:
+    os.utime(kept, (START + 40 * A_DAY, START + 40 * A_DAY))
+
+
+def _without_its_videos(kept: Path) -> None:
+    (kept / "00000.m2ts").unlink()
+
+
+@pytest.mark.parametrize("damage, size, refusal", [
+    # 0: the media server gave none.
+    (_cut_short, 0, "copy_not_verified"), (_half_of_it, 5000, "copy_changed"),
+    (_written_to_when_the_other_is_due, 5000, "copy_recent"), (_without_its_videos, 5000, "no_other_copy"),
+])
+async def test_what_a_deletion_asks_of_the_version_kept_is_asked_again_at_the_end(
+    media, db_session, days_pass, damage, size, refusal,
+):
+    """A file there is no film yet: it may be all that is left of the one that was kept."""
+    film, kept = copy(media, "A", "x" * 5000), copy(media, "Kept", "y" * 5000)
+    if damage is _without_its_videos:
+        kept = copy(media, "Disc", "y" * 5000, "00000.m2ts").parent
+        copy(media, "Disc", "x" * 5000, "poster.jpg")
+    told = [shown(kept, size_bytes=size)]
+    assert await delete_copy(shown(film), told, Told()) == {"success": True, "size": 5000}
+    await set_setting(db_session, "duplicates.trash_days", "40")
+    await days_pass(40)
+
+    damage(kept)
+    await days_pass(1)
+
+    assert await delete_copy(shown(copy(media, "Witness", "x" * 5000)), told, Told(for_good=True)) == {"error": refusal}
+    [entry] = (await list_trash(db_session))["items"]
+    assert (entry["left"], entry["replaced"]) == (0, False)
     assert await gone(db_session) == []
 
 

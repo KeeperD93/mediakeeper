@@ -23,7 +23,7 @@ from _duplicates_bench import (
     titles,
 )
 
-from services import duplicates
+from services import duplicate_whole, duplicates
 from services.duplicate_versions import read_episodes
 
 
@@ -197,7 +197,7 @@ async def test_a_version_being_written_does_not_count_yet(authed_client, media):
     assert await delete(authed_client, movie_file, arriving) == {"error": "copy_recent"}
     assert movie_file.exists()
 
-    earlier = time.time() - duplicates.RECENT_WRITE_S - 5
+    earlier = time.time() - duplicate_whole.RECENT_WRITE_S - 5
     os.utime(arriving, (earlier, earlier))
     assert await delete(authed_client, movie_file, arriving) == {"success": True}
 

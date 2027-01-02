@@ -19,7 +19,9 @@ ENTRY_RE = re.compile("[0-9a-f]{32}")
 def put(film: Path, *kept: Path, every: bool = False) -> str | None:
     """The code that says why it stayed, ``None`` once it is in the trash."""
     return _sync_delete_unless(
-        film, lambda _hidden: None, lambda hidden: _gestures.put(hidden, film, "Test Movie", list(kept), every=every),
+        film, lambda _hidden: None, lambda hidden: _gestures.put(
+            hidden, film, "Test Movie", [(version, _trash.size_of(version)) for version in kept], every=every,
+        ),
     )
 
 

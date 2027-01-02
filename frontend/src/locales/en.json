@@ -945,7 +945,7 @@
       "forgetNamed": "Remove from the list: {title}",
       "left": "Will be deleted at the next run | Will be deleted in {n} day | Will be deleted in {n} days",
       "states": {
-        "last": "The version that was kept is gone: this file waits, it will not be deleted on its own.",
+        "last": "The version that was kept is no longer at its place, or has changed: this file waits, it will not be deleted on its own.",
         "returning": "Put back halfway: it can be started again.",
         "leaving": "Deleted halfway: it will end on its own, or can be started again.",
         "missing": "Not found: this file left the trash without MediaKeeper.",

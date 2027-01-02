@@ -33,6 +33,7 @@ from services.duplicate_trash import (
     _history,
     _page,
     _sweep,
+    _trash,
 )
 from services.media_manager import _claims
 from services.media_manager import move as move_mod
@@ -243,12 +244,13 @@ async def test_one_trash_seen_by_two_ways_is_listed_once(authed_client, media, m
 
 
 async def test_the_page_says_when_nothing_stands_for_a_file_any_more(authed_client, media):
-    film, other = copy(media, "A"), copy(media, "B")
+    film, other = copy(media, "A"), copy(media, "B", "x" * 10)
     assert await delete(authed_client, film, other, for_good=False) == {"success": True}
     assert [entry["replaced"] for entry in (await trash(authed_client))["items"]] == [True]
 
-    other.write_text("")  # a download that failed over it
-    assert [entry["replaced"] for entry in (await trash(authed_client))["items"]] == [False]
+    for left in ("x" * 5, ""):  # a download that failed over it
+        copy(media, "B", left)
+        assert [entry["replaced"] for entry in (await trash(authed_client))["items"]] == [False]
 
     put(other)
     assert {entry["folder"]: entry["replaced"] for entry in (await trash(authed_client))["items"]} == {"A": False, "B": False}
@@ -285,12 +287,12 @@ async def test_each_disk_is_only_asked_for_its_own_files(media, monkeypatch):
     media_folders(monkeypatch, media, other)
     here, there = copy(media, "A"), copy(other, "A")
     asked = []
-    monkeypatch.setattr(_folders, "_holds_something", lambda *question: bool(asked.append(question)) or True)
+    monkeypatch.setattr(_folders, "_vouches", lambda *question: bool(asked.append(question)) or True)
+    kept = [_trash.Kept(str(path), 1, 1) for path in (here, there)]
 
-    both = {str(media): [], str(other): []}
-    assert await _folders.still_there([str(here), str(there)], both) == {str(here), str(there)}
+    assert await _folders.still_there(kept, {str(media): [], str(other): []}) == set(kept)
 
-    assert sorted(asked) == sorted([(str(here), str(media)), (str(there), str(other))])
+    assert sorted(asked) == sorted([(kept[0], str(media)), (kept[1], str(other))])
 
 
 async def test_the_rules_count_on_every_version_they_keep(authed_client, media):

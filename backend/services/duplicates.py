@@ -2,7 +2,6 @@
 import asyncio
 import logging
 import os
-import stat
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -13,9 +12,9 @@ from typing import NamedTuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants import duplicate_errors as errs
-from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_trash import put, size_of
 from services.duplicate_versions import sort_versions, why_not_copies
+from services.duplicate_whole import why_not_whole
 from services.emby import scan_duplicates
 from services.media_manager import _ensure_within_media_roots, delete_file
 from services.media_manager._claims import claim, in_use
@@ -36,12 +35,6 @@ _deletion_lock = asyncio.Lock()
 _disk_threads = ThreadPoolExecutor(max_workers=2, thread_name_prefix="duplicates-disk")
 DISK_TIMEOUT_S = 15
 
-# Being copied, or just remuxed: a file is left this long to become whole.
-RECENT_WRITE_S = 300
-# A version this many times smaller than the one that leaves is taken for a copy cut
-# short, even of the size shown: the media server may have scanned it as it is
-# (80 GB still leaves room for 400 MB).
-STUB_RATIO = 200
 # Two mounts of one share may round the same date differently.
 _SAME_DATE_NS = 2 * 10**9
 # A pool of disks, or a network share, may go on naming a file this long after it went.
@@ -211,57 +204,28 @@ def _shows(folder: Path, name: str) -> bool:
         return False
 
 
-def _files_of(copy: _Copy) -> list[tuple[Path, os.stat_result]]:
-    """The file itself, or all those of a disc kept as a folder."""
-    if stat.S_ISDIR(copy.stat.st_mode):
-        return [(file, file.stat()) for file in copy.path.rglob("*") if file.is_file()]
-    return [(copy.path, copy.stat)]
-
-
-def _why_not_whole(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
-    """What keeps a file from standing for the title, ``None`` for a whole video.
-
-    ``shown_size`` is 0 when the media server gives none."""
-    files = _files_of(copy)
-    videos = [
-        info for file, info in files
-        # Hidden files are temporary: the copies the track removal keeps, unfinished ones.
-        if info.st_size > 0 and file.suffix.lower() in VIDEO_SUFFIXES and not file.name.startswith(".")
-    ]
-    if not videos:
-        return errs.NO_OTHER_COPY
-    if any(abs(time.time() - info.st_mtime) < RECENT_WRITE_S for _, info in files):
-        return errs.COPY_RECENT
-    size = sum(info.st_size for _, info in files)
-    # What the media server counts of a folder is unknown, but never more than it holds.
-    if shown_size and (size < shown_size if len(files) > 1 else size != shown_size):
-        return errs.COPY_CHANGED
-    leaving = sum(info.st_size for _, info in _files_of(target))
-    return errs.COPY_NOT_VERIFIED if size * STUB_RATIO < leaving else None
-
-
 def _why_it_does_not_vouch(copy: _Copy, shown_size: int, target: _Copy) -> str | None:
     """What keeps ``copy`` from being a version left once ``target`` is deleted."""
     if copy.gone:
         return errs.NO_OTHER_COPY
-    if copy.stat is None:
+    if copy.path is None or copy.stat is None:
         return errs.COPY_NOT_VERIFIED
     if _same_file(copy.stat, target.stat) or _overlap(copy.path, target.path):
         return errs.NO_OTHER_COPY
     try:
-        return _why_not_whole(copy, shown_size, target)
+        return why_not_whole(copy.path, copy.stat, shown_size, size_of(target.path))
     except OSError as exc:
         logger.warning("[DUPLICATES] Unreadable %r: %s", str(copy.path), exc)
         return errs.COPY_NOT_VERIFIED
 
 
-def _standing(target: dict, kept: list[dict], told: Told, hidden: Path) -> list[Path]:
-    """The versions that stand for the copy, as the last check has just found them, or all those told to stay: the
-    trash only lets it go while they are there."""
+def _standing(target: dict, kept: list[dict], told: Told, hidden: Path) -> list[tuple[Path, int]]:
+    """The versions that stand for the copy, as the last check has just found them, or all those told to stay, and
+    what each weighs: the trash only lets it go while they are there, and whole."""
     same = [other for other in kept if why_not_copies(_named(target), _named(other)) is None]
     copy, versions = _look_up(str(hidden)), [(_look_up(other["path"]), other["size_bytes"]) for other in same or kept]
     return [
-        version.path for version, size in versions
+        (version.path, size or size_of(version.path)) for version, size in versions
         if version.path and (told.every_kept or _why_it_does_not_vouch(version, size, copy) is None)
     ]
 

@@ -37,7 +37,7 @@ async def empty_trash(db: AsyncSession) -> None:
     days = (await get_trash_settings(db)).days
     await release_connection(db)
     due = await ask_each(media_folders(), _count, days, time.time())
-    kept = (path for found in due.values() for one in found or () for path in one.kept or ())
+    kept = (version for found in due.values() for one in found or () for version in one.kept or ())
     there = await still_there(kept, due)
     for folder, found in due.items():
         for one in found or ():
