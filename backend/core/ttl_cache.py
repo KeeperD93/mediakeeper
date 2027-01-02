@@ -50,9 +50,7 @@ class TTLCache:
         entry = self._data.get(key)
         return entry is not None and time.monotonic() < entry[0]
 
-    async def get_or_set(
-        self, key: str, factory: Callable[[], Awaitable[list]],
-    ) -> list:
+    async def get_or_set[T](self, key: str, factory: Callable[[], Awaitable[T]]) -> T:
         lock = self._locks[key]
         if self.is_fresh(key) or (key in self._data and lock.locked()):
             return self._data[key][1]
@@ -65,6 +63,11 @@ class TTLCache:
                 value, ttl = self._data.get(key, (0, []))[1], exc.retry_after
             self._data[key] = (time.monotonic() + ttl, value)
             return value
+
+    def read_again_in(self, key: str, seconds: float) -> None:
+        """For a value worth showing, and not for long: meanwhile it is given as it is."""
+        if entry := self._data.get(key):
+            self._data[key] = (min(entry[0], time.monotonic() + seconds), entry[1])
 
     def invalidate(self, key: str | None = None) -> None:
         if key is None:

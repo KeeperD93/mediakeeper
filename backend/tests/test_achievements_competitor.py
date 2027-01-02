@@ -167,6 +167,7 @@ async def test_an_excluded_account_takes_no_place_and_no_seat(db_session):
 
     bob, _ = await make_portal_user(db_session, username="bob")
     await _add(db_session, _row(bob, 50, _last_month()))
+    _load._rankings.invalidate()  # a minute later
 
     assert await _tiers(db_session, alice) == FIRST_TIERS
 

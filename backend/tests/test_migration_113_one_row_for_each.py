@@ -63,8 +63,12 @@ def test_the_indexes_go_and_come_back_as_the_models_describe_them(alembic_db):
 def _fill(conn) -> None:
     now = {"created_at": datetime(2026, 12, 1, tzinfo=UTC)}
     conn.execute(sa.insert(User), [{"id": n, "username": f"member{n}", "hashed_password": "x"} for n in (1, 2)])
-    conn.execute(sa.insert(ChatRoom), [{"id": 1, "type": "lounge", "name": "lounge"}])
-    conn.execute(sa.insert(ChatMessage), [{"id": n, "room_id": 1, "user_id": 2, "content": "Hello"} for n in (1, 2)])
+    conn.execute(sa.insert(ChatRoom), [
+        {"id": 1, "type": "lounge", "name": "lounge"}, {"id": 2, "type": "request", "name": "lounge"}, {"id": 3, "type": "lounge", "name": "lounge"},
+    ])
+    conn.execute(sa.insert(ChatMessage), [
+        {"id": n, "room_id": room, "user_id": 2, "content": "Hello"} for n, room in ((1, 1), (2, 1), (3, 3), (4, 2))
+    ])
     conn.execute(sa.insert(SeenAlert), [
         {"id": row, "user_id": user, "alert_id": alert, "seen_at": now["created_at"]}
         for row, user, alert in ((1, 1, "a"), (2, 1, "a"), (3, 1, "b"), (4, 2, "a"), (5, 1, "a"))
@@ -101,6 +105,10 @@ def test_rows_there_twice_come_down_to_one_and_no_report_is_lost(alembic_db):
     assert ids(sa.select(ChatReport.id).where(ChatReport.handled.is_(False))) == [2, 5, 6, 7, 8]
     # The one the banner shows first, then any.
     assert ids(sa.select(FeaturedHero.id)) == [4, 6, 7]
+    # One lounge, that holds the messages of both, and the other rooms as they were.
+    assert ids(sa.select(ChatRoom.id)) == [1, 2]
+    assert ids(sa.select(ChatMessage.id).where(ChatMessage.room_id == 1)) == [1, 2, 3]
+    assert ids(sa.select(ChatMessage.id).where(ChatMessage.room_id == 2)) == [4]
 
 
 def test_no_index_begins_another():

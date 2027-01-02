@@ -80,7 +80,7 @@ async def _ensure_default_lounge(db: AsyncSession) -> None:
     Without it the FAB chat can't bind to anything (``rooms`` is empty),
     so the user only ever sees "no messages" and can't even send one.
     Creating it on first read is idempotent and keeps the migration
-    layer free of seed data. An installation may hold two: the chat opens the oldest.
+    layer free of seed data.
     """
     lounge = select(ChatRoom.id).where(ChatRoom.type == "lounge", ChatRoom.name == DEFAULT_LOUNGE_NAME).limit(1)
     if await db.scalar(lounge):

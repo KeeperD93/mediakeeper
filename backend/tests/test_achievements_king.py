@@ -10,6 +10,7 @@ from services.portal.achievements import (
     check_all_achievements,
     seed_achievements,
 )
+from services.portal.trophy_rules import _load
 from tests._trophy_viewer_helpers import ach_unlocked, make_session, make_viewer
 
 
@@ -135,6 +136,7 @@ async def test_king_loses_the_run_in_a_month_others_played_without_her(db_sessio
 
     _month(db_session, alice, bob, 2025, 6)
     await db_session.commit()
+    _load._rankings.invalidate()  # a minute later
     await check_all_achievements(db_session, alice.id)
     assert await ach_unlocked(db_session, alice.id, "secret_king")
 

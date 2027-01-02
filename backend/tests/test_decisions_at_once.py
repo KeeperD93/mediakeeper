@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import func, select
 
 from constants.notifications import (
+    NOTIF_EVENT_ACCEPTED,
     NOTIF_EVENT_CANCELLED,
+    NOTIF_EVENT_DECLINED,
     NOTIF_REQUEST_APPROVED,
     NOTIF_REQUEST_AVAILABLE,
     NOTIF_REQUEST_REJECTED,
@@ -146,6 +148,22 @@ async def test_no_more_members_than_seats_answer_at_once(db_session, invited):
     assert Counter(answer.get("error") for answer in answers) == {None: 5, "event_full": 7}
     accepted = select(func.count(MKEventInvitation.id)).where(MKEventInvitation.status == InvitationStatus.ACCEPTED.value)
     assert await db_session.scalar(accepted) == 5
+
+
+@needs_postgres
+@pytest.mark.parametrize("decision, told", [("accept", NOTIF_EVENT_ACCEPTED), ("decline", NOTIF_EVENT_DECLINED)])
+async def test_an_invitation_answered_twice_at_once_is_told_once(db_session, decision, told):
+    event, _, [alice] = await _evening(db_session, 5, 1, status=InvitationStatus.PENDING.value)
+    answers = await at_once(db_session, *[lambda db: respond(db, event, alice, decision)] * 3)
+    assert answers == [{"ok": True, "conflict": False}] * 3
+    assert await _told(db_session) == {told: 1}
+
+
+async def test_an_answer_that_changes_is_told_again(db_session):
+    event, _, [alice] = await _evening(db_session, 5, 1, status=InvitationStatus.PENDING.value)
+    for decision in ("accept", "accept", "decline", "decline", "accept"):
+        assert (await respond(db_session, event, alice, decision))["ok"]
+    assert await _told(db_session) == {NOTIF_EVENT_ACCEPTED: 2, NOTIF_EVENT_DECLINED: 1}
 
 
 @needs_postgres

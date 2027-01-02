@@ -212,7 +212,7 @@ async def respond(
         return {"error": "invalid_decision"}
 
     # Before the invitation is created: an answer goes through one at a time.
-    event = await (hold_event(db, event_id) if decision == "accept" else db.get(MKEvent, event_id))
+    event = await hold_event(db, event_id)
     if not event:
         return {"error": "not_found"}
 
@@ -261,6 +261,8 @@ async def respond(
         await db.rollback()
         return {"error": "removed_user"}
 
+    wanted = InvitationStatus.ACCEPTED if decision == "accept" else InvitationStatus.DECLINED
+    is_known = inv.status == wanted.value  # clicked twice, or answered from another page
     if decision == "accept":
         if not await _accept_within_capacity(db, event, inv):
             await db.rollback()
@@ -287,7 +289,7 @@ async def respond(
         )
 
     # A purged creator (``SET NULL``) has nobody left to notify.
-    if event.creator_user_id is not None:
+    if event.creator_user_id is not None and not is_known:
         user_label = await _user_label(db, user_id)
         notif_type = NOTIF_EVENT_ACCEPTED if decision == "accept" else NOTIF_EVENT_DECLINED
         await notifs.create(db, event.creator_user_id, notif_type, {

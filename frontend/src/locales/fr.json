@@ -6577,7 +6577,7 @@
         "typeFilterLabel": "Filtrer par type",
         "availabilityCheckTitle": "Disponibilité non vérifiée",
         "notInLibrary": "\"{title}\" est introuvable dans Emby. S'il vient d'être ajouté, il peut falloir jusqu'à 5 minutes pour qu'il soit détecté : réessayez un peu plus tard. Le marquer disponible quand même ? Le demandeur sera prévenu.",
-        "decidedElsewhere": "Quelqu'un d'autre a déjà décidé pour « {title} ». La liste vient d'être mise à jour.",
+        "decidedElsewhere": "La demande « {title} » a changé entre-temps. La liste vient d'être mise à jour.",
         "libraryCheckFailed": "Impossible de vérifier si \"{title}\" est dans Emby. Le marquer disponible quand même ? Le demandeur sera prévenu.",
         "markAvailable": "Marquer disponible",
         "statusFailed": "Impossible de modifier le statut de la demande.",

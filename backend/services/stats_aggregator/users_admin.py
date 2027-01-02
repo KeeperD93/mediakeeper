@@ -5,6 +5,7 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.emby.users import list_emby_users
 from services.settings import get_setting, lock_setting, set_setting
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, PlaybackSession
 from models.portal.finished_series import FinishedSeries
@@ -102,6 +103,11 @@ async def is_somebody(db: AsyncSession, emby_user_id: str) -> bool:
     if not emby_user_id.strip():
         return False
     return await holding_of(db, emby_user_id) is not Holding.NOBODY or await _name_of(db, emby_user_id) is not None
+
+
+async def is_on_emby(db: AsyncSession, emby_user_id: str) -> bool:
+    """Whether the media server has it: an account made again there has no play yet, and no account here."""
+    return any(user.get("Id") == emby_user_id for user in await list_emby_users(db))
 
 
 async def _name_of(db: AsyncSession, emby_user_id: str) -> str | None:

@@ -1,5 +1,7 @@
 """Finished months, and so the Competitor trophy, are cut at midnight in the saved zone."""
+import random
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
@@ -9,7 +11,11 @@ from models.portal.xp_ledger import XpLedger
 from services.instance_time import INSTANCE_TIMEZONE_KEY
 from services.portal import monthly_ranking
 from services.portal.achievements import check_all_achievements, seed_achievements
-from services.portal.monthly_ranking import MonthlyEntry, finished_month_rankings
+from services.portal.monthly_ranking import (
+    MonthlyEntry,
+    finished_month_rankings,
+    month_rankings,
+)
 from services.settings import set_setting
 from tests._portal_profile_helpers import make_portal_user
 
@@ -36,6 +42,32 @@ def _row(user, xp: int, created_at: datetime) -> XpLedger:
         user_id=user.id, action="watch_movie", reference=f"{xp}-{created_at}", xp=xp,
         created_at=created_at,
     )
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Paris", "America/New_York", "Pacific/Kiritimati"])
+async def test_the_months_added_up_by_the_database_are_those_of_each_row(db_session, monkeypatch, zone):
+    _freeze(monkeypatch, MID_DECEMBER)
+    await set_setting(db_session, INSTANCE_TIMEZONE_KEY, zone)
+    players = [(await make_portal_user(db_session, username=name))[0] for name in ("alice", "bob", "carol")]
+    draw = random.Random(zone)
+    db_session.add_all(
+        _row(draw.choice(players), draw.randrange(0, 90), MID_DECEMBER - timedelta(seconds=draw.randrange(-9 * 86400, 900 * 86400)))
+        for _ in range(400)
+    )
+    await db_session.commit()
+    clock = ZoneInfo(zone)
+    by_row = await month_rankings(db_session, clock, datetime(2026, 12, 1, tzinfo=clock))
+    assert len(by_row) > 25
+    assert await finished_month_rankings(db_session) == by_row
+
+
+async def test_a_play_without_a_date_makes_no_month(db_session, monkeypatch):
+    """Brought in from elsewhere with the year 1: counted from there, the months would be thousands."""
+    _freeze(monkeypatch, MID_DECEMBER)
+    alice, _ = await make_portal_user(db_session, username="alice")
+    db_session.add_all([_row(alice, 10, datetime(1, 1, 2, tzinfo=UTC)), _row(alice, 20, MID_OCTOBER)])
+    await db_session.commit()
+    assert await finished_month_rankings(db_session) == {(2026, 10): [MonthlyEntry(alice.id, 20, 1)]}
 
 
 async def _two_players(db) -> tuple:

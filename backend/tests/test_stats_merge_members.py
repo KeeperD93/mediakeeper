@@ -1,10 +1,12 @@
 """The plays of a member go to somebody: an id nobody bears would keep them, with no way back."""
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
 
 from models.playback_stats import PlaybackSession
+from services.stats_aggregator import users_admin
 from tests._portal_profile_helpers import make_portal_user
 from tests._session_tokens import session_token
 
@@ -25,6 +27,13 @@ async def a_play(client, db_session, admin_user):
 
     await played("emby-old")
     return played
+
+
+async def test_plays_are_handed_to_an_account_made_again_on_emby(client, db_session, a_play, monkeypatch):
+    """Offered by the window, which asks Emby too: nobody has watched with it yet, nor signed in here."""
+    monkeypatch.setattr(users_admin, "list_emby_users", AsyncMock(return_value=[{"Id": "emby-new", "Name": "alice"}]))
+    assert (await client.post(MERGE, json={"target_user_id": "emby-new"})).json() == {"merged": 1}
+    assert await _holders(db_session) == {"emby-new"}
 
 
 async def _holders(db_session) -> set[str]:

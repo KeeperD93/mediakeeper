@@ -1,19 +1,23 @@
 """What a member does beside watching asks only the trophies no play can move: the others read the history of everybody."""
 import ast
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import event, func, select
 
+from constants.xp_actions import DAILY_VISIT_XP_ACTION
 from models.playback_stats import PlaybackSession
 from models.portal.achievement import Achievement, UserAchievement
 from models.portal.chat import ChatMessage, ChatRoom
+from models.portal.xp_ledger import XpLedger
 from services.portal.achievements import (
     BESIDE_WATCHING,
     safe_check_all_achievements,
     seed_achievements,
 )
+from services.portal.trophy_rules import _load
 from tests._portal_profile_helpers import make_portal_user
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -84,6 +88,33 @@ async def test_a_message_gives_its_trophy_and_reads_no_play(db_session, chatty):
     given = await safe_check_all_achievements(db_session, alice, "chat_message", only=BESIDE_WATCHING, silent=False)
     assert given and "chat_messages" in await _held(db_session, alice)
     assert [one for one in asked if "playback_" in one or "library_titles" in one] == []
+
+
+async def test_who_watches_nothing_gets_the_trophies_of_the_month_that_ended(db_session, chatty):
+    """Visits and requests count in the ranking too, and no play would ever come to give them."""
+    alice, _ = chatty
+    bob, _ = await make_portal_user(db_session, username="bob")
+    last_month = datetime.now(UTC).replace(day=1, hour=12) - timedelta(days=10)
+    db_session.add_all(
+        XpLedger(user_id=who, action=DAILY_VISIT_XP_ACTION, reference=f"visit-{who}", xp=xp, created_at=last_month)
+        for who, xp in ((alice, 20), (bob.id, 5))
+    )
+    await db_session.commit()
+    await safe_check_all_achievements(db_session, alice, "chat_message", only=BESIDE_WATCHING, silent=False)
+    assert {"leaderboard_first", "leaderboard_top3", "leaderboard_top5", "leaderboard_top10"} <= await _held(db_session, alice)
+
+
+async def test_the_ranking_is_read_once_a_minute_for_everybody(db_session, chatty, monkeypatch):
+    """Read again at each message, it held back a chat of forty members."""
+    alice, _ = chatty
+    read = AsyncMock(return_value={})
+    monkeypatch.setattr(_load, "finished_month_rankings", read)
+    for _ in range(5):
+        await safe_check_all_achievements(db_session, alice, "chat_message", only=BESIDE_WATCHING, silent=False)
+    assert read.await_count == 1
+    # A recalculation reads what the database holds.
+    await _load.load_player(db_session, alice, ["leaderboard_first"], dated=True)
+    assert read.await_count == 2
 
 
 async def test_a_play_that_ends_still_asks_them_all(db_session, chatty):

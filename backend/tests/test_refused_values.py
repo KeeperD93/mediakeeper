@@ -17,13 +17,17 @@ from models.notification_log import NotificationLog
 from models.portal.news import News
 from models.portal.profile import UserProfile
 from models.subtitle_history import SubtitleDownload
-from tests._portal_profile_helpers import PORTAL_COOKIE, portal_token
+from tests._portal_profile_helpers import (
+    PORTAL_COOKIE,
+    make_portal_user,
+    portal_token,
+)
 from tests._postgres_database import needs_postgres
 from tests._session_tokens import session_token
 
 NULL, HALF, HUGE = "a\x00b", "half \ud83d", 10**12
 SENT = "a-text-nobody-else-writes"
-EDGES = ["9999-12-31T23:59:59-12:00", "0001-01-01T00:00:00+14:00"]
+FIRST_DAY, NO_END = "0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-12:00"
 SOON = (datetime.now(UTC) + timedelta(days=3)).isoformat()
 LATER = (datetime.now(UTC) + timedelta(days=4)).isoformat()
 
@@ -101,8 +105,7 @@ _EVENT = {"title": "Evening", "kind": "public", "tmdb_ids": [{"tmdb_id": 1, "med
 _BONUS = {"name": "Double", "multiplier": 2}
 
 
-@pytest.mark.parametrize("edge", EDGES)
-@pytest.mark.parametrize(("method", "path", "body"), [
+_DATED = pytest.mark.parametrize(("method", "path", "body"), [
     ("POST", "/api/portal/admin/xp-events", lambda at: {**_BONUS, "starts_at": at, "ends_at": LATER}),
     ("POST", "/api/portal/events/seasonal", lambda at: {"name": "Winter", "start_date": SOON, "end_date": at}),
     ("POST", "/api/portal/events/parties", lambda at: {"title": "Party", "scheduled_at": at}),
@@ -111,8 +114,28 @@ _BONUS = {"name": "Double", "multiplier": 2}
     ("PATCH", "/api/portal/admin/users/1/access", lambda at: {"end": at}),
     ("POST", "/api/security/blocks", lambda at: {"username": "mallory", "permanent": False, "blocked_until": at}),
 ], ids=["a bonus", "a season", "a party", "an evening", "a news", "an access", "a block"])
-async def test_the_two_ends_of_the_calendar_are_no_date(client, ada, method, path, body, edge):
-    assert (await client.request(method, path, json=body(edge))).status_code == 422
+
+
+@_DATED
+async def test_the_first_day_of_the_calendar_is_no_date(client, ada, method, path, body):
+    assert (await client.request(method, path, json=body(FIRST_DAY))).status_code == 422
+
+
+@_DATED
+async def test_the_last_one_breaks_nothing(client, ada, method, path, body):
+    assert (await client.request(method, path, json=body(NO_END))).status_code < 500
+
+
+async def test_what_ends_in_9999_never_ends(client, db_session, ada):
+    """The usual way to say so, and the only one where an end is asked for."""
+    _, profile = await make_portal_user(db_session, username="alice")
+    said = "9999-12-31T22:59:00.000Z"  # by a page in Paris
+    access = await client.patch(f"/api/portal/admin/users/{profile.id}/access", json={"end": said})
+    bonus = await client.post("/api/portal/admin/xp-events", json={**_BONUS, "starts_at": SOON, "ends_at": said})
+    assert (access.status_code, bonus.status_code) == (200, 200)
+    assert bonus.json()["ends_at"] == "8999-12-31T22:59:00+00:00"
+    await db_session.refresh(profile)
+    assert profile.access_end_date.year == 8999
 
 
 async def test_a_bonus_without_a_zone_is_one_of_utc(client, ada):

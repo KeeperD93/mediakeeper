@@ -5,6 +5,7 @@ as ``top20`` so the frontend and any external consumers that already
 hit ``/api/portal/top20`` keep working unchanged. Only the file and
 the logger scope were renamed to reflect the real rank depth (20).
 """
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -49,9 +50,12 @@ _SERIES_ID_CACHE_MAX = 2000
 # One reading at a time: forty members arriving after a restart would otherwise ask
 # TMDB forty times over, be refused, and share a row without its lengths.
 _rankings = TTLCache(ttl_seconds=600)
-# How long the media server, then TMDB, are asked about one title after another: silent,
-# each question waits for its own limit, and the row for the twenty of them.
+# How long the media server, then TMDB, are asked about the titles: silent, each question
+# waits for its own limit, and the row for the twenty of them.
 _ASKING_SECONDS = 6.0
+# The media server is asked about that many series at a time. Those it had no time to give have
+# neither poster nor link: the row is read again soon, and it then only looks for these.
+_AT_A_TIME, _CUT_SHORT_SECONDS = 4, 60
 
 
 async def _enrich_top20_meta(items: list[dict], db: AsyncSession) -> None:
@@ -113,6 +117,21 @@ async def _find_series_id(series_name: str, url: str, api_key: str) -> str | Non
     return None
 
 
+async def _find_series_ids(names: list[str], url: str, api_key: str) -> tuple[dict[str, str | None], bool]:
+    """By name, then whether there was time for all."""
+    turn, until, is_whole = asyncio.Semaphore(_AT_A_TIME), time.monotonic() + _ASKING_SECONDS, True
+
+    async def find(name: str) -> str | None:
+        nonlocal is_whole
+        async with turn:
+            if time.monotonic() < until:
+                return await _find_series_id(name, url, api_key)
+        is_whole = False
+        return None
+
+    return dict(zip(names, await asyncio.gather(*map(find, names)), strict=True)), is_whole
+
+
 @router.get("")
 async def get_top20(
     up: tuple[User, UserProfile] = Depends(get_current_profile),
@@ -133,12 +152,16 @@ async def get_top20(
     month = str(month_start)
     if not _rankings.is_fresh(month):
         await release_connection(db)  # whoever waits for the reading of another holds none
-    items = await _rankings.get_or_set(month, lambda: _ranking(db, month_start))
+    cut_short: list[bool] = []
+    items = await _rankings.get_or_set(month, lambda: _ranking(db, month_start, cut_short))
+    if cut_short:
+        _rankings.read_again_in(month, _CUT_SHORT_SECONDS)
     return {"items": await localize_emby_items(db, items, locale)}
 
 
-async def _ranking(db: AsyncSession, month_start: datetime | None) -> list[dict]:
-    """The row everybody shares, its titles as the library names them."""
+async def _ranking(db: AsyncSession, month_start: datetime | None, cut_short: list[bool]) -> list[dict]:
+    """The row everybody shares, its titles as the library names them. ``cut_short`` gets something
+    when series were left without their poster for want of time."""
     # Get Emby config for series poster lookup. ``emby_url`` is the
     # internal URL used by the backend itself; ``public_url`` is what
     # we hand out in user-facing deep links (HTTPS when configured).
@@ -214,12 +237,14 @@ async def _ranking(db: AsyncSession, month_start: datetime | None) -> list[dict]
             "availability": "full",
         })
 
-    until = time.monotonic() + _ASKING_SECONDS
+    series_ids: dict[str, str | None] = {}
+    if emby_url and emby_key:
+        series_ids, is_whole = await _find_series_ids([r.series_name for r in series], emby_url, emby_key)
+        if not is_whole:
+            logger.warning("[TOP20] the media server is too slow, some series wait for their poster")
+            cut_short.append(True)
     for r in series:
-        series_id = None
-        if emby_url and emby_key and time.monotonic() < until:
-            series_id = await _find_series_id(r.series_name, emby_url, emby_key)
-
+        series_id = series_ids.get(r.series_name)
         poster_id = series_id or ""
         items.append({
             "id": series_id or r.series_name,

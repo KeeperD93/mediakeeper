@@ -39,9 +39,12 @@ RULES: dict[str, Rule] = {
     **MASTERIES,
 }
 
-# Those no play can move, for what a member does beside watching: a message, a request, a list. The others follow the
-# end of a play, and read the history of everybody: asked at each message, they held the portal back.
-BESIDE_WATCHING = frozenset(key for key, rule in RULES.items() if rule.needs <= {Need.COUNTERS, Need.PROFILE})
+# Those that do not wait for a play, for what a member does beside watching: a message, a request, a list. A month that
+# ends gives those of the ranking, to somebody who may watch nothing. The others follow the end of a play, and read the
+# history of everybody: asked at each message, they held the portal back.
+BESIDE_WATCHING = frozenset(
+    key for key, rule in RULES.items() if rule.needs <= {Need.COUNTERS, Need.PROFILE, Need.PODIUMS}
+)
 
 
 def rule_key(achievement_id: str, condition_type: str) -> str | None:

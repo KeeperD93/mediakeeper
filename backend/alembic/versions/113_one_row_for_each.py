@@ -4,7 +4,8 @@ An alert read, a message reported or a title put forward, sent twice at once, le
 has an index that lets one in. Of those already there twice:
 - an alert read keeps its first row, the others say the same;
 - a report keeps every row: one still waits, with its reason if any has one, the others are handled;
-- a title put forward keeps the row the banner shows first.
+- a title put forward keeps the row the banner shows first;
+- the lounge of the chat, made by two first visits at once, keeps its oldest room with the messages of both.
 
 The plays in progress, asked for every five seconds, have an index of their own, of a few rows.
 
@@ -40,6 +41,23 @@ DELETE FROM featured_heroes WHERE id IN (
             PARTITION BY tmdb_id, media_type ORDER BY CASE WHEN active THEN 0 ELSE 1 END, sort_order, id DESC
         ) AS place
         FROM featured_heroes
+    ) AS ranked WHERE place > 1
+)"""
+
+# With a single lounge, neither of the two writes anything.
+_SAID_IN_ANOTHER_LOUNGE = """
+UPDATE chat_messages SET room_id = (SELECT min(id) FROM chat_rooms WHERE type = 'lounge' AND name = 'lounge')
+WHERE room_id IN (
+    SELECT id FROM (
+        SELECT id, row_number() OVER (ORDER BY id) AS place
+        FROM chat_rooms WHERE type = 'lounge' AND name = 'lounge'
+    ) AS ranked WHERE place > 1
+)"""
+_OTHER_LOUNGES = """
+DELETE FROM chat_rooms WHERE id IN (
+    SELECT id FROM (
+        SELECT id, row_number() OVER (ORDER BY id) AS place
+        FROM chat_rooms WHERE type = 'lounge' AND name = 'lounge'
     ) AS ranked WHERE place > 1
 )"""
 
@@ -91,7 +109,7 @@ def _is_replaced(inspector: sa.Inspector, table: str, column: str, name: str) ->
 
 
 def upgrade() -> None:
-    for statement in (_READ_TWICE, _REPORTED_TWICE, _FEATURED_TWICE):
+    for statement in (_READ_TWICE, _REPORTED_TWICE, _FEATURED_TWICE, _SAID_IN_ANOTHER_LOUNGE, _OTHER_LOUNGES):
         op.execute(statement)
     for name, table, columns, more in _NEW:
         op.create_index(name, table, columns, if_not_exists=True, **more)

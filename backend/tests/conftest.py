@@ -226,19 +226,12 @@ def _reset_subtitle_listings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _reset_top20_caches():
-    """Drop the module-level Top 20 result cache + series-id memo between
-    tests so a cached payload from one test never leaks into another that
-    seeds a different playback fixture."""
-    from api.portal import top20 as _top20
-    def forget() -> None:
-        _top20._series_id_cache.clear()
-        _top20._rankings.invalidate()
-        _top20._rankings._locks.clear()  # a lock two visitors waited for belongs to its test's loop
-
-    forget()
-    yield
-    forget()
+def _reset_shared_rankings(monkeypatch):
+    """The Top 20 and the ranking of the months are kept for everybody, and their locks belong to the event loop of one test."""
+    from core.ttl_cache import TTLCache
+    monkeypatch.setattr("api.portal.top20._series_id_cache", {})
+    monkeypatch.setattr("api.portal.top20._rankings", TTLCache(600))
+    monkeypatch.setattr("services.portal.trophy_rules._load._rankings", TTLCache(60))
 
 
 @pytest.fixture(autouse=True)
