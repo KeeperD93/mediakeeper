@@ -4,6 +4,7 @@ A failed task is tried again every half hour, a little more than the silence bet
 of the same kind: every try got through. The scheduler and the alerts are the real ones; the
 clock, the tasks and Discord are not.
 """
+# ruff: noqa: F811 -- the channel is a fixture, imported
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock

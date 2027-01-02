@@ -13,11 +13,13 @@ from constants.watchlist import SCAN_RESULTS_KEY
 from core.database import AsyncSessionLocal
 from models.library_title import LibraryTitle
 from services.settings import set_watchlist_data
+from services.tmdb import _get_tmdb_key
 
 from . import _state
-from ._analyze import _analyze_one, _analyze_series_batch
+from ._analyze import _analyze_one, _analyze_series_batch, _unanswered
 from ._emby import EmbyUnavailable, _get_all_emby_series, _get_emby_episodes
 from ._stamp import stamp_episodes
+from ._tmdb import TmdbSilent, Turns
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
@@ -89,7 +91,7 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         series_list = await _get_all_emby_series(db, library_id, strict=True)
         # Four are asked about at once on this session: while the first opens its connection, all the others would fail.
         await db.connection()
-        results, told = await _analyze_series_batch(db, series_list, progress_cb=progress_cb)
+        results, told, is_cut = await _analyze_series_batch(db, series_list, progress_cb=progress_cb)
         listed = _by_tmdb_id(series_list)
         before = await _state._load_from_db(db) or {}
         kept, away, known = await _untold(db, before, told, listed)
@@ -97,6 +99,9 @@ async def full_scan(db: AsyncSession, library_id: str = "", progress_cb=None) ->
         data = await _store(db, results + kept, away, time.time() if told else before.get("told_at", 0), told | known)
         if silent := len(listed.keys() - told):
             logger.warning("[WATCHLIST] TMDB did not tell about %s series, left as they were", silent)
+        if is_cut and await _get_tmdb_key(db):  # without a key nobody is down, and trying again brings nothing
+            # What came is kept. In error, the Scheduler tries again within minutes, and not tomorrow.
+            raise TmdbSilent
         logger.info(
             "[WATCHLIST] Scan complete : %s series, %s missing, %s upcoming",
             len(data["series"]), data["total_missing"], data["total_upcoming"],
@@ -132,14 +137,21 @@ async def _analyze_newcomers(
     since the caller must then leave the stored results alone.
     """
     analyzed: list[dict] = []
-    for tid in new_ids:
+    turns = Turns(_unanswered)
+    for tid in turns.in_order(new_ids, lambda tid: emby_by_tmdb[tid].get("Id")):
         try:
             one = await _analyze_one(db, emby_by_tmdb[tid])
         except EmbyUnavailable:
             raise
+        except TmdbSilent:
+            if turns.silent(emby_by_tmdb[tid].get("Id")):
+                logger.warning("[WATCHLIST] TMDB does not answer: the other new series wait for the next scan")
+                break
+            continue
         except Exception as e:
             logger.error("Error analyzing new series TMDB#%s: %s", tid, e)
             continue
+        turns.heard(emby_by_tmdb[tid].get("Id"))
         if one:
             analyzed.append(one)
     return analyzed
@@ -221,5 +233,7 @@ async def run_background_scan(*, full: bool = False):
         # Routine on a restarting media server: the stored results are intact,
         # the next pass will catch up. No stack trace for an expected outage.
         logger.warning("[WATCHLIST] Scan skipped (%s), stored results kept", exc.code)
+    except TmdbSilent:
+        logger.warning("[WATCHLIST] Scan stopped, TMDB does not answer: what it did not tell about is kept")
     except Exception:
         logger.exception("[WATCHLIST] Error scan background")

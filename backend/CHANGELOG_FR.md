@@ -82,6 +82,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Utilisateurs — un accès arrivé à sa fin restait ouvert tant qu'une longue analyse de la bibliothèque tournait. Il se ferme maintenant sans attendre la fin de l'analyse.
 - Planificateur — quand Emby était éteint ou refusait la clé de MediaKeeper, toutes les tâches s'affichaient comme réussies. La page dit maintenant pourquoi Emby est indisponible, et les tâches repartent toutes seules à son retour.
 - Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour.
+- Bibliothèque — quand TMDB ne répondait plus, l'analyse attendait titre par titre, parfois plus d'une demi-heure, et les demandes ne passaient plus « Disponible ». Elle s'arrête maintenant après quelques essais, garde ce qui était connu et réessaie plus tard.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

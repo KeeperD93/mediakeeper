@@ -12,6 +12,7 @@ from constants.background_jobs import (
     NO_SOURCE,
     SCAN_FAILED,
 )
+from core.database import release_connection
 from core.http_client import get_internal_client
 from models.healthcheck import HealthCheckResult
 from services.portal import notifications as notifs
@@ -97,6 +98,7 @@ async def run_healthcheck(db: AsyncSession, progress_cb=None) -> dict:
         api_key = source.get("api_key", "")
         headers = {"X-Emby-Token": api_key}
 
+        await release_connection(db)
         client = get_internal_client()
 
         count_res = await client.get(f"{url}/Items", params={

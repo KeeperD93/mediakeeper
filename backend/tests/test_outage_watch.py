@@ -4,6 +4,7 @@ the room left on the disks.
 The clock, Emby and the disks are not the real ones; the watches, the alerts, the Scheduler and the
 database are.
 """
+# ruff: noqa: F811 -- the channel is a fixture, imported
 import asyncio
 import threading
 from types import SimpleNamespace
