@@ -3780,7 +3780,8 @@
       "search": "Recherche",
       "calendar": "Calendrier",
       "parties": "Soirées ciné",
-      "wrapped": "Rétrospective"
+      "wrapped": "Rétrospective",
+      "news": "Actualités et sondages"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 message non lu | Chat, {n} messages non lus",
@@ -5229,6 +5230,30 @@
         "maintenance": "Maintenance",
         "event": "Événement",
         "other": "Autre"
+      },
+      "reactions": {
+        "title": "Réactions",
+        "react": "Réagir à cette actualité",
+        "more": "Plus de réactions",
+        "less": "Moins de réactions",
+        "names": {
+          "like": "J'aime",
+          "love": "J'adore",
+          "laugh": "Drôle",
+          "wow": "Surprenant",
+          "sad": "Triste",
+          "party": "Bravo"
+        },
+        "count": "{name} : aucune réaction | {name} : {n} réaction | {name} : {n} réactions",
+        "saved": "Votre réaction est enregistrée : {name}.",
+        "removed": "Votre réaction est retirée.",
+        "failed": "Votre réaction n'est pas partie. Réessayez.",
+        "refused": {
+          "not_found": "Cette actualité n'existe plus.",
+          "news_over": "Cette actualité est terminée : elle ne prend plus de réactions.",
+          "news_reactions_off": "Les réactions viennent d'être coupées sur cette actualité.",
+          "news_another_account": "Un autre compte s'est connecté dans ce navigateur : rien n'a été envoyé."
+        }
       }
     },
     "polls": {
@@ -6378,13 +6403,14 @@
         "imagePreviewFailed": "Cette image ne s'affiche pas : vérifiez l'adresse.",
         "startAtLabel": "Date de début (optionnelle)",
         "endAtLabel": "Date de fin (optionnelle)",
+        "endAtHint": "Une actualité terminée reste lisible dans « Actualités et sondages ». Pour que les membres ne la voient plus du tout, supprimez-la.",
         "pinnedLabel": "Épingler cette actualité",
         "pinnedBadge": "Épinglée",
         "scheduledBadge": "Planifiée",
         "expiredBadge": "Expirée",
         "editButton": "Modifier",
         "deleteButton": "Supprimer",
-        "confirmDelete": "Supprimer définitivement cette actualité ?",
+        "confirmDelete": "Supprimer définitivement cette actualité ? Ses vues, ses ouvertures et ses réactions partent avec elle.",
         "editMode": "Modifier l'actualité",
         "editSave": "Enregistrer",
         "count": "{n} / {max} caractères",
@@ -6415,7 +6441,40 @@
           "content_required": "Le contenu est obligatoire.",
           "content_too_long": "Le contenu est trop long : 10 000 caractères au plus, sans compter la mise en forme.",
           "not_found": "Cette actualité n'existe plus."
-        }
+        },
+        "reactionsLabel": "Les membres peuvent réagir avec un smiley",
+        "stats": {
+          "seen": "Pas encore vue | Vue par {n} membre | Vue par {n} membres",
+          "opens": "Jamais ouverte | Ouverte {n} fois | Ouverte {n} fois",
+          "openers": "par {n} membre | par {n} membres",
+          "reactions": "{n} réaction | {n} réactions",
+          "cut": "Réactions coupées",
+          "show": "Voir qui",
+          "hide": "Masquer"
+        },
+        "uncounted": {
+          "seen": "Aucune vue comptée",
+          "opened": "Aucune ouverture comptée",
+          "why": "Parue avant la mise à jour qui compte les vues et les ouvertures : celles d'avant ne sont pas toutes connues."
+        },
+        "audience": {
+          "title": "Qui a vu cette actualité",
+          "seen": "Vue ({n})",
+          "opened": "Ouverte ({n})",
+          "reacted": "Réactions ({n})",
+          "seenOn": "Vue le {date}",
+          "openedOn": "Ouverte une fois, le {first} | Ouverte {n} fois, du {first} au {last}",
+          "reactedOn": "{name}, le {date}",
+          "none": {
+            "seen": "Personne ne l'a encore vue.",
+            "opened": "Personne ne l'a ouverte.",
+            "reacted": "Personne n'a réagi."
+          },
+          "hint": "« Vue » : le titre s'est affiché chez ce membre. « Ouverte » compte chaque « Lire la suite » et chaque ligne dépliée ; deux clics à moins de dix secondes n'en font qu'un."
+        },
+        "currentTitle": "En cours et à venir",
+        "currentEmpty": "Aucune actualité en cours",
+        "pastTitle": "Historique"
       },
       "polls": {
         "title": "Sondages",
@@ -6494,7 +6553,8 @@
         "leaveTitle": "Fermer sans enregistrer ?",
         "leaveMessage": "Ce que vous avez écrit sera perdu.",
         "leave": "Fermer",
-        "stay": "Continuer"
+        "stay": "Continuer",
+        "resultKept": "Une fois ce délai passé, le résultat reste dans « Actualités et sondages », sans les noms."
       },
       "req": {
         "title": "Demandes",
@@ -7135,6 +7195,19 @@
     "type": {
       "tv": "Série",
       "movie": "Film"
+    },
+    "newsHistory": {
+      "title": "Actualités et sondages",
+      "subtitle": "Les actualités déjà parues et les résultats des sondages terminés.",
+      "news": {
+        "title": "Actualités",
+        "empty": "Aucune actualité pour l'instant.",
+        "over": "Cette actualité est terminée."
+      },
+      "polls": {
+        "title": "Sondages terminés",
+        "empty": "Aucun résultat de sondage pour l'instant."
+      }
     }
   }
 }

@@ -5,8 +5,9 @@
  * read ones wait behind « +N ».
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
+import { mountInFrench } from '@/__tests__/pollFixtures'
 import DigestCompactNews from '../DigestCompactNews.vue'
 import DigestNews from '../DigestNews.vue'
 
@@ -26,6 +27,8 @@ const LONG = '<p>First paragraph.</p><p>Second paragraph.</p><p>Third paragraph.
 const FORMATTED =
   '<p></p><h2>Hello</h2><p>One <strong>bold</strong> word</p><p></p>' +
   '<ul><li><p>First</p></li><li><p>Second</p></li></ul><p>End</p><p></p>'
+
+const SMILEYS = { reactions: { counts: { like: 1 }, mine: null } }
 
 const release = { version: '1.2.3', date: '2026-11-13', is_new: false, categories: {} }
 const RELEASE = 'release'
@@ -130,6 +133,21 @@ describe('DigestNews.vue (full view)', () => {
     ])
     expect(badges[0].text()).toBe('portal.news.types.other')
     expect(wrapper.findAll('.dd-new-mini')).toHaveLength(1)
+  })
+
+  it('says which titles it shows, and passes on the smiley of the item pressed', async () => {
+    wrapper = mountInFrench(DigestNews, {
+      props: { news: [news(1, SMILEYS), news(2, SMILEYS)], release },
+    })
+    await flushPromises()
+    expect(wrapper.emitted('shown')).toEqual([[[1, 2]]])
+    await wrapper.find('.dd-more-row').trigger('click')
+    await wrapper.get('.dd-more-body .nre button').trigger('click')
+    await wrapper.get('.dd-news .nre button').trigger('click')
+    expect(wrapper.emitted('react')).toEqual([
+      [2, 'like'],
+      [1, 'like'],
+    ])
   })
 
   const rowNames = () =>
@@ -250,6 +268,23 @@ describe('DigestCompactNews.vue (compact view)', () => {
     expect(wrapper.findAll('.ddc-text .news-text > p, .news-text.ddc-text > p')).toHaveLength(3)
     expect(wrapper.find('.ddc-text').classes()).not.toContain('ddc-text--clamp')
     expect(wrapper.emitted('read')).toEqual([[1]])
+  })
+
+  it('says which titles it shows, and passes on the smiley of the item pressed', async () => {
+    const items = [news(1, SMILEYS), news(2, { ...SMILEYS, is_new: true }), news(3)]
+    wrapper = mountInFrench(DigestCompactNews, { props: { news: items, release } })
+    await flushPromises()
+    await wrapper.get('.ddc-row-more').trigger('click')
+    await flushPromises()
+    // Each once, the last one as it comes out from behind « +N ».
+    expect(wrapper.emitted('shown')).toEqual([[[1, 2]], [[3]]])
+    await wrapper.find('.ddc-row-item').trigger('click')
+    await wrapper.get('.ddc-rowbody .nre button').trigger('click')
+    await wrapper.get('.ddc-news .nre button').trigger('click')
+    expect(wrapper.emitted('react')).toEqual([
+      [2, 'like'],
+      [1, 'like'],
+    ])
   })
 
   it('counts a short main item as shown, with no « Read more »', () => {

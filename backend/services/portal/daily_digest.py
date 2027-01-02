@@ -9,7 +9,7 @@ and :mod:`daily_digest_for_you`, the 1h payload cache in
 :mod:`daily_digest_cache`, so this file stays focused on the viewer's
 preferences (dismissal, compact view) and composition. The XP boosts are read
 on every call, outside the cache: one starts or ends within its hour. So are the
-polls, whose votes move all the time.
+polls, the reactions to the news and whether these are still on show.
 
 Dismissal is stored in ``user_preferences.portal_daily_digest_dismissed_date``
 as a ``YYYY-MM-DD`` string so the frontend can skip rendering until tomorrow.
@@ -136,10 +136,20 @@ async def headlines(
     }
 
 
-def _with_live(payload: dict[str, Any], boosts: list[dict], polls: list[dict]) -> dict[str, Any]:
-    """A built or cached payload, left as it is, plus the XP boosts running now and the
-    polls on show, which are worth opening the overlay for."""
-    return {**payload, "xp_boosts": boosts, "polls": polls, "empty": payload["empty"] and not (boosts or polls)}
+async def _with_live(
+    db: AsyncSession, user_id: int, payload: dict[str, Any], boosts: list[dict], polls: list[dict],
+) -> dict[str, Any]:
+    """A built or cached payload, left as it is, but for what is read on every call and is worth
+    opening the overlay for: its news still on show with their reactions, the XP boosts running and
+    the polls. News already read are not worth it alone."""
+    news = await sources.news_with_reactions(db, user_id, payload["news"])
+    return {
+        **payload,
+        "news": news,
+        "xp_boosts": boosts,
+        "polls": polls,
+        "empty": payload["empty"] and not (boosts or polls or any(item["is_new"] for item in news)),
+    }
 
 
 async def mark_dismissed(
@@ -199,7 +209,7 @@ async def build_digest(
     if use_cache:
         cached = digest_cache.get(user.id, date_iso, lang)
         if cached is not None:
-            return _with_live(cached, boosts, polls or [])
+            return await _with_live(db, user.id, cached, boosts, polls or [])
 
     profile = await get_or_create_profile(db, user)
 
@@ -220,11 +230,11 @@ async def build_digest(
     }
     release_block = _release_block(release, prefs)
 
-    # Already read news or an already opened version alone are not worth opening the overlay for.
+    # An already opened version alone is not worth opening the overlay for. The news: ``_with_live``.
     has_content = bool(
         recent_adds or events or next_ach or streak
         or ranking["position"] or quota["used"] or tickets_open or level["xp"]
-        or told["expiry"] or told["for_you"] or any(item["is_new"] for item in news)
+        or told["expiry"] or told["for_you"]
         or (release_block and release_block["is_new"])
     )
 
@@ -246,7 +256,7 @@ async def build_digest(
     }
     if generation == digest_cache.generation():
         digest_cache.put(user.id, date_iso, lang, payload)
-    return _with_live(payload, boosts, polls or [])
+    return await _with_live(db, user.id, payload, boosts, polls or [])
 
 
 __all__ = [

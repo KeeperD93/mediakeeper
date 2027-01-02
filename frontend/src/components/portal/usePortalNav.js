@@ -111,6 +111,11 @@ export function usePortalNav(props, emit) {
     router.push({ name: 'portal-changelog' })
   }
 
+  function goToNews() {
+    menuOpen.value = false
+    router.push({ name: PORTAL_TAB.NEWS })
+  }
+
   function goToYearInReview() {
     menuOpen.value = false
     router.push({ name: PORTAL_TAB.WRAPPED })
@@ -222,6 +227,7 @@ export function usePortalNav(props, emit) {
     toggleMenu,
     doLogout,
     goToChangelog,
+    goToNews,
     goToYearInReview,
     openDailyDigest,
     openHelp,

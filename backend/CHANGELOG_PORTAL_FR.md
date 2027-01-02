@@ -16,6 +16,10 @@ utilisateurs.
 
 ## [Unreleased]
 
+### Added
+- Quoi de neuf aujourd'hui ? — un pouce permet maintenant de réagir à une actualité, et la flèche à sa gauche ouvre cinq autres smileys : un par membre, à changer ou à retirer. Les membres voient les nombres, les administrateurs voient aussi les noms.
+- Actualités et sondages — une actualité terminée ne pouvait plus être relue. Une nouvelle page du menu de l'avatar les garde, avec les résultats de sondages déjà montrés aux membres, sans les noms.
+
 ### Changed
 - Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité ou d'un bonus d'XP pouvaient disparaître. Chaque texte s'affiche maintenant comme il a été écrit, et une actualité peut avoir des titres, des couleurs et des listes.
 - Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
@@ -24,6 +28,8 @@ utilisateurs.
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
 - Quoi de neuf aujourd'hui ? — dans la vue compacte, une longue actualité pouvait être coupée sans « Lire la suite » avec certains navigateurs. Le bouton est maintenant toujours là.
+- Quoi de neuf aujourd'hui ? — une actualité terminée ou supprimée pouvait encore s'afficher pendant une heure. Elle n'est maintenant plus là à l'ouverture suivante.
+- Quoi de neuf aujourd'hui ? — ouverte par une notification, la fenêtre pouvait laisser la marque « Nouveau » sur une actualité pourtant lue. La marque part maintenant à la fermeture, comme d'habitude.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
 
