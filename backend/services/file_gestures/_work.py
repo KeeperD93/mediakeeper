@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from constants.file_gestures import (
+    ARRIVED,
     DELETE_FAILED,
     DESTINATION_EXISTS,
     DONE,
@@ -15,6 +16,7 @@ from constants.file_gestures import (
     SAME,
     SOURCE_NOT_FOUND,
     TARGET_CHANGED,
+    TWICE,
 )
 from services.media_manager._io import MoveStopped, _sync_delete, _sync_remove_emptied
 from services.media_manager._room import refuse_unless_room
@@ -27,7 +29,7 @@ from ._trash import give_way, is_place_empty, put_in, room_of, take_out
 logger = logging.getLogger("mediakeeper.file_gestures")
 
 # The file is in its place, and its original could not go: what went with it is where it should be.
-_IN_PLACE = frozenset({"source_kept", "source_changed"})
+_IN_PLACE = ARRIVED - {DONE, TWICE}
 
 
 def do(part: Part, line: Line) -> str:

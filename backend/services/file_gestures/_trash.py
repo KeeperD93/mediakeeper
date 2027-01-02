@@ -24,7 +24,12 @@ from services.duplicate_trash import (
     put_asked,
     where_is,
 )
-from services.media_manager._io import MoveStopped
+from services.media_manager._io import (
+    _REBUILT_BY_THE_SYSTEM,
+    MoveStopped,
+    _is_link,
+    _sync_remove_emptied,
+)
 
 from ._beside import told_name
 from ._line import Carried, Line, is_there, mark_of
@@ -56,7 +61,7 @@ def take_out(line: Line) -> str:
     [one] = line.files
     if one.after is None or one.trashed is None:
         return NOT_KNOWN
-    if is_there(one.after):
+    if is_there(one.after) and not _gave_way(one.after):
         line.blocker = one.after.name
         return DESTINATION_EXISTS
     ended = _take_out(one.after, one.trashed)
@@ -64,6 +69,22 @@ def take_out(line: Line) -> str:
         # The video came first: what went with it and could not follow is still to be taken out, from the other page.
         line.left += [path.name for path in content_of(entry)]
     return ended
+
+
+def is_empty_folder(there: Path) -> bool:
+    """One that another program made again since: it holds nothing back."""
+    try:
+        return not _is_link(there) and there.is_dir() and all(one.name in _REBUILT_BY_THE_SYSTEM for one in there.iterdir())
+    except OSError:
+        return False
+
+
+def _gave_way(there: Path) -> bool:
+    try:
+        return is_empty_folder(there) and _sync_remove_emptied(there)
+    except OSError as exc:
+        logger.warning("[FILES] Empty, and it stays: %r (%s)", str(there), exc)
+        return False
 
 
 def is_out_of_reach(place: Path) -> bool:
@@ -153,4 +174,4 @@ def is_place_empty(line: Line) -> bool:
     return any(old.trashed and not is_there(old.before) for old in line.replaced)
 
 
-__all__ = ["bring_home", "give_way", "is_gone", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+__all__ = ["bring_home", "give_way", "is_empty_folder", "is_gone", "is_out_of_reach", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]

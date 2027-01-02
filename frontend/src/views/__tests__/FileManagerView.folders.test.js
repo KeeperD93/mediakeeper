@@ -252,7 +252,7 @@ describe('new media manager — places', () => {
     await open()
     // Nothing will show its trash, nor empty it, afterwards.
     expect(document.querySelector('.mk-confirm-detail').textContent).toContain(
-      'still holds 1 deleted file',
+      'still holds 1 deleted item',
     )
     await click(button('Cancel'))
     expect(page.sent).toEqual([])

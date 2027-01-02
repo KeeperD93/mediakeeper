@@ -72,6 +72,9 @@ def _into_place(src: Path, target: Path, replaced: State | None, room: _Room | N
     if replaced is None or room is None:
         _put_in_place(src, target, replace=replaced is not None)
         return
+    if _is_link(src) and not _is_link(target):
+        # As when the old one is lost: a link holds nothing, and may lead to the very file it would replace.
+        raise MoveStopped("link_over_file")
     with room():
         _put_in_place(src, target, replace=False)
 

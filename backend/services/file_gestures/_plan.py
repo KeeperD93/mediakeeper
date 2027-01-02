@@ -43,7 +43,7 @@ from ._beside import files_beside, told_name
 from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
-from ._trash import is_out_of_reach
+from ._trash import is_empty_folder, is_out_of_reach
 from ._wanted import Wanted
 
 
@@ -340,6 +340,8 @@ def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
             for place in (one.after for one in line.files if one.after):
                 spot = same_name(place)
                 is_taken = is_there(place) and not _leaves(place, leaving) and spot not in given
+                if is_taken and line.returns:
+                    is_taken = not is_empty_folder(place)
                 # Put back, two files were side by side already, were it by their capitals alone.
                 claimed = str(place) if wanted[line.rank].is_exact else spot
                 if is_taken or taken.setdefault(claimed, line.rank) != line.rank:

@@ -40,6 +40,8 @@ SAME: Final[str] = "same"
 NOT_DONE: Final[str] = "not_done"
 # After a brutal stop: at both places, or at neither as far as the disks tell.
 TWICE: Final[str] = "done_twice"
+# The file has its new place, whether or not the former one could be freed.
+ARRIVED: Final[frozenset[str]] = frozenset({DONE, TWICE, "source_kept", "source_changed"})
 NOT_KNOWN: Final[str] = "not_known"
 # A folder that was being deleted: it is there, and may hold less than it did.
 HALF_DELETED: Final[str] = "half_deleted"

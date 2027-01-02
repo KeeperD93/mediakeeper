@@ -8,6 +8,7 @@ __all__ = [
     "COPY_RECENT",
     "DELETE_FAILED",
     "DIFFERENT_VERSION",
+    "FOLDER_CLOSED",
     "ITEM_BUSY",
     "KEPT_ELSEWHERE",
     "LANGUAGE_LOST",
@@ -62,3 +63,5 @@ TRASH_SETTINGS_CHANGED: Final[str] = "trash_settings_changed"
 #: No media folder on the volume of the file takes a trash, or its disk is full.
 TRASH_REFUSED: Final[str] = "trash_refused"
 TRASH_FULL: Final[str] = "trash_full"
+#: MediaKeeper may not take the file out of its folder.
+FOLDER_CLOSED: Final[str] = "folder_closed"

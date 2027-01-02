@@ -108,6 +108,10 @@ def _put(
         try:
             entry = _put_in(trash, hidden, entry_id, card_in(folder))
         except OSError as exc:
+            if isinstance(exc, PermissionError) and exc.filename == str(hidden):
+                # The trash was made: it is the folder of the file that lets nothing go, to the trash or for good.
+                logger.warning("[DUPLICATES] Kept by its folder: %r", exc)
+                return errs.FOLDER_CLOSED
             logger.warning("[DUPLICATES] No trash in %r: %r", str(folder), exc)
             full |= exc.errno in _DISK_FULL
             continue

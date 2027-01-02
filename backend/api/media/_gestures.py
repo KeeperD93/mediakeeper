@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import admin_at_the_files, get_current_user
 from constants.file_gestures import (
+    ARRIVED,
     DESTINATION_EXISTS,
     DONE,
     LINES_MAX,
@@ -121,7 +122,7 @@ class ToldLine(BaseModel):
         main = line.main
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
-        replaced = line.replaced if line.result == DONE else []
+        replaced = line.replaced if line.result in ARRIVED else []
         from_trash = [main] if main and main.trashed and after is None and line.result == DONE else replaced
         return cls(
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,

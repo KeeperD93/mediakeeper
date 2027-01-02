@@ -26,8 +26,13 @@
             : ''
         }}
         {{
-          line.replaced.length && isOver(line)
-            ? $t('fileManager.failures.replaced', { names: line.replaced.join(', ') })
+          line.replaced.length
+            ? $t(
+                `fileManager.failures.${isOver(line) || line.lost.length ? 'replaced' : 'replacedInTrash'}`,
+                {
+                  names: line.replaced.join(', '),
+                },
+              )
             : ''
         }}
         {{ line.is_undone ? $t('fileManager.failures.undone') : '' }}
