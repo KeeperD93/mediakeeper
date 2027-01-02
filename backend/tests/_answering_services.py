@@ -29,7 +29,7 @@ class Services:
     function of the request giving one of these. An address nobody filled in is a 404."""
 
     def __init__(self) -> None:
-        self.gives: dict[str, Any] = {}
+        self.gives: dict[str, Any] = {"/System/Info": {"ServerName": "Test"}}  # up, whatever it refuses
         self.asked: list[httpx.URL] = []
 
     def answer(self, request: httpx.Request) -> httpx.Response:

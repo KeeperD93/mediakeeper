@@ -31,6 +31,8 @@ async def test_scheduler_alerts_when_task_handler_raises(monkeypatch, caplog):
     ), patch("services.scheduler._scheduler._mark_running", new=AsyncMock()), patch(
         "services.scheduler._scheduler._mark_done", new=AsyncMock()
     ) as mark_done, patch("services.scheduler._scheduler.AsyncSession") as session_cls, patch(
+        "services.scheduler._scheduler.told_by_its_watch", new=AsyncMock(return_value=False)
+    ), patch(
         "services.monitoring.webhook.send_alert", new=AsyncMock(return_value=True)
     ) as alert_mock:
         # Make the AsyncSession context manager a no-op around our broken handler.

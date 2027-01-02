@@ -34,6 +34,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — Emby relit la médiathèque tout seul, une minute après le dernier geste, pour montrer les nouveaux noms et les nouvelles places. Un clic droit sur un emplacement le demande tout de suite.
 - Nouveau Gestionnaire — « À changer seulement » ne montre que les fichiers dont le nom n'est pas encore bon, pour voir d'un coup d'œil ce qu'il reste à faire dans un dossier.
 - Nouveau Gestionnaire — « Renommer les dossiers… » propose le nom de chaque dossier coché : le titre et l'année, ou la saison écrite comme les autres. Chaque nom se corrige avant d'être appliqué.
+- Surveillance — rien ne prévenait quand un disque se remplissait. Un message part maintenant sur le salon Discord de surveillance, s'il est réglé, quand il reste moins de 2 Go pour les données ou pour les sauvegardes.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
@@ -79,6 +80,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — quand le serveur démarrait avec une mauvaise date, presque toutes les tâches automatiques s'arrêtaient jusqu'au redémarrage suivant. Chacune repart maintenant à son rythme habituel.
 - Planificateur — une tâche qui ne répondait plus, par exemple sur un disque réseau figé, bloquait toutes les suivantes. Elle est maintenant arrêtée au bout d'une heure ou de six selon la tâche, et les autres reprennent.
 - Utilisateurs — un accès arrivé à sa fin restait ouvert tant qu'une longue analyse de la bibliothèque tournait. Il se ferme maintenant sans attendre la fin de l'analyse.
+- Planificateur — quand Emby était éteint ou refusait la clé de MediaKeeper, toutes les tâches s'affichaient comme réussies. La page dit maintenant pourquoi Emby est indisponible, et les tâches repartent toutes seules à son retour.
+- Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

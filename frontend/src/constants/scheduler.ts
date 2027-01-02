@@ -18,4 +18,13 @@ export const TASK_STATUS = Object.freeze({
 /** The `last_error` of a run stopped because it did not end (`constants/background_jobs.py`). */
 export const TASK_CUT_SHORT = 'TimeLimitReached'
 
+/** The `last_error` of a run that could not ask Emby anything. */
+export const EMBY_UNAVAILABLE = 'EmbyUnavailable'
+
+/** Why Emby is away (`services/media_server_status.py`); any other answer is `http_` and its status. */
+export const MEDIA_SERVER_STATUS = Object.freeze({
+  NO_ANSWER: 'error',
+  KEY_REFUSED: Object.freeze(['http_401', 'http_403']),
+} as const)
+
 export type TaskStatus = (typeof TASK_STATUS)[keyof typeof TASK_STATUS]

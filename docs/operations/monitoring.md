@@ -11,7 +11,7 @@ outage is announced and how to troubleshoot delivery problems.
 
 ## 1. What gets reported
 
-Six categories of incidents are pushed to the webhook. A task or a loop
+Nine categories of incidents are pushed to the webhook. A task or a loop
 that keeps failing is announced once, and never hides another one that
 fails meanwhile (section 4).
 
@@ -23,6 +23,16 @@ fails meanwhile (section 4).
 | `background_loop_crashed` | A supervised background loop (`scheduler`, `library_cache`, `health_monitor`, …) crashed and is being restarted, or steps of the hourly pass over the libraries failed: `step` names them, the others still run, but for two that wait when `repair_recreated_items` is one of them | Critical |
 | `backup_failed` | `pg_dump` returned a non-zero exit code while building a backup, manual or automatic | Warning |
 | `pool_saturated` | The async DB connection pool stayed at full capacity for two consecutive checks (~10 minutes) | Warning |
+| `emby_unavailable` | Emby was asked twice in a row (~10 minutes) and could not be used: `reason` says whether it does not answer, refuses the API key or answers with an error | Critical |
+| `emby_recovered` | Emby can be used again after a previous outage | Recovery |
+| `disk_nearly_full` | Less than 2 GB left on the disk that holds the data (`data`) or the backups (`backups`). `holds` names them, and one disk that holds both makes one alert | Critical |
+
+A task, or the hourly pass over the libraries, that fails while the
+database or Emby is away sends no alert of its own: the outage has one
+already. A backup that fails while Emby is away is still announced, since
+it asks Emby nothing. When the database answers but refuses to write, as
+on a full disk, a single `scheduler_task_crashed` stands for all the
+tasks that cannot start.
 
 Out of scope on purpose:
 
@@ -95,8 +105,10 @@ On top of that, two alerts about the same thing are always at least 30
 minutes apart (the debounce). A task that recovers and fails again
 within that time is announced by the first try that fails after it.
 
-Nothing announces the end of an outage, except for the database: the
-scheduler page shows the state of each task.
+Nothing announces the end of an outage, except for the database and
+Emby: the scheduler page shows the state of each task, and says why when
+Emby is away. A disk is announced again once it had more than 3 GB left
+in between.
 
 What was announced is kept in memory, per process, and lost on restart:
 restarting in the middle of an outage sends one more alert for each
@@ -151,8 +163,9 @@ A 5-second limit covers each delivery: a failure is logged as a warning
 and never triggers a second alert, and only an HTTP 429 is retried once
 within that limit. The failed attempt still starts the 30-minute
 debounce. After it, a task, a loop or `pg_dump` that fails again sends
-the alert again, until one is delivered. A database that stays down does
-not: it alerts again only once it has recovered.
+the alert again, until one is delivered. So do the database and Emby, at
+each check, for their outage as for its end: the last message in the
+channel is the true one.
 
 ---
 
@@ -171,7 +184,7 @@ an attacker probe arbitrary URLs). The simplest end-to-end check is:
      "/usr/lib/postgresql/16/bin/pg_ctl -D /data/pg stop -m fast"
    ```
 
-3. Within ~10 minutes (`HEALTH_MONITOR_INTERVAL_SEC` × `HEALTH_MONITOR_FAILURES_BEFORE_ALERT`)
+3. Within ~10 minutes (`WATCH_INTERVAL_SEC` × `FAILURES_BEFORE_ALERT`)
    a `Database unavailable` alert lands in the channel.
 4. Start PostgreSQL again. A `Database recovered` alert lands within
    five minutes.

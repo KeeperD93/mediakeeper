@@ -2599,6 +2599,13 @@
     "neverRun": "Jamais exécutée",
     "runCount": "{n} exécution(s)",
     "lastError": "Dernière erreur",
+    "embyUnavailable": "Emby indisponible",
+    "embyAway": {
+      "noAnswer": "Emby ne répond pas.",
+      "keyRefused": "Emby refuse la clé de MediaKeeper : vérifiez-la dans Paramètres › Configuration.",
+      "error": "Emby répond par une erreur ({code}).",
+      "waiting": "Les tâches qui ont besoin de lui attendent son retour, et repartiront toutes seules."
+    },
     "retryPending": "Nouvelle tentative dans quelques minutes",
     "cutShort": "Arrêtée, elle ne finissait pas",
     "lastErrorDetail": "La dernière exécution a échoué ({type}). Le détail est dans les journaux du serveur.",

@@ -2599,6 +2599,13 @@
     "neverRun": "Never run",
     "runCount": "{n} run(s)",
     "lastError": "Last error",
+    "embyUnavailable": "Emby unavailable",
+    "embyAway": {
+      "noAnswer": "Emby does not answer.",
+      "keyRefused": "Emby refuses the key of MediaKeeper: check it in Settings › Configuration.",
+      "error": "Emby answers with an error ({code}).",
+      "waiting": "The tasks that need it wait for its return, and will start again on their own."
+    },
     "retryPending": "New attempt within a few minutes",
     "cutShort": "Stopped, it did not end",
     "lastErrorDetail": "The last run failed ({type}). Details are in the server logs.",

@@ -34,6 +34,7 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — Emby looks at the library again by itself, one minute after the last action, to show the new names and the new places. A right click on a place asks for it at once.
 - New media manager — “Only those to change” shows the files whose name is not right yet, and nothing else, to see at a glance what is left to do in a folder.
 - New media manager — “Rename the folders…” proposes the name of each ticked folder: the title and the year, or the season written as the others are. Each name can be changed before it is applied.
+- Monitoring — nothing warned when a disk was filling up. A message is now sent to the monitoring Discord channel, if one is set, when less than 2 GB is left for the data or for the backups.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
@@ -79,6 +80,8 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — when the server started with a wrong date, almost every automatic task stopped until the next restart. Each one now goes on at its usual pace.
 - Scheduler — a task that no longer answered, on a frozen network drive for example, blocked all the next ones. It is now stopped after one hour or six depending on the task, and the others go on.
 - Users — an access that had come to its end stayed open for as long as a long scan of the library was running. It now closes without waiting for the scan to end.
+- Scheduler — when Emby was off or refused the key of MediaKeeper, every task was shown as successful. The page now says why Emby is unavailable, and the tasks start again on their own when it is back.
+- Monitoring — a database that was cut sent some fifteen messages, and an outage of Emby was not named. Each outage now has a single message, which says what is missing, then another one when it is back.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

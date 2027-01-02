@@ -65,7 +65,7 @@ async def test_health_full_checks_configured_media_source(client):
             "api.core_routes.get_active_media_source",
             AsyncMock(return_value={"source": "emby", "url": "http://emby.local", "api_key": "abc"}),
         ),
-        patch("api.core_routes.get_internal_client", return_value=fake_client),
+        patch("services.media_server_status.get_internal_client", return_value=fake_client),
     ):
         resp = await client.get("/api/health?full=1")
 
@@ -91,7 +91,7 @@ async def test_health_full_returns_503_when_configured_media_source_is_down(clie
             "api.core_routes.get_active_media_source",
             AsyncMock(return_value={"source": "emby", "url": "http://emby.local", "api_key": "abc"}),
         ),
-        patch("api.core_routes.get_internal_client", return_value=fake_client),
+        patch("services.media_server_status.get_internal_client", return_value=fake_client),
     ):
         resp = await client.get("/api/health?full=1")
 
@@ -114,7 +114,7 @@ async def test_health_full_without_admin_falls_back_to_basic(client):
             "api.core_routes.get_active_media_source",
             AsyncMock(return_value={"source": "emby", "url": "http://emby.local", "api_key": "abc"}),
         ),
-        patch("api.core_routes.get_internal_client", return_value=fake_client),
+        patch("services.media_server_status.get_internal_client", return_value=fake_client),
     ):
         resp = await client.get("/api/health?full=1")
 

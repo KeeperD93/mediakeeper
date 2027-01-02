@@ -13,10 +13,13 @@ from api.auth import get_current_user, require_csrf
 from core.database import get_db
 from models.user import User
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.media_server_status import is_away, media_server_status
 from services.scheduler import TASK_DEFINITIONS, held_back, load_progress
 
 logger = logging.getLogger("mediakeeper.scheduler_api")
 router = APIRouter(prefix="/api/scheduler", tags=["scheduler"])
+
+MEDIA_SERVER_TIMEOUT_SEC = 5.0
 
 
 class TaskUpdateRequest(BaseModel):
@@ -68,6 +71,16 @@ async def list_tasks(
             "run_requested": row.force_run_requested_at is not None,
         })
     return tasks
+
+
+@router.get("/media-server")
+async def media_server(
+    db: AsyncSession  = Depends(get_db),
+    _:  User          = Depends(get_current_user),
+):
+    """Whether Emby can be used now: without it, the tasks that ask it something wait for it."""
+    status = await media_server_status(db, MEDIA_SERVER_TIMEOUT_SEC)
+    return {"away": is_away(status), "status": status}
 
 
 # ── Update a task ────────────────────────────────────────────────────────

@@ -34,10 +34,12 @@ from ._handlers import (
 # acts_outside = the run changes the media server, writes outside the instance's own
 # data, or tells members or Discord something. A task that only reads the library is
 # not one: the administrators it tells get the bell, never a phone (may_reach_outside).
+# asks_emby = the run has nothing to do while Emby is away: it waits for it, in error.
 TASK_DEFINITIONS: dict[str, dict] = {
     "watchlist_scan": {
         "label":       "Scan Watchlist",
         "label_key":   "scheduler.tasks.watchlist_scan",
+        "asks_emby":   True,
         "default_sec": 86400,   # 24h
         "default_on":  True,
         "acts_outside": False,
@@ -65,6 +67,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "duplicates_scan": {
         "label":       "Duplicate detection",
         "label_key":   "scheduler.tasks.duplicates_scan",
+        "asks_emby":   True,
         "default_sec": 86400,
         "default_on":  False,
         "acts_outside": False,
@@ -84,6 +87,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "emby_refresh": {
         "label":       "Refresh Emby library",
         "label_key":   "scheduler.tasks.emby_refresh",
+        "asks_emby":   True,
         "default_sec": 3600,
         "default_on":  False,
         "acts_outside": True,
@@ -102,6 +106,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "fulfill_requests": {
         "label":       "Mark fulfilled requests available",
         "label_key":   "scheduler.tasks.fulfill_requests",
+        "asks_emby":   True,    # Which episodes are there, series after series.
         "default_sec": 300,     # 5 min, the pace of the recent Emby scan
                                 # that indexes new titles.
         "default_on":  True,
@@ -123,6 +128,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "emby_recent_scan": {
         "label":       "Emby Recently Added Scan",
         "label_key":   "scheduler.tasks.emby_recent_scan",
+        "asks_emby":   True,
         "default_sec": 300,     # 5 min
         "default_on":  True,
         "acts_outside": False,
@@ -132,6 +138,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "emby_full_scan": {
         "label":       "Emby Full Library Scan",
         "label_key":   "scheduler.tasks.emby_full_scan",
+        "asks_emby":   True,
         "default_sec": 7200,    # 2h
         "default_on":  True,
         "acts_outside": False,
@@ -141,6 +148,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "healthcheck_scan": {
         "label":       "Library health scan",
         "label_key":   "scheduler.tasks.healthcheck_scan",
+        "asks_emby":   True,
         "default_sec": 86400,
         "default_on":  False,
         "acts_outside": False,
@@ -150,6 +158,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "subtitle_auto": {
         "label":       "Auto-download subtitles",
         "label_key":   "scheduler.tasks.subtitle_auto",
+        "asks_emby":   True,
         "default_sec": 300,     # 5 min
         "default_on":  False,
         "acts_outside": True,
@@ -169,6 +178,7 @@ TASK_DEFINITIONS: dict[str, dict] = {
     "emby_accounts_check": {
         "label":       "Check Emby accounts",
         "label_key":   "scheduler.tasks.emby_accounts_check",
+        "asks_emby":   True,
         "default_sec": 3600,    # 1h: a member blocked on Emby has nothing open here
                                 # after one check, a removed one after two.
         "default_on":  True,

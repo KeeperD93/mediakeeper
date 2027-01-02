@@ -39,7 +39,13 @@
             class="str-meta-error"
             :title="$t('scheduler.lastErrorDetail', { type: task.last_error })"
           >
-            {{ $t('scheduler.lastError') }}
+            {{
+              $t(
+                task.last_error === EMBY_UNAVAILABLE
+                  ? 'scheduler.embyUnavailable'
+                  : 'scheduler.lastError',
+              )
+            }}
           </span>
           <template v-if="task.last_error && task.enabled">
             <span class="str-meta-sep">·</span>
@@ -121,7 +127,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CirclePlay, MoreVertical } from 'lucide-vue-next'
 import SchedulerTaskRowMenu from './SchedulerTaskRowMenu.vue'
-import { TASK_CUT_SHORT } from '@/constants/scheduler'
+import { EMBY_UNAVAILABLE, TASK_CUT_SHORT } from '@/constants/scheduler'
 import '@/assets/styles/settings/scheduler-task-row.css'
 
 const { t } = useI18n()

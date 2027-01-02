@@ -15,7 +15,9 @@ from core.instance_role import (
     unattended_work,
 )
 from models.scheduler_task import SchedulerTask, TaskStatus
+from services.media_server_status import EmbyUnavailable, need_media_server
 from services.monitoring import AlertType, alert_outage, outage_over
+from services.outage_watch import told_by_its_watch
 
 from ._db import _ensure_tasks_exist, _load_tasks, _mark_done, _mark_running
 from ._progress import progress_shown
@@ -27,6 +29,9 @@ logger = logging.getLogger("mediakeeper.scheduler")
 # The largest libraries take minutes.
 _LIMIT_SEC = 6 * 3600
 _LIMIT_OF_A_FREQUENT_TASK_SEC = 3600
+# What an alert is about when the database refuses to note that a task starts, as on a full disk: it
+# refuses it to them all, and one alert says so.
+_START = "start"
 
 
 def time_limit(defn: dict) -> float:
@@ -113,20 +118,26 @@ class Scheduler:
         is_quiet = self._config.get(key, {}).get("interval_sec", 86400) < self._QUIET_UNDER_SEC
         routine = logging.DEBUG if is_quiet else logging.INFO
         logger.log(routine, "[scheduler] Starting task : %s", key)
-        error, limit = None, asyncio.timeout(time_limit(defn))
+        error, subject, limit = None, _START, asyncio.timeout(time_limit(defn))
         try:
             async with limit:
                 async with AsyncSession(self._engine, expire_on_commit=False) as db:
                     await _mark_running(db, key)
+                subject = key
+                outage_over(AlertType.SCHEDULER_TASK_CRASHED, _START)
                 async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
+                    if defn.get("asks_emby"):
+                        await need_media_server(db)
                     await defn["handler"](db)
         except Exception as e:
             # The admin screen and the alert name the exception class only; its
             # message (a path, a query) stays in the log.
             error = TASK_CUT_SHORT if limit.expired() else type(e).__name__
-            logger.exception("[scheduler] Task error %s: %s", key, e)
-            # Once per outage: the retries that fail add none.
-            await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})
+            # An expected outage needs no stack trace.
+            logger.error("[scheduler] Task error %s: %s", key, e, exc_info=not isinstance(e, EmbyUnavailable))
+            # Once per outage: the retries that fail add none, nor what fails for want of the database or of Emby.
+            if not await told_by_its_watch(self._engine, asks_emby=defn.get("asks_emby", False)):
+                await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, subject, {"task": key, "error": error})
         else:
             outage_over(AlertType.SCHEDULER_TASK_CRASHED, key)
         await self._write_end(key, error)
