@@ -2121,7 +2121,7 @@
       "forGood": "A replaced file is deleted for good."
     },
     "failures": {
-      "title": "{n} item did not move | {n} items did not move",
+      "title": "{n} item to look at | {n} items to look at",
       "blocker": "In the way: {name}.",
       "beside": "With {n} file that goes with it. | With {n} files that go with it.",
       "left": "Left in place: {names}. | Left in place: {names}.",

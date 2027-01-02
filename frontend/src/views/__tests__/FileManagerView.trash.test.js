@@ -8,6 +8,7 @@ import {
   FOLDER,
   open,
   ROUTE,
+  server,
   told,
   useGestureBench,
 } from './fileManagerGestures'
@@ -39,8 +40,12 @@ describe('new media manager — what waits in the trash', () => {
           ended(`${FOLDER}/b.mkv`),
           ended(`${FOLDER}/c.mkv`, { lost: ['c.mkv'] }),
         ],
-        [`POST ${ROUTE}/one/undo`]: (_, body) =>
-          told({ ...body, kind: 'undo', lines: [1] }, { undoes: 'one', undoable: 0 }),
+        [`POST ${ROUTE}/one/undo`]: (_, body) => {
+          server()[`${ROUTE}/${body.id}/lines`] = [
+            ended(`${FOLDER}/b.mkv`, { returns: true, left: ['b-poster.jpg'] }),
+          ]
+          return told({ ...body, kind: 'undo', lines: [1] }, { undoes: 'one', undoable: 0 })
+        },
       },
     )
     await click(button('Last actions'))
@@ -51,6 +56,10 @@ describe('new media manager — what waits in the trash', () => {
     )
     await answerYes()
     expect(bar()).toContain('1 item put back.')
+    // All of it is done, but for a picture: said at once, and not in the list of the last actions alone.
+    expect(document.querySelector('.fm-gl').textContent).toContain(
+      'Left in the trash: b-poster.jpg.',
+    )
   })
 
   it('leads from what was deleted to the trash it waits in', async () => {

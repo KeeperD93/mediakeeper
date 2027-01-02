@@ -2121,7 +2121,7 @@
       "forGood": "Un fichier remplacé est supprimé pour de bon."
     },
     "failures": {
-      "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
+      "title": "{n} élément à regarder | {n} éléments à regarder",
       "blocker": "En cause : {name}.",
       "beside": "Avec {n} fichier qui l'accompagne. | Avec {n} fichiers qui l'accompagnent.",
       "left": "Resté sur place : {names}. | Restés sur place : {names}.",

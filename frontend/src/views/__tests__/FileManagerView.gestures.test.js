@@ -264,8 +264,10 @@ describe('new media manager — gestures', () => {
     await click(button('Rename here (1)'))
     const { id } = gestures()[0][2]
     server()[`${ROUTE}/${id}/lines`] = [ended(`${FOLDER}/a.mkv`, { after: `${FOLDER}/A.mkv` })]
-    server()[`POST ${ROUTE}/${id}/undo`] = (_, body) =>
-      told({ ...body, kind: 'undo', lines: [1] }, { undoes: id, undoable: 0 })
+    server()[`POST ${ROUTE}/${id}/undo`] = (_, body) => {
+      server()[`${ROUTE}/${body.id}/lines`] = [ended(`${FOLDER}/A.mkv`)]
+      return told({ ...body, kind: 'undo', lines: [1] }, { undoes: id, undoable: 0 })
+    }
     await press('z', { ctrlKey: true }, document.body)
     expect(dialog().textContent).toContain('1 file takes its former name back.')
     await answerYes()
@@ -421,9 +423,9 @@ describe('new media manager — gestures', () => {
       'Took the place of: old.mkv, which waits in the trash.',
     )
     server()[`GET ${ROUTE}`] = []
-    expect(document.querySelector('.fm-his-trash')).toBeNull()
     await click(button('Empty the list'))
     await answerYes()
+    expect(document.querySelector('.fm-his-trash')).toBeNull()
     expect(document.querySelector('.fm-window').textContent).toContain('No action yet')
   })
 

@@ -92,14 +92,15 @@ def is_away(place: Path, around: Sequence[int]) -> bool:
     return bool(around) and not is_disk_there(place.parent, around)
 
 
-def _is_home(one: Carried) -> bool:
-    """Whether what is at its place is this very file, and not another one that took it since."""
-    return one.was.fits(mark_of(one.before)) if one.was else is_there(one.before)
+def is_home(one: Carried) -> bool:
+    """Whether what is at its place is this very file, and not another one that took it since. A folder has nothing to be
+    known by: one that is empty was made again by another program."""
+    return one.was.fits(mark_of(one.before)) if one.was else is_there(one.before) and not is_empty_folder(one.before)
 
 
 def is_gone(one: Carried, around: Sequence[int]) -> bool:
     """Whether nothing can give this file its place back: it never went to the trash, or left it and is not home."""
-    return one.trashed is None or not (_is_home(one) or where_is(one.before, one.trashed) or is_away(one.before, around))
+    return one.trashed is None or not (is_home(one) or where_is(one.before, one.trashed) or is_away(one.before, around))
 
 
 def _take_out(place: Path, entry_id: str, around: Sequence[int]) -> str:
@@ -122,7 +123,7 @@ def give_way(line: Line) -> str:
 
 def _come_back(old: Carried, entry_id: str, line: Line) -> str:
     if where_is(old.before, entry_id) is None:
-        if _is_home(old):
+        if is_home(old):
             return DONE
         return VOLUME_AWAY if is_away(old.before, old.around) else OLD_NOT_BACK
     if is_there(old.before):
@@ -180,4 +181,4 @@ def is_place_empty(line: Line) -> bool:
     return any(old.trashed and not is_there(old.before) for old in line.replaced)
 
 
-__all__ = ["bring_home", "give_way", "is_away", "is_empty_folder", "is_gone", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]
+__all__ = ["bring_home", "give_way", "is_away", "is_empty_folder", "is_gone", "is_home", "is_place_empty", "judge_return", "note_left", "put_in", "room_of", "take_out"]

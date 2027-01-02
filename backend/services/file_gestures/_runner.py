@@ -10,9 +10,11 @@ from threading import Thread
 from typing import cast
 
 from constants.file_gestures import (
+    ARRIVED,
     CONTENTS_CHANGED,
     DONE,
     ITEM_BUSY,
+    LEFT_IN_TRASH,
     NOT_DONE,
     NOT_IN_TRASH,
     NOT_KNOWN,
@@ -116,7 +118,8 @@ async def _run(gesture_id: str, work: _Work) -> None:
             if taken.undoes:
                 await store.mark_undone(db, taken.undoes, _taken_back(work.lines))
             await store.finish(db, gesture_id, status)
-        if any(line.result == DONE for line in work.lines):
+        # An undo may have moved files whatever it says of its lines.
+        if taken.undoes or any(line.result in ARRIVED | {LEFT_IN_TRASH} for line in work.lines):
             look_again_soon()
     except Exception:
         logger.exception("[FILES] Gesture %s cut short", gesture_id)

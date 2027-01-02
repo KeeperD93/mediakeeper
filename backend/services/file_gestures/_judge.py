@@ -43,8 +43,9 @@ def judge(line: Line) -> str:
     ended = _judge_move(line, main)
     if ended == DONE and line.give_way:
         return give_way(line)
-    # What left its place for another file that never came has it back.
-    for old in line.replaced:
+    # What left its place for another file that never came has it back, and so does what an undo was giving back: the
+    # file it waits for may have left, for a disk that is not there yet.
+    for old in (*line.replaced, *line.give_way):
         bring_home(old)
     return LEFT_IN_TRASH if ended != DONE and is_place_empty(line) else ended
 

@@ -1,4 +1,5 @@
 """A replacement taken back when something happened meanwhile: the old file comes back as long as it can be found."""
+import shutil
 from pathlib import Path
 
 import pytest
@@ -7,14 +8,17 @@ from sqlalchemy import update
 from constants.file_gestures import (
     DESTINATION_EXISTS,
     DONE,
+    NOT_IN_TRASH,
     OLD_BACK_ALONE,
     OLD_NOT_BACK,
+    SAME,
     VOLUME_AWAY,
     Status,
 )
 from models.file_gesture import FileGesture
-from services.file_gestures import _runner, _trash
+from services.file_gestures import _runner, _store, _trash
 from services.file_gestures._store import read_lines
+from services.media_manager import categories
 from tests._gestures_bench import as_a_disk, in_trash, tree, unplugged, write
 from tests.test_file_gestures_routes import (  # noqa: F401
     ROUTE,
@@ -82,8 +86,57 @@ async def test_an_undo_cut_short_then_asked_without_its_disk_is_not_given_up(aut
     assert (tree(media), in_trash(media)) == (before, [])
 
 
+async def test_an_old_one_comes_back_at_the_start_although_the_new_one_is_out_of_sight(authed_client, media, monkeypatch, db_session):  # noqa: F811
+    """The undo was cut as the new one had left, for a disk that is not there when MediaKeeper starts again."""
+    as_a_disk(monkeypatch, media)
+    old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
+    told = await _replace(authed_client, old, new)
+    with monkeypatch.context() as broken:
+        broken.setattr(_trash, "give_back", lambda *_: "restore_failed")
+        back = (await _undo(authed_client, told)).json()
+    await _leave_half_way(db_session, back["id"])
+    new.rename(media / "on a disk that is away.mkv")
+    await _runner._settle(back["id"])
+    assert (tree(media)["films/a.mkv"], in_trash(media)) == ("old", [])
+    # Asked again, the undo finds it home, and has nothing else to do.
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert (line["result"], tree(media)["films/a.mkv"]) == (OLD_BACK_ALONE, "old")
+    assert (await _undo(authed_client, told)).status_code == 409
+
+
+def _empty_the_trash(media: Path) -> None:  # noqa: F811
+    for held in (media / ".mediakeeper-trash").glob("*/content"):
+        shutil.rmtree(held)
+
+
+@pytest.mark.parametrize("made_again", ["empty", "put back"])
+async def test_a_show_gone_from_the_trash_is_told_from_one_that_is_home(authed_client, media, made_again):  # noqa: F811
+    """A folder has nothing to be known by: one another program made again, and left empty, is not it."""
+    write(media / "series/Show/a.mkv", "a")
+    told = await _ask(authed_client, "trash", {"path": str(media / "series/Show")})
+    _empty_the_trash(media)
+    (media / "series/Show").mkdir()
+    if made_again == "put back":
+        write(media / "series/Show/a.mkv", "a")
+    is_home = made_again == "put back"
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [[] if is_home else ["Show"]]
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert line["result"] == (SAME if is_home else NOT_IN_TRASH)
+
+
+async def test_the_trash_of_a_place_that_left_the_settings_is_still_looked_into(authed_client, media, monkeypatch):  # noqa: F811
+    def places(*folders):
+        monkeypatch.setattr(categories, "_categories_cache", [{"key": f"m{n}", "label": f"M{n}", "path": str(one)} for n, one in enumerate(folders)])
+
+    film = write(media / "films/a.mkv", "a")
+    places(media / "films", media / "new")
+    told = await _ask(authed_client, "trash", {"path": str(film)})
+    places(media)
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert tree(media) == {"films/a.mkv": "a"}
+
+
 async def _leave_half_way(db, gesture_id: str) -> None:
-    from services.file_gestures import _store
     [(line, _)] = await read_lines(db, gesture_id)
     line.result = None
     await _store.write_lines(db, gesture_id, [line])
@@ -95,12 +148,13 @@ async def test_an_old_one_truly_gone_is_told_even_with_its_disk_there(authed_cli
     as_a_disk(monkeypatch, media)
     old, new = write(media / "films/a.mkv", "old"), write(media / "new/a.mkv", "new")
     told = await _replace(authed_client, old, new)
-    for file in (media / ".mediakeeper-trash").glob("*/content/*"):
-        file.unlink()
+    _empty_the_trash(media)
     [line] = await _lines(authed_client, told)
     assert line["lost"] == ["a.mkv"]
-    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
-    assert line["result"] == OLD_NOT_BACK
+    back = (await _undo(authed_client, told)).json()
+    [line] = await _lines(authed_client, back)
+    # The new one did leave: it counts, and the line says the rest.
+    assert (line["result"], back["status"], back["done"]) == (OLD_NOT_BACK, "partial", 1)
 
 
 async def test_its_place_taken_since_it_waits(authed_client, media):  # noqa: F811

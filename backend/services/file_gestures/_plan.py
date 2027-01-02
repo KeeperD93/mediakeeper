@@ -43,7 +43,7 @@ from ._beside import files_beside, told_name
 from ._emptied import left_in
 from ._line import Carried, Line, is_as_seen, is_disk_there, is_there, mark_of
 from ._order import Part, Step, in_order, same_name
-from ._trash import is_away, is_empty_folder
+from ._trash import is_away, is_empty_folder, is_home
 from ._wanted import Wanted
 
 
@@ -141,9 +141,9 @@ def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Li
         line.result = PATH_NOT_ALLOWED
     elif entry := where_is(place, entry_id):
         line.files = [Carried(entry, place, None, trashed=entry_id)]
-    elif one.seen and one.seen.fits(mark_of(place)):
+    elif is_home(there := Carried(place, place, one.seen)):
         # Put back from the other page since, or it never left.
-        line.files, line.result = [Carried(place, place, one.seen)], SAME
+        line.files, line.result = [there], SAME
     elif is_away(place, one.around):
         line.result = VOLUME_AWAY
     else:
@@ -158,7 +158,9 @@ def _when_gone(one: Wanted, src: Path | None, result: str | None, roots: list[Pa
         return None
     if home := _back_already(one, roots):
         return Carried(home, home, mark_of(home))
-    return Carried(src, src, None) if result == SOURCE_NOT_FOUND else None
+    # What is there instead may be the very one it had replaced, back already.
+    is_old = any(Path(old.place) == src and old.was and old.was.fits(mark_of(src)) for old in one.gives_back)
+    return Carried(src, src, None) if result == SOURCE_NOT_FOUND or is_old else None
 
 
 def _back_already(one: Wanted, roots: list[Path]) -> Path | None:

@@ -8,11 +8,10 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.file_gestures import (
-    DONE,
+    COUNTED,
     KEPT_GESTURES,
     KEPT_LINES,
     OPEN_STATUSES,
-    SAME,
     TO_TAKE_BACK,
     Kind,
     Status,
@@ -89,7 +88,7 @@ async def write_lines(db: AsyncSession, gesture_id: str, lines: Sequence[Line]) 
             .where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.rank == line.rank)
             .values(line=line.to_json(), result=line.result)
         )
-    done = select(func.count()).where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.result.in_((DONE, SAME)))
+    done = select(func.count()).where(FileGestureLine.gesture_id == gesture_id, FileGestureLine.result.in_(COUNTED))
     await db.execute(update(FileGesture).where(FileGesture.id == gesture_id).values(done=done.scalar_subquery()))
     await db.commit()
 

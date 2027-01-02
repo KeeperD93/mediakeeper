@@ -115,10 +115,13 @@ export function useGestures(whenOver) {
     return ask(ROUTE, { id: newId(), kind, lines: asked, ...more })
   }
 
-  /** Show what was not done. ``asked``: the lines sent from here. */
+  /** Show what was not done, and what an undo left in the trash. ``asked``: the lines sent from here. */
   async function settle(told, asked = []) {
-    const all = told.status === GESTURE_STATUS.DONE ? [] : await readLines(told)
-    const failed = all.filter(one => !LINE_OVER.includes(one.result))
+    const isWhole = told.status === GESTURE_STATUS.DONE && told.kind !== GESTURE.UNDO
+    const all = isWhole ? [] : await readLines(told)
+    const failed = all.filter(
+      one => !LINE_OVER.includes(one.result) || (one.returns && one.left.length),
+    )
     const stayed = new Set(failed.map(one => one.path))
     whenOver(
       told,

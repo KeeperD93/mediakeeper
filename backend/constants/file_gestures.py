@@ -71,6 +71,8 @@ NOT_IN_TRASH: Final[str] = "not_in_trash"
 OLD_NOT_BACK: Final[str] = "old_not_back"
 # The file to take back was no longer there, and the one it had taken the place of is back all the same.
 OLD_BACK_ALONE: Final[str] = "old_back_alone"
+# What counts as done: of these last two, the file itself went where it was asked to, or nothing was left of it.
+COUNTED: Final[frozenset[str]] = frozenset({DONE, SAME, OLD_BACK_ALONE, OLD_NOT_BACK})
 # The new file never came, and the one it was to replace could not be given its place back: to be undone as well.
 LEFT_IN_TRASH: Final[str] = "left_in_trash"
 # What an undo has something to put back of.
