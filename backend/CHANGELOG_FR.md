@@ -33,6 +33,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — la règle « Codec préféré » ne comprenait ni « H265 » ni « x265 », les autres noms de HEVC : la version voulue pouvait être supprimée. Elle les comprend maintenant.
 - Doublons — la règle « Résolution minimum » gardait toujours la plus haute définition, même suivie de « Garder le plus petit ». Elle veut maintenant dire « au moins » : la règle suivante choisit parmi les versions assez hautes, et si aucune ne l'est, la plus haute reste.
 - Qualité d'image — un film au format large, sans ses bandes noires, était noté en dessous de sa vraie qualité : un film 4K s'affichait « 1080p ». Doublons, Statistiques et Santé médias lisent maintenant aussi la largeur de l'image.
+- Actualités — au-delà de vingt actualités, une ancienne actualité épinglée revenait une seconde fois après « Charger plus ». Chacune ne s'affiche maintenant qu'une fois.
 - Aide — dans l'éditeur d'un article, la même taille de texte ne pouvait pas être choisie deux fois de suite. Le menu suit maintenant le texte sélectionné.
 - Aide — dans l'éditeur d'un article, une ligne commençant par une année, comme « 2027. Une belle année », devenait une liste et s'affichait « 1. Une belle année ». Elle reste maintenant telle quelle, comme « M. Dupont » collé en texte simple.
 - Administration du portail — un clic à côté d'une fenêtre de saisie la fermait et effaçait le texte, par exemple celui d'une actualité. Elle se ferme maintenant par la croix, « Annuler » ou la touche Échap.

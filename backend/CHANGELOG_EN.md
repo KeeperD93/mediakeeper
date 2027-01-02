@@ -33,6 +33,7 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides between the versions that are high enough, and when none is, the highest stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- News — past twenty news items, an old pinned one came back a second time after "Load more". Each now shows once.
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.

@@ -2,13 +2,13 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.portal_content import INVALID_IMAGE_URL, START_AT_MUST_PRECEDE_END_AT
 from core.datetimes import assume_utc
-from core.pagination import build_cursor_response, decode_cursor
+from core.pagination import build_cursor_response, decode_cursor, encode_cursor
 from models.portal.news import News, NewsRead
 from services.instance_time import to_local
 from services.portal import strip_tags_and_trim
@@ -88,13 +88,19 @@ async def list_news(
         query = query.where(active)
         count_q = count_q.where(active)
 
-    cursor_data = decode_cursor(cursor)
+    cursor_data = decode_cursor(cursor, int_fields=("id", "pinned")) if cursor else None
     if cursor_data and cursor_data.get("id"):
-        query = query.where(News.id < cursor_data["id"])
+        # Where the last page ended in this very order: an old pinned news comes before a later one.
+        older = News.id < cursor_data["id"]
+        unpinned = not_(News.pinned)
+        query = query.where(or_(unpinned, older) if cursor_data.get("pinned") else and_(unpinned, older))
 
     total = (await db.execute(count_q)).scalar() or 0
     items = [_serialize(n) for n in (await db.execute(query.limit(limit))).scalars().all()]
-    return build_cursor_response(items, total, limit)
+    page = build_cursor_response(items, total, limit)
+    if page["next_cursor"]:
+        page["next_cursor"] = encode_cursor({"id": items[-1]["id"], "pinned": int(items[-1]["pinned"])})
+    return page
 
 
 async def get_unread_news(db: AsyncSession, user_id: int) -> list[dict]:
