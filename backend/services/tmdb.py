@@ -96,6 +96,15 @@ def _tmdb_headers_sync(api_key: str) -> dict:
     }
 
 
+def _answered(res: httpx.Response) -> dict:
+    """What TMDB says, nothing when it has no such title. A refusal is no answer, never an empty one."""
+    if res.status_code == 404:
+        return {}
+    if res.status_code != 200:
+        raise TmdbUnavailable(f"tmdb_status_{res.status_code}")
+    return res.json()
+
+
 async def _search_tmdb(media_type: str, query: str, db: AsyncSession | None = None, language: str | None = None, year: int | None = None) -> list[dict] | dict:
     """
     Generic TMDB search.
@@ -122,7 +131,7 @@ async def _search_tmdb(media_type: str, query: str, db: AsyncSession | None = No
             params=params,
             headers=_tmdb_headers_sync(api_key),
         )
-        results = res.json().get("results", [])[:8]
+        results = _answered(res).get("results", [])[:8]
 
         # Language cascade: TMDB often has no localized overview for non-EN
         # locales. Backfill the blanks from a single EN search call (same
@@ -150,6 +159,7 @@ async def _search_tmdb(media_type: str, query: str, db: AsyncSession | None = No
         return [{
             "id":       r.get("id"),
             "title":    r.get(title_key, ""),
+            "original": r.get(f"original_{title_key}", ""),
             "year":     r.get(date_key, "")[:4] if r.get(date_key) else "",
             "overview": (r.get("overview") or "").strip() or en_overview.get(r.get("id"), ""),
             "poster":   f"https://image.tmdb.org/t/p/w200{r['poster_path']}" if r.get("poster_path") else "",
@@ -185,13 +195,13 @@ async def get_tv_seasons(tmdb_id: int, db: AsyncSession | None = None, language:
             params={"language": lang},
             headers=_tmdb_headers_sync(api_key),
         )
-        data    = res.json()
-        seasons = data.get("seasons", [])
+        seasons = _answered(res).get("seasons", [])
 
         return [{
             "number":   s.get("season_number"),
             "name":     s.get("name", ""),
             "episodes": s.get("episode_count", 0),
+            "date":     s.get("air_date") or "",
         } for s in seasons if s.get("season_number", 0) > 0]
 
     except Exception:
@@ -228,8 +238,7 @@ async def get_season_episodes(tmdb_id: int, season: int, db: AsyncSession | None
             params={"language": lang},
             headers=_tmdb_headers_sync(api_key),
         )
-        data     = res.json()
-        episodes = data.get("episodes", [])
+        episodes = _answered(res).get("episodes", [])
 
         # Which episodes still need a real name?
         needs_fallback = [
@@ -261,7 +270,7 @@ async def get_season_episodes(tmdb_id: int, season: int, db: AsyncSession | None
             name = (e.get("name") or "").strip()
             if _is_generic_episode_name(name, num or 0) and num in en_by_num:
                 name = en_by_num[num]
-            out.append({"number": num, "name": name})
+            out.append({"number": num, "name": name, "date": e.get("air_date") or ""})
         return out
 
     except Exception:

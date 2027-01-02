@@ -13,6 +13,8 @@ import services.tmdb as tmdb_service
 
 
 class _FakeResponse:
+    status_code = 200
+
     def __init__(self, payload: dict):
         self._payload = payload
 

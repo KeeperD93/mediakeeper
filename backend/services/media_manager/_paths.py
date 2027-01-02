@@ -1,10 +1,8 @@
 """Path validation and name sanitisation."""
 import os
-import re
 from pathlib import Path
 
-from ._io import _is_link
-from .categories import MEDIA_FOLDERS
+from constants.video_files import LISTED_SUFFIXES
 from services.path_config import (
     get_configured_path_roots,
     holds_backup_dir,
@@ -12,7 +10,10 @@ from services.path_config import (
     validate_path_in_roots,
 )
 
-VIDEO_EXTENSIONS = {'.mkv', '.mp4', '.avi', '.mov', '.m4v', '.wmv'}
+from ._io import _is_link
+from .categories import MEDIA_FOLDERS
+
+VIDEO_EXTENSIONS = LISTED_SUFFIXES
 
 
 def _media_roots() -> list[Path]:
@@ -156,25 +157,6 @@ def _validate_path(path: str) -> str | None:
     if resolved is not None and is_path_within_backup_dir(resolved):
         return "path_not_allowed"
     return None
-
-
-def _sanitize_name(name: str) -> str:
-    """Sanitise a file/folder name.
-
-    Linear-time rewrite of the previous ``re.sub(r'\\s*:\\s*', ...)`` +
-    ``re.sub(r'\\s{2,}', ...)`` combo, which CodeQL flagged as
-    polynomial-degree (py/polynomial-redos #143). The ``\\s*X\\s*`` greedy
-    pattern is O(n²) on inputs made of unmatched whitespace; ``split``
-    + ``join`` is O(n) with the same effective output for well-formed
-    inputs. As a side benefit, isolated tabs/newlines in filenames
-    (which are anomalous and break shell scripts / display) are now
-    normalised to single spaces.
-    """
-    name = name.replace('/', ' ').replace('\\', ' ').replace(',', '')
-    name = re.sub(r'[<>"|?*]', '', name)
-    if ':' in name:
-        name = ' - '.join(part.strip() for part in name.split(':'))
-    return ' '.join(name.split())
 
 
 def _validate_name(name: str) -> str | None:

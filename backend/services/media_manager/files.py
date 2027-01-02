@@ -5,6 +5,7 @@ import os
 import re
 from pathlib import Path
 
+from constants.video_files import DISC_FOLDERS
 from services.path_config import is_path_within_backup_dir
 
 from ._io import _REBUILT_BY_THE_SYSTEM, _is_link
@@ -48,7 +49,7 @@ def _describe(entry: Path) -> dict | None:
 
     if entry.is_dir():
         kind, size = "folder", 0
-    elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:
+    elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS and not is_in_disc(entry):
         kind, size = "file", st.st_size
     else:
         return None
@@ -59,6 +60,11 @@ def _describe(entry: Path) -> dict | None:
         "size":       size,
         "mtime":      st.st_mtime,
     }
+
+
+def is_in_disc(entry: Path) -> bool:
+    """Whether a file is a part of a disc kept as a folder."""
+    return any(part.upper() in DISC_FOLDERS for part in entry.parent.parts)
 
 
 def by_name(entry: Path) -> list[str | int]:
@@ -137,6 +143,7 @@ def _count_files(paths: list[str]) -> dict:
                 if (
                     out_of_sight
                     or Path(name).suffix.lower() not in VIDEO_EXTENSIONS
+                    or is_in_disc(Path(root, name))
                     or not _has_listable_name(name)
                 ):
                     hidden += 1

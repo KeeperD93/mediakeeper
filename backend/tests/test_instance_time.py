@@ -17,6 +17,7 @@ from services.instance_time import (
     get_timezone_status,
     is_known_zone,
     to_local,
+    today_iso,
 )
 from services.settings import get_setting, set_setting
 
@@ -33,6 +34,16 @@ async def test_without_a_saved_zone_everything_stays_in_utc(db_session):
 async def test_the_saved_zone_is_used(db_session):
     await set_setting(db_session, INSTANCE_TIMEZONE_KEY, "Europe/Paris")
     assert await get_instance_zone(db_session) == ZoneInfo("Europe/Paris")
+
+
+@pytest.mark.asyncio
+async def test_today_is_that_of_the_saved_zone(db_session):
+    """Two places that never share a day: twenty-six hours apart."""
+    days = []
+    for zone in ("Pacific/Kiritimati", "Etc/GMT+12"):
+        await set_setting(db_session, INSTANCE_TIMEZONE_KEY, zone)
+        days.append(date.fromisoformat(await today_iso(db_session)))
+    assert 1 <= (days[0] - days[1]).days <= 2
 
 
 @pytest.mark.asyncio

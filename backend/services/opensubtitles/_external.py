@@ -53,6 +53,11 @@ def _marks_after(video_stem: str, subtitle_stem: str) -> list[str] | None:
     return marks
 
 
+def is_subtitle_of(video_stem: str, file: Path) -> bool:
+    """Whether a file is a subtitle of the video of this name, as far as the two names tell."""
+    return file.suffix.lower() in _SUBTITLE_FILE_EXTENSIONS and _marks_after(video_stem, file.stem) is not None
+
+
 def scan_external_subtitles(local_path: str) -> list[dict]:
     """The subtitle files that belong to a video, none of those of its neighbours."""
     video = Path(local_path)

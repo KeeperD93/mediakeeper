@@ -1660,6 +1660,7 @@
       "file_replaced": "Ce fichier a été remplacé ou modifié depuis : il n'a pas été touché.",
       "merge_not_agreed": "Un dossier porte déjà ce nom à cet endroit : les deux n'ont pas été réunis.",
       "already_in_folder": "Cet élément est déjà dans ce dossier.",
+      "same_file": "Ces deux noms sont ceux d'un seul et même fichier : il n'y a rien à déplacer ni à remplacer.",
       "item_busy": "Une autre opération est en cours sur cet élément ou son dossier : réessayez quand elle sera finie.",
       "folder_not_replaced": "Un dossier porte déjà ce nom à cet endroit : un dossier entier n'est jamais remplacé.",
       "link_over_file": "Un raccourci ne prend jamais la place d'un vrai fichier : rien n'a été remplacé.",
@@ -1676,7 +1677,460 @@
       "category_set_mismatch": "La liste des onglets a changé entre-temps, rechargez la page.",
       "must_be_directory": "Choisissez un dossier, pas un fichier.",
       "no_roots_configured": "Aucun dossier de médias n'est accessible sur ce serveur.",
-      "too_many_tags": "Trop d'étiquettes sont déjà enregistrées."
+      "too_many_tags": "Trop d'étiquettes sont déjà enregistrées.",
+      "naming_changed": "Un autre administrateur a changé ces réglages entre-temps : voici les siens.",
+      "naming_language_unknown": "Cette langue n'est pas proposée : choisissez-en une dans la liste.",
+      "naming_model_without_title": "Le modèle des films doit contenir le titre.",
+      "naming_model_without_episode": "Le modèle des séries doit contenir le numéro de l'épisode ou sa date, sinon tous les fichiers porteraient le même nom.",
+      "naming_rule_not_safe": "Ce remplacement avancé ne peut pas être lu, ou serait trop long à appliquer : simplifiez-le.",
+      "gesture_not_found": "Ce geste n'est plus dans la liste.",
+      "gesture_running": "Ce geste n'est pas fini : attendez ou arrêtez-le avant de l'annuler.",
+      "nothing_to_undo": "Il n'y a plus rien à annuler dans ce geste.",
+      "folder_into_itself": "Un dossier ne peut pas aller dans lui-même.",
+      "name_too_long": "Ce nom est trop long pour ce disque, sous-titres compris : raccourcissez-le.",
+      "place_not_freed": "Le fichier qui devait lui laisser sa place n'a pas bougé : rien n'a été fait.",
+      "volume_away": "Le disque d'où il venait n'est pas là : rebranchez-le, puis annulez de nouveau.",
+      "done_twice": "Il est aux deux endroits : le déplacement a été coupé. Comparez les deux, puis supprimez celui de trop.",
+      "not_known": "MediaKeeper a été arrêté pendant ce geste, et ce fichier n'a pas été retrouvé : vérifiez les deux dossiers.",
+      "half_deleted": "MediaKeeper a été arrêté pendant ce geste : ce dossier est toujours là, mais a pu perdre une partie de ses fichiers. Vérifiez-le.",
+      "folder_not_emptied": "Ce dossier n'est pas vide : ce qui reste dedans n'a pas été déplacé, son nom est illisible ou il est arrivé entre-temps.",
+      "not_done": "Pas fait : le geste a été arrêté avant."
+    }
+  },
+  "fileManager": {
+    "version": {
+      "openNew": "Essayer la nouvelle version",
+      "openClassic": "Revenir à l'ancienne version",
+      "notKept": "Votre choix vaut pour ce navigateur seulement : il n'a pas pu être gardé avec votre compte."
+    },
+    "places": {
+      "title": "Emplacements",
+      "all": "Tout voir",
+      "add": "Emplacement",
+      "addTitle": "Ajouter un emplacement",
+      "name": "Nom affiché",
+      "folder": "Dossier du serveur",
+      "above": "Remonter d'un dossier",
+      "noFolder": "Aucun dossier ici.",
+      "forget": "Retirer de la liste",
+      "forgetTitle": "Retirer « {name} » de la liste ?",
+      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau."
+    },
+    "path": {
+      "title": "Dossier ouvert",
+      "all": "Tous les emplacements",
+      "together": "{n} dossier ouvert | {n} dossiers ouverts ensemble",
+      "reload": "Relire le dossier",
+      "around": "Dossiers voisins",
+      "first": "Premier",
+      "last": "Dernier",
+      "rank": "{at} sur {total}",
+      "folders": "{n} dossier | {n} dossiers",
+      "files": "{n} fichier | {n} fichiers"
+    },
+    "bar": {
+      "filter": "Filtrer",
+      "order": "Trier par",
+      "by": {
+        "name": "Nom",
+        "size": "Taille",
+        "date": "Date"
+      },
+      "reversed": "ordre inverse",
+      "tickAll": "Tout cocher",
+      "untickAll": "Tout décocher",
+      "ticked": "{n} coché | {n} cochés",
+      "showOthers": "{n} élément non affiché | {n} éléments non affichés",
+      "hideOthers": "Cacher les autres éléments"
+    },
+    "list": {
+      "title": "Fichiers et dossiers",
+      "new": "Nouveau",
+      "retry": "Réessayer",
+      "noPlace": "Aucun emplacement",
+      "noPlaceHint": "Ajoutez le dossier où se trouvent vos médias pour commencer.",
+      "noMatch": "Aucun nom ne correspond à ce filtre",
+      "empty": "Ce dossier est vide",
+      "unread": "Emplacement illisible : {names} | Emplacements illisibles : {names}",
+      "unnamed": "{n} autre élément, dont le nom ne peut pas être affiché | {n} autres éléments, dont les noms ne peuvent pas être affichés",
+      "current": "Nom actuel",
+      "newName": "Nouveau nom",
+      "state": "État"
+    },
+    "names": {
+      "title": "Nouveaux noms",
+      "many": "{n} fichier à nommer. | {n} fichiers à nommer : la recherche peut prendre un moment.",
+      "nameAll": "Proposer les noms",
+      "changeTitle": "Changer",
+      "giveTitle": "Donner un titre à tous",
+      "season": "Saison",
+      "seasonRead": "Automatique",
+      "seasonOf": "Saison {number} ({n} épisode) | Saison {number} ({n} épisodes)",
+      "specials": "Épisodes spéciaux",
+      "start": "Commence à",
+      "model": "Modèle de nom",
+      "usualModel": "Modèle habituel",
+      "replace": "Remplacer dans les noms",
+      "find": "ce texte",
+      "by": "par ceci",
+      "tools": "Réglages des noms",
+      "looking": "Recherche du titre",
+      "several": "{n} titre ici | {n} titres ici",
+      "noTitle": "Titre non trouvé",
+      "recognized": "Titre reconnu",
+      "unsure": "Titre à vérifier",
+      "eachItsOwn": "Chaque fichier a le sien",
+      "failed": "Les noms n'ont pas pu être mis à jour : ceux affichés sont les derniers reçus.",
+      "silent": "TMDB ne répond pas, ou sa clé manque : les noms viennent des fichiers seuls."
+    },
+    "title": {
+      "window": "Choisir le titre",
+      "forThese": "Pour {n} fichier. | Pour {n} fichiers.",
+      "kind": "Genre de titre",
+      "series": "Série",
+      "film": "Film",
+      "words": "Titre à chercher",
+      "year": "Année",
+      "look": "Chercher",
+      "results": "Titres trouvés",
+      "vote": "note {vote}",
+      "none": "Aucun titre trouvé. Vérifiez l'orthographe, ou gardez le titre tapé.",
+      "forget": "Reconnaître tout seul",
+      "useTyped": "Garder ce que j'ai tapé"
+    },
+    "model": {
+      "window": "Modèles et remplacements",
+      "series": "Séries",
+      "movie": "Films",
+      "insert": "Ajouter ce mot à l'endroit du curseur",
+      "saved": "Modèles gardés",
+      "savedName": "Nom de ce modèle",
+      "keep": "Garder celui-ci",
+      "forgetSaved": "Oublier « {name} »",
+      "save": "Enregistrer pour tous",
+      "words": {
+        "title": "titre",
+        "year": "année",
+        "season": "saison",
+        "episode": "épisode",
+        "name": "nom",
+        "quality": "qualité",
+        "audio": "langue",
+        "date": "date"
+      },
+      "example": {
+        "series": "Ma série",
+        "movie": "Mon film",
+        "name": "Nom de l'épisode"
+      }
+    },
+    "rules": {
+      "title": "Remplacements automatiques",
+      "hint": "Appliqués à chaque nouveau nom, dans cet ordre.",
+      "on": "Appliquer ce remplacement",
+      "nothing": "rien",
+      "expression": "Expression",
+      "expressionHint": "Pour les habitués : une expression régulière, sans tenir compte des majuscules.",
+      "remove": "Retirer ce remplacement",
+      "add": "Ajouter un remplacement"
+    },
+    "tools": {
+      "language": "Titres en",
+      "pageLanguage": "langue de la page",
+      "languages": {
+        "fr-FR": "français",
+        "en-US": "anglais",
+        "de-DE": "allemand",
+        "es-ES": "espagnol",
+        "it-IT": "italien",
+        "pt-BR": "portugais",
+        "ja-JP": "japonais"
+      },
+      "threeDigits": "Numéros à trois chiffres",
+      "spaces": "Points en espaces",
+      "changes": "Montrer les différences",
+      "case": "Majuscules",
+      "cases": {
+        "title": "Majuscules Au Début",
+        "upper": "TOUT EN MAJUSCULES",
+        "lower": "tout en minuscules"
+      }
+    },
+    "missing": {
+      "title": "Saison incomplète :",
+      "episodes": "il manque l'épisode {numbers}. | il manque les épisodes {numbers}.",
+      "many": "il manque {n} épisodes.",
+      "copy": "Copier la liste"
+    },
+    "line": {
+      "more": "Actions pour {name}",
+      "newName": "Nouveau nom de {name}",
+      "type": "Tapez un nom",
+      "kept": "Garde son nom",
+      "moveName": "Glissez ce nom sur une autre ligne"
+    },
+    "menu": {
+      "open": "Ouvrir",
+      "together": "Ouvrir ensemble les dossiers cochés",
+      "rename": "Écrire le nom",
+      "title": "Donner un autre titre",
+      "holdsTwo": "Deux épisodes dans ce fichier",
+      "holdsOne": "Un seul épisode dans ce fichier",
+      "skipsOne": "Sauter un numéro avant celui-ci",
+      "skipsNone": "Ne plus sauter de numéro",
+      "keep": "Garder son nom actuel",
+      "name": "Lui proposer un nom",
+      "proposed": "Revenir au nom proposé",
+      "copy": "Copier le nouveau nom",
+      "move": "Déplacer…",
+      "delete": "Supprimer",
+      "deleteKey": "Suppr",
+      "extract": "Extraire",
+      "cut": "Couper",
+      "cutKey": "Ctrl+X",
+      "paste": "Coller dedans",
+      "renameFolder": "Renommer…"
+    },
+    "state": {
+      "sure": "Reconnu",
+      "check": "À vérifier",
+      "unknown": "Inconnu",
+      "waiting": "Recherche…",
+      "done": "Déjà bon",
+      "mine": "Choisi par vous",
+      "kept": "Pas touché"
+    },
+    "why": {
+      "title_unknown": "Titre introuvable",
+      "title_unsure": "Titre à vérifier",
+      "tmdb_silent": "TMDB muet",
+      "season_differs": "Saison différente",
+      "season_guessed": "Saison à vérifier",
+      "by_order": "Numéro deviné",
+      "number_alone": "Numéro à vérifier",
+      "counted_on": "Numéro recalculé",
+      "no_number": "Sans numéro",
+      "not_on_tmdb": "Absent de TMDB",
+      "season_not_on_tmdb": "Saison absente",
+      "same_name": "Nom en double",
+      "name_taken": "Existe déjà",
+      "nothing_left": "Nom vide",
+      "bonus": "Bonus",
+      "moved": "Nom déplacé"
+    },
+    "whyLong": {
+      "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
+      "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
+      "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
+      "season_differs": "Le nom et le dossier n'annoncent pas la même saison. Celle du nom est proposée.",
+      "season_guessed": "Ni le nom ni le dossier ne disent la saison.",
+      "by_order": "Le nom ne dit aucun numéro : celui-ci suit l'ordre de la liste.",
+      "number_alone": "Un seul fichier porte ce numéro : rien ne le confirme.",
+      "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
+      "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
+      "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
+      "same_name": "Un autre fichier de la liste porterait le même nom.",
+      "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
+      "nothing_left": "Il ne reste rien du nom après les remplacements.",
+      "bonus": "Un bonus (bande-annonce, extrait, vidéo d'ambiance) : Emby le reconnaît à son dossier ou à la fin de son nom, qui reste le sien.",
+      "moved": "Ce nom a été pris sur une autre ligne."
+    },
+    "actions": {
+      "title": "Actions sur les fichiers cochés",
+      "together": "Ouvrir ensemble",
+      "move": "Déplacer…",
+      "rename": "Renommer ici ({n})",
+      "renameAndMove": "Renommer et ranger…",
+      "putAway": "Ranger…"
+    },
+    "extract": {
+      "do": "Extraire",
+      "title": "Extraire {n} fichier ? | Extraire {n} fichiers ?",
+      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent.",
+      "stays": "Vers le dossier ouvert, sous-titres compris. {n} autre élément peut rester dans les dossiers. | Vers le dossier ouvert, sous-titres compris. {n} autres éléments peuvent rester dans les dossiers.",
+      "nothing": "Aucune vidéo dans ces dossiers."
+    },
+    "delete": {
+      "tickFirst": "Ces fichiers ont été cochés par la page. Cochez vous-même ceux à supprimer.",
+      "title": "Supprimer {n} élément ? | Supprimer {n} éléments ?",
+      "message": "C'est définitif : rien ne pourra être rendu.",
+      "counting": "Compte des fichiers…",
+      "notCounted": "Les fichiers n'ont pas pu être comptés.",
+      "inFolders": "{n} fichier en tout, dossiers compris. | {n} fichiers en tout, dossiers compris.",
+      "beside": "Avec {n} sous-titre ou image qui l'accompagne. | Avec {n} sous-titres et images qui les accompagnent.",
+      "links": "{n} raccourci : ce qu'il montre reste. | {n} raccourcis : ce qu'ils montrent reste.",
+      "left": "{n} fichier qui commence par le même nom restera. | {n} fichiers qui commencent par le même nom resteront.",
+      "incomplete": "Certains dossiers n'ont pas pu être lus en entier."
+    },
+    "undo": {
+      "do": "Annuler ce geste",
+      "title": "Annuler ce geste ?",
+      "rename": "{n} fichier reprendra son ancien nom. | {n} fichiers reprendront leur ancien nom.",
+      "move": "{n} élément reviendra où il était. | {n} éléments reviendront où ils étaient.",
+      "extract": "{n} fichier reviendra dans son dossier. | {n} fichiers reviendront dans leurs dossiers.",
+      "replaced": "{n} fichier remplacé ne reviendra pas : il a été supprimé pour de bon. | {n} fichiers remplacés ne reviendront pas : ils ont été supprimés pour de bon."
+    },
+    "gesture": {
+      "busy": "Un geste est en cours : attendez qu'il finisse.",
+      "tooMany": "{n} fichiers au plus à la fois : cochez-en moins.",
+      "stop": "Arrêter",
+      "going": {
+        "rename": "Renommage : {done} sur {total}",
+        "move": "Déplacement : {done} sur {total}",
+        "extract": "Extraction : {done} sur {total}",
+        "delete": "Suppression : {done} sur {total}",
+        "undo": "Annulation : {done} sur {total}"
+      },
+      "over": {
+        "rename": "{n} fichier renommé. | {n} fichiers renommés.",
+        "move": "{n} élément déplacé. | {n} éléments déplacés.",
+        "extract": "{n} fichier extrait. | {n} fichiers extraits.",
+        "delete": "{n} élément supprimé. | {n} éléments supprimés.",
+        "undo": "{n} élément remis en place. | {n} éléments remis en place."
+      },
+      "stopped": "Arrêté avant {n} autre. | Arrêté avant {n} autres.",
+      "failed": "{n} n'a pas pu l'être. | {n} n'ont pas pu l'être."
+    },
+    "putAway": {
+      "title": "Ranger chaque fichier à sa place",
+      "series": "Nouvelles séries dans :",
+      "films": "Nouveaux films dans :",
+      "toMake": "à créer",
+      "homeless": "{n} fichier sans titre trouvé reste où il est. | {n} fichiers sans titre trouvé restent où ils sont.",
+      "elsewhere": "Choisir un autre dossier…",
+      "do": "Ranger {n} fichier | Ranger {n} fichiers"
+    },
+    "where": {
+      "title": "Dans quel dossier ?",
+      "recents": "Derniers dossiers",
+      "search": "Chercher un dossier ici",
+      "paste": "Coller un chemin, puis Entrée",
+      "folders": "Dossiers",
+      "create": "Créer un dossier ici",
+      "aim": "Dans : {path}",
+      "here": "Mettre ici",
+      "notInside": "Ce chemin n'est dans aucun de vos emplacements."
+    },
+    "compare": {
+      "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
+      "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
+      "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
+      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}.",
+      "forAll": "Pour tous :",
+      "new": "Remplacer",
+      "old": "Garder l'ancien",
+      "both": "Garder les deux",
+      "newOne": "Celui qui arrive",
+      "oldOne": "Celui qui y est",
+      "heavier": "plus lourd",
+      "newer": "plus récent",
+      "apply": "Valider",
+      "replace": "Remplacer {n} fichier | Remplacer {n} fichiers",
+      "join": "Réunir",
+      "folder": "Un dossier porte déjà ce nom à cet endroit. Les réunir y ajoute ces fichiers, sans rien remplacer."
+    },
+    "failures": {
+      "title": "{n} élément n'a pas bougé | {n} éléments n'ont pas bougé",
+      "blocker": "En cause : {name}.",
+      "beside": "Avec {n} fichier qui l'accompagne. | Avec {n} fichiers qui l'accompagnent.",
+      "left": "Resté sur place : {names}. | Restés sur place : {names}.",
+      "replaced": "A pris la place de : {names}.",
+      "undone": "Annulé depuis."
+    },
+    "history": {
+      "title": "Derniers gestes",
+      "empty": "Aucun geste pour l'instant",
+      "gone": "compte supprimé",
+      "forget": "Vider la liste",
+      "forgetTitle": "Vider la liste des gestes ?",
+      "forgetMessage": "Les fichiers ne bougent pas, mais plus personne ne pourra annuler ces gestes.",
+      "states": {
+        "asked": "en attente",
+        "running": "en cours",
+        "partial": "{n} en échec",
+        "stopped": "arrêté avant la fin",
+        "interrupted": "coupé par un arrêt de MediaKeeper"
+      }
+    },
+    "duo": {
+      "title": "Deux dossiers",
+      "first": "Premier dossier",
+      "second": "Second dossier",
+      "across": "Mettre en face ({n})"
+    },
+    "cut": {
+      "told": "{n} élément coupé : ouvrez le dossier où le mettre. | {n} éléments coupés : ouvrez le dossier où les mettre.",
+      "paste": "Coller ici",
+      "forget": "Ne plus couper"
+    },
+    "drag": {
+      "many": "{n} élément | {n} éléments"
+    },
+    "folder": {
+      "name": "Nom du dossier",
+      "rename": "Renommer ce dossier",
+      "create": "Nouveau dossier",
+      "make": "Créer"
+    },
+    "keys": {
+      "title": "Raccourcis du clavier",
+      "lines": {
+        "key": "↑ ↓",
+        "does": "D'une ligne à l'autre"
+      },
+      "open": {
+        "key": "Entrée",
+        "does": "Ouvrir le dossier"
+      },
+      "climb": {
+        "key": "Retour arrière",
+        "does": "Dossier du dessus"
+      },
+      "beside": {
+        "key": "Alt + ← →",
+        "does": "Saison ou dossier d'à côté"
+      },
+      "tick": {
+        "key": "Espace",
+        "does": "Cocher la ligne"
+      },
+      "range": {
+        "key": "Maj + ↑ ↓",
+        "does": "Cocher plusieurs lignes à la suite"
+      },
+      "all": {
+        "key": "Ctrl + A",
+        "does": "Tout cocher"
+      },
+      "name": {
+        "key": "F2",
+        "does": "Écrire le nom du fichier, ou renommer le dossier"
+      },
+      "cut": {
+        "key": "Ctrl + X",
+        "does": "Couper ce qui est coché"
+      },
+      "paste": {
+        "key": "Ctrl + V",
+        "does": "Coller dans le dossier ouvert"
+      },
+      "undo": {
+        "key": "Ctrl + Z",
+        "does": "Annuler le dernier geste"
+      },
+      "remove": {
+        "key": "Suppr",
+        "does": "Supprimer ce qui est coché, après confirmation"
+      },
+      "filter": {
+        "key": "Ctrl + F",
+        "does": "Filtrer la liste"
+      },
+      "reload": {
+        "key": "F5",
+        "does": "Relire le dossier"
+      }
     }
   },
   "settings": {
@@ -2528,11 +2982,25 @@
       "title": "Utilisateurs",
       "subtitle": "Comptes Emby et locaux : import, activation, rôles, accès, audit.",
       "empty": "Aucun utilisateur ne correspond aux filtres.",
-      "search": { "placeholder": "Rechercher par pseudo, identifiant ou email…" },
-      "view": { "table": "Vue tableau", "cards": "Vue cartes" },
+      "search": {
+        "placeholder": "Rechercher par pseudo, identifiant ou email…"
+      },
+      "view": {
+        "table": "Vue tableau",
+        "cards": "Vue cartes"
+      },
       "filters": {
-        "source": { "all": "Toute source", "emby": "Emby", "local": "Local" },
-        "role": { "all": "Tous les rôles", "viewer": "Utilisateur", "moderator": "Modérateur", "admin": "Administrateur" },
+        "source": {
+          "all": "Toute source",
+          "emby": "Emby",
+          "local": "Local"
+        },
+        "role": {
+          "all": "Tous les rôles",
+          "viewer": "Utilisateur",
+          "moderator": "Modérateur",
+          "admin": "Administrateur"
+        },
         "status": {
           "all": "Tous les statuts",
           "active": "Actifs",
@@ -2540,7 +3008,9 @@
           "expired": "Expirés",
           "never_logged_in": "Jamais connectés"
         },
-        "tag": { "all": "Tous les tags" },
+        "tag": {
+          "all": "Tous les tags"
+        },
         "expires_soon": "Expire bientôt",
         "expires_within_days": "Expire dans (j)",
         "show_deleted": "Afficher supprimés"
@@ -5070,7 +5540,7 @@
         "avatarReplace": "Remplacer",
         "avatarRemove": "Retirer",
         "avatarSavedNow": "L'image est enregistrée dès que vous la choisissez, sans passer par « Enregistrer ».",
-      "avatarHint": "JPG, PNG, WebP ou GIF. 5 Mo maximum.",
+        "avatarHint": "JPG, PNG, WebP ou GIF. 5 Mo maximum.",
         "avatarOverride": "Cet avatar remplace celui d'Emby.",
         "avatarEmby": "Avatar synchronisé depuis Emby.",
         "avatarUploading": "Envoi…",

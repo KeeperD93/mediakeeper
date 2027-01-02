@@ -68,6 +68,7 @@
     >
       <Plus :size="14" />
     </button>
+    <FmVersionSwitch class="mm-tabs-version" />
 
     <!-- Add-category modal -->
     <div v-if="showAddModal" class="mm-overlay show" @click.self="showAddModal = false">
@@ -191,6 +192,7 @@ import {
   X,
 } from 'lucide-vue-next'
 import { useConfirm } from '@/composables/useConfirm'
+import FmVersionSwitch from '@/components/file-manager/FmVersionSwitch.vue'
 
 const mkConfirm = useConfirm()
 
