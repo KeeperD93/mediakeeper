@@ -9,6 +9,7 @@ import {
   POST,
   proposing,
   ROUTE,
+  seconds,
   server,
   told,
   useGestureBench,
@@ -298,6 +299,23 @@ describe('new media manager — where files go', () => {
       'series',
       null,
     ])
+  })
+
+  it('forgets that a file was ticked for its typed name, once it has it', async () => {
+    const unsure = proposing({ 'a.mkv': 'Show - 01.mkv' })
+    unsure.files[0].state = 'check'
+    await open({ 'a.mkv': 'Show - 01.mkv' }, { '/api/media/naming/propose': () => unsure })
+    const input = line('a.mkv').querySelector('.fm-new-input')
+    input.focus()
+    input.value = 'Mine'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    expect(tickedNames()).toEqual(['a.mkv'])
+    await click(button('Rename here (1)'))
+    await seconds(0.3)
+    // It is back, as after an undo: the name proposed is still to be checked.
+    expect(line('a.mkv').querySelector('.fm-new-input').value).toBe('Show - 01')
+    expect(tickedNames()).toEqual([])
   })
 
   it.each([

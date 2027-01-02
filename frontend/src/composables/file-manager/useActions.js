@@ -45,11 +45,19 @@ export function useActions(folder, lines, names, shared) {
   /** Give a folder another name. The one that is open stays open under it. */
   async function renameFolder(line, name) {
     const isOpen = line.path === folder.listing.value.here
-    const told = await shared.run(GESTURE.RENAME, [{ path: line.path, name }])
-    if (!isOpen || told?.status !== GESTURE_STATUS.DONE) return
-    // Its name as it was written: some signs are refused by the disks.
-    const [{ after }] = await shared.readLines(told)
-    folder.openSibling({ name: after.split('/').at(-1) })
+    const { place, path } = folder.spot.value
+    // The list is read again under the former name meanwhile, which is no longer there.
+    folder.keepOpen(isOpen)
+    try {
+      const told = await shared.run(GESTURE.RENAME, [{ path: line.path, name }])
+      if (!isOpen || told?.status !== GESTURE_STATUS.DONE) return
+      // Its name as it was written: some signs are refused by the disks.
+      const [{ after }] = await shared.readLines(told)
+      const above = path.split('/').slice(0, -1)
+      folder.openFolder(place.key, [...above, after.split('/').at(-1)].join('/'))
+    } finally {
+      folder.keepOpen(false)
+    }
   }
 
   /** Make a folder in the one that is open. */

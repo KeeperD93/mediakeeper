@@ -2295,7 +2295,7 @@
       "notMulti": "The name announces several languages, but the file holds only one."
     },
     "emptied": {
-      "subtitles": "Among them, {n} subtitle: nothing tells which video it is of. | Among them, {n} subtitles: nothing tells which videos they are of.",
+      "subtitles": "Among them, {n} subtitle that could not follow a video. | Among them, {n} subtitles that could not follow a video.",
       "do": "Delete the emptied folder… | Delete {n} emptied folders…",
       "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
       "left": "There is no film nor episode left. What remains goes too: {n} file. | There is no film nor episode left. What remains goes too: {n} files.",

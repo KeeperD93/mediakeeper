@@ -68,7 +68,7 @@ describe('new media manager — emptied folders', () => {
     await sendAway()
     await click(button('Delete the emptied folder…'))
     expect(dialog().textContent).toContain(
-      'What remains goes too: 2 files. Among them, 1 subtitle: nothing tells which video it is of.',
+      'What remains goes too: 2 files. Among them, 1 subtitle that could not follow a video.',
     )
   })
 
