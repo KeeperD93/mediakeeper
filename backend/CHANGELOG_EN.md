@@ -83,6 +83,9 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — when Emby was off or refused the key of MediaKeeper, every task was shown as successful. The page now says why Emby is unavailable, and the tasks start again on their own when it is back.
 - Monitoring — a database that was cut sent some fifteen messages, and an outage of Emby was not named. Each outage now has a single message, which says what is missing, then another one when it is back.
 - Library — when TMDB no longer answered, the scan waited title by title, sometimes for more than half an hour, and requests were no longer marked available. It now stops after a few tries, keeps what was known and tries again later.
+- Discord notifications — films and series that arrived while Discord was down, or more than thirty at once, were never announced. They now wait for up to a day, and leave as soon as Discord answers.
+- Discord notifications — a restart while the additions were being sent sent again those that had already left. It now goes on where it stopped.
+- Feedback — a report accepted just before a restart could disappear without having been sent. It now comes back to the list to handle.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

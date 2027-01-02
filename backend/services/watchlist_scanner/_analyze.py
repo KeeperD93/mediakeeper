@@ -95,8 +95,6 @@ async def _analyze_series_batch(
 ) -> tuple[list[dict], set[int], bool]:
     """Analyze several series with bounded concurrency. Returns those that lack an episode, then
     the TMDB ids of all it could tell about, then whether it stopped there, TMDB being down."""
-    if not series_list:
-        return [], set(), False
     turns, has_stopped, is_cut = Turns(_unanswered), False, False
     series_list = turns.in_order(series_list, lambda item: item.get("Id"))
 

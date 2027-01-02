@@ -111,18 +111,17 @@ async def test_a_system_notification_waits_for_the_hours_of_the_zone(
 @pytest.fixture
 def media_pipeline(monkeypatch):
     """One new item ready to go; returns the delivery and the saved queue."""
-    send = AsyncMock()
+    send = AsyncMock(return_value=(set(), False))
     save_queue = AsyncMock()
     for name, value in {
         "_load_discord_config": AsyncMock(return_value={"webhooks": [{}], "delay": 0}),
         "_get_emby_config": AsyncMock(return_value=("http://emby.test", "test-key")),
         "_load_imgur_creds": AsyncMock(return_value=("", "")),
         "_load_rules": AsyncMock(return_value=_RULES),
-        "_detect_new_items": AsyncMock(return_value=[_ITEM]),
+        "_detect_new_items": AsyncMock(return_value=([_ITEM], "2026-01-15T00:00:00+00:00")),
         "get_notification_channel": AsyncMock(return_value=None),
         "fetch_item_by_id": AsyncMock(return_value=_ITEM),
         "_is_item_metadata_complete": lambda _item: True,
-        "_group_episodes": lambda items: items,
         "promote_grouped_items": AsyncMock(),
         "_send_item": send,
         "set_notification_channel": save_queue,

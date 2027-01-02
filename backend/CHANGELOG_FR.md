@@ -83,6 +83,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Planificateur — quand Emby était éteint ou refusait la clé de MediaKeeper, toutes les tâches s'affichaient comme réussies. La page dit maintenant pourquoi Emby est indisponible, et les tâches repartent toutes seules à son retour.
 - Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour.
 - Bibliothèque — quand TMDB ne répondait plus, l'analyse attendait titre par titre, parfois plus d'une demi-heure, et les demandes ne passaient plus « Disponible ». Elle s'arrête maintenant après quelques essais, garde ce qui était connu et réessaie plus tard.
+- Notifications Discord — les films et séries arrivés pendant une panne de Discord, ou à plus de trente d'un coup, n'étaient jamais annoncés. Ils attendent maintenant jusqu'à un jour et partent dès que Discord répond.
+- Notifications Discord — un redémarrage pendant l'envoi des ajouts renvoyait ceux qui étaient déjà partis. L'envoi reprend maintenant où il s'était arrêté.
+- Remontées — un signalement accepté juste avant un redémarrage pouvait disparaître sans avoir été envoyé. Il revient maintenant dans la liste à traiter.
 
 ## [1.0.0-rc.12] - 2026-12-31
 
