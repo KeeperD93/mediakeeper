@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.libraries import LISTED_COLLECTION_TYPES, SETTLED_READINGS
 from core.datetimes import to_utc
+from core.ttl_cache import TTLCache
 from models.library_title import LibraryTitle
 from models.playback_stats import LibraryCache, PlaybackPauseEvent, PlaybackSession
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -39,6 +40,8 @@ from ._rows import PLAY_COLUMNS, load_everybody, load_others, play_of
 from ._shared import Shared
 
 _SERIES = "tv"
+# Every message of the chat asks for it, and it adds up the XP of everybody: read once a minute for them all.
+_rankings = TTLCache(ttl_seconds=60)
 
 
 async def load_player(
@@ -228,7 +231,12 @@ async def _counters(asked: _Asked) -> dict:
 
 
 async def _podiums(asked: _Asked) -> dict:
-    return {"podiums": podiums_of(asked.user_id, await asked.shared.once(finished_month_rankings))}
+    if asked.dated or asked.theirs is not None:  # a recalculation judges by what the database holds at that moment
+        rankings = await asked.shared.once(finished_month_rankings)
+    else:
+        month = f"{asked.zone} {asked.now.astimezone(asked.zone):%Y-%m}"
+        rankings = await _rankings.get_or_set(month, lambda: finished_month_rankings(asked.db))
+    return {"podiums": podiums_of(asked.user_id, rankings)}
 
 
 async def _profile(asked: _Asked) -> dict:

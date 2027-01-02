@@ -193,6 +193,19 @@ async def prime_watchlist_cache() -> None:
         logger.warning("Watchlist cache unavailable at startup: %s", e)
 
 
+async def _requeue_interrupted_reports() -> None:
+    from core.database import AsyncSessionLocal
+    from services.feedback import release_interrupted_reports
+    if _PROCESS_ROLE == _ROLE_WORKER:
+        return  # the pages are what sends them, and may be doing so
+    try:
+        async with AsyncSessionLocal() as db:
+            if back := await release_interrupted_reports(db):
+                logger.info("[STARTUP] %s feedback report(s) back in the queue: a stop had cut their sending", back)
+    except Exception:
+        logger.exception("[STARTUP] Interrupted feedback reports not looked at")
+
+
 def _log_deployment_mode() -> None:
     """Print a one-shot diagnostic summary so an operator opening the
     container logs at boot can sanity-check the deployment mode.
@@ -279,6 +292,8 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("[STARTUP] Help seed FAILED")
 
+    await _requeue_interrupted_reports()
+
     # Prime the image-cache enable flag so ``_normalize`` doesn't
     # silently default to OFF for the first 30 s while the cached
     # snapshot is still empty.
@@ -317,6 +332,8 @@ async def lifespan(app: FastAPI):
     yield
 
     settling.cancel()
+    # It gives its connection back to the database, which would else wait for it as it closes.
+    await asyncio.wait({settling})
     await file_gestures.stop_all()
     if background_manager is not None:
         await background_manager.stop()

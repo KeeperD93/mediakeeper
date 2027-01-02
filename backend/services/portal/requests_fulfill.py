@@ -23,12 +23,20 @@ from constants.tmdb_status import TMDB_TERMINAL_STATUSES
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from models.portal.request import MediaRequest
 from services.portal import notifications as notif_svc
-from services.portal.achievements import safe_check_all_achievements
+from services.portal.achievements import BESIDE_WATCHING, safe_check_all_achievements
 from services.watchlist_scanner._emby import EmbyUnavailable, _get_emby_episodes
-from services.watchlist_scanner._tmdb import _tmdb_season, _tmdb_series
+from services.watchlist_scanner._tmdb import (
+    TmdbSilent,
+    Turns,
+    _tmdb_season,
+    _tmdb_series,
+)
 from services.watchlist_tracking import get_ignored
 
 logger = logging.getLogger("mediakeeper.portal.requests")
+
+# The requests whose series TMDB said nothing of at the last pass.
+_unanswered: dict = {}
 
 
 async def fulfill_open_requests(db: AsyncSession) -> int:
@@ -58,20 +66,29 @@ async def fulfill_open_requests(db: AsyncSession) -> int:
     ignored: set[str] | None = None
     requesters: set[int] = set()
     flipped = 0
-    for req in rows:
+    turns, has_stopped = Turns(_unanswered), False
+    for req in turns.in_order(rows, lambda req: req.id):
         item_ids = emby_ids.get((req.tmdb_id, req.media_type))
         if not item_ids:
             continue
         try:
             if req.media_type == TMDB_MEDIA_TV:
+                if has_stopped:
+                    continue  # the films go on, they ask TMDB nothing
                 if ignored is None:
                     ignored = set(await get_ignored(db))
-                if not await _series_ready(db, req, item_ids, ignored):
+                is_ready = await _series_ready(db, req, item_ids, ignored)
+                turns.heard(req.id)
+                if not is_ready:
                     continue
             if await _mark_available(db, req):
                 flipped += 1
                 if req.user_id is not None:
                     requesters.add(req.user_id)
+        except TmdbSilent:
+            if turns.silent(req.id):
+                has_stopped = True
+                logger.warning("[REQUEST] TMDB does not answer: the other series wait for the next pass")
         except Exception:
             # One failing request must not block the others; it is retried next run.
             await db.rollback()
@@ -79,7 +96,7 @@ async def fulfill_open_requests(db: AsyncSession) -> int:
 
     for user_id in requesters:
         await safe_check_all_achievements(
-            db, user_id=user_id, source="request_status_change",
+            db, user_id=user_id, source="request_status_change", only=BESIDE_WATCHING,
         )
     if flipped:
         logger.info("[REQUEST] %s request(s) marked available", flipped)
@@ -141,7 +158,7 @@ async def _series_ready(
     The episode list is already in hand here, so announcing a season costs
     nothing more than the request just made for it.
     """
-    coverage = await _season_coverage(db, req, item_ids, ignored)
+    coverage = await _season_coverage(db, req, item_ids, ignored, strict=True)
     if coverage is None:
         return False
     served, whole_request = coverage
@@ -153,7 +170,7 @@ async def _series_ready(
 
 async def _episodes_to_hold(
     db: AsyncSession, req: MediaRequest | Row,
-    seasons: dict[int, set[int] | None], *, ended: bool, ignored: set[str],
+    seasons: dict[int, set[int] | None], *, ended: bool, ignored: set[str], strict: bool,
 ) -> dict[int, set[int]] | None:
     """Which episodes each requested season must hold for it to count as served.
 
@@ -164,7 +181,7 @@ async def _episodes_to_hold(
     today = date.today().isoformat()
     required: dict[int, set[int]] = {}
     for season_number, episodes in seasons.items():
-        season = await _tmdb_season(db, req.tmdb_id, season_number)
+        season = await _tmdb_season(db, req.tmdb_id, season_number, strict=strict)
         if not season:
             return None
         for ep in season.get("episodes", []):
@@ -180,7 +197,7 @@ async def _episodes_to_hold(
 
 
 async def _season_coverage(
-    db: AsyncSession, req: MediaRequest | Row, series_ids: list[str], ignored: set[str],
+    db: AsyncSession, req: MediaRequest | Row, series_ids: list[str], ignored: set[str], *, strict: bool = False,
 ) -> tuple[set[int], bool] | None:
     """Which requested seasons Emby holds in full, and whether that is all of them.
 
@@ -189,9 +206,10 @@ async def _season_coverage(
     ``None`` means the question could not be answered — TMDB silent, no API
     key, Emby unreachable — as opposed to "nothing is there": a caller that
     writes down what it saw must not take an outage for an empty library.
+    ``strict`` raises ``TmdbSilent`` for the first one: who asks about many stops there.
     """
     wanted = requested_episodes(req.requested_seasons)
-    series = await _tmdb_series(db, req.tmdb_id)
+    series = await _tmdb_series(db, req.tmdb_id, strict=strict)
     if not series:
         return None
     # A whole-series request covers every regular season (specials excluded).
@@ -201,7 +219,7 @@ async def _season_coverage(
     required = await _episodes_to_hold(
         db, req, seasons,
         ended=(series.get("status") or "").lower() in TMDB_TERMINAL_STATUSES,
-        ignored=ignored,
+        ignored=ignored, strict=strict,
     )
     if required is None:
         return None

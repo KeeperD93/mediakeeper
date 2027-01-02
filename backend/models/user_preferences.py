@@ -11,8 +11,8 @@ class UserPreference(Base):
     """
     __tablename__ = "user_preferences"
 
-    id         = Column(Integer, primary_key=True, index=True)
-    user_id    = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+    id         = Column(Integer, primary_key=True)
+    user_id    = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
     # JSON : {"theme": "dark", "sidebar_collapsed": false, "language": "fr", "timezone": "Europe/Paris"}
     preferences = Column(Text, nullable=True, default="{}")
     # JSON : {"hidden": [], "positions": {...}}

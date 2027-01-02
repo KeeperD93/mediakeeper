@@ -10,7 +10,7 @@ Matching strategy (in priority order):
        Emby items whose metadata provider was neither TheMovieDb nor IMDB.
 """
 from ._enrich import count_watched_to_ask
-from ._index_ops import _upsert_index, get_emby_item_by_tmdb, is_available_on_emby
+from ._index_ops import get_emby_item_by_tmdb, is_available_on_emby
 from ._match import _coerce_int, _normalise_title, _resolve_by_imdb, _resolve_by_search
 from ._outlines import count_gone_to_ask
 from ._sync import ask_about_all_watched, sync_emby_tmdb_index
@@ -22,7 +22,6 @@ __all__ = [
     "count_watched_to_ask",
     "is_available_on_emby",
     "get_emby_item_by_tmdb",
-    "_upsert_index",
     "_coerce_int",
     "_normalise_title",
     "_resolve_by_imdb",

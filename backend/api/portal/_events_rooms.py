@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import CalendarDate
 from api.portal.deps import get_current_profile, get_request_lang
 from core.database import get_db
 from core.datetimes import require_aware_utc
@@ -13,7 +14,10 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import mk_events as mk_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.image_urls import safe_image_url
 from services.portal.mk_events_marathon import (
     MarathonError,
@@ -55,7 +59,7 @@ class CreateMKEvent(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     kind: str = Field(..., pattern="^(private|public)$")
     tmdb_ids: list[MKEventMedia] = Field(..., min_length=1, max_length=MAX_TITLES)
-    scheduled_at: datetime
+    scheduled_at: CalendarDate
     comment: Optional[str] = Field(None, max_length=2000)
     invitees: Optional[list[int]] = Field(default=None, max_length=100)
     # Per-event capacity (5/10/15/20 — radio chips on the create form).
@@ -80,7 +84,7 @@ class UpdateMKEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Optional[str] = Field(None, min_length=1, max_length=200)
     tmdb_ids: Optional[list[MKEventMedia]] = Field(None, min_length=1, max_length=MAX_TITLES)
-    scheduled_at: Optional[datetime] = None
+    scheduled_at: Optional[CalendarDate] = None
     comment: Optional[str] = Field(None, max_length=2000)
 
     @field_validator("scheduled_at")
@@ -168,6 +172,7 @@ async def create_mk_event(
         safe_check_all_achievements_in_new_session,
         user.id,
         "event_created",
+        only=BESIDE_WATCHING,
     )
     return result
 

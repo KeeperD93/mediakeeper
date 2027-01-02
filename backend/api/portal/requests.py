@@ -13,7 +13,10 @@ from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
 from models.user import User
 from services.portal import requests as req_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.admin import get_portal_flag
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.image_urls import safe_image_url
@@ -47,6 +50,8 @@ class StatusUpdate(BaseModel):
     reason: str | None = Field(None, max_length=500)
     # Mark available even though Emby does not hold the content (admin confirmed).
     force: bool = False
+    # What the page showed: decided otherwise since, the administrator is told.
+    expected: str | None = Field(None, pattern="^(pending|approved|rejected|available)$")
 
 
 @router.get("")
@@ -202,6 +207,7 @@ async def create_request(
         safe_check_all_achievements_in_new_session,
         target_user_id,
         "request_created",
+        only=BESIDE_WATCHING,
     )
     return result
 
@@ -216,10 +222,10 @@ async def update_status(
 ):
     user, _ = admin
     result = await req_svc.update_request_status(
-        db, request_id, data.status, user.id, data.reason, force=data.force
+        db, request_id, data.status, user.id, data.reason, force=data.force, expected=data.expected,
     )
     if "error" in result:
-        # 409: the content is not (verifiably) in Emby, the admin may force it.
+        # 409: the content is not (verifiably) in Emby, the admin may force it; or somebody else decided first.
         status_code = 404 if result["error"] == "not_found" else 409
         raise HTTPException(status_code=status_code, detail=result["error"])
 
@@ -232,6 +238,7 @@ async def update_status(
             safe_check_all_achievements_in_new_session,
             requester_id,
             "request_status_change",
+            only=BESIDE_WATCHING,
         )
     return result
 

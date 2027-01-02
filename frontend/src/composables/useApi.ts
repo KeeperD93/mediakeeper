@@ -3,6 +3,7 @@ import i18n from '@/i18n'
 import {
   RATE_LIMITED_NOTIFIED,
   SESSION_ENDED,
+  bareStatusCode,
   extractDetailCode,
   fetchApiResponse,
   type ApiFetchOptions,
@@ -12,8 +13,9 @@ import { rateLimitCode } from './handle429'
 export { buildApiHeaders, fetchApiResponse, getCsrfToken } from './apiClient'
 export type { ApiFetchOptions } from './apiClient'
 
-// A bare HTTP status, kept when an answer carried no code (``http_502``).
-const HTTP_STATUS_CODE = /^http_(\d{3})$/
+// A bare HTTP status, kept when an answer carried no code (``http_502``), with the reference
+// of the error in the log when the server gave one (``http_500#1a2b3c4d``).
+const HTTP_STATUS_CODE = /^http_(\d{3})(?:#(\w+))?$/
 
 /**
  * Translate a backend error code into a user-facing string.
@@ -25,7 +27,8 @@ const HTTP_STATUS_CODE = /^http_(\d{3})$/
  * create the backup"), whatever the cause: a status without a code, a
  * request that never got an answer. Without one, a bare status
  * (``http_502``) reads "Error 502" and any other code is surfaced raw
- * so developers can spot gaps quickly. A rate limit, already shown by
+ * so developers can spot gaps quickly. The reference of an error of the
+ * server follows the message: it finds the line in the log. A rate limit, already shown by
  * its own toast, and an ended session, whose page is leaving for the
  * sign-in, resolve to '' (showToast then stays silent).
  */
@@ -35,6 +38,11 @@ export function resolveApiError(code?: string | null, fallbackKey?: string): str
   // because that's the only form this module uses.
   const t = i18n.global.t as unknown as (key: string, named?: Record<string, unknown>) => string
   if (code === RATE_LIMITED_NOTIFIED || code === SESSION_ENDED) return ''
+  const [, status, reference] = HTTP_STATUS_CODE.exec(code ?? '') ?? []
+  if (reference) {
+    const message = resolveApiError(`http_${status}`, fallbackKey)
+    return t('common.apiError.withReference', { message, reference })
+  }
   if (code) {
     const key = `common.apiError.${code}`
     const localized = t(key)
@@ -42,7 +50,6 @@ export function resolveApiError(code?: string | null, fallbackKey?: string): str
   }
   if (fallbackKey) return t(fallbackKey)
   if (!code) return t('common.apiError.unknown', { status: '' })
-  const status = HTTP_STATUS_CODE.exec(code)?.[1]
   return status ? t('common.apiError.unknown', { status }) : code
 }
 
@@ -93,7 +100,7 @@ export function useApi(): UseApiReturn {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429) throw new Error(rateLimitCode(res, data))
-        throw new Error(extractDetailCode(data, `http_${res.status}`))
+        throw new Error(extractDetailCode(data, bareStatusCode(res.status, data)))
       }
 
       return res

@@ -2,6 +2,7 @@
 import random
 
 import pytest
+from sqlalchemy import event
 
 from models.portal.profile import UserProfile
 from models.portal.removed_title import RemovedTitle
@@ -173,3 +174,15 @@ async def test_the_months_are_ranked_as_the_trophies_rank_them(db_session, alice
 
     assert ranked
     assert ranked == {month: entries for month, entries in (await finished_month_rankings(db_session)).items() if month[0] == year}
+
+
+async def test_the_months_of_a_year_are_read_in_one_question(db_session, alice):
+    for month in range(1, 13):
+        _earn(db_session, alice, utc(2025, month, 5), 10)
+    await db_session.commit()
+    asked = []
+    event.listen(db_session.bind.sync_engine, "before_cursor_execute", lambda *args: asked.append(args[2]))
+
+    assert len(await year_rankings(db_session, 2025, NOW, PARIS)) == 12
+    assert len([one for one in asked if "FROM xp_ledger" in one]) == 1
+    assert await year_rankings(db_session, NOW.year + 1, NOW, PARIS) == {}

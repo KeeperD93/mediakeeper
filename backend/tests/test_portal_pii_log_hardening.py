@@ -3,6 +3,7 @@ import logging
 
 import pytest
 
+from tests._portal_profile_helpers import make_portal_user
 from tests._session_tokens import session_token
 
 
@@ -53,7 +54,8 @@ async def test_stats_user_delete_log_omits_username(client, admin_user, caplog):
 
 
 @pytest.mark.asyncio
-async def test_stats_user_merge_log_omits_username(client, admin_user, caplog):
+async def test_stats_user_merge_log_omits_username(client, db_session, admin_user, caplog):
+    await make_portal_user(db_session, username="bob", emby_user_id="emby-dst-xyz")
     client.cookies.set(
         "mk_token", session_token(admin_user.username, "admin"),
     )

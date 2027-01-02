@@ -2,7 +2,9 @@
 import asyncio
 import logging
 import time
+from collections.abc import Callable, Hashable, Iterable
 
+from constants.tmdb_status import SILENCES_BEFORE_STOPPING
 from core.http_client import get_external_client
 from services.tmdb import _get_tmdb_key, seconds_to_wait
 
@@ -23,11 +25,42 @@ TMDB_LANG_BY_LOCALE = {"fr": "fr-FR", "en": "en-US"}
 
 
 class TmdbSilent(Exception):
-    """TMDB did not say, which is not the same as "it knows no such series".
+    """TMDB did not say, which is not the same as "it knows no such title".
 
     Only raised below when ``strict=True``: a scan that takes one for the other
     forgets the episodes to come.
     """
+
+
+class Turns:
+    """Asking TMDB about many titles, one after the other. Silent about a few in a row it is down, and
+    each of the others would wait for it in vain.
+
+    ``unanswered``, that the caller keeps from one pass to the next: those it was silent about. They come
+    last, the one asked longest ago first, or a few it never answers about would stop every pass there."""
+
+    def __init__(self, unanswered: dict[Hashable, None]) -> None:
+        self._unanswered = unanswered
+        self._before = {key: rank for rank, key in enumerate(unanswered)}
+        self._in_a_row = 0
+        self._was_heard = False
+        self.is_down = False
+
+    def in_order[T](self, items: Iterable[T], key: Callable[[T], Hashable]) -> list[T]:
+        return sorted(items, key=lambda item: self._before.get(key(item), -1))
+
+    def heard(self, key: Hashable) -> None:
+        self._in_a_row, self._was_heard = 0, True
+        self._unanswered.pop(key, None)
+
+    def silent(self, key: Hashable) -> bool:
+        """Whether to stop there."""
+        self._unanswered.pop(key, None)
+        self._unanswered[key] = None
+        self._in_a_row += 1
+        # Down, or only silent about those it never answers about: all the others had their turn then.
+        self.is_down = key not in self._before or not self._was_heard
+        return self._in_a_row >= SILENCES_BEFORE_STOPPING
 
 
 def _h(api_key: str) -> dict:
@@ -73,7 +106,7 @@ async def ask_tmdb(
 async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, lang)
     data = _get_cached_tmdb_entry(_tmdb_series_cache, cache_key)
-    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}", lang, strict=strict)):
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}", lang, strict=strict, patient=strict)):
         _tmdb_series_cache[cache_key] = (time.time(), data)
     return data
 
@@ -81,6 +114,6 @@ async def _tmdb_series(db, tmdb_id, lang=DEFAULT_TMDB_LANG, *, strict=False):
 async def _tmdb_season(db, tmdb_id, sn, lang=DEFAULT_TMDB_LANG, *, strict=False):
     cache_key = (tmdb_id, sn, lang)
     data = _get_cached_tmdb_entry(_tmdb_season_cache, cache_key)
-    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict)):
+    if not data and (data := await ask_tmdb(db, f"/tv/{tmdb_id}/season/{sn}", lang, strict=strict, patient=strict)):
         _tmdb_season_cache[cache_key] = (time.time(), data)
     return data

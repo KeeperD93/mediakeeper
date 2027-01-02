@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_LOUNGE
+from core.database import lock_until_commit
 from core.datetimes import assume_utc
 from core.pagination import build_cursor_response, decode_cursor
 from models.portal.chat import ChatMessage, ChatRoom
@@ -80,17 +82,12 @@ async def _ensure_default_lounge(db: AsyncSession) -> None:
     Creating it on first read is idempotent and keeps the migration
     layer free of seed data.
     """
-    existing = (
-        await db.execute(
-            select(ChatRoom).where(
-                ChatRoom.type == "lounge",
-                ChatRoom.name == DEFAULT_LOUNGE_NAME,
-            )
-        )
-    ).scalar_one_or_none()
-    if existing:
+    lounge = select(ChatRoom.id).where(ChatRoom.type == "lounge", ChatRoom.name == DEFAULT_LOUNGE_NAME).limit(1)
+    if await db.scalar(lounge):
         return
-    db.add(ChatRoom(type="lounge", name=DEFAULT_LOUNGE_NAME))
+    await lock_until_commit(db, LOCK_LOUNGE)
+    if not await db.scalar(lounge):  # another first visit may have made it meanwhile
+        db.add(ChatRoom(type="lounge", name=DEFAULT_LOUNGE_NAME))
     await db.commit()
 
 

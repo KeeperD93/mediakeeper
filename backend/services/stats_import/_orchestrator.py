@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_HISTORY_IMPORT
 from constants.playback import IMPORTED_SESSION_KEY_PREFIXES
+from core.database import lock_until_commit
 from models.playback_stats import PlaybackSession
 from services.portal.erased_plays import note_erased_plays
 from services.portal.gdpr_erased import load_erased_identities
@@ -36,7 +38,9 @@ async def import_jellystats_backup(db: AsyncSession, data: dict | list) -> dict:
     - jf_libraries → library_cache
     Leaves out what is here already: the entries of an earlier import, by their id, and the
     days on which something was recorded otherwise (``HoursRecorded``).
+    One at a time: sent again while it works, the same backup waits, then finds everything here.
     """
+    await lock_until_commit(db, LOCK_HISTORY_IMPORT)
     report = {
         "playback_imported": 0,
         "playback_skipped": 0,
@@ -91,6 +95,8 @@ async def purge_jellystats_import(db: AsyncSession, *, admin_user_id: int | None
     Identified by session_key starting with 'js_' or 'jsplugin_'.
     Does NOT touch the data collected natively by Mediakeeper.
     """
+    # An import at work would bring its plays after this has looked for them.
+    await lock_until_commit(db, LOCK_HISTORY_IMPORT)
     # Escaped: in a LIKE, the "_" of "js_" would stand for the "p" of "jsplugin_" too.
     from_activity, from_plugin = (
         PlaybackSession.session_key.startswith(prefix, autoescape=True) for prefix in IMPORTED_SESSION_KEY_PREFIXES

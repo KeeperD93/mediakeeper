@@ -54,7 +54,7 @@ async def test_surprise_schedules_background_task_with_scalar_args(client, db_se
 
     called_args = []
 
-    def _capture(uid, action):
+    def _capture(uid, action, only):
         called_args.append((uid, action))
 
     with patch("api.portal.library.get_surprise_pool", return_value=[]), \

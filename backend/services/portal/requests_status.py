@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import (
@@ -45,6 +46,7 @@ async def update_request_status(
     reason: str | None = None,
     *,
     force: bool = False,
+    expected: str | None = None,
 ) -> dict:
     """Admin: approve/reject/mark-available a request.
     Side-effects:
@@ -58,19 +60,30 @@ async def update_request_status(
         auto-added to the blacklist (hidden from every user-facing list until
         an admin unblocks it).
     Resending the status a request already has (from a stale queue, after
-    the automatic flip for instance) changes and notifies nothing.
+    the automatic flip for instance) changes and notifies nothing. Decided
+    otherwise since the page showed it as ``expected``, or while Emby was
+    asked, it is ``already_decided``: its requester was told something else.
     """
     req = await db.get(MediaRequest, request_id)
     if not req:
         return {"error": "not_found"}
     if new_status == req.status:
         return {"success": True, "user_id": req.user_id}
+    seen = expected or req.status
+    if new_status == REQUEST_AVAILABLE and req.status == seen and not force:
+        error = await _library_check_error(db, req)
+        if error:
+            return {"error": error}
+    # Read again and held until the commit, after Emby: no lock waits for another service.
+    req = await db.scalar(
+        select(MediaRequest).where(MediaRequest.id == request_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if req is None or req.status != seen or req.status == new_status:
+        answer = _settled_meanwhile(req, new_status)
+        await db.rollback()
+        return answer
     undo_available = req.status == REQUEST_AVAILABLE and new_status == REQUEST_APPROVED
     if new_status == REQUEST_AVAILABLE:
-        if not force:
-            error = await _library_check_error(db, req)
-            if error:
-                return {"error": error}
         # Starts the auto-archive delay.
         req.available_at = datetime.now(timezone.utc)
     if undo_available:
@@ -114,6 +127,15 @@ async def update_request_status(
     # Surface the requester so the API layer can trigger the achievement
     # runner for the original user (e.g. ambassador on `approved`).
     return {"success": True, "user_id": req.user_id}
+
+
+def _settled_meanwhile(req: MediaRequest | None, new_status: str) -> dict:
+    """What to answer when somebody else went first. The same decision twice is one decision."""
+    if req is None:
+        return {"error": "not_found"}
+    if req.status == new_status:
+        return {"success": True, "user_id": req.user_id}
+    return {"error": "already_decided"}
 
 
 async def _library_check_error(db: AsyncSession, req: MediaRequest) -> str | None:

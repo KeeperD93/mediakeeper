@@ -6,7 +6,7 @@ from models.base import Base
 class Ticket(Base):
     __tablename__ = "tickets"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     # ``user_id`` becomes nullable + ``ON DELETE SET NULL`` from migration
     # 041 onwards: when a GDPR purge removes the author, the ticket row
     # is preserved (anonymised) so the admin audit trail of past media
@@ -34,7 +34,7 @@ class Ticket(Base):
 class TicketReply(Base):
     __tablename__ = "ticket_replies"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     ticket_id   = Column(Integer, ForeignKey("tickets.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     # See ``Ticket.user_id`` for the rationale — replies follow the same

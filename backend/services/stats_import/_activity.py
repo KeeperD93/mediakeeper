@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_limits import MAX_DB_INT
 from core.datetimes import assume_utc
 from models.playback_stats import PlaybackSession
 from services.emby.streams import resolution_of
@@ -58,11 +59,16 @@ def is_copied(entry: dict) -> bool:
     return bool(entry.get("imported")) or str(entry.get("Id")).isdigit()
 
 
+def seconds_told(value: str | int | None) -> int:
+    """How long a play lasted, held to what its columns have a place for."""
+    return min(max(int(value or 0), 0), MAX_DB_INT)
+
+
 def _played(entry: dict, now: datetime) -> tuple[datetime, datetime, int]:
     """When it started and ended, and its seconds as they are told. The date is the moment the player
     was closed; that of a copied play, its start."""
     date = entry.get("ActivityDateInserted") or entry.get("DateCreated") or entry.get("Date") or entry.get("date") or ""
-    seconds = max(int(entry.get("PlaybackDuration") or 0), 0)
+    seconds = seconds_told(entry.get("PlaybackDuration"))
     start = _parse_date(date, now)
     if not is_copied(entry):
         start -= timedelta(seconds=seconds)
@@ -187,15 +193,15 @@ async def _import_playback_activity(
             batch.append(row)
             existing_keys.add(session_key)
             report["playback_imported"] += 1
-
-            if len(batch) >= 500:
-                db.add_all(batch)
-                await db.flush()
-                batch = []
-
         except Exception as e:
             logger.warning("Error importing Jellystats entry: %s", e)
             report["playback_errors"] += 1
+
+        # Out of the ``try``: refused by the database, they would be sent again whole with each entry that follows.
+        if len(batch) >= 500:
+            db.add_all(batch)
+            await db.flush()
+            batch = []
 
     if batch:
         db.add_all(batch)

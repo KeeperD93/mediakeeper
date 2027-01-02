@@ -10,11 +10,14 @@ const MESSAGES = vi.hoisted(() => ({
   'common.apiError.backup_not_found': 'Backup not found.',
   'common.apiError.unknown': 'Error {status}',
   'common.apiError.deleteFailed': 'Delete failed.',
+  'common.apiError.withReference': '{message} (Reference {reference})',
 }))
 
 vi.mock('@/i18n', () => ({
   default: {
-    global: { t: (key, named) => MESSAGES[key]?.replace('{status}', named?.status) ?? key },
+    global: {
+      t: (key, named) => MESSAGES[key]?.replace(/\{(\w+)\}/g, (_, name) => named?.[name]) ?? key,
+    },
   },
 }))
 vi.mock('@/composables/apiClient', async importOriginal => ({
@@ -52,6 +55,23 @@ describe('apiFetch errors', () => {
       },
     })
     await expect(useApi().apiFetch('/api/x')).rejects.toThrow('http_502')
+  })
+
+  it('keeps the reference of an error of the server, for the message that names it', async () => {
+    fetchApiResponse.mockResolvedValue(
+      answer(500, { error: 'internal_error', reference: '1a2b3c4d' }),
+    )
+    const { message } = await useApi()
+      .apiFetch('/api/x')
+      .catch(error => error)
+
+    expect(resolveApiError(message, 'common.apiError.deleteFailed')).toBe(
+      'Delete failed. (Reference 1a2b3c4d)',
+    )
+    expect(resolveScopedError('portal.lists.errors', message, 'common.apiError.deleteFailed')).toBe(
+      'Delete failed. (Reference 1a2b3c4d)',
+    )
+    expect(resolveApiError(message)).toBe('Error 500 (Reference 1a2b3c4d)')
   })
 
   it('leaves a rate limit to the shared rule, which reads the answer', async () => {

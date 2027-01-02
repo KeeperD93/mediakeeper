@@ -16,7 +16,6 @@ from constants.auth import (
     PORTAL_SCOPE,
 )
 from core.encryption import get_persistent_fernet_key
-from core.http_client import get_internal_client
 from core.proxy import get_client_ip
 from core.rate_limit import ip_key, limiter
 from core.database import engine, get_db, release_connection
@@ -36,6 +35,7 @@ from services.emby import (
     proxy_user_image,
     refresh_library,
 )
+from services.media_server_status import NOT_CONFIGURED, WORKS, ask_media_server
 from services.settings import get_active_media_source, get_tools_config
 from services.system import get_system_stats
 
@@ -88,32 +88,12 @@ def register_health_route(app, version: str, is_db_ready_fn) -> None:
                 full_allowed = full and await _is_health_full_authorized(request, session)
                 if full_allowed:
                     media_source = await get_active_media_source(session)
-                    if not media_source:
-                        status["media_source"] = "not_configured"
-                    else:
-                        status["media_source"] = media_source["source"]
-                        url = (media_source.get("url") or "").rstrip("/")
-                        api_key = media_source.get("api_key") or ""
-                        if not url or not api_key:
+                    status["media_source"] = media_source["source"] if media_source else NOT_CONFIGURED
+                    if media_source:
+                        await release_connection(session)
+                        status["media_source_status"] = await ask_media_server(media_source)
+                        if status["media_source_status"] != WORKS:
                             status["status"] = "degraded"
-                            status["media_source_status"] = "misconfigured"
-                        else:
-                            await release_connection(session)
-                            try:
-                                response = await get_internal_client().get(
-                                    f"{url}/System/Info",
-                                    headers={"X-Emby-Token": api_key},
-                                    timeout=2.0,
-                                )
-                                if response.is_success:
-                                    status["media_source_status"] = "ok"
-                                else:
-                                    status["status"] = "degraded"
-                                    status["media_source_status"] = f"http_{response.status_code}"
-                            except Exception:
-                                logger.exception("Full health check media source probe failed")
-                                status["status"] = "degraded"
-                                status["media_source_status"] = "error"
         except Exception:
             status["status"] = "degraded"
             status["database"] = "error"

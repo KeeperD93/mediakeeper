@@ -226,7 +226,8 @@ async def test_the_events_are_locked_while_they_are_announced(db_session, make_u
 
     await announce_open_rooms(db_session)
 
-    assert "FOR UPDATE" in str(seen[0].compile(dialect=postgresql.dialect()))
+    _listed, locked, *_told_then = seen
+    assert "FOR UPDATE" in str(locked.compile(dialect=postgresql.dialect()))
 
 
 @pytest.mark.asyncio

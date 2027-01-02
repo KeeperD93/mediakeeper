@@ -46,7 +46,7 @@ async def test_nothing_is_looked_for_when_the_names_are_kept(client, db_session,
     alice, _ = await make_portal_user(db_session, username="alice")
     asked = []
 
-    async def look(user_id: int, source: str) -> None:
+    async def look(user_id: int, source: str, **_) -> None:
         asked.append((user_id, source))
 
     monkeypatch.setattr(polls_routes, "safe_check_all_achievements_in_new_session", look)

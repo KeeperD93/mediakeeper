@@ -1,16 +1,16 @@
 from sqlalchemy import JSON, Boolean, Column, Integer, SmallInteger, String, DateTime
 from datetime import datetime, timezone
-from models.base import Base
+from models.base import Base, OutsideText
 
 
 class EmbyTmdbIndex(Base):
     __tablename__ = "emby_tmdb_index"
 
-    id                 = Column(Integer, primary_key=True, index=True)
+    id                 = Column(Integer, primary_key=True)
     emby_item_id       = Column(String(64), nullable=False, unique=True, index=True)
     tmdb_id            = Column(Integer, nullable=False, index=True)
     media_type         = Column(String(20), nullable=False)
-    title              = Column(String(500), nullable=True)
+    title              = Column(OutsideText(500), nullable=True)
     # Cached from Emby (already in /Items payload) — drives decades_watched
     # and secret_classic checks without a per-query TMDB roundtrip.
     production_year    = Column(SmallInteger, nullable=True)

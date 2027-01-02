@@ -7,9 +7,10 @@ and trophy queries, the row → entry builder and the empty payload.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, desc, func, or_, select
+from sqlalchemy import ColumnElement, Row, case, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.leaderboard import LeaderboardPeriod
@@ -83,6 +84,20 @@ async def activity_xp_by_user(
         stmt.group_by(XpLedger.user_id).order_by(desc("total_xp"), XpLedger.user_id)
     )
     return result.all()
+
+
+async def activity_xp_by_user_and_period(
+    db: AsyncSession, excluded_ids: list[int], periods: list[tuple[datetime, datetime]],
+) -> Sequence[Row]:
+    """The same for several periods that follow each other, in one reading: ``(user_id, period, total_xp)`` rows,
+    ``period`` being the place of each in the list."""
+    period = case(*((XpLedger.created_at < end, place) for place, (_, end) in enumerate(periods))).label("period")
+    stmt = select(XpLedger.user_id, period, func.sum(XpLedger.xp).label("total_xp")).where(
+        XpLedger.action.in_(ACTIVITY_XP_ACTIONS), XpLedger.created_at >= periods[0][0], XpLedger.created_at < periods[-1][1],
+    )
+    if excluded_ids:
+        stmt = stmt.where(~XpLedger.user_id.in_(excluded_ids))
+    return (await db.execute(stmt.group_by(XpLedger.user_id, period))).all()
 
 
 async def trophies_unlocked_since(

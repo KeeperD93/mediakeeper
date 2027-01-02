@@ -4,11 +4,13 @@ again. SQLite has no such lock, so what is checked is that each is asked for."""
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import Select, event, update
 from sqlalchemy.dialects import postgresql
 
+from constants.db_locks import LOCK_SETTING
 from constants.notifications import (
     NOTIF_ACCOUNT_EXPIRED,
     NOTIF_CHAT_MENTION,
@@ -137,7 +139,7 @@ async def test_a_name_is_reset_once_and_read_again_before_it_is(db_session, alic
 
 
 @pytest.mark.asyncio
-async def test_maintenance_is_turned_on_once_and_read_again_before_it_is(db_session, alice):
+async def test_maintenance_is_turned_on_once_and_read_again_before_it_is(db_session, alice, monkeypatch):
     await set_setting(db_session, "maintenance.enabled", "false")
     held = await db_session.get(Setting, 1)
     await db_session.execute(
@@ -146,10 +148,11 @@ async def test_maintenance_is_turned_on_once_and_read_again_before_it_is(db_sess
     await db_session.commit()
     assert held.value == "false"
 
-    with locks_taken(db_session) as locked:
-        await maintenance.update_maintenance_settings(db_session, enabled=True)
+    locked = AsyncMock()
+    monkeypatch.setattr("services.settings._kv.lock_until_commit", locked)
+    await maintenance.update_maintenance_settings(db_session, enabled=True)
 
-    assert locked == ["settings"]
+    assert [call.args[1] for call in locked.await_args_list] == [LOCK_SETTING]
     assert await told(db_session, NOTIF_MAINTENANCE_STARTED) == []
 
 

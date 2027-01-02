@@ -11,7 +11,6 @@ Companion routers (kept short to honour the 300-line cap):
 - ``portal_admin_users_emby``    — selective Emby import, Emby links + manual
   local account creation.
 """
-from datetime import datetime
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -22,6 +21,7 @@ from core.database import get_db
 from models.user import User
 from api.auth import get_current_user, require_csrf
 
+from api._moments import CalendarDate
 from api._portal_admin_users_helpers import client_ip, client_ua, resolve_profile
 from services.portal.admin_users import (
     get_admin_user_detail,
@@ -253,8 +253,8 @@ async def patch_active(
 
 class AccessWindow(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    start: datetime | None = None
-    end: datetime | None = None
+    start: CalendarDate | None = None
+    end: CalendarDate | None = None
 
 
 @router.patch("/{profile_id}/access")

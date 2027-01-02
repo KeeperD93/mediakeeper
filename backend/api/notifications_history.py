@@ -25,12 +25,12 @@ router = APIRouter(tags=["notifications"])
 class LogEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    event_type: str
-    channel: str = "discord"
-    webhook_name: Optional[str] = None
-    title: Optional[str] = None
+    event_type: str = Field(max_length=100)
+    channel: str = Field("discord", max_length=50)
+    webhook_name: Optional[str] = Field(None, max_length=200)
+    title: Optional[str] = Field(None, max_length=500)
     message: Optional[str] = None
-    status: str = "sent"
+    status: str = Field("sent", max_length=20)
     error: Optional[str] = None
 
 

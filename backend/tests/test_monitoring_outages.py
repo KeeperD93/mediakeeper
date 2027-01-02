@@ -4,6 +4,7 @@ A failed task is tried again every half hour, a little more than the silence bet
 of the same kind: every try got through. The scheduler and the alerts are the real ones; the
 clock, the tasks and Discord are not.
 """
+# ruff: noqa: F811 -- the channel is a fixture, imported
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -12,42 +13,10 @@ import pytest
 
 from services import background_tasks
 from services.backup.pg_dump import dump_database
-from services.monitoring import reset_debounce_state, webhook
+from services.monitoring import reset_debounce_state
 from services.scheduler import _scheduler
 from services.scheduler._scheduler import Scheduler
-
-MINUTE, HOUR, DAY = 60, 3600, 86400
-
-
-class Channel:
-    """The monitoring channel, and the clock it is read at."""
-
-    def __init__(self):
-        self.now = 1000.0
-        self.reachable = True
-        self.told: list[dict] = []
-        self.told_at: list[float] = []
-
-    async def receive(self, _url: str, payload: dict) -> bool:
-        if not self.reachable:
-            raise OSError("no network")
-        self.told_at.append(self.now)
-        self.told.append({field["name"]: field["value"] for field in payload["embeds"][0]["fields"]})
-        return True
-
-    def about(self, name: str) -> list[str]:
-        return [alert[name] for alert in self.told if name in alert]
-
-
-@pytest.fixture
-def channel(monkeypatch):
-    channel = Channel()
-    monkeypatch.setenv("MK_DISCORD_ALERT_WEBHOOK", "https://discord.com/api/webhooks/1/x")
-    monkeypatch.setattr(webhook, "send_discord_webhook", channel.receive)
-    monkeypatch.setattr(webhook, "_now", lambda: channel.now)
-    reset_debounce_state()
-    yield channel
-    reset_debounce_state()
+from tests._monitoring_channel import DAY, HOUR, MINUTE, channel  # noqa: F401 -- fixture
 
 
 @pytest.fixture
@@ -58,6 +27,7 @@ def tasks(channel, monkeypatch):
     monkeypatch.setattr(_scheduler, "AsyncSession", lambda *_, **__: session)
     monkeypatch.setattr(_scheduler, "_mark_running", AsyncMock())
     monkeypatch.setattr(_scheduler, "_mark_done", AsyncMock())
+    monkeypatch.setattr(_scheduler, "told_by_its_watch", AsyncMock(return_value=False))
     monkeypatch.setattr("services.scheduler._progress.set_setting", AsyncMock())
     scheduler = Scheduler(engine=None)
 
@@ -213,10 +183,11 @@ async def test_two_loops_crashing_together_are_both_announced(channel, loop_that
 async def test_a_saturated_pool_makes_one_alert_until_it_has_room_again(channel, monkeypatch):
     connections = [5] * 40 + [0] + [5] * 40  # taken out of five, at each check
     monkeypatch.setattr(background_tasks, "AsyncSession", lambda *_, **__: AsyncMock())
+    monkeypatch.setattr(background_tasks.DiskWatch, "look", AsyncMock())
 
     async def next_check(seconds: float) -> None:
         channel.now += seconds
-        if seconds == background_tasks.HEALTH_MONITOR_INTERVAL_SEC:
+        if seconds == background_tasks.WATCH_INTERVAL_SEC:
             connections.pop(0)
         if not connections:
             raise asyncio.CancelledError

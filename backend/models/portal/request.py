@@ -9,7 +9,7 @@ from models.base import Base
 class MediaRequest(Base):
     __tablename__ = "media_requests"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     # ``user_id`` becomes nullable + ``ON DELETE SET NULL`` from migration
     # 041 onwards: media requests carry significant admin/audit value
     # (queue history, blacklist trail) that must outlive the requester
@@ -62,8 +62,8 @@ class RequestBlacklist(Base):
         UniqueConstraint("tmdb_id", "media_type", name="uq_blacklist_media"),
     )
 
-    id              = Column(Integer, primary_key=True, index=True)
-    tmdb_id         = Column(Integer, nullable=False, index=True)
+    id              = Column(Integer, primary_key=True)
+    tmdb_id         = Column(Integer, nullable=False)
     media_type      = Column(String(20), nullable=False)
     title           = Column(String(500), nullable=False)
     year            = Column(Integer, nullable=True)
@@ -79,7 +79,7 @@ class RequestBlacklist(Base):
 class RequestQuota(Base):
     __tablename__ = "request_quotas"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     user_id       = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                            nullable=False, unique=True, index=True)
     month         = Column(String(7), nullable=False)

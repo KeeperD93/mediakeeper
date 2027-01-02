@@ -3,12 +3,12 @@
 Mounted under ``/api/portal/admin/debug/watch-xp``, admin role only. Simulating writes
 nothing; applying backs up first and needs the moment and the plan the simulation returned.
 """
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import CalendarDate
 from api._portal_admin_users_helpers import client_ip, client_ua
 from api.portal.deps import require_admin
 from core.database import get_db
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/admin/debug/watch-xp", tags=["portal-admin-debug"])
 
 class WatchXpApply(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    as_of: datetime
+    as_of: CalendarDate
     plan: str = Field(..., min_length=1, max_length=64)
 
 

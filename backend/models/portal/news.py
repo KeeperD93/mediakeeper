@@ -9,7 +9,7 @@ from models.base import Base
 class News(Base):
     __tablename__ = "news"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     # ``author_id`` becomes nullable + ``ON DELETE SET NULL`` from
     # migration 041 onwards. News articles are admin-authored
     # announcements visible to every user — their value is fully
@@ -48,9 +48,9 @@ class NewsRead(Base):
         UniqueConstraint("news_id", "user_id", name="uq_news_read"),
     )
 
-    id        = Column(Integer, primary_key=True, index=True)
+    id        = Column(Integer, primary_key=True)
     news_id   = Column(Integer, ForeignKey("news.id", ondelete="CASCADE"),
-                       nullable=False, index=True)
+                       nullable=False)
     user_id   = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                        nullable=False)
     read_at   = Column(DateTime(timezone=True),

@@ -3,6 +3,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._recalculation import OUTSIDE_RECALCULATION
@@ -17,6 +18,7 @@ from services.stats import (
     merge_user_stats,
     unhide_user,
 )
+from services.stats_aggregator.users_admin import is_on_emby, is_somebody
 
 logger = logging.getLogger("mediakeeper.api.stats")
 router = APIRouter()
@@ -66,6 +68,8 @@ async def user_profile_query(
     logger.debug("API Request: fetching profile for user_id='%s'", user_id)
     try:
         return await get_user_profile(db, user_id=user_id)
+    except DBAPIError:  # has a handler of its own
+        raise
     except Exception as e:
         logger.exception("Error fetching profile for user_id='%s': %s", user_id, e)
         raise HTTPException(status_code=500, detail="user_profile_failed")
@@ -117,6 +121,9 @@ async def merge_user_endpoint(
     """Merge one user's data into another."""
     if user_id == req.target_user_id:
         raise HTTPException(status_code=400, detail="cannot_merge_self")
+    # A page left open can name somebody erased since: their plays would go to nobody, with no way back.
+    if not await is_somebody(db, req.target_user_id) and not await is_on_emby(db, req.target_user_id):
+        raise HTTPException(status_code=404, detail="user_not_found")
     merged = await merge_user_stats(
         db, source_user_id=user_id, target_user_id=req.target_user_id, admin_user_id=_.id,
     )

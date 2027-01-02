@@ -43,15 +43,17 @@ export function usePortalRequests() {
   }
 
   async function updateRequestStatus(requestId, status, reason = null, { force = false } = {}) {
+    const target = requests.value.find(r => r.id === requestId)
     const res = await apiPut(`/api/portal/requests/${requestId}/status`, {
       status,
       reason,
       force,
+      // What this page shows: decided otherwise since, the server says so instead of undoing it.
+      expected: target?.status ?? null,
     })
     // Patch the batch-status cache so the home / profile grids reflect the
     // new state immediately rather than waiting for the 30 s TTL — fixes
     // the "statut desync accueil ↔ profil" bug.
-    const target = requests.value.find(r => r.id === requestId)
     if (target?.tmdb_id) {
       markStatus(target, status, { request_id: requestId })
     }

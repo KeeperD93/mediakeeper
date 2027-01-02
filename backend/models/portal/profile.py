@@ -24,7 +24,7 @@ class UserProfile(Base):
         Index("ix_user_profiles_display_name_skeleton", "display_name_skeleton"),
     )
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     user_id         = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                              unique=True, nullable=False, index=True)
     display_name    = Column(String(50), nullable=False)

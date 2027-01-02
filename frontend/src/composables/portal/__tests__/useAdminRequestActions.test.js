@@ -27,6 +27,7 @@ function setup() {
     updateRequestStatus: vi.fn().mockResolvedValue({ success: true }),
     deleteRequest: vi.fn().mockResolvedValue({ success: true }),
     onStatusChanged: vi.fn(),
+    onDecidedElsewhere: vi.fn(),
     onDeleted: vi.fn(),
   }
   return { deps, actions: useAdminRequestActions(deps) }
@@ -61,6 +62,21 @@ describe('useAdminRequestActions', () => {
 
     expect(actions.busyIds.size).toBe(0)
     expect(deps.onStatusChanged).toHaveBeenCalledWith(rowA, 'available', null)
+  })
+
+  it('says somebody else decided first, and has the list read again', async () => {
+    const { deps, actions } = setup()
+    deps.updateRequestStatus.mockRejectedValueOnce(new Error('already_decided'))
+
+    await actions.onAction(rowA, 'approved')
+
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(
+      'portal.admin.req.decidedElsewhere',
+      TOAST_TYPE.WARN,
+    )
+    expect(deps.onDecidedElsewhere).toHaveBeenCalledOnce()
+    expect(deps.onStatusChanged).not.toHaveBeenCalled()
+    expect(actions.busyIds.size).toBe(0)
   })
 
   it('rejects through the reason modal', async () => {

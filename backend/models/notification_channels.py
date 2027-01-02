@@ -11,8 +11,8 @@ class NotificationChannel(Base):
     """
     __tablename__ = "notification_channels"
 
-    id           = Column(Integer, primary_key=True, index=True)
-    channel_key  = Column(String(200), unique=True, nullable=False, index=True)
+    id           = Column(Integer, primary_key=True)
+    channel_key  = Column(String(200), unique=True, nullable=False)
     # Ex: "discord", "imgur", "queue"
     data         = Column(Text, nullable=True, default="{}")
     updated_at   = Column(

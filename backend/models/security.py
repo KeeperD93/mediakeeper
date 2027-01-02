@@ -28,8 +28,8 @@ class SecurityAttempt(Base):
     __tablename__ = "security_attempts"
 
     id = Column(Integer, primary_key=True)
-    ip = Column(String(64), nullable=False, index=True)
-    username = Column(String(100), nullable=True, index=True)
+    ip = Column(String(64), nullable=False)
+    username = Column(String(100), nullable=True)
     scope = Column(String(20), nullable=False)  # admin | admin_password | portal
     success = Column(Integer, nullable=False, default=0)  # 0/1 for portability
     user_agent = Column(String(300), nullable=True)

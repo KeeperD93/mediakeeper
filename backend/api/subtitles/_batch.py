@@ -1,4 +1,7 @@
 """Batch download + library audit."""
+import asyncio
+from collections.abc import Callable, Coroutine
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +16,17 @@ router = APIRouter()
 
 # Temporary storage of audit results (in-memory, reset on restart)
 _audit_results: dict = {"data": None}
+# What works in the background, by what it does.
+_at_work: dict[str, asyncio.Task] = {}
+
+
+def _start(kind: str, work: Callable[[], Coroutine]) -> None:
+    """One of each at a time. Nothing is awaited between the look and the start: of two
+    requests at the same moment, the second is refused."""
+    task = _at_work.get(kind)
+    if task and not task.done():
+        raise HTTPException(status_code=409, detail=f"{kind}_already_running")
+    _at_work[kind] = safe_create_task(work(), name=f"subtitles.{kind}")
 
 
 @router.post("/batch-download")
@@ -21,12 +35,8 @@ async def start_batch(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    from services.subtitle_batch import batch_download, get_batch_progress
+    from services.subtitle_batch import batch_download, end_batch
     from services.subtitle_profiles import get_default_profile, get_profile
-
-    progress = get_batch_progress()
-    if progress.get("running"):
-        raise HTTPException(status_code=409, detail="batch_already_running")
 
     profile = None
     if req.profile_id:
@@ -39,10 +49,13 @@ async def start_batch(
     items = [it.model_dump() for it in req.items]
 
     async def _run_batch():
-        async with AsyncSessionLocal() as bg_db:
-            await batch_download(bg_db, items, profile)
+        try:
+            async with AsyncSessionLocal() as bg_db:
+                await batch_download(bg_db, items, profile)
+        finally:
+            end_batch()
 
-    safe_create_task(_run_batch(), name="subtitles.batch_download")
+    _start("batch", _run_batch)
     return {"started": True, "total": len(items)}
 
 
@@ -69,18 +82,14 @@ async def start_audit(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    from services.subtitle_audit import get_audit_progress, run_audit
-
-    progress = get_audit_progress()
-    if progress.get("running"):
-        raise HTTPException(status_code=409, detail="audit_already_running")
+    from services.subtitle_audit import run_audit
 
     async def _run():
         async with AsyncSessionLocal() as bg_db:
             result = await run_audit(bg_db, languages=req.languages, library=req.library, checks=req.checks)
         _audit_results["data"] = result
 
-    safe_create_task(_run(), name="subtitles.audit")
+    _start("audit", _run)
     return {"started": True}
 
 

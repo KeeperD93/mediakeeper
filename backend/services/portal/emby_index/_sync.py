@@ -1,21 +1,24 @@
 """Orchestration: iterate over Emby items and apply the TMDB -> IMDB -> search cascade."""
 import logging
 from collections.abc import Mapping
+from contextlib import suppress
 from datetime import datetime
 from math import inf
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.database import release_connection
 from core.datetimes import to_utc
 from core.http_client import get_internal_client
 from services.portal.named_series import name_gone_series
 from services.portal.recalc_awaited import is_recalculation_awaited
 from services.settings import get_active_media_source
 from services.tmdb import _get_tmdb_key
+from services.watchlist_scanner import TmdbSilent, Turns
 
 from ._enrich import MAX_TMDB_FETCHES_PER_SYNC, enrich_index
-from ._index_ops import _upsert_index
+from ._index_ops import FoundTitle, record_titles
 from ._match import _coerce_int, _resolve_by_imdb, _resolve_by_search
 from ._outlines import outline_gone_series
 from ._purge import purge_removed, recall_returned
@@ -24,6 +27,10 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 
 # As many items as the media server gives well within the time limit of a request.
 _PAGE_SIZE = 2000
+# The year of a title, for what the media server gives as one.
+_YEARS = range(1800, 10_000)
+# The items TMDB said nothing of the last time it was asked who they are.
+_unanswered: dict = {}
 
 
 def _parse_emby_date_created(value: object) -> datetime | None:
@@ -60,10 +67,9 @@ def _parse_emby_date_created(value: object) -> datetime | None:
             frac = frac[:6]
         text = f"{head}.{frac}{offset}"
     try:
-        parsed = datetime.fromisoformat(text)
-    except ValueError:
+        return to_utc(datetime.fromisoformat(text))
+    except (ValueError, OverflowError):
         return None
-    return to_utc(parsed)
 
 
 async def _fetch_items(
@@ -115,12 +121,30 @@ async def _fetch_items(
     return list(items.values()), whole
 
 
+async def _identify(item: dict, media_type: str, tmdb_key: str) -> tuple[int | None, str | None]:
+    """Its TMDB number, then how it was found: the media server gives it, else its IMDB id or its name do.
+    Raises ``TmdbSilent`` when that could not be asked."""
+    providers = item.get("ProviderIds") or {}
+    if number := _coerce_int(providers.get("Tmdb") or providers.get("tmdb")):
+        return number, "tmdb"
+    if not tmdb_key:
+        return None, None
+    if imdb_id := providers.get("Imdb") or providers.get("imdb"):
+        with suppress(TmdbSilent):  # refused for this one alone, its name still leads to it; down, its name says so
+            if number := await _resolve_by_imdb(tmdb_key, imdb_id, media_type):
+                return number, "imdb"
+    name = item.get("Name", "")
+    if name and (number := await _resolve_by_search(tmdb_key, media_type, name, item.get("ProductionYear"))):
+        return number, "search"
+    return None, None
+
+
 async def ask_about_all_watched(db: AsyncSession) -> None:
     """Ask TMDB about every title somebody watched, then about every series that left, by its name when nothing else is
     left of it, while a full recalculation is awaited: it reads them all, and none waits for a library nobody has watched.
 
     It can take thousands of questions. The full scan asks no more of them than on any other day: the scheduler
-    runs its heavy tasks one at a time, and closing the accesses that end is one of them."""
+    runs its heavy tasks one at a time, and serving the requests is one of them."""
     awaited, tmdb_key = await is_recalculation_awaited(db), await _get_tmdb_key(db)
     if awaited and tmdb_key:
         await enrich_index(db, tmdb_key, all_watched=True)
@@ -157,6 +181,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
         return {"synced": 0, "skipped": 0, "error": "no_config"}
 
     tmdb_key = await _get_tmdb_key(db)
+    await release_connection(db)
 
     client = get_internal_client()
     headers = {"X-Emby-Token": api_key}
@@ -167,34 +192,28 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
     seen_by_type: dict[str, set[str]] = {"movie": set(), "tv": set()}
     purge_ok_by_type: dict[str, bool] = {"movie": False, "tv": False}
 
+    refused = 0
     for item_type, media_type in [("Movie", "movie"), ("Series", "tv")]:
+        found: list[FoundTitle] = []
         try:
             items, whole = await _fetch_items(client, url, headers, item_type, recent_limit)
-            for item in items:
+            turns, match_key = Turns(_unanswered), tmdb_key
+            for item in turns.in_order(items, lambda item: item["Id"]):
                 emby_id = item["Id"]
                 seen_by_type[media_type].add(emby_id)
 
-                name = item.get("Name", "")
-                year = item.get("ProductionYear")
-                providers = item.get("ProviderIds", {})
-
-                raw_tmdb = providers.get("Tmdb") or providers.get("tmdb")
-                tmdb_id_int = _coerce_int(raw_tmdb)
-                matched_via = "tmdb" if tmdb_id_int else None
-
-                if not tmdb_id_int:
-                    raw_imdb = providers.get("Imdb") or providers.get("imdb")
-                    if raw_imdb and tmdb_key:
-                        tmdb_id_int = await _resolve_by_imdb(tmdb_key, raw_imdb, media_type)
-                        if tmdb_id_int:
-                            matched_via = "imdb"
-
-                if not tmdb_id_int and tmdb_key and name:
-                    tmdb_id_int = await _resolve_by_search(
-                        tmdb_key, media_type, name, year,
-                    )
-                    if tmdb_id_int:
-                        matched_via = "search"
+                name = item.get("Name") or ""
+                year = item.get("ProductionYear") if item.get("ProductionYear") in _YEARS else None
+                try:
+                    tmdb_id_int, matched_via = await _identify(item | {"Name": name, "ProductionYear": year}, media_type, match_key)
+                except TmdbSilent as silence:
+                    tmdb_id_int = matched_via = None
+                    if turns.silent(emby_id):
+                        logger.warning("[EMBY_INDEX] TMDB did not answer (%s): no other %s is looked for in this scan", silence, item_type)
+                        match_key = ""
+                else:
+                    if match_key and matched_via != "tmdb":  # it was asked
+                        turns.heard(emby_id)
 
                 if not tmdb_id_int:
                     counters["skipped"] += 1
@@ -202,11 +221,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
                     continue
 
                 date_created = _parse_emby_date_created(item.get("DateCreated"))
-                await _upsert_index(
-                    db, emby_id, tmdb_id_int, media_type, name,
-                    production_year=year if isinstance(year, int) else None,
-                    date_created=date_created,
-                )
+                found.append(FoundTitle(emby_id, tmdb_id_int, media_type, name, year, date_created))
                 counters[matched_via] += 1
 
             # Enable purge only AFTER the whole listing has been walked
@@ -217,6 +232,8 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
 
         except Exception as e:
             logger.error("[EMBY_INDEX] Error syncing %s: %s", item_type, e)
+        # Out of the ``try``: what came before an error is recorded as well.
+        refused += await record_titles(db, found)
 
     await recall_returned(db)
 
@@ -234,7 +251,7 @@ async def sync_emby_tmdb_index(db: AsyncSession, *, recent_limit: int | None = N
         await outline_gone_series(db, left)
 
     await db.commit()
-    synced = counters["tmdb"] + counters["imdb"] + counters["search"]
+    synced = counters["tmdb"] + counters["imdb"] + counters["search"] - refused
     mode = "Recent sync" if recent_limit else "Sync"
     logger.info(
         "[EMBY_INDEX] %s done: %s synced (tmdb=%s, imdb=%s, search=%s), "

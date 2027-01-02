@@ -59,6 +59,16 @@ def for_everybody() -> ColumnElement[bool]:
     return and_(MKEvent.kind == "public", is_open(MKEvent.creator_user_id))
 
 
+async def hold_event(db: AsyncSession, event_id: int) -> MKEvent | None:
+    """The event as it is now, held until the commit: of two who take its last seat or cancel it at once, the
+    second sees what the first did. ``key_share``: an invitation just created holds its event in reading, and two
+    answers would otherwise wait for each other."""
+    return await db.scalar(
+        select(MKEvent).where(MKEvent.id == event_id)
+        .with_for_update(key_share=True).execution_options(populate_existing=True)
+    )
+
+
 async def is_for_everybody(db: AsyncSession, event_id: int) -> bool:
     return bool(await db.scalar(select(MKEvent.id).where(MKEvent.id == event_id, for_everybody())))
 

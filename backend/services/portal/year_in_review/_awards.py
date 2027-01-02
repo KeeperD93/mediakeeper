@@ -1,5 +1,5 @@
 """What a member won in a year: trophies, levels, and their best place in a month."""
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 from typing import Final
 
 from sqlalchemy import select
@@ -7,12 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import to_utc
 from models.portal.achievement import Achievement, UserAchievement
-from services.portal._leaderboard_helpers import (
-    activity_xp_by_user,
-    excluded_from_leaderboard,
-)
 from services.portal.achievements_rarity import rarity_name
-from services.portal.monthly_ranking import MonthlyEntry, podiums_of, rank_months
+from services.portal.monthly_ranking import (
+    MonthlyEntry,
+    finished_months,
+    podiums_of,
+    rankings_over,
+)
 from services.portal.trophy_rules import RULES, load_player
 
 type Rankings = dict[tuple[int, int], list[MonthlyEntry]]
@@ -60,15 +61,8 @@ async def levels_gained(db: AsyncSession, user_id: int, start: datetime, end: da
 
 
 async def year_rankings(db: AsyncSession, year: int, now: datetime, zone: tzinfo) -> Rankings:
-    """The ranking of each finished month of ``year``, as ``finished_month_rankings`` gives it: the
-    database adds the XP up, a year of a whole instance being too much to read row by row."""
-    excluded = await excluded_from_leaderboard(db)
-    firsts = [datetime(year + month // 12, month % 12 + 1, 1, tzinfo=zone).astimezone(UTC) for month in range(13)]
-    earned = [
-        (row.user_id, first, row.total_xp) for first, end in zip(firsts, firsts[1:], strict=False) if end <= now
-        for row in await activity_xp_by_user(db, excluded, first, end)
-    ]
-    return rank_months(earned, zone)
+    """The ranking of each finished month of ``year``, as ``finished_month_rankings`` gives it."""
+    return await rankings_over(db, finished_months(datetime(year, 1, 1, tzinfo=zone), now)[:12], zone)
 
 
 def best_rank(user_id: int, rankings: Rankings) -> dict | None:

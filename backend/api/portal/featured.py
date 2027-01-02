@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
+from core.database import get_db, insert_into
 from models.user import User
 from models.portal.profile import UserProfile
 from models.portal.featured import FeaturedHero
@@ -87,25 +87,16 @@ async def add_featured(
     admin: tuple[User, UserProfile] = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """Admin: add a media to featured heroes."""
+    """Admin: add a media to featured heroes. One there already keeps its place, and shows again if it was off."""
     user, _ = admin
-    hero = FeaturedHero(
-        tmdb_id=data.tmdb_id,
-        media_type=data.media_type,
-        title=data.title,
-        overview=data.overview,
-        poster_url=data.poster_url,
-        backdrop=data.backdrop,
-        vote=data.vote,
-        year=data.year,
-        sort_order=data.sort_order,
-        added_by=user.id,
+    hero_id = await db.scalar(
+        insert_into(db, FeaturedHero).values(**data.model_dump(), added_by=user.id)
+        .on_conflict_do_update(index_elements=[FeaturedHero.tmdb_id, FeaturedHero.media_type], set_={"active": True})
+        .returning(FeaturedHero.id)
     )
-    db.add(hero)
     await db.commit()
-    await db.refresh(hero)
-    logger.info("[FEATURED] Added #%s '%s' by user_id=%s", hero.id, data.title, user.id)
-    return {"success": True, "id": hero.id}
+    logger.info("[FEATURED] Added #%s '%s' by user_id=%s", hero_id, data.title, user.id)
+    return {"success": True, "id": hero_id}
 
 
 @router.put("/{hero_id}")

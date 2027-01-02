@@ -16,6 +16,8 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_HELP_SLUG
+from core.database import lock_until_commit
 from models.portal.help import HelpArticle
 from services.portal._html_sanitize import sanitize_html
 
@@ -64,6 +66,8 @@ async def _slug_exists(db: AsyncSession, slug: str,
 
 async def resolve_unique_slug(db: AsyncSession, base: str,
                               exclude_id: Optional[int] = None) -> str:
+    """A slug no article has, and that none takes before the caller commits."""
+    await lock_until_commit(db, LOCK_HELP_SLUG)
     candidate = slugify(base)
     if not await _slug_exists(db, candidate, exclude_id=exclude_id):
         return candidate

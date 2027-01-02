@@ -23,6 +23,7 @@ from core.i18n import normalize_locale
 from models.settings import Setting
 from services.instance_country import get_instance_country, is_country_guessed
 from services.portal._html_sanitize import sanitize_html
+from services.settings import set_settings_map
 
 logger = logging.getLogger("mediakeeper.portal.admin")
 
@@ -344,19 +345,14 @@ async def update_portal_settings(
         pending_quota["quota.auto.max"] = q_max
 
     paired = pending_capacity | pending_quota
+    stored: dict[str, str] = {}
     for key, val in updates.items():
         value_str = str(paired[key]) if key in paired else _to_stored(key, val)
         if value_str is None:
             logger.warning("[PORTAL_SETTINGS] ignoring unknown key: %s", key)
             continue
-        row = (await db.execute(
-            select(Setting).where(Setting.key == key)
-        )).scalar_one_or_none()
-        if row:
-            row.value = value_str
-        else:
-            db.add(Setting(key=key, value=value_str))
-    await db.commit()
+        stored[key] = value_str
+    await set_settings_map(db, stored)
     return await get_portal_settings(db)
 
 

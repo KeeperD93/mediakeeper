@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
+from sqlalchemy import Column, Index, Integer, String, ForeignKey, DateTime
 from datetime import datetime, timezone
 from models.base import Base
 
@@ -10,8 +10,10 @@ class SeenAlert(Base):
     """
     __tablename__ = "seen_alerts"
 
-    id       = Column(Integer, primary_key=True, index=True)
+    id       = Column(Integer, primary_key=True)
     user_id  = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
-                      nullable=False, index=True)
+                      nullable=False)
     alert_id = Column(String(255), nullable=False)
     seen_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (Index("uq_seen_alerts_user_alert", "user_id", "alert_id", unique=True),)

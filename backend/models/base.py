@@ -1,6 +1,8 @@
-from sqlalchemy import String
+from sqlalchemy import Integer, String
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.types import TypeDecorator
+
+from constants.db_limits import MAX_DB_INT
 
 
 class Base(DeclarativeBase):
@@ -26,6 +28,20 @@ class OutsideText(TypeDecorator):
 
     def process_bind_param(self, value, dialect):
         return value and storable(value, self.length)
+
+    def coerce_compared_value(self, op, value):
+        """What a query looks for stays whole."""
+        return self.impl
+
+
+class OutsideNumber(TypeDecorator):
+    """A number the application records without choosing it: left empty when its column has no place for it."""
+
+    impl = Integer
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return value if isinstance(value, int) and abs(value) <= MAX_DB_INT else None
 
     def coerce_compared_value(self, op, value):
         """What a query looks for stays whole."""

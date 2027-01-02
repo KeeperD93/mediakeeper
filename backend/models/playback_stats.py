@@ -11,9 +11,10 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
 
-from models.base import Base, OutsideText
+from models.base import Base, OutsideNumber, OutsideText
 
 
 class LibraryCache(Base):
@@ -23,7 +24,7 @@ class LibraryCache(Base):
     """
     __tablename__ = "library_cache"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     lib_id        = Column(String(100), unique=True, nullable=False, index=True)
     name          = Column(String(300), nullable=False)
     collection_type = Column(String(50), nullable=True)
@@ -53,10 +54,10 @@ class PlaybackSession(Base):
     """
     __tablename__ = "playback_sessions"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     session_key   = Column(String(200), unique=True, nullable=False, index=True)  # unique key per session
 
-    user_id       = Column(String(100), nullable=False, index=True)
+    user_id       = Column(String(100), nullable=False)
     user_name     = Column(OutsideText(200), nullable=False)
     item_id       = Column(String(100), nullable=False, index=True)
     item_name     = Column(OutsideText(500), nullable=False)
@@ -68,8 +69,8 @@ class PlaybackSession(Base):
     # again by its name has one of ours, that the media server does not know: see
     # ``services.portal.named_ids``.
     series_id     = Column(String(100), nullable=True)
-    season_number = Column(Integer, nullable=True)
-    episode_number= Column(Integer, nullable=True)
+    season_number = Column(OutsideNumber, nullable=True)
+    episode_number= Column(OutsideNumber, nullable=True)
     # The played file, without its folders: what a folder rename never changes,
     # so the history of a title the server recreated can be paired back onto it.
     # Empty on the plays recorded before it was kept.
@@ -91,7 +92,7 @@ class PlaybackSession(Base):
     video_codec   = Column(OutsideText(50), nullable=True)
     audio_codec   = Column(OutsideText(50), nullable=True)
     resolution    = Column(String(20), nullable=True)  # ex: 1080p, 4K
-    bitrate       = Column(Integer, nullable=True)      # bits per second
+    bitrate       = Column(OutsideNumber, nullable=True)      # bits per second
     audio_language    = Column(OutsideText(50), nullable=True)   # ex: fre, eng, jpn
     subtitle_language = Column(OutsideText(50), nullable=True)   # ex: fre, eng
     # Only on a play without a file name: it bears the language of the first track of its file,
@@ -132,6 +133,8 @@ class PlaybackSession(Base):
         Index("ix_playback_user_started", "user_id", "started_at"),
         Index("ix_playback_item_started", "item_type", "started_at"),
         Index("ix_playback_library", "library_name", "started_at"),
+        # Asked for every five seconds, among years of plays: written as the query says it, or it is not used.
+        Index("ix_playback_sessions_live", "id", postgresql_where=text("is_active IS true"), sqlite_where=text("is_active IS true")),
     )
 
 
@@ -147,10 +150,10 @@ class PlaybackPauseEvent(Base):
     """
     __tablename__ = "playback_pause_events"
 
-    id                = Column(Integer, primary_key=True, index=True)
-    session_key       = Column(String(200), nullable=False, index=True)
+    id                = Column(Integer, primary_key=True)
+    session_key       = Column(String(200), nullable=False)
     emby_session_id   = Column(String(200), nullable=True)
-    user_id           = Column(String(100), nullable=False, index=True)
+    user_id           = Column(String(100), nullable=False)
     user_name         = Column(OutsideText(200), nullable=False)
     item_id           = Column(String(100), nullable=False, index=True)
     item_name         = Column(OutsideText(500), nullable=False)
@@ -177,7 +180,7 @@ class PlaybackCompletion(Base):
     """
     __tablename__ = "playback_completions"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     session_id      = Column(
         Integer, ForeignKey("playback_sessions.id", ondelete="CASCADE"), nullable=False, index=True,
     )
@@ -189,8 +192,8 @@ class PlaybackCompletion(Base):
     series_name     = Column(OutsideText(500), nullable=True)
     # The series by its id, as on the session this completion comes from.
     series_id       = Column(String(100), nullable=True)
-    season_number   = Column(Integer, nullable=True)
-    episode_number  = Column(Integer, nullable=True)
+    season_number   = Column(OutsideNumber, nullable=True)
+    episode_number  = Column(OutsideNumber, nullable=True)
     library_name    = Column(OutsideText(200), nullable=True)
     # The library's own id, as on the session this completion comes from.
     library_id      = Column(String(100), nullable=True)

@@ -2,12 +2,14 @@
 import json
 import logging
 import os
+import secrets
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse as _JSONResponse
 
@@ -75,6 +77,7 @@ from core.rate_limit import (
     limiter,
     rate_limit_exceeded_handler,
 )
+from core.refused_values import refused_value_handler
 from core.security_headers import SecurityHeadersMiddleware
 from services.path_config import BackupDirectoryMissing
 from services.portal._html_tidy import HtmlRefused
@@ -118,6 +121,7 @@ class _StartupMiddleware(BaseHTTPMiddleware):
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+app.add_exception_handler(DBAPIError, refused_value_handler)
 
 app.add_middleware(LargeUploadMiddleware)
 app.add_middleware(_StartupMiddleware)
@@ -227,14 +231,18 @@ async def global_exception_handler(request: Request, exc: Exception):
     ``?token=...`` or any other secret-bearing parameter to disk. The
     full URL stays accessible to local developers via the ``request``
     object — production logs only see ``scheme://host/path``.
+
+    The reference is drawn for this error alone: shown with the message, it
+    finds this line among the others.
     """
+    reference = secrets.token_hex(4)
     logger.error(
-        "Unhandled error on %s %s: %s",
-        request.method, safe_request_url(request), exc,
+        "Unhandled error %s on %s %s: %s",
+        reference, request.method, safe_request_url(request), exc,
         exc_info=True,
     )
     # No ``detail`` code: each screen then names the action that failed.
-    return JSONResponse(status_code=500, content={"error": "internal_error"})
+    return JSONResponse(status_code=500, content={"error": "internal_error", "reference": reference})
 
 
 # SPA served via a 404 exception handler (see app_spa.register_spa): it leaves

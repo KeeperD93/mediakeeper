@@ -9,6 +9,7 @@ import { mount } from '@vue/test-utils'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }))
 
 import SchedulerTaskRow from '@/components/settings/SchedulerTaskRow.vue'
+import { EMBY_UNAVAILABLE, TASK_CUT_SHORT } from '@/constants/scheduler'
 
 const RETRY_KEY = 'scheduler.retryPending'
 const noop = () => {}
@@ -55,6 +56,13 @@ describe('Scheduler retry notice', () => {
     w.unmount()
   })
 
+  it('promises nothing soon for a run stopped because it did not end', () => {
+    const w = mountRow({ ...FAILED_TASK, last_error: TASK_CUT_SHORT })
+    expect(w.text()).not.toContain(RETRY_KEY)
+    expect(w.text()).toContain('scheduler.cutShort')
+    w.unmount()
+  })
+
   it('stays silent on a failed task that is switched off', () => {
     const w = mountRow({ ...FAILED_TASK, enabled: false })
     expect(w.text()).not.toContain(RETRY_KEY)
@@ -64,6 +72,16 @@ describe('Scheduler retry notice', () => {
   it('stays silent on a task whose last run went through', () => {
     const w = mountRow({ ...FAILED_TASK, last_status: 'ok', last_error: null })
     expect(w.text()).not.toContain(RETRY_KEY)
+    w.unmount()
+  })
+})
+
+describe('A task that could not ask Emby anything', () => {
+  it('names Emby instead of an error, and announces a new attempt', () => {
+    const w = mountRow({ ...FAILED_TASK, last_error: EMBY_UNAVAILABLE })
+    expect(w.text()).toContain('scheduler.embyUnavailable')
+    expect(w.text()).not.toContain('scheduler.lastError')
+    expect(w.text()).toContain(RETRY_KEY)
     w.unmount()
   })
 })

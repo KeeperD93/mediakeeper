@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text, Boolean, DateTime, ForeignKey, false,
+    Column, Index, Integer, String, Text, Boolean, DateTime, ForeignKey, false, text,
 )
 from datetime import datetime, timezone
 from models.base import Base
@@ -8,7 +8,7 @@ from models.base import Base
 class ChatRoom(Base):
     __tablename__ = "chat_rooms"
 
-    id                = Column(Integer, primary_key=True, index=True)
+    id                = Column(Integer, primary_key=True)
     type              = Column(String(20), nullable=False, index=True)
     name              = Column(String(100), nullable=False)
     linked_request_id = Column(Integer, ForeignKey("media_requests.id",
@@ -20,7 +20,7 @@ class ChatRoom(Base):
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     room_id     = Column(Integer, ForeignKey("chat_rooms.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     # ``user_id`` becomes nullable + ``ON DELETE SET NULL`` from migration
@@ -39,7 +39,7 @@ class ChatMessage(Base):
 class ChatMute(Base):
     __tablename__ = "chat_mutes"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                          nullable=False, unique=True, index=True)
     muted_until = Column(DateTime(timezone=True), nullable=False)
@@ -54,7 +54,7 @@ class ChatReport(Base):
     """
     __tablename__ = "chat_reports"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     message_id  = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     # ``reporter_id`` becomes nullable + ``ON DELETE SET NULL`` from
@@ -65,6 +65,12 @@ class ChatReport(Base):
     reporter_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"),
                          nullable=True)
     reason      = Column(String(500), nullable=True)
-    handled     = Column(Boolean, server_default="false", nullable=False)
+    handled     = Column(Boolean, default=False, server_default="false", nullable=False)
     created_at  = Column(DateTime(timezone=True),
                          default=lambda: datetime.now(timezone.utc))
+
+    # One waits for each member, however many were handled.
+    __table_args__ = (Index(
+        "uq_chat_reports_waiting", "message_id", "reporter_id", unique=True,
+        postgresql_where=text("handled IS false"), sqlite_where=text("handled IS false"),
+    ),)

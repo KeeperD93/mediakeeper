@@ -166,33 +166,37 @@ async function showNextScan(start) {
   loading.value = false
 }
 
-async function ignoreEpisode(key) {
-  ignored.value.push(key)
-  try {
-    await apiPost('/api/watchlist/ignored/add', { keys: [key] })
-  } catch {
-    /* ignore */
-  }
-  showToast(_t('watchlist.episodeIgnored'), TOAST_TYPE.OK, 2000)
+// The list never shows what the server did not keep.
+function sayNotSaved(where, err) {
+  console.error(`[useWatchlist.${where}]`, err)
+  const text = resolveApiError(err?.message, 'common.apiError.saveFailed')
+  if (text) showToast(text, TOAST_TYPE.ERR)
 }
 
-async function ignoreMultiple(keys) {
-  for (const k of keys) if (!ignored.value.includes(k)) ignored.value.push(k)
+async function ignore(keys, text) {
+  const added = keys.filter(k => !ignored.value.includes(k))
+  ignored.value.push(...added)
   try {
     await apiPost('/api/watchlist/ignored/add', { keys })
-  } catch {
-    /* ignore */
+  } catch (err) {
+    ignored.value = ignored.value.filter(k => !added.includes(k))
+    sayNotSaved('ignore', err)
+    return
   }
-  showToast(_t('watchlist.ignoredCount', { count: keys.length }), TOAST_TYPE.OK, 2000)
+  showToast(text, TOAST_TYPE.OK, 2000)
 }
+
+const ignoreEpisode = key => ignore([key], _t('watchlist.episodeIgnored'))
+
+const ignoreMultiple = keys => ignore(keys, _t('watchlist.ignoredCount', { count: keys.length }))
 
 async function restoreKeys(keys) {
   try {
     await apiPost('/api/watchlist/ignored/remove', { keys })
     ignored.value = ignored.value.filter(k => !keys.includes(k))
     showToast(_t('watchlist.restored'), TOAST_TYPE.OK, 2000)
-  } catch {
-    /* ignore */
+  } catch (err) {
+    sayNotSaved('restoreKeys', err)
   }
 }
 

@@ -1,5 +1,5 @@
 import { ref, reactive, computed } from 'vue'
-import { useApi } from '@/composables/useApi'
+import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
 import { useI18n } from 'vue-i18n'
@@ -112,9 +112,18 @@ export function useStatsUI() {
   async function handleMerge() {
     if (!mergeModal.targetId || !mergeModal.source) return
     const target = mergeModal.allUsers.find(u => u.user_id === mergeModal.targetId)
-    await apiPost(`/api/stats/users/${encodeURIComponent(mergeModal.source.user_id)}/merge`, {
-      target_user_id: mergeModal.targetId,
-    })
+    try {
+      await apiPost(`/api/stats/users/${encodeURIComponent(mergeModal.source.user_id)}/merge`, {
+        target_user_id: mergeModal.targetId,
+      })
+    } catch (err) {
+      // The window stays open, on a list read again: the member chosen may be gone.
+      console.error('[useStatsUI.handleMerge]', err)
+      const told = resolveApiError(err?.message, 'common.apiError.saveFailed')
+      if (told) showToast(told, TOAST_TYPE.ERR)
+      await openMergeModal(mergeModal.source)
+      return
+    }
     showToast(
       t('stats.userMerged', { source: mergeModal.source.name, target: target?.name || '?' }),
       TOAST_TYPE.OK,

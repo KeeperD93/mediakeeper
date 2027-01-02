@@ -27,6 +27,9 @@ export const REQUEST_LIBRARY_ERROR = Object.freeze({
 
 export type RequestLibraryError = (typeof REQUEST_LIBRARY_ERROR)[keyof typeof REQUEST_LIBRARY_ERROR]
 
+/** Answered (409) when somebody else decided on the request since the page showed it. */
+export const REQUEST_ALREADY_DECIDED = 'already_decided'
+
 /**
  * Max titles the backend accepts per batch-status call (mirrors
  * `BATCH_STATUS_MAX_IDS` in backend/api/portal/requests.py). The frontend

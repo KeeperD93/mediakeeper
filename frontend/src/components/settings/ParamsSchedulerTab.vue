@@ -3,6 +3,8 @@
     <h2 class="params-title">{{ $t('scheduler.title') }}</h2>
     <p class="params-desc">{{ $t('scheduler.desc') }}</p>
 
+    <SchedulerEmbyNotice :reason="embyReason" />
+
     <SchedulerTaskList
       :sched-tasks="schedTasks"
       :sched-loading="schedLoading"
@@ -30,7 +32,9 @@
 
 <script setup>
 import { onActivated, onDeactivated, onUnmounted } from 'vue'
+import { useEmbyOutage } from '@/composables/useEmbyOutage'
 import { useParamsScheduler } from '@/composables/useParamsScheduler'
+import SchedulerEmbyNotice from '@/components/settings/SchedulerEmbyNotice.vue'
 import SchedulerTaskList from '@/components/settings/SchedulerTaskList.vue'
 import SchedulerCacheList from '@/components/settings/SchedulerCacheList.vue'
 
@@ -56,8 +60,14 @@ const {
   schedOnUnitChange,
 } = useParamsScheduler()
 
-// The tab lives in SettingsView's KeepAlive: onActivated also runs on the first mount.
+const { reason: embyReason, start: followEmby, stop: leaveEmby } = useEmbyOutage()
+
+// The tab lives in SettingsView's KeepAlive: onActivated also runs on the first mount. Followed
+// from here and not from the notice: that hook, in a child of a tab loaded apart, misses it.
 onActivated(resumePolling)
-onDeactivated(stopPolling)
-onUnmounted(stopPolling)
+onActivated(followEmby)
+for (const left of [onDeactivated, onUnmounted]) {
+  left(stopPolling)
+  left(leaveEmby)
+}
 </script>

@@ -14,6 +14,7 @@ _ALLOWED = {
     "services/portal/_leaderboard_periods.py",  # cuts the moment it is given, already on that clock
     "services/portal/requests_quota.py",  # names the month, on that clock
     "services/portal/xp/_grants.py",  # names the day, on that clock
+    "services/portal/trophy_rules/_load.py",  # names the month whose rankings it keeps, on that clock
     "services/portal/progress_notifications.py",  # names the month it told, on that clock
     "services/portal/year_in_review/_invitation.py",  # names the month they looked back in, on that clock
     "services/scheduler/_scheduler.py",  # the day of the server: once a day is enough

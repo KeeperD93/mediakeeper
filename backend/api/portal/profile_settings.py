@@ -39,7 +39,10 @@ from models.portal.profile import UserProfile
 from models.user import User
 from services.instance_time import get_instance_zone
 from services.portal import daily_digest as dd_svc
-from services.portal.achievements import safe_check_all_achievements_in_new_session
+from services.portal.achievements import (
+    BESIDE_WATCHING,
+    safe_check_all_achievements_in_new_session,
+)
 from services.portal.achievements_required import load_required_trophies
 from services.portal.admin_users_constants import ROLE_ADMIN
 from services.portal.avatars import (
@@ -151,6 +154,7 @@ async def upload_avatar(
         safe_check_all_achievements_in_new_session,
         user.id,
         "avatar_changed",
+        only=BESIDE_WATCHING,
     )
     return {
         "avatar_custom_path": stored,
@@ -255,6 +259,7 @@ async def public_profile_by_user(
         select(UserAchievement.achievement_id)
         .where(UserAchievement.user_id == user_id)
         .where(UserAchievement.unlocked.is_(True))
+        .order_by(UserAchievement.id)
     )).scalars().all()
     # Every tier the percentage asks for. The player's own page counts a family as one trophy.
     required = await load_required_trophies(db, user_id)

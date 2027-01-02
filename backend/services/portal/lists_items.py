@@ -16,6 +16,9 @@ from services.portal.lists_entry import brought, held, paced, put_in, take_out
 
 logger = logging.getLogger("mediakeeper.portal.lists_items")
 
+# A list is shown in the order its titles were added: those of a copy are added in the same one.
+_AS_ADDED = (UserListItem.added_at, UserListItem.id)
+
 
 def _entry(raw: dict) -> dict | None:
     """A title as the browser gives it, or ``None`` when it names none."""
@@ -39,8 +42,11 @@ async def _reward(db: AsyncSession, lst: UserList) -> None:
     added the rows — only the owner's collection grew. ``lists_max_items``
     tracks the peak count across the owner's lists, so re-running the
     check is enough to catch any tier crossing."""
-    from services.portal.achievements import safe_check_all_achievements
-    await safe_check_all_achievements(db, lst.user_id, source="list_items_added")
+    from services.portal.achievements import (
+        BESIDE_WATCHING,
+        safe_check_all_achievements,
+    )
+    await safe_check_all_achievements(db, lst.user_id, source="list_items_added", only=BESIDE_WATCHING)
 
 
 async def add_items(
@@ -113,7 +119,7 @@ async def _copy_or_move(
         return {"error": "forbidden"}
     chosen = select(UserListItem).where(
         UserListItem.list_id == src_list_id, UserListItem.id.in_(item_ids),
-    )
+    ).order_by(*_AS_ADDED)
     entries, reason = await brought(db, dst_list_id, user_id, [
         {
             "tmdb_id": row.tmdb_id, "media_type": row.media_type,
@@ -170,7 +176,7 @@ async def copy_list(
 
     # What they do not see stays there.
     items = (await db.execute(
-        select(UserListItem).where(UserListItem.list_id == source_id, await shown_to(db, user_id))
+        select(UserListItem).where(UserListItem.list_id == source_id, await shown_to(db, user_id)).order_by(*_AS_ADDED)
     )).scalars().all()
     for row in items:
         db.add(UserListItem(

@@ -24,6 +24,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité ou d'un bonus d'XP pouvaient disparaître. Chaque texte s'affiche maintenant comme il a été écrit, et une actualité peut avoir des titres, des couleurs et des listes.
 - Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
+- Messages d'erreur — quand une erreur vient du serveur, une partie des messages porte maintenant une courte référence. La donner à l'administrateur lui permet de retrouver ce qui s'est passé.
 
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
@@ -32,6 +33,12 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — ouverte par une notification, la fenêtre pouvait laisser la marque « Nouveau » sur une actualité pourtant lue. La marque part maintenant à la fermeture, comme d'habitude.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
+- Accueil — un même titre pouvait passer deux fois dans la bannière. Il n'y est plus qu'une fois.
+- Chat — si deux membres ouvraient le portail au même instant pour la toute première fois, le chat ne répondait plus à personne. Cela n'arrive plus, et un chat déjà dans cet état remarche.
+- Chat — sur une grande installation, une discussion animée pouvait ralentir tout le portail. Ce n'est plus le cas.
+- Accueil — la rangée « Top 20 » pouvait mettre plus d'une minute à venir quand TMDB ne répondait pas, et rester sans la durée de ses titres après un redémarrage. Elle arrive maintenant en quelques secondes, et sa liste n'est préparée qu'une fois pour tous.
+- Notifications — une demande, un problème ou une soirée traités deux fois au même moment prévenaient deux fois, ou de deux choses contraires. Une seule décision compte maintenant.
+- Soirées ciné — la dernière place pouvait être donnée à plusieurs membres qui l'acceptaient ensemble. Les suivants lisent maintenant « complet ».
 - Affiches — quand le service qui les fournit répondait par une erreur, une affiche pouvait rester absente une semaine. Elle est maintenant redemandée dès la visite suivante.
 
 ## [1.0.0-rc.12] - 2026-12-31

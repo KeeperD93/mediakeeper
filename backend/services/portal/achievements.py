@@ -50,6 +50,7 @@ from services.portal.progress_notifications import notify_unlocks
 from services.portal.recalc_awaited import is_recalculation_awaited
 from services.portal.recalc_lock import outside_recalculation
 from services.portal.trophy_rules import (
+    BESIDE_WATCHING,
     RULES,
     Need,
     Player,
@@ -62,6 +63,7 @@ from services.portal.xp import account_earns
 logger = logging.getLogger("mediakeeper.portal.achievements")
 
 __all__ = [
+    "BESIDE_WATCHING",
     "MAX_PINNED_BADGES",
     "check_all_achievements",
     "get_achievements_for_profile",
@@ -143,7 +145,8 @@ async def check_all_achievements(
     """
     Ask every rule a trophy still depends on, or ``only`` these ones, and store what it answers.
     Returns list of newly unlocked achievements (for notification).
-    Called after a watch session closes, on request creation, etc.; never on a visit, but for ``only``.
+    Called whole after a watch session closes or an import; with ``BESIDE_WATCHING`` for what a member does
+    beside watching (a message, a request, a list); never on a visit, but for ``only``.
 
     When ``unlocks`` is given, each unlock lands in it as soon as it is granted,
     so the caller keeps them even if the check raises afterwards.

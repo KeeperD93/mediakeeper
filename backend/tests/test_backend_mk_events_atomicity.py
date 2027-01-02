@@ -643,12 +643,12 @@ async def test_respond_accept_rejects_event_past_close_cutoff(db_session):
     )
     db_session.add(pending)
     await db_session.commit()
-
-    result = await respond(db_session, event.id, member.id, "accept")
+    event_id, member_id = event.id, member.id  # a refusal rolls the session back
+    result = await respond(db_session, event_id, member_id, "accept")
     assert result == {"error": "event_ended"}
 
     # Decline is still possible — viewers can tidy stale notifications.
-    decline_result = await respond(db_session, event.id, member.id, "decline")
+    decline_result = await respond(db_session, event_id, member_id, "decline")
     assert decline_result.get("ok") is True
 
 

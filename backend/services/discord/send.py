@@ -1,10 +1,11 @@
 """Sending Discord webhooks (tests + production)."""
 import logging
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.http_client import get_external_client
-from core.url_safety import is_discord_webhook_url
+from core.url_safety import UnsafeOutboundURL, is_discord_webhook_url
 from core.webhooks import post_signed_with_retry, webhook_log_id
 
 from ._defaults import DEFAULT_COLORS, get_default_templates
@@ -13,6 +14,9 @@ from ._samples import sample_data_for, sample_system_for
 from .payloads import _resolve_system_lang
 
 logger = logging.getLogger("mediakeeper.notifications.discord")
+
+# Besides its own errors, what Discord answers to a message it may take later.
+_LATER = frozenset({408, 429})
 
 
 async def send_discord_test(
@@ -89,6 +93,11 @@ async def send_discord_test(
 
 
 async def send_discord_webhook(webhook_url: str, payload: dict) -> bool:
+    return await deliver_to_discord(webhook_url, payload) is True
+
+
+async def deliver_to_discord(webhook_url: str, payload: dict) -> bool | None:
+    """Whether Discord took the message; ``None`` when it may take it later: it does not answer, or asks to wait."""
     if not is_discord_webhook_url(webhook_url):
         return False
     log_id = webhook_log_id(webhook_url)
@@ -103,7 +112,11 @@ async def send_discord_webhook(webhook_url: str, payload: dict) -> bool:
             "[discord] webhook %s rejected delivery (status=%s)",
             log_id, res.status_code,
         )
-        return False
+        return None if res.status_code in _LATER or res.status_code >= 500 else False
+    except (httpx.TransportError, UnsafeOutboundURL) as e:
+        # The address is one of Discord: unsafe, its name is what could not be resolved.
+        logger.warning("[discord] webhook %s does not answer (%s)", log_id, type(e).__name__)
+        return None
     except Exception as e:
         logger.warning(
             "[discord] webhook %s delivery exception (%s)",

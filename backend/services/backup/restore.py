@@ -12,7 +12,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.achievements import LACKING_KEY
-from constants.background_jobs import HEALTH_SCAN_ERROR_SETTING
+from constants.background_jobs import (
+    EMBY_OUTAGE_TOLD_SETTING,
+    HEALTH_SCAN_ERROR_SETTING,
+)
 from constants.db_locks import LOCK_PUSH_KEYS
 from constants.duplicate_trash import TRASH_DAYS_SETTING
 from constants.full_recalc import (
@@ -55,7 +58,7 @@ logger = logging.getLogger("mediakeeper.backup")
 # of those there are now. What the full recalculation starts from, and the one that runs, go with the XP and
 # the trophies, which stay as well. Every phone subscribed with the pair of keys there is: with another one,
 # none hears anything. The incomplete tries noted are those of the folder there is, and how
-# the last health scan ended goes with its results.
+# the last health scan ended goes with its results. What was told of Emby is what the channel heard.
 SETTINGS_KEPT_ON_RESTORE = frozenset({
     "backup.directory",
     "backup.retention_days",
@@ -66,6 +69,7 @@ SETTINGS_KEPT_ON_RESTORE = frozenset({
     "setup.onboarding_done",
     "subtitle_auto.last_check",
     "system.last_alive_at",
+    EMBY_OUTAGE_TOLD_SETTING,
     HEALTH_SCAN_ERROR_SETTING,
     HELP_STARTERS_GIVEN_SETTING,
     HISTORY_IMPORTED_KEY,

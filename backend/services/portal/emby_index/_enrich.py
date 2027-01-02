@@ -16,6 +16,7 @@ from sqlalchemy import Row, Select, and_, desc, func, literal, or_, select, upda
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.tmdb_media import TMDB_KEYWORD_CHRISTMAS, TMDB_MEDIA_MOVIE
+from constants.tmdb_status import SILENCES_BEFORE_STOPPING
 from core.database import release_connection
 from core.http_client import get_external_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
@@ -28,15 +29,13 @@ logger = logging.getLogger("mediakeeper.portal.emby_index")
 MAX_TMDB_FETCHES_PER_SYNC = 250
 # Short: a slow TMDB must not stall the whole sync.
 _TMDB_TIMEOUT_SECONDS = 5.0
-# As many in a row without an answer and TMDB is down: the next scan asks again.
-_SILENCES_BEFORE_STOPPING = 5
 
 _Index = type[EmbyTmdbIndex | RemovedTitle]
 type _Asked = tuple[_Index, Row]
 # Titles TMDB did not answer for the last time, the one asked longest ago first.
 _unanswered: dict[tuple[_Index, int], None] = {}
 # How many of them, watched, are asked about again before the rest of the library. Fewer than what stops a scan.
-_SECOND_TURNS = _SILENCES_BEFORE_STOPPING - 1
+_SECOND_TURNS = SILENCES_BEFORE_STOPPING - 1
 
 
 async def _ask_tmdb(tmdb_key: str, tmdb_id: int, media_type: str) -> dict | None:
@@ -154,7 +153,7 @@ async def enrich_index(db: AsyncSession, tmdb_key: str, *, all_watched: bool = F
         if details is None:
             _unanswered[model, title.id] = None
             silences += 1
-            if silences == _SILENCES_BEFORE_STOPPING:
+            if silences == SILENCES_BEFORE_STOPPING:
                 logger.warning("[EMBY_INDEX] TMDB enrichment stopped: %s titles in a row without an answer", silences)
                 break
             continue

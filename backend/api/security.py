@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._moments import CalendarDate
 from api.auth import get_current_user
 from constants import env_vars
 from constants.security import (
@@ -43,7 +44,7 @@ class BlockRequest(BaseModel):
     username: str | None = Field(default=None, max_length=100)
     scope: str = Field(default="all")
     permanent: bool = True
-    blocked_until: datetime | None = None
+    blocked_until: CalendarDate | None = None
     reason: str | None = Field(default=None, max_length=200)
 
     @field_validator("username", mode="before")

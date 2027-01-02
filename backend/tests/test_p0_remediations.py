@@ -144,7 +144,7 @@ async def test_added_media_logs_failed_when_discord_rejects(db_session):
         "services.notification_engine.added_media.build_discord_payload",
         new=AsyncMock(return_value={"content": "demo"}),
     ), patch(
-        "services.notification_engine.added_media.send_discord_webhook",
+        "services.notification_engine.added_media.deliver_to_discord",
         new=AsyncMock(return_value=False),
     ):
         await _send_item(

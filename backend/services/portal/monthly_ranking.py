@@ -6,20 +6,23 @@ exclusions and the current time zone, like the live leaderboard it must agree wi
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from constants.leaderboard import LeaderboardPeriod
 from models.portal.xp_ledger import XpLedger
 from services.instance_time import get_instance_zone, to_local
-from services.portal._leaderboard_helpers import excluded_from_leaderboard
-from services.portal._leaderboard_periods import period_bounds
+from services.portal._leaderboard_helpers import (
+    activity_xp_by_user_and_period,
+    excluded_from_leaderboard,
+)
 from services.portal.xp import ACTIVITY_XP_ACTIONS
 
 # A month played alone is no competition, even though its ranking still exists.
 COMPETITOR_MIN_PLAYERS = 2
+# No media server kept plays by then. The year 1 of a play brought in without a date would make thousands of months.
+_NO_PLAY_BEFORE = datetime(2000, 1, 1, tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -70,9 +73,34 @@ async def finished_month_rankings(
     Months are cut on the calendar of the instance, here like on the live leaderboard:
     a SQL ``extract()`` would follow the time zone of the PostgreSQL session.
     """
+    first = await db.scalar(
+        select(XpLedger.created_at)
+        .where(XpLedger.action.in_(ACTIVITY_XP_ACTIONS), XpLedger.created_at >= _NO_PLAY_BEFORE)
+        .order_by(XpLedger.created_at).limit(1)
+    )
+    if first is None:
+        return {}
     zone = await get_instance_zone(db)
-    month_start = period_bounds(LeaderboardPeriod.MONTH, to_local(datetime.now(UTC), zone)).start
-    return await month_rankings(db, zone, month_start)
+    return await rankings_over(db, finished_months(to_local(first, zone), datetime.now(UTC)), zone)
+
+
+def finished_months(start: datetime, now: datetime) -> list[tuple[datetime, datetime]]:
+    """Where each month starts and ends (UTC), from that of ``start`` to the last one that is over, on the clock of ``start``."""
+    months: list[tuple[datetime, datetime]] = []
+    begins = start.replace(day=1, hour=0, minute=0, second=0, microsecond=0, fold=0)
+    while (ends := (begins + timedelta(days=32)).replace(day=1)) <= now:
+        months.append((begins.astimezone(UTC), ends.astimezone(UTC)))
+        begins = ends
+    return months
+
+
+async def rankings_over(
+    db: AsyncSession, months: list[tuple[datetime, datetime]], zone: tzinfo,
+) -> dict[tuple[int, int], list[MonthlyEntry]]:
+    """The ranking of each of these months. The database adds the XP up: read row by row, that of a
+    whole instance holds back whoever waits for it."""
+    earned = await activity_xp_by_user_and_period(db, await excluded_from_leaderboard(db), months) if months else []
+    return rank_months(((row.user_id, months[row.period][0], row.total_xp) for row in earned), zone)
 
 
 async def ranking_rows(db: AsyncSession, before: datetime, excluded_ids: list[int]) -> list:

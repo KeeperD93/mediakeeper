@@ -220,3 +220,10 @@ def test_offline_sql_renders_the_way_back_from_what_members_do_with_the_news():
     sql = _render("112_members_react_to_the_news:111_gestures_on_files", way="downgrade")
     assert "SET version_num='111_gestures_on_files'" in sql
     assert "settings" not in sql
+
+
+def test_offline_sql_renders_113():
+    sql = _render("112_members_react_to_the_news:113_one_row_for_each")
+    assert "CREATE UNIQUE INDEX IF NOT EXISTS uq_chat_reports_waiting ON chat_reports (message_id, reporter_id) WHERE handled IS false;" in sql
+    assert "CREATE INDEX IF NOT EXISTS ix_playback_sessions_live ON playback_sessions (id) WHERE is_active IS true;" in sql
+    assert sql.count("DROP INDEX IF EXISTS") == 65

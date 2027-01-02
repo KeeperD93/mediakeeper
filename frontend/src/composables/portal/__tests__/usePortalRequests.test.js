@@ -60,15 +60,27 @@ describe('usePortalRequests — admin queue contract', () => {
     expect(total.value).toBe(0)
   })
 
-  it('sends force with every status change', async () => {
-    const { updateRequestStatus } = usePortalRequests()
+  it('sends force and the status it shows with every status change', async () => {
+    const { requests, updateRequestStatus } = usePortalRequests()
+    requests.value = [{ id: 3, status: 'pending' }]
 
     await updateRequestStatus(3, 'available')
     await updateRequestStatus(3, 'available', null, { force: true })
+    await updateRequestStatus(4, 'rejected', 'Not now')
 
     expect(mocks.apiPut.mock.calls).toEqual([
-      ['/api/portal/requests/3/status', { status: 'available', reason: null, force: false }],
-      ['/api/portal/requests/3/status', { status: 'available', reason: null, force: true }],
+      [
+        '/api/portal/requests/3/status',
+        { status: 'available', reason: null, force: false, expected: 'pending' },
+      ],
+      [
+        '/api/portal/requests/3/status',
+        { status: 'available', reason: null, force: true, expected: 'pending' },
+      ],
+      [
+        '/api/portal/requests/4/status',
+        { status: 'rejected', reason: 'Not now', force: false, expected: null },
+      ],
     ])
   })
 })

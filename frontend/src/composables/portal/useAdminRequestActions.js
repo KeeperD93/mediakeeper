@@ -9,7 +9,11 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { resolveApiError } from '@/composables/useApi'
 import { TOAST_TYPE } from '@/constants/toast'
-import { REQUEST_LIBRARY_ERROR, REQUEST_STATUS } from '@/constants/requests'
+import {
+  REQUEST_ALREADY_DECIDED,
+  REQUEST_LIBRARY_ERROR,
+  REQUEST_STATUS,
+} from '@/constants/requests'
 
 const LIBRARY_ERRORS = Object.values(REQUEST_LIBRARY_ERROR)
 
@@ -17,6 +21,7 @@ export function useAdminRequestActions({
   updateRequestStatus,
   deleteRequest,
   onStatusChanged,
+  onDecidedElsewhere,
   onDeleted,
 }) {
   const { t } = useI18n()
@@ -65,6 +70,9 @@ export function useAdminRequestActions({
         if (await confirmAvailableAnyway(req, e.message)) {
           await applyStatus(req, newStatus, reason, true)
         }
+      } else if (e.message === REQUEST_ALREADY_DECIDED) {
+        showToast(t('portal.admin.req.decidedElsewhere', { title: req.title }), TOAST_TYPE.WARN)
+        onDecidedElsewhere()
       } else {
         console.error('[useAdminRequestActions.applyStatus]', e)
         showToast(resolveApiError(e.message, 'portal.admin.req.statusFailed'), TOAST_TYPE.ERR)

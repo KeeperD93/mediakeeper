@@ -191,7 +191,8 @@ async def auto_close_resolved_tickets(
 async def update_ticket_status(
     db: AsyncSession, ticket_id: int, new_status: str
 ) -> dict:
-    ticket = await db.get(Ticket, ticket_id)
+    # Held until the commit: of two decisions at once, the second compares itself to the first, and its author is told once.
+    ticket = await db.get(Ticket, ticket_id, with_for_update=True, populate_existing=True)
     if not ticket:
         return {"error": "not_found"}
     previous_status = ticket.status

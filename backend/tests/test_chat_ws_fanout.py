@@ -156,7 +156,7 @@ async def test_the_db_connection_is_released_before_the_post_fan_out(lounge, cli
         in_transaction.append(sessions[-1].in_transaction())
         await real_broadcast(room_id, message)
 
-    async def _no_achievements(*_args):
+    async def _no_achievements(*_args, **_more):
         return None
 
     monkeypatch.setattr(chat.chat_svc, "send_message", _spy_send)

@@ -26,6 +26,8 @@ _COUNTED = {
 _PAGE_SIZE = 2000
 # The columns hold no more.
 _NAME_LENGTH = 500
+# A year, in ticks: a file that tells more is misread, and a few of them would overflow the total of their library.
+_LONGEST_RUNTIME = 365 * 86_400 * 10_000_000
 
 
 @lru_cache(maxsize=4096)  # Asked again for each episode of a series.
@@ -67,6 +69,11 @@ def _is_4k(files: list[dict]) -> bool | None:
     return any(resolution_of(track) == RESOLUTION_4K for file in told for track in tracks_of(file, "Video")) if told else None
 
 
+def _runtime_of(item: Mapping) -> int | None:
+    runtime = item.get("RunTimeTicks") or 0
+    return runtime if 0 < runtime <= _LONGEST_RUNTIME else None
+
+
 class Listed(NamedTuple):
     """One title, under the names of ``LibraryTitle``."""
 
@@ -85,7 +92,7 @@ class Listed(NamedTuple):
     def of(cls, item: Mapping) -> "Listed":
         # The database refuses what it cannot store, and one title would hold back its whole library.
         name = storable(item.get("Name") or "", _NAME_LENGTH)
-        runtime = item.get("RunTimeTicks") or None
+        runtime = _runtime_of(item)
         is_4k = _is_4k(item.get("MediaSources") or [])
         if item.get("Type") != EPISODE:
             return cls(item.get("Type") or "", name, None, None, None, None, None, runtime, None, is_4k)
@@ -135,7 +142,7 @@ async def fetch_listing(server: MediaServer, library_id: str) -> Listing:
         items = page.get("Items") or []
         for item in items:
             listing.size_bytes += sum(source.get("Size") or 0 for source in item.get("MediaSources") or [])
-            listing.runtime_ticks += item.get("RunTimeTicks") or 0
+            listing.runtime_ticks += _runtime_of(item) or 0
             item_id = str(item.get("Id") or "")
             listing.ids.add(item_id)
             if item_id and item.get("LocationType") != "Virtual":
