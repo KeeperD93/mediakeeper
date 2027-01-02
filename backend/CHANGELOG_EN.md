@@ -11,7 +11,7 @@ This section intentionally has no date so it is not shown to users.
 ## [Unreleased]
 
 ### Action
-- Privacy — MediaKeeper now records who saw and opened a news item, and which smiley each member reacted with. If the privacy text of the installation was changed, add it there.
+- Privacy — MediaKeeper now records who saw and opened a news item, and which smiley each member reacted with. If the privacy text of the installation was changed, add it there; the same after the settings of an older backup were put back.
 - News and polls — the news items that are over and the poll results already shown become visible again to the members, even those who joined since. Before updating, delete what should no longer be read, such as a code or a link.
 
 ### Added

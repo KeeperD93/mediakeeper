@@ -3,7 +3,7 @@
     <p v-if="!items && !failed" class="pnl-note">{{ $t('common.loading') }}</p>
     <p v-else-if="items && !items.length" class="pnl-note">{{ empty }}</p>
     <ul v-else-if="items" class="pnl">
-      <li v-for="item in items" :key="item.id">
+      <li v-for="item in items" :key="item.id" :ref="noteShown && titleOf(item.id)">
         <component :is="itemView" :item="item" />
       </li>
     </ul>
@@ -18,9 +18,10 @@
 </template>
 
 <script setup>
-import { onMounted, watch } from 'vue'
+import { onMounted } from 'vue'
 import PortalLoadMore from '@/components/portal/PortalLoadMore.vue'
 import { usePastItems } from '@/composables/portal/usePastItems'
+import { useTitlesOnScreen } from '@/composables/portal/useTitlesOnScreen'
 import '@/assets/styles/portal/daily-digest-common.css'
 import '@/assets/styles/portal/daily-digest-news.css'
 
@@ -29,17 +30,20 @@ const props = defineProps({
   /** The component that draws one of them, given as `item`. */
   itemView: { type: Object, required: true },
   empty: { type: String, required: true },
-  /** Called with all those on screen, each time more of them come, and whom these were read for. */
+  /** Called with those that come on screen, and whom they were read for. */
   noteShown: { type: Function, default: null },
 })
 
 const { items, loading, failed, nextCursor, loadMore } = usePastItems(props.path)
-watch(items, list =>
-  props.noteShown?.(
-    list.at(-1)?.member,
-    list.map(item => item.id),
-  ),
-)
+// Somebody else may sign in between two pages: each title was read for whom it was sent to.
+const titleOf = useTitlesOnScreen(ids => {
+  const shown = items.value.filter(one => ids.includes(one.id))
+  for (const member of new Set(shown.map(one => one.member)))
+    props.noteShown(
+      member,
+      shown.filter(one => one.member === member).map(one => one.id),
+    )
+})
 onMounted(loadMore)
 </script>
 

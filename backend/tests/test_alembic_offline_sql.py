@@ -205,7 +205,7 @@ def test_offline_sql_renders_what_members_do_with_the_news():
     sql = _render("111_gestures_on_files:112_members_react_to_the_news")
     for column in ("reactions_enabled", "counted_from_start"):
         assert f"ALTER TABLE news ADD COLUMN {column} BOOLEAN DEFAULT true NOT NULL;" in sql
-    assert "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP;" in sql
+    assert "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP OR id IN (SELECT news_id FROM news_reads);" in sql
     assert "CREATE TABLE news_activity" in sql
     assert "CONSTRAINT uq_news_activity_member UNIQUE (news_id, user_id)" in sql
     for owner in ("news", "users"):

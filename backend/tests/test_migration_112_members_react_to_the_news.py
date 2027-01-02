@@ -20,7 +20,10 @@ REVISION = "112_members_react_to_the_news"
 PREVIOUS = "111_gestures_on_files"
 READ = datetime(2026, 12, 1, 12, tzinfo=UTC)
 ADDED = {"reactions_enabled", "counted_from_start"}
-SAYS = {"fr": "les administrateurs les voient avec votre nom", "en": "the administrators see them with your name"}
+SAYS = {
+    "fr": ("le nombre d'ouvertures, et vos réactions", "modération du chat, notifications, lecture des actualités. Elles"),
+    "en": ("how many times, and your reactions", "chat moderation, notifications, readership of the news. It is"),
+}
 
 
 def _first_privacy_texts() -> dict[str, str]:
@@ -118,7 +121,14 @@ def test_only_what_was_out_before_the_update_is_not_counted_from_its_start(alemb
         {"title": "Out at once", "start_at": None, "end_at": None, **rest},
         {"title": "Over", "start_at": now - timedelta(days=2), "end_at": now - timedelta(days=1), **rest},
         {"title": "To come", "start_at": now + timedelta(days=1), "end_at": None, **rest},
+        {"title": "Read, then put off", "start_at": now + timedelta(days=1), "end_at": None, **rest},
     ]))
+    run(lambda conn: conn.execute(sa.text(
+        "INSERT INTO users (id, username, hashed_password, is_active, must_change_password) VALUES (1, 'alice', 'x', true, false)"
+    )))
+    run(lambda conn: conn.execute(sa.text(
+        "INSERT INTO news_reads (news_id, user_id, dismissed) SELECT id, 1, false FROM news WHERE title LIKE 'Read%'"
+    )))
 
     command.upgrade(cfg, REVISION)
     counted = run(lambda conn: conn.execute(sa.text("SELECT title FROM news WHERE counted_from_start")).scalars().all())
@@ -139,7 +149,7 @@ def test_the_first_privacy_text_says_it_and_a_rewritten_one_is_left_alone(alembi
     command.upgrade(cfg, REVISION)
     for key, text in held().items():
         assert (text == first[key]) is rewritten
-        assert (SAYS[key[-2:]] in text) is not rewritten
+        assert all((words in text) is not rewritten for words in SAYS[key[-2:]])
         # The form of the settings filters what it is given: saved as it is, the text keeps all of it.
         assert text.count("<li>") == sanitize_html(text).count("<li>") == first[key].count("<li>") + (0 if rewritten else 2)
 

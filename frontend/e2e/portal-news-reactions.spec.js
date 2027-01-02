@@ -58,6 +58,9 @@ const aroundArrow = scope =>
     }
   })
 
+/** Two clicks in the same place count for one when they are this close. */
+const pastADoubleClick = page => page.waitForTimeout(600)
+
 /** Answers the next reactions, and returns what was sent. */
 async function serve(page, answer) {
   const sent = []
@@ -117,6 +120,7 @@ for (const compact of [false, true]) {
         const lines = new Set((await boxesOf(smileys(scope))).map(box => Math.round(box.y)))
         expect(lines.size).toBeLessThanOrEqual(width < 768 ? 2 : 1)
 
+        await pastADoubleClick(page)
         await arrow(scope).click()
         await expect(smileys(scope)).toHaveCount(folded)
       }
@@ -145,6 +149,7 @@ for (const compact of [false, true]) {
         expect(open.zone).toEqual(zone)
         const unfolded = await arrow(scope).boundingBox()
 
+        await pastADoubleClick(page)
         await arrow(scope).click()
         const folded = await aroundArrow(scope)
         expect(folded.toTheRight).toBeLessThanOrEqual(between)
@@ -169,8 +174,11 @@ for (const compact of [false, true]) {
       await scope.evaluate(one => one.scrollIntoView({ block: 'center' }))
       const { x, y, width: wide, height } = await arrow(scope).boundingBox()
       for (const across of [1, wide / 2, wide - 1]) {
+        const wasOpen = await arrow(scope).getAttribute('aria-expanded')
         await page.mouse.dblclick(x + across, y + height / 2)
-        await expect(arrow(scope)).toHaveAttribute('aria-expanded', 'false')
+        // Counted for one, it opens or folds, and stays so.
+        await expect(arrow(scope)).not.toHaveAttribute('aria-expanded', wasOpen)
+        await pastADoubleClick(page)
       }
       expect(sent).toEqual([])
 
@@ -180,6 +188,58 @@ for (const compact of [false, true]) {
       expect(sent.map(([, { reaction }]) => reaction)).toEqual(['like'])
     })
   }
+
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+  ]) {
+    test(`two taps on the arrow at the bottom of a phone of ${width} leave no smiley, ${view} view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openDigest(page, compact, { news: NEWS })
+      await page.locator(row).first().click()
+      const sent = await serve(page, jsonResponse({ reactions: { counts: {}, mine: 'laugh' } }))
+      const scope = page.locator(body)
+      for (const wait of [180, 350]) {
+        // Come to by scrolling down: the line that opens below makes the window scroll.
+        await arrow(scope).evaluate(one => one.scrollIntoView({ block: 'end' }))
+        const { x, y, width: wide, height: tall } = await arrow(scope).boundingBox()
+        await page.mouse.click(x + wide / 2, y + tall / 2)
+        await page.waitForTimeout(wait)
+        await page.mouse.click(x + wide / 2, y + tall / 2)
+        await expect(arrow(scope)).toHaveAttribute('aria-expanded', 'true')
+        await pastADoubleClick(page)
+        await arrow(scope).click()
+        await pastADoubleClick(page)
+      }
+      expect(sent).toEqual([])
+    })
+  }
+
+  test(`a news item counts as seen once its title was on screen, ${view} view`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: compact ? 300 : 640 })
+    const seen = []
+    page.on('request', request => {
+      if (request.url().endsWith('/api/portal/news/seen')) seen.push(...request.postDataJSON().news)
+    })
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      ...DIGEST.news[0],
+      id: i + 1,
+      title: `Test news ${i + 1}`,
+      is_new: true,
+    }))
+    await openDigest(page, compact, { news: many })
+    await expect.poll(() => seen).toContain(1)
+    expect(seen.length).toBeLessThan(8)
+    await page.locator(row).last().scrollIntoViewIfNeeded()
+    await expect.poll(() => seen).toContain(8)
+    // Each once, however often it comes back on screen.
+    await page.locator(card).scrollIntoViewIfNeeded()
+    expect(new Set(seen).size).toBe(seen.length)
+  })
 
   for (const width of [360, 390, 1366]) {
     test(`the smileys add nothing to the height of the card at ${width}, ${view} view`, async ({

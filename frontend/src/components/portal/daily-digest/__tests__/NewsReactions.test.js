@@ -24,8 +24,13 @@ const isOpen = () => arrow().attributes('aria-expanded') === 'true'
 const heard = () => wrapper.get('[role="status"]').text()
 const focused = () => document.activeElement.getAttribute('aria-label')
 /** A click as a browser sends it: how many at that place (`detail`), none from the keyboard. */
-function click(name, at, detail = 1) {
-  const event = new MouseEvent('click', { bubbles: true, detail })
+function click(
+  name,
+  at,
+  detail = 1,
+  clientX = 50 * names().findIndex(one => one.startsWith(name)),
+) {
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX })
   Object.defineProperty(event, 'timeStamp', { value: at })
   button(name).element.dispatchEvent(event)
 }
@@ -89,13 +94,25 @@ describe('NewsReactions.vue', () => {
     expect(wrapper.emitted('react')).toEqual([['like'], [null]])
   })
 
-  it('never lets the second half of a double click fall on another smiley', async () => {
+  it('never lets the second half of a double click fall on what the first one moved there', async () => {
     shown({ counts: { party: 1 }, mine: 'party' })
     await arrow().trigger('click')
-    click('Bravo', 1000)
+    click('Bravo', 1000, 1, 70)
     await now({}, null)
-    click("J'adore", 1200, 2)
+    click("J'adore", 1200, 2, 70)
+    click("J'adore", 2000, 3, 70)
     expect(wrapper.emitted('react')).toEqual([[null]])
+  })
+
+  it('nor the second half of a double tap on the arrow, were the page to scroll in between', async () => {
+    shown({ counts: {}, mine: null })
+    click('Plus de réactions', 1000, 1, 70)
+    await flushPromises()
+    click('Drôle', 1180, 1, 84)
+    expect(wrapper.emitted('react')).toBeUndefined()
+    // Anywhere else, it is meant.
+    click('Drôle', 1400, 1, 150)
+    expect(wrapper.emitted('react')).toEqual([['laugh']])
   })
 
   it('takes two smileys pressed one after the other, and each key pressed', async () => {

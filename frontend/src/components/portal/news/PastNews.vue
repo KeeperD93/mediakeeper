@@ -74,6 +74,10 @@ function toggle() {
   margin-bottom: var(--portal-space-3);
   border-radius: var(--portal-radius-md);
 }
+/* The bar at the bottom of a phone covers the page: the smileys open above it. */
+.dd-more-body :deep(.nre-more) {
+  scroll-margin-bottom: var(--portal-bottom-nav-space);
+}
 .pni-over {
   margin: 0 0 var(--portal-space-1-5);
   color: var(--portal-text-muted-solid);

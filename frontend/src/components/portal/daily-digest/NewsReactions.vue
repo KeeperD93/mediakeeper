@@ -66,7 +66,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { ChevronLeft } from 'lucide-vue-next'
-import { NEWS_DOUBLE_PRESS_MS, NEWS_REACTION_SMILEY } from '@/constants/newsActivity'
+import { useSinglePress } from '@/composables/portal/useSinglePress'
+import { NEWS_REACTION_SMILEY } from '@/constants/newsActivity'
 import NewsSmiley from './NewsSmiley.vue'
 
 const [THUMB, ...OTHERS] = Object.keys(NEWS_REACTION_SMILEY)
@@ -99,24 +100,19 @@ const arrowKey = computed(() =>
   isOpen.value ? 'portal.news.reactions.less' : 'portal.news.reactions.more',
 )
 
-async function toggle() {
+const pressed = useSinglePress()
+
+async function toggle(event) {
+  pressed(event)
   isOpen.value = !isOpen.value
   await nextTick()
   // On a phone, their line may open past the edge of the window.
   moreRef.value?.scrollIntoView?.({ block: 'nearest' })
 }
 
-let last = { one: null, at: 0 }
-
-/**
- * The second half of a double click would take back what the first one left. A mouse counts its
- * clicks in `detail`; a finger may not; the keyboard sends 0, each key pressed on purpose.
- */
-function press(one, { detail, timeStamp: at }) {
-  const isSecond =
-    detail > 1 || (detail === 1 && one === last.one && at - last.at < NEWS_DOUBLE_PRESS_MS)
-  last = { one, at }
-  if (!isSecond) emit('react', one === mine.value ? null : one)
+function press(one, event) {
+  pressed(event)
+  emit('react', one === mine.value ? null : one)
 }
 
 watch(mine, async chosen => {

@@ -114,10 +114,11 @@ describe('the news', () => {
     await open()
     const [alice, bob] = [member, ++member]
     await press('Charger plus')
-    apiPost.mockClear()
     await press('Test news 3')
     await press('Test news 2')
     expect(apiPost.mock.calls).toEqual([
+      ['/api/portal/news/seen', { member: alice, news: [3] }],
+      ['/api/portal/news/seen', { member: bob, news: [2] }],
       ['/api/portal/news/3/opened', { member: alice }],
       ['/api/portal/news/2/opened', { member: bob }],
     ])

@@ -26,7 +26,7 @@
           </span>
           <span class="dd-news-date">{{ main.date }}</span>
         </div>
-        <h3 class="dd-news-title">{{ main.title }}</h3>
+        <h3 :ref="titleOf(main.id)" class="dd-news-title">{{ main.title }}</h3>
         <NewsText v-if="main.lead" class="dd-news-text" :html="main.lead" />
         <NewsText v-if="mainOpen && main.rest" class="dd-news-more" :html="main.rest" />
         <NewsReactions
@@ -78,7 +78,7 @@
               :aria-label="$t('portal.dailyDigest.news.new')"
             />
             <span class="dd-badge" :class="row.view.badgeClass">{{ $t(row.view.typeKey) }}</span>
-            <span class="dd-more-title">{{ row.view.title }}</span>
+            <span :ref="titleOf(row.key)" class="dd-more-title">{{ row.view.title }}</span>
             <span class="dd-more-date">{{ row.view.date }}</span>
             <span class="dd-chev" :class="{ 'dd-chev--up': openId === row.key }">
               <ChevronDown :size="16" aria-hidden="true" />
@@ -102,6 +102,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ChevronDown, Megaphone } from 'lucide-vue-next'
+import { useTitlesOnScreen } from '@/composables/portal/useTitlesOnScreen'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
@@ -125,6 +126,8 @@ const layout = computed(() => newsLayout(props.news, props.release, props.boosts
 const main = computed(() => layout.value.main)
 const rows = computed(() => layout.value.rows)
 
+const titleOf = useTitlesOnScreen(ids => emit('shown', ids))
+
 const mainOpen = ref(false)
 const openId = ref(null)
 const imageFailed = ref(false)
@@ -144,10 +147,6 @@ function toggleRow(row) {
 
 // A text that fits on the card has no « Read more »: it counts as read on close.
 onMounted(() => {
-  emit(
-    'shown',
-    props.news.map(item => item.id),
-  )
   if (!main.value.rest) emit('seen', main.value.id)
 })
 </script>

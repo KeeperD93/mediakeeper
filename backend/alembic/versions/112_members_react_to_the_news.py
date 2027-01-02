@@ -4,10 +4,10 @@
 each, gone with the account or with the news. ``news.reactions_enabled`` cuts the reactions of one.
 
 The news already read were seen, on the day they were read. Who else saw them, and whether they were
-opened, is not known: ``news.counted_from_start`` is false for those already out.
+opened, is not known: ``news.counted_from_start`` is false for those already out, or read once and put off since.
 
-The privacy text the installation started with says so, and that poll answers are kept. One an
-administrator has rewritten is theirs, and left alone.
+The privacy text the installation started with says so, what it is for, and that poll answers are
+kept. One an administrator has rewritten is theirs, and left alone.
 
 Revision ID: 112_members_react_to_the_news
 Revises: 111_gestures_on_files
@@ -25,21 +25,29 @@ depends_on = None
 
 _NEWS, _ACTIVITY, _ENABLED, _COUNTED = "news", "news_activity", "reactions_enabled", "counted_from_start"
 
-# For each text: its key, the fingerprint of the one migration 040 wrote, the line to add after, and what to add.
+# For each text: its key, the fingerprint of the one migration 040 wrote, then what to add, each after what.
 _PRIVACY_TEXTS = (
     (
         "gdpr.privacy_text_fr",
         "666ef047f83b40f77bc98eaadb7fc9b99d5a3867ac71a3554779c2111eaf47de",
-        "  <li>Messages de chat</li>\n",
-        "  <li>Actualités vues et ouvertes, avec les dates, et vos réactions : les administrateurs les voient avec votre nom</li>\n"
-        "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n",
+        (
+            ("  <li>Messages de chat</li>\n",
+             "  <li>Actualités vues et ouvertes, avec les dates et le nombre d'ouvertures, et vos réactions : "
+             "les administrateurs les voient avec votre nom</li>\n"
+             "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n"),
+            ("modération du chat, notifications", ", lecture des actualités"),
+        ),
     ),
     (
         "gdpr.privacy_text_en",
         "e0713182f7ff1716cd839f8a1087cfa388deaa6c77445d42e7ee6aaa50bd61d0",
-        "  <li>Chat messages</li>\n",
-        "  <li>News you saw and opened, with the dates, and your reactions: the administrators see them with your name</li>\n"
-        "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n",
+        (
+            ("  <li>Chat messages</li>\n",
+             "  <li>News you saw and opened, with the dates and how many times, and your reactions: "
+             "the administrators see them with your name</li>\n"
+             "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n"),
+            ("chat moderation, notifications", ", readership of the news"),
+        ),
     ),
 )
 _SETTINGS = sa.table("settings", sa.column("key", sa.String), sa.column("value", sa.Text))
@@ -72,7 +80,8 @@ def upgrade() -> None:
     if not _news_has(_COUNTED):
         op.add_column(_NEWS, sa.Column(_COUNTED, sa.Boolean(), nullable=False, server_default=sa.true()))
         op.execute(
-            "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP"
+            "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP "
+            "OR id IN (SELECT news_id FROM news_reads)"
         )
     if not _has_activity():
         op.create_table(
@@ -96,16 +105,20 @@ def upgrade() -> None:
     if context.is_offline_mode():
         op.execute("-- Offline SQL mode: the privacy text is only read, and completed, online.")
         return
-    for key, fingerprint, line, added in _PRIVACY_TEXTS:
+    for key, fingerprint, additions in _PRIVACY_TEXTS:
         text = _privacy_text(key)
         if _is_the_first(text, fingerprint):
-            _store(key, text.replace(line, line + added))
+            for after, added in additions:
+                text = text.replace(after, after + added, 1)
+            _store(key, text)
 
 
 def downgrade() -> None:
     if not context.is_offline_mode():
-        for key, fingerprint, _line, added in _PRIVACY_TEXTS:
-            first = _privacy_text(key).replace(added, "")
+        for key, fingerprint, additions in _PRIVACY_TEXTS:
+            first = _privacy_text(key)
+            for after, added in additions:
+                first = first.replace(after + added, after)
             if _is_the_first(first, fingerprint):
                 _store(key, first)
     if _has_activity():

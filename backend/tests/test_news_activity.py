@@ -281,14 +281,35 @@ async def test_two_first_openings_at_the_same_moment_are_one(db_session, members
 
 @needs_postgres
 async def test_two_windows_opened_at_the_same_moment_see_each_news_once(db_session, members):
-    news = [await add_news(db_session, f"News {n}") for n in range(20)]
+    """Written in two orders, they would wait for each other: not every time, hence the rounds."""
+    news = [await add_news(db_session, f"News {n}") for n in range(50)]
 
     async def seeing(number: int):
         async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
             await news_activity.note_seen(db, news if number % 2 else news[::-1], members["alice"])
 
-    await asyncio.wait_for(asyncio.gather(*(seeing(n) for n in range(8))), 20)
-    assert await db_session.scalar(select(func.count()).select_from(NewsActivity)) == len(news)
+    for _ in range(20):
+        await asyncio.wait_for(asyncio.gather(*(seeing(n) for n in range(8))), 20)
+        assert await db_session.scalar(select(func.count()).select_from(NewsActivity)) == len(news)
+        await db_session.execute(delete(NewsActivity))
+        await db_session.commit()
+
+
+@needs_postgres
+async def test_a_news_being_deleted_is_left_out_of_those_seen(db_session, members):
+    kept, gone = [await add_news(db_session, f"News {n}") for n in range(2)]
+
+    async def seeing():
+        async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
+            await news_activity.note_seen(db, [kept, gone], members["alice"])
+
+    async with AsyncSession(db_session.bind) as admin:
+        await admin.execute(delete(News).where(News.id == gone))
+        pending = asyncio.create_task(seeing())
+        await asyncio.wait_for(somebody_waits(db_session.bind), 10)
+        await admin.commit()
+    await asyncio.wait_for(pending, 10)
+    assert (await db_session.scalars(select(NewsActivity.news_id))).all() == [kept]
 
 
 @needs_postgres

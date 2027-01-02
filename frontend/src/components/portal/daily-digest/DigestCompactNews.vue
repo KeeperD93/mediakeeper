@@ -19,7 +19,7 @@
           <span class="dd-badge" :class="main.badgeClass">{{ $t(main.typeKey) }}</span>
           <span class="ddc-when">{{ main.date }}</span>
         </div>
-        <h2 class="ddc-news-title">{{ main.title }}</h2>
+        <h2 :ref="titleOf(main.id)" class="ddc-news-title">{{ main.title }}</h2>
         <div
           v-if="main.lead"
           ref="firstRef"
@@ -81,7 +81,7 @@
               :aria-label="$t('portal.dailyDigest.news.new')"
             />
             <span class="dd-badge" :class="row.view.badgeClass">{{ $t(row.view.typeKey) }}</span>
-            <span class="ddc-row-title">{{ row.view.title }}</span>
+            <span :ref="titleOf(row.key)" class="ddc-row-title">{{ row.view.title }}</span>
             <span class="ddc-when">{{ row.view.date }}</span>
           </button>
           <div v-if="openId === row.key" class="ddc-rowbody">
@@ -113,8 +113,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Megaphone } from 'lucide-vue-next'
+import { useTitlesOnScreen } from '@/composables/portal/useTitlesOnScreen'
 import { DIGEST_ROW_KIND } from '@/constants/dailyDigest'
 import { newsLayout } from '@/utils/portal/dailyDigest'
 import DigestBoostRow from './DigestBoostRow.vue'
@@ -148,11 +149,7 @@ const shownRows = computed(() =>
   moreOpen.value ? rows.value : rows.value.filter(row => !isRead(row)),
 )
 
-function tellShown() {
-  const inList = shownRows.value.filter(row => row.kind === DIGEST_ROW_KIND.NEWS)
-  emit('shown', [main.value.id, ...inList.map(row => row.key)])
-}
-watch(moreOpen, tellShown)
+const titleOf = useTitlesOnScreen(ids => emit('shown', ids))
 
 const mainOpen = ref(false)
 const openId = ref(null)
@@ -189,7 +186,6 @@ function measure() {
 
 let observer = null
 onMounted(() => {
-  tellShown()
   measure()
   if (!hasMore.value) emit('seen', main.value.id)
   if (firstRef.value) {

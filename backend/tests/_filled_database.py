@@ -340,10 +340,10 @@ ON_PURPOSE = {
 ADDED: dict[str, tuple[str, ...]] = {
     # 112: the privacy text says what is kept of the news and of the polls.
     "settings.value": (
-        "  <li>Actualités vues et ouvertes, avec les dates, et vos réactions : les administrateurs les voient avec votre nom</li>\n",
+        "  <li>Actualités vues et ouvertes, avec les dates et le nombre d'ouvertures, et vos réactions : les administrateurs les voient avec votre nom</li>\n",
         "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n",
-        "  <li>News you saw and opened, with the dates, and your reactions: the administrators see them with your name</li>\n",
-        "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n",
+        "  <li>News you saw and opened, with the dates and how many times, and your reactions: the administrators see them with your name</li>\n",
+        "  <li>Poll answers, with no link to your name when the poll is anonymous</li>\n", ", lecture des actualités", ", readership of the news",
     ),
 }
 

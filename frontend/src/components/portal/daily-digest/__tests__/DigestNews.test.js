@@ -5,7 +5,7 @@
  * read ones wait behind « +N ».
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import { mountInFrench } from '@/__tests__/pollFixtures'
 import DigestCompactNews from '../DigestCompactNews.vue'
@@ -139,6 +139,7 @@ describe('DigestNews.vue (full view)', () => {
     wrapper = mountInFrench(DigestNews, {
       props: { news: [news(1, SMILEYS), news(2, SMILEYS)], release },
     })
+    await flushPromises()
     expect(wrapper.emitted('shown')).toEqual([[[1, 2]]])
     await wrapper.find('.dd-more-row').trigger('click')
     await wrapper.get('.dd-more-body .nre button').trigger('click')
@@ -272,9 +273,11 @@ describe('DigestCompactNews.vue (compact view)', () => {
   it('says which titles it shows, and passes on the smiley of the item pressed', async () => {
     const items = [news(1, SMILEYS), news(2, { ...SMILEYS, is_new: true }), news(3)]
     wrapper = mountInFrench(DigestCompactNews, { props: { news: items, release } })
-    expect(wrapper.emitted('shown')).toEqual([[[1, 2]]])
+    await flushPromises()
     await wrapper.get('.ddc-row-more').trigger('click')
-    expect(wrapper.emitted('shown').at(-1)).toEqual([[1, 2, 3]])
+    await flushPromises()
+    // Each once, the last one as it comes out from behind « +N ».
+    expect(wrapper.emitted('shown')).toEqual([[[1, 2]], [[3]]])
     await wrapper.find('.ddc-row-item').trigger('click')
     await wrapper.get('.ddc-rowbody .nre button').trigger('click')
     await wrapper.get('.ddc-news .nre button').trigger('click')
