@@ -116,3 +116,25 @@ async def test_why_a_folder_cannot_be_opened(authed_client, media, key, path, co
 
 async def test_only_an_administrator_opens_a_folder(client):
     assert (await client.get("/api/media/folder/media")).status_code == 401
+
+
+async def test_a_disc_kept_as_a_folder_is_not_taken_apart(authed_client, media):
+    for name in ("Movie/BDMV/STREAM/00800.m2ts", "Old/VIDEO_TS/VTS_01_1.VOB", "Movie/extra.ts"):
+        write_file(media / name, "")
+
+    together = await _open(authed_client, "", "Movie", "Old")
+    assert [one["name"] for one in together["items"]] == ["extra.ts"]
+    # Opened on purpose, its files are told as what the list leaves out.
+    inside = await _open(authed_client, "Movie/BDMV/STREAM")
+    assert (inside["items"], [one["name"] for one in inside["others"]]) == ([], ["00800.m2ts"])
+
+
+@pytest.mark.parametrize(("name", "is_listed"), [
+    ("a.ts", True), ("a.webm", True), ("a.MPG", True), ("a.m2ts", True), ("a.iso", False), ("a.img", False), ("a.srt", False),
+])
+async def test_every_kind_of_video_is_listed_but_the_image_of_a_disc(authed_client, media, name, is_listed):
+    write_file(media / name, "")
+    told = await _open(authed_client)
+    assert bool(told["items"]) is is_listed
+    previous = (await authed_client.get("/api/media/files/media")).json()
+    assert bool(previous["items"]) is is_listed

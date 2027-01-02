@@ -3,6 +3,8 @@ import os
 import re
 from pathlib import Path
 
+from constants.video_files import LISTED_SUFFIXES
+
 from ._io import _is_link
 from .categories import MEDIA_FOLDERS
 from services.path_config import (
@@ -12,7 +14,7 @@ from services.path_config import (
     validate_path_in_roots,
 )
 
-VIDEO_EXTENSIONS = {'.mkv', '.mp4', '.avi', '.mov', '.m4v', '.wmv'}
+VIDEO_EXTENSIONS = LISTED_SUFFIXES
 
 
 def _media_roots() -> list[Path]:

@@ -4,6 +4,7 @@ import os
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from constants.video_files import DISC_FOLDERS
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _ensure_within_media_roots
@@ -60,6 +61,8 @@ def _files_inside(folder: Path, unreadable: list[OSError]) -> Iterator[Path]:
         folders[:] = [
             one.name for one in sorted((place / name for name in folders), key=by_name)
             if _has_listable_name(one.name) and not _is_link(one) and not is_path_within_backup_dir(one)
+            # A disc kept as a folder is one thing: its files are not to be named, nor taken out of it.
+            and one.name.upper() not in DISC_FOLDERS
         ]
         yield from sorted((place / name for name in names if name not in _REBUILT_BY_THE_SYSTEM), key=by_name)
 

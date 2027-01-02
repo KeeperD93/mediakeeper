@@ -38,8 +38,16 @@ async def test_the_list_says_how_many_entries_it_leaves_out(root):
 
     listing = await media_manager.list_files("media")
 
-    assert _names(listing) == ["Extras", "Film.MKV"]
-    assert listing["hidden"] == 4
+    assert _names(listing) == ["Extras", "Film.MKV", "Film.ts"]
+    assert listing["hidden"] == 3
+
+
+async def test_a_disc_kept_as_a_folder_lists_none_of_its_parts(root, authed_client):
+    """Renamed or taken out one by one, they would no longer play."""
+    _write(root, "Film/BDMV/STREAM/00800.m2ts", "Old/VIDEO_TS/VTS_01_1.VOB")
+
+    assert await media_manager.list_files("media", "Film/BDMV/STREAM") == {"items": [], "hidden": 1}
+    assert (await _contents(authed_client, root / "Film", root / "Old"))["hidden"] == 2
 
 
 async def test_a_folder_holding_only_what_the_system_writes_is_empty(root):
@@ -102,10 +110,10 @@ async def test_the_contents_count_every_level_and_what_no_list_shows(root, authe
     (root / "Empty" / "Inside").mkdir(parents=True)
 
     assert await _contents(authed_client, root / "Show") == {
-        "files": 5, "hidden": 4, "complete": True, "links": 0,
+        "files": 5, "hidden": 3, "complete": True, "links": 0,
     }
     assert await _contents(authed_client, root / "Show", root / "Film") == {
-        "files": 6, "hidden": 4, "complete": True, "links": 0,
+        "files": 6, "hidden": 3, "complete": True, "links": 0,
     }
     assert await _contents(authed_client, root / "Empty") == {
         "files": 0, "hidden": 0, "complete": True, "links": 0,

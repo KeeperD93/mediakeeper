@@ -1,4 +1,5 @@
 """Renaming of files/folders + merge of same-named folders."""
+import asyncio
 import logging
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from ._paths import (
     _validate_name,
     _validate_path,
 )
+from ._scratch import _visible_names
 from ._transfer import _fast_move
 from .categories import MEDIA_FOLDERS
 
@@ -129,6 +131,19 @@ async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path,
         return {"error": "merge_failed"}
 
 
+async def _change_capitals(src: Path, dest: Path) -> None:
+    """Give a name that only differs by its capitals, where a disk takes the two for one: by another name on the way,
+    one that can be seen, should it stop there."""
+    names = _visible_names(src, folder=await asyncio.to_thread(src.is_dir), marked=True)
+    aside = next(name for name in names if not _name_taken(name))
+    await _fast_move(str(src), str(aside))
+    try:
+        await _fast_move(str(aside), str(dest))
+    except Exception:
+        await _fast_move(str(aside), str(src))
+        raise
+
+
 async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dict:
     """Rename a file, a folder or a link. A folder joins the one that has the name already
     when ``merge`` says that the user agreed to it."""
@@ -161,6 +176,8 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     if dest is None:
         logger.error("[RENAME] Containment rejected dest: old=%s new=%s", old_path, new_name)
         return {"error": "path_not_allowed"}
+    # Windows gives the name of what is there already, in its own capitals.
+    dest = dest.with_name(new_name)
 
     # SAFETY: never merge/delete when src and dest are the SAME path. Renaming
     # a folder to its own name used to trigger _merge_folder_into(src=dest)
@@ -180,6 +197,9 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
         return {"error": "item_busy"}
     try:
         with claim(*places):
+            if src.name.casefold() == new_name.casefold() and dest.exists() and dest.samefile(src):
+                await _change_capitals(src, dest)
+                return {"success": True, "new_path": str(dest)}
             if dest.exists():
                 # Even if dest.exists() is true, reject the merge when
                 # dest points to the same inode as src.
