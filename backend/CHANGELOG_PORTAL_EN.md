@@ -14,6 +14,10 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Added
+- What's new today? — a thumb now lets members react to a news item, and the arrow on its left opens five other smileys: one each, to change or take back. Members see the numbers, the administrators see the names too.
+- News and polls — a news item that was over could not be read again. A new page in the avatar menu keeps them, with the poll results the members were already shown, without the names.
+
 ### Changed
 - What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.
@@ -22,6 +26,8 @@ This section intentionally has no date so it is not shown to users.
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.
 - What's new today? — in the compact view, a long news item could be cut without "Read more" in some browsers. The button is now always there.
+- What's new today? — a news item that was over or deleted could still show for an hour. It is now gone the next time the window opens.
+- What's new today? — opened by a notification, the window could leave the "New" mark on a news item that was read. The mark now goes when it closes, as usual.
 - Posters — with a keyboard, the page of a title did not open and the buttons stayed invisible. Enter now opens the page, and a white outline shows which poster is selected.
 - Notifications — with a keyboard, after "Load more", the Tab key left the window. It now goes to the first notification added.
 

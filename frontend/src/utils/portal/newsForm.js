@@ -24,6 +24,7 @@ export function formOf(article) {
     type: article?.type || NEWS_TYPE.ANNOUNCEMENT,
     image_url: article?.image_url || '',
     pinned: Boolean(article?.pinned),
+    reactions_enabled: article?.reactions_enabled ?? true,
     start_at: toLocalInput(article?.start_at),
     end_at: toLocalInput(article?.end_at),
   }

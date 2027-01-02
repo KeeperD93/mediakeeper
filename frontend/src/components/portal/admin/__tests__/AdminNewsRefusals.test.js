@@ -21,10 +21,13 @@ const deleteNews = vi.fn()
 const showToast = vi.fn()
 const confirmMock = vi.fn()
 const news = ref([])
+/** What is on show, and the history: read together. */
+const LISTS = 2
 
 vi.mock('@/composables/portal/usePortalNews', () => ({
-  usePortalNews: () => ({
-    news,
+  usePortalNews: ({ past } = {}) => ({
+    news: past ? ref([]) : news,
+    failed: ref(false),
     hasMore: ref(false),
     loading: ref(false),
     fetchNews,
@@ -105,7 +108,7 @@ describe('AdminNews.vue — a refused save', () => {
     expect(form.exists()).toBe(true)
     expect(form.props('errorMessage')).toBe('portal.admin.news.errors.start_at_must_precede_end_at')
     expect(showToast).not.toHaveBeenCalled()
-    expect(fetchNews).toHaveBeenCalledTimes(1) // the first load only
+    expect(fetchNews).toHaveBeenCalledTimes(LISTS) // the first load only
     wrapper.unmount()
   })
 
@@ -132,7 +135,7 @@ describe('AdminNews.vue — a refused save', () => {
     await flushPromises()
 
     expect(showToast).not.toHaveBeenCalled()
-    expect(fetchNews).toHaveBeenCalledTimes(1)
+    expect(fetchNews).toHaveBeenCalledTimes(LISTS)
     expect(wrapper.findComponent(AdminNewsForm).props('errorMessage')).toBe('')
     wrapper.unmount()
   })
@@ -146,7 +149,7 @@ describe('AdminNews.vue — a refused save', () => {
 
     expect(wrapper.findComponent(AdminNewsForm).exists()).toBe(false)
     expect(showToast).toHaveBeenCalledWith('common.saved', TOAST_TYPE.OK)
-    expect(fetchNews).toHaveBeenCalledTimes(2)
+    expect(fetchNews).toHaveBeenCalledTimes(2 * LISTS)
     wrapper.unmount()
   })
 
@@ -222,7 +225,7 @@ describe('AdminNews.vue — a refused deletion', () => {
     await flushPromises()
 
     expect(showToast).toHaveBeenCalledWith('portal.admin.news.errors.not_found', TOAST_TYPE.ERR)
-    expect(fetchNews).toHaveBeenCalledTimes(1)
+    expect(fetchNews).toHaveBeenCalledTimes(LISTS)
     wrapper.unmount()
   })
 
@@ -235,7 +238,7 @@ describe('AdminNews.vue — a refused deletion', () => {
     await flushPromises()
 
     expect(showToast).toHaveBeenCalledExactlyOnceWith('', TOAST_TYPE.ERR)
-    expect(fetchNews).toHaveBeenCalledTimes(1)
+    expect(fetchNews).toHaveBeenCalledTimes(LISTS)
     wrapper.unmount()
   })
 })

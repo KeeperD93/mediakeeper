@@ -126,7 +126,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The whole suite takes 14 to 20 minutes there, as the machine goes.
+    timeout-minutes: 30
 
     services:
       postgres:

@@ -6,7 +6,7 @@ never holds a name nor a text: those are asked for one answer at a time (``read_
 from collections import Counter
 from datetime import UTC, datetime, tzinfo
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -17,6 +17,7 @@ from constants.polls import (
 )
 from constants.xp_actions import POLL_ANSWERED_XP_ACTION
 from core.any_alphabet import folded
+from core.pagination import build_cursor_response, decode_cursor
 from models.portal.poll import Poll, PollAnswer
 from models.portal.profile import UserProfile
 from services.instance_time import get_instance_zone
@@ -34,6 +35,7 @@ from ._rules import (
     pays_xp,
     place_to_write,
     result_on_show,
+    result_was_shown,
 )
 
 
@@ -122,6 +124,23 @@ async def list_polls(db: AsyncSession, user_id: int, role: str) -> list[dict]:
         item["reward"] = _reward(poll, item["answered"]) if earns and item["open"] else None
         items.append(item)
     return sorted(items, key=lambda item: (not item["open"], item["open"] and item["answered"]))
+
+
+async def list_past_polls(db: AsyncSession, role: str, cursor: str | None, limit: int) -> dict:
+    """The results the members of this role were shown, the last asked first. Numbers alone: no name
+    nor text, from any poll and for any reader."""
+    now = datetime.now(UTC)
+    theirs = (Poll.audience.in_(audiences_of(role)), result_was_shown(now))
+    query = select(Poll).where(*theirs).options(undefer(Poll.ballots)).order_by(Poll.id.desc()).limit(limit)
+    if cursor and (after := (decode_cursor(cursor) or {}).get("id")):
+        query = query.where(Poll.id < after)
+    polls = list(await db.scalars(query))
+    total = await db.scalar(select(func.count(Poll.id)).where(*theirs))
+    answers, zone = await answers_of(db, polls), await get_instance_zone(db)
+    items = [
+        {**described(poll, answers[poll.id], now=now, zone=zone, manages=False), "shows_names": False} for poll in polls
+    ]
+    return build_cursor_response(items, total or 0, limit)
 
 
 async def _names_of(db: AsyncSession, user_ids: set[int], lang: str) -> dict[int, str]:

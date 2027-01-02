@@ -64,6 +64,12 @@ def result_on_show(now: datetime) -> ColumnElement[bool]:
     )))
 
 
+def result_was_shown(now: datetime) -> ColumnElement[bool]:
+    """The clause keeping the polls that are over and whose result the members were shown, for
+    however long: the history keeps it."""
+    return and_(Poll.ends_at <= now, Poll.results_visible, Poll.result_days.is_not(None))
+
+
 def pays_xp(poll: Poll) -> bool:
     return poll.audience == AUDIENCE_EVERYONE
 

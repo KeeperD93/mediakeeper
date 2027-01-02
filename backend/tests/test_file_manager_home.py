@@ -141,6 +141,15 @@ async def test_the_place_of_a_new_title_is_the_one_that_looks_like_it(authed_cli
     ]
 
 
+async def test_the_first_show_does_not_go_with_the_films(authed_client, media):
+    """Of a new library: the place of the shows is still empty."""
+    _fill(media, *(f"films/Film {n} (1999)/a.mkv" for n in range(3)))
+    unsaid = {"new_series": None, "new_films": None}
+    for order in (1, -1):
+        media_manager.categories._categories_cache[:] = media_manager.categories._categories_cache[::order]
+        assert await _homes(authed_client, media, SHOW, **unsaid) == [("series/Test Show (2005)/Saison 02", False, False)]
+
+
 async def test_a_place_that_cannot_be_read_stops_nothing(authed_client, media):
     (media / "films").rmdir()
     answer = await authed_client.post(ROUTE, json=_asked(SHOW, FILM))

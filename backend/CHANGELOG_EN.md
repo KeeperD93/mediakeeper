@@ -10,7 +10,15 @@ This section intentionally has no date so it is not shown to users.
 
 ## [Unreleased]
 
+### Action
+- Privacy — MediaKeeper now records who saw and opened a news item, and which smiley each member reacted with. If the privacy text of the installation was changed, add it there; the same after the settings of an older backup were put back.
+- News and polls — the news items that are over and the poll results already shown become visible again to the members, even those who joined since. Before updating, delete what should no longer be read, such as a code or a link.
+
 ### Added
+- News — nothing said whether a news item was read. Each row now shows how many members saw and opened it, and their reactions; a click gives the names and the dates.
+- News — members can react to a news item with a smiley. A setting turns the reactions off, one news item at a time.
+- News — the news items that are over were mixed with the others. They now have their own history, below the current ones, with their numbers; the members can read them again too, as long as they are not deleted.
+- Polls — a result shown to the members went away after a few days. It now stays in their "News and polls" page, without the names; a result never shown is not there.
 - Duplicates — a deleted file was gone at once. It now waits in a trash, for 30 days or the time chosen, and can be put back. Its space is only freed afterwards.
 - News — the text was plain, with neither bold nor headings. It now takes the formatting of a help article (headings, sizes, colors, lists, links), and a preview shows the result before publishing.
 - News — the text being written was lost if the window closed. It is now kept by the browser as it is typed, and comes back when the window opens again, with a button to start over.
@@ -21,6 +29,8 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — libraries kept by letter, by year, by genre or by collection stay that way. A title that is already there is found in its subfolder, and a new one goes to its letter or its year.
 - New media manager — a title that has no folder yet goes to the place chosen for its kind: series, anime, documentary or film. That choice is kept for the next ones, and can be changed when putting away.
 - New media manager — renaming, moving, extracting and deleting can be undone, at once or later from "Last actions". Subtitles and pictures follow their video.
+- New media manager — subtitles follow their video even under another name, as "French.srt" or those of a "Subs" folder. They take the name of the video and keep their language.
+- New media manager — when the disk of a place is no longer plugged in, only its folder is left, empty. Nothing is sent there: these files would be hidden once the disk is back.
 - New media manager — what is deleted or replaced waits in the same trash as that of Duplicates, 30 days or the time chosen. "Delete right away" is still there.
 - New media manager — two folders can be opened side by side. Files go from one to the other with the mouse, or with cut and paste.
 - New media manager — when a file is already there, the two are compared: picture, languages, duration, size and date. Neither is replaced unless asked to.
@@ -56,6 +66,8 @@ This section intentionally has no date so it is not shown to users.
 - Duplicates — the "Preferred codec" rule understood neither "H265" nor "x265", the other names of HEVC: the version wanted could be deleted. It now understands them.
 - Duplicates — the "Minimum resolution" rule always kept the highest definition, even when followed by "Keep the smallest". It now means "at least": the next rule decides between the versions that are high enough, and when none is, the highest stays.
 - Picture quality — a widescreen film without its black bars was rated below its real quality: a 4K film showed as "1080p". Duplicates, Statistics and Media Health now read the width of the picture as well.
+- News — when the list could not be read, it showed as empty. It now says so, and offers to try again.
+- News — past twenty news items, an old pinned one came back a second time after "Load more". Each now shows once.
 - Help — in the editor of an article, the same text size could not be picked twice in a row. The menu now follows the selected text.
 - Help — in the editor of an article, a line starting with a year, such as "2027. A good year", became a list and showed as "1. A good year". It now stays as it is, and so does "M. Smith" pasted as plain text.
 - Portal administration — a click beside a window being filled in closed it and erased the text, such as that of a news item. It now closes from the cross, "Cancel" or the Escape key.

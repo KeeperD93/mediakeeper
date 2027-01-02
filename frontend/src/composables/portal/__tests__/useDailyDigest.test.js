@@ -86,6 +86,26 @@ describe('useDailyDigest', () => {
     expect(api.compact.value).toBe(true)
   })
 
+  it.each([
+    ['answers first', ['kept', 'fresh']],
+    ['answers last', ['fresh', 'kept']],
+  ])('shows the digest asked last, when the one before it %s', async (_, order) => {
+    const api = await setup(null)
+    const answers = {}
+    for (const name of ['kept', 'fresh']) {
+      apiGet.mockImplementationOnce(() => new Promise(resolve => (answers[name] = resolve)))
+    }
+    const readings = { kept: api.load(), fresh: api.load({ force: true }) }
+    for (const name of order) {
+      answers[name]({ dismissed: false, compact: false, digest: { news: [], name } })
+      await readings[name]
+      // Until it came, the window waits: it never shows one, then the other.
+      expect(api.loading.value).toBe(name === 'kept' && order[0] === 'kept')
+    }
+    expect(api.digest.value.name).toBe('fresh')
+    expect(await readings.kept).toBe(false)
+  })
+
   it('takes the view the account keeps when nothing was switched meanwhile', async () => {
     const api = await setup()
     apiGet.mockResolvedValueOnce({ dismissed: false, compact: true, digest: { news: [] } })
@@ -95,7 +115,7 @@ describe('useDailyDigest', () => {
     expect(api.compact.value).toBe(true)
   })
 
-  it('marks a news item read once, dismissed, and only a new one', async () => {
+  it('marks a news item read once, dismissed, and only a new one, and notes each opening', async () => {
     const api = await setup()
 
     api.readNews(1)
@@ -103,7 +123,9 @@ describe('useDailyDigest', () => {
     api.readNews(2)
 
     expect(apiPost.mock.calls.map(([url]) => url)).toEqual([
+      '/api/portal/news/1/opened',
       '/api/portal/news/read/1?dismissed=true',
+      '/api/portal/news/2/opened',
     ])
     expect(api.digest.value.news[0].is_new).toBe(false)
   })
