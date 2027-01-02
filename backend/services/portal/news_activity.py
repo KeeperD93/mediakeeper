@@ -5,7 +5,7 @@ administrators (``services.portal.news_audience``).
 """
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import ColumnElement, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.news_activity import (
@@ -114,13 +114,13 @@ async def _reactions(db: AsyncSession, user_id: int, news_ids: list[int]) -> dic
     return shown
 
 
-async def with_reactions(db: AsyncSession, user_id: int, items: list[dict]) -> list[dict]:
-    """News read a while ago, each with its reactions of now: nothing where they are cut. One deleted
-    since is left out."""
+async def with_reactions(db: AsyncSession, user_id: int, items: list[dict], kept: ColumnElement[bool]) -> list[dict]:
+    """News read a while ago, each with its reactions of now: nothing where they are cut. Those that
+    ``kept`` lets go of since, or that were deleted, are left out."""
     if not items:
         return []
     rows = await db.execute(
-        select(News.id, News.reactions_enabled).where(News.id.in_([item["id"] for item in items]))
+        select(News.id, News.reactions_enabled).where(News.id.in_([item["id"] for item in items]), kept)
     )
     takes_reactions = {news_id: on for news_id, on in rows}
     shown = await _reactions(db, user_id, [news_id for news_id, on in takes_reactions.items() if on])
@@ -137,7 +137,7 @@ async def list_history(db: AsyncSession, user_id: int, cursor: str | None, limit
         query = query.where(News.id < after)
     total = await db.scalar(select(func.count(News.id)).where(out))
     items = [{**as_members_read(news), "live": bool(is_live)} for news, is_live in await db.execute(query)]
-    return build_cursor_response(await with_reactions(db, user_id, items), total or 0, limit)
+    return build_cursor_response(await with_reactions(db, user_id, items, out), total or 0, limit)
 
 
 async def export_activity(db: AsyncSession, user_id: int) -> list[dict]:

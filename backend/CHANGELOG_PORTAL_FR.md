@@ -28,6 +28,7 @@ utilisateurs.
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.
 - Quoi de neuf aujourd'hui ? — dans la vue compacte, une longue actualité pouvait être coupée sans « Lire la suite » avec certains navigateurs. Le bouton est maintenant toujours là.
+- Quoi de neuf aujourd'hui ? — une actualité terminée ou supprimée pouvait encore s'afficher pendant une heure. Elle n'est maintenant plus là à l'ouverture suivante.
 - Quoi de neuf aujourd'hui ? — ouverte par une notification, la fenêtre pouvait laisser la marque « Nouveau » sur une actualité pourtant lue. La marque part maintenant à la fermeture, comme d'habitude.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.

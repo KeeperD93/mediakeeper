@@ -150,7 +150,7 @@ async def test_no_member_ever_reads_a_name(client, db_session, members):
         reader = signed_in(client, name)
         for path in (f"{NEWS}/{news}/audience", f"{NEWS}/admin"):
             assert (await reader.get(path)).status_code == 403
-        told = [await reader.get(path) for path in (NEWS, f"{NEWS}/unread", "/api/portal/daily-digest")]
+        told = [await reader.get(path) for path in (NEWS, f"{NEWS}/unread", f"{NEWS}/history", "/api/portal/daily-digest")]
         told += [await reader.post(f"{NEWS}/{news}/opened"), await reader.put(f"{NEWS}/{news}/reaction", json={"reaction": "like"})]
         for answer in told:
             assert answer.status_code == 200

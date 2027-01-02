@@ -1,15 +1,16 @@
 """Seeing, opening and reacting to a news: what is counted, what is refused, and what a member gets back."""
 import asyncio
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import delete, event, func, select, update
+from sqlalchemy import delete, event, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.news_activity import NEWS_OPENING_GAP_SECONDS, NEWS_REACTIONS
 from models.portal.news import News, NewsActivity, NewsRead
 from models.user import User
-from services.portal import news_activity
+from services.portal import daily_digest_sources, news_activity
 from tests._news_helpers import NEWS, activity, add_news, reacted, signed_in
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres, somebody_waits
@@ -164,12 +165,32 @@ async def test_the_digest_counts_the_reactions_of_now_and_names_nobody(client, d
         assert {item["id"]: item for item in await _digest(client, "alice")}[news]["reactions"] == shown
 
 
-async def test_a_news_deleted_since_leaves_the_digest_kept(client, db_session, members):
+@pytest.mark.parametrize("since", [
+    delete(News), update(News).values(end_at=datetime(2026, 12, 1, tzinfo=UTC)),
+    update(News).values(start_at=datetime(2099, 1, 1, tzinfo=UTC)),
+], ids=["deleted", "over", "put off"])
+async def test_a_news_no_longer_on_show_leaves_the_digest_kept(client, db_session, members, since):
     kept, gone = await add_news(db_session, "Kept"), await add_news(db_session, "Gone")
     assert {item["id"] for item in await _digest(client, "alice")} == {kept, gone}
-    await db_session.execute(delete(News).where(News.id == gone))
+    await db_session.execute(since.where(News.id == gone))
     await db_session.commit()
     assert [item["id"] for item in await _digest(client, "alice")] == [kept]
+
+
+async def test_a_digest_that_held_one_news_alone_is_empty_once_it_is_over(client, db_session, members, monkeypatch):
+    """Nothing left to show: the window does not open by itself on that."""
+    monkeypatch.setattr(daily_digest_sources, "closest_achievement", AsyncMock(return_value=None))
+    monkeypatch.setattr("api.portal_changelog.latest_release", lambda *_: None)
+    news = await add_news(db_session)
+
+    async def shown() -> tuple[bool, int]:
+        digest = (await signed_in(client, "alice").get("/api/portal/daily-digest")).json()["digest"]
+        return digest["empty"], len(digest["news"])
+
+    assert await shown() == (False, 1)
+    await db_session.execute(update(News).where(News.id == news).values(end_at=datetime(2026, 12, 1, tzinfo=UTC)))
+    await db_session.commit()
+    assert await shown() == (True, 0)
 
 
 async def test_the_activity_leaves_with_the_account_and_with_the_news(client, db_session, members):
@@ -198,7 +219,7 @@ async def test_the_reactions_cost_the_same_for_one_member_and_for_many(client, d
 
         event.listen(engine, "before_cursor_execute", note)
         try:
-            await news_activity.with_reactions(db_session, members["alice"], [{"id": one} for one in news])
+            await news_activity.with_reactions(db_session, members["alice"], [{"id": one} for one in news], true())
         finally:
             event.remove(engine, "before_cursor_execute", note)
         return len(sent)

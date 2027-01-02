@@ -27,7 +27,7 @@ from services.portal.available import get_recently_added
 from services.portal.available_localize import localize_emby_items
 from services.portal.exclusions import get_exclusion_filters
 from services.portal.mk_events_crud import list_for_user as list_events_for_user
-from services.portal.news import count_new_for_user
+from services.portal.news import count_new_for_user, live_at
 from services.portal.news import list_active_for_user as list_news_for_user
 from services.portal.news_activity import with_reactions
 from services.portal.personal_utils import _playback_user_filter
@@ -168,8 +168,9 @@ async def latest_news(db: AsyncSession, user_id: int) -> list[dict]:
 
 
 async def news_with_reactions(db: AsyncSession, user_id: int, news: list[dict]) -> list[dict]:
+    """Those still on show, out of news read up to an hour ago."""
     try:
-        return await with_reactions(db, user_id, news)
+        return await with_reactions(db, user_id, news, live_at(datetime.now(timezone.utc)))
     except Exception as e:  # noqa: BLE001
         logger.debug("[DIGEST] news reactions failed: %s", e)
         return news
