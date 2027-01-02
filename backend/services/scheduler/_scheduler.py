@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from core.datetimes import assume_utc
+from core.errors import CodedError
 from core.instance_role import (
     TEST_ROLES,
     instance_role,
@@ -109,9 +110,9 @@ class Scheduler:
             async with AsyncSession(self._engine, expire_on_commit=False) as db, progress_shown(self._engine, key):
                 await defn["handler"](db)
         except Exception as e:
-            # The admin screen and the alert name the exception class only; its
-            # message (a path, a query) stays in the log.
-            error = type(e).__name__
+            # The admin screen and the alert name the code, or the exception class
+            # only; its message (a path, a query) stays in the log.
+            error = e.code if isinstance(e, CodedError) else type(e).__name__
             logger.exception("[scheduler] Task error %s: %s", key, e)
             # Once per outage: the retries that fail add none.
             await alert_outage(AlertType.SCHEDULER_TASK_CRASHED, key, {"task": key, "error": error})

@@ -17,9 +17,10 @@
 
     <BackupDestinationSection
       v-model:backup-dir-input="backupDirInput"
-      :current-dir="backupInfo?.backup_dir || '/data/backups'"
+      :current-dir="backupInfo?.backup_dir"
       :backup-dirs="backupDirs"
       :locked="backupDirLocked"
+      :missing="backupDirMissing"
       @change-dir="changeBackupDir"
     />
 
@@ -62,6 +63,7 @@ const {
   backupDirs,
   backupDirInput,
   backupDirLocked,
+  backupDirMissing,
   retentionMode,
   retentionDays,
   retentionCount,

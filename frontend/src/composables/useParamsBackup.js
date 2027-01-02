@@ -2,7 +2,7 @@ import { ref, computed } from 'vue'
 import { resolveApiError, useApi } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { BACKUP_KEY_MISMATCH } from '@/constants/backup'
+import { BACKUP_DIRECTORY_MISSING, BACKUP_KEY_MISMATCH } from '@/constants/backup'
 import { useI18n } from 'vue-i18n'
 import { useBackupRetention } from '@/composables/useBackupRetention'
 import { useConfirm } from '@/composables/useConfirm'
@@ -14,7 +14,8 @@ const backupLoading = ref(false)
 const backupCreating = ref(false)
 const backupRestoring = ref(null)
 const backupDirs = ref([])
-const backupDirInput = ref('/data/backups')
+const backupDirInput = ref('')
+const backupDirMissing = ref(false)
 // Same parts as the scheduled backup (DEFAULT_COMPONENTS on the server), in
 // the order the screen lists them: the optional log files last.
 const selectedComponents = ref({
@@ -65,11 +66,15 @@ export function useParamsBackup() {
       const data = await apiGet('/api/backup/info')
       if (!data) return false
       backupInfo.value = data
-      backupDirInput.value = data.backup_dir || '/data/backups'
+      backupDirMissing.value = false
+      backupDirInput.value = data.backup_dir
       readRetention(data)
       return true
     } catch (e) {
-      showFailure('loadBackupInfo', e, 'common.apiError.loadFailed')
+      // The page itself says which folder to add, for as long as it takes to do it.
+      backupDirMissing.value = e?.message === BACKUP_DIRECTORY_MISSING
+      if (backupDirMissing.value) console.error('[useParamsBackup.loadBackupInfo]', e)
+      else showFailure('loadBackupInfo', e, 'common.apiError.loadFailed')
       return false
     } finally {
       backupLoading.value = false
@@ -239,6 +244,7 @@ export function useParamsBackup() {
     backupDirs,
     backupDirInput,
     backupDirLocked,
+    backupDirMissing,
     ...retention,
     selectedComponents,
     COMPONENT_LABELS,

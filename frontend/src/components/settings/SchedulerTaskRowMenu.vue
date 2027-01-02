@@ -9,7 +9,13 @@
     <div v-if="task.last_error" class="strm-section">
       <div class="strm-section-title strm-error-title">{{ $t('scheduler.lastError') }}</div>
       <div class="strm-error-body">
-        {{ $t('scheduler.lastErrorDetail', { type: task.last_error }) }}
+        <!-- A refusal named by its code says what to do; otherwise only the kind of error is known. -->
+        {{
+          $t(
+            `common.apiError.${task.last_error}`,
+            $t('scheduler.lastErrorDetail', { type: task.last_error }),
+          )
+        }}
       </div>
     </div>
     <div class="strm-actions">

@@ -19,7 +19,7 @@ from services.backup import (
     list_backups,
     resolve_backup_dir,
 )
-from services.path_config import is_backup_dir_locked
+from services.path_config import BackupDirectoryMissing, is_backup_dir_locked
 
 from ._schemas import BackupRequest
 from ._shared import logger
@@ -56,6 +56,8 @@ async def create_backup_endpoint(
     components = {**DEFAULT_COMPONENTS, **req.components}
     try:
         result = await create_backup(db, components=components, label=req.label)
+    except BackupDirectoryMissing:
+        raise  # answered as for the other routes, in main.py
     except Exception as e:
         logger.error("[backup] Creation error: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail="backup_create_failed") from e
