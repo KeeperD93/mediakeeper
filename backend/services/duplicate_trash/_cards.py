@@ -17,8 +17,14 @@ CARD, DAYS = "card.json", "days.json"
 _CARD_MAX, _DAYS_MAX = 512 * 1024, 4 * 1024 * 1024
 # The history holds no longer title.
 TITLE_MAX = 500
-# A few minutes less than a day: a daily task is never on time to the second.
-_A_DAY_S = 86400 - 600
+# What a disk gives a file, whatever it holds, or a multiple of it.
+_A_BLOCK = 4096
+_A_DAY_S = 86400
+# A daily task is never on time to the second.
+_EARLY_S = 600
+# The hours the other tasks may take before it, and the day it misses when it comes sooner after that. Beyond, the
+# server was off.
+_LATE_S = _A_DAY_S + 6 * 3600
 
 
 @dataclass(frozen=True)
@@ -34,18 +40,22 @@ class Card:
     every: bool  # all of them did, not one at least
 
 
-def write_whole(path: Path, told: object) -> None:
+def _write_whole(path: Path, text: str) -> None:
     """The old file or the new one, never half of either."""
     half = path.with_name(path.name + ".part")
-    with open(half, "w", encoding="ascii") as f:
-        f.write(json.dumps(told))
-        f.flush()
-        os.fsync(f.fileno())
+    _write(half, "w", text)
     os.replace(half, path)
 
 
+def _write(path: Path, mode: str, text: str) -> None:
+    with open(path, mode, encoding="ascii") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+
+
 def write_card(entry: Path, card: Card) -> None:
-    write_whole(entry / CARD, asdict(card))
+    _write_whole(entry / CARD, json.dumps(asdict(card)))
 
 
 def _read(path: Path, longest: int) -> object:
@@ -116,10 +126,11 @@ class Counted(NamedTuple):
 
     days: int
     at: float  # when the last one was counted
+    due: float  # when the next one is over
     limit: int  # the delay that held then: after a new installation, nothing else remembers it
 
 
-NOT_COUNTED = Counted(0, 0.0, TRASH_DAYS_DEFAULT)
+NOT_COUNTED = Counted(0, 0.0, 0.0, TRASH_DAYS_DEFAULT)
 type Days = dict[str, Counted]
 
 
@@ -129,20 +140,36 @@ def read_days(trash: Path) -> Days:
     days: Days = {}
     for entry_id, counted in told.items() if isinstance(told, dict) else ():
         match counted:
-            case [int(number), int() | float() as at, int(limit)] if number >= 0 and 1 <= limit <= TRASH_DAYS_MAX:
-                days[entry_id] = Counted(number, at, limit)
+            case [int(number), int() | float() as at, int() | float() as due, int(limit)] if (
+                number >= 0 and abs(due - at) < 2 * _A_DAY_S and 1 <= limit <= TRASH_DAYS_MAX
+            ):
+                days[entry_id] = Counted(number, at, due, limit)
     return days
+
+
+def write_days(trash: Path, days: Days) -> None:
+    """With room to spare, for a full disk: nothing would leave it if the days no longer passed. They are then written
+    over the former ones. Cut short there, they can no longer be read and start again from none."""
+    path, text = trash / DAYS, json.dumps(days)
+    try:
+        _write_whole(path, text.ljust((len(text) * 11 // 10 // _A_BLOCK + 1) * _A_BLOCK))
+    except OSError:
+        room = 0 if path.is_symlink() or not path.is_file() else path.stat().st_size
+        if len(text) > room:
+            raise
+        _write(path, "r+", text.ljust(room))
 
 
 def next_day(counted: Counted | None, chosen: int | None, now: float) -> Counted:
     """One more day for each day spent running, never two at once, whatever the clock says.
 
+    Each is over at the hour of the one before, whenever the task came: late today and on time tomorrow are two days.
     A last count more than a day ahead: the clock was wrong, the day counted under it is taken back.
     ``chosen``: the delay of the settings, ``None`` when nobody chose any."""
-    if counted is None:
-        counted = NOT_COUNTED._replace(at=now)
-    number, at, limit = counted
+    number, at, due, limit = counted or Counted(0, now, now + _A_DAY_S, TRASH_DAYS_DEFAULT)
     limit = limit if chosen is None else chosen
-    if -86400 < now - at < _A_DAY_S:
-        return Counted(number, at, limit)
-    return Counted(number + 1 if now > at else max(0, number - 1), now, limit)
+    if now <= at - _A_DAY_S:
+        return Counted(max(0, number - 1), now, now + _A_DAY_S, limit)
+    if now < due - _EARLY_S:
+        return Counted(number, at, due, limit)
+    return Counted(number + 1, now, (due if now - due < _LATE_S else now) + _A_DAY_S, limit)

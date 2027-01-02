@@ -35,7 +35,8 @@ or restore a backup.
 
 The task "Empty the trash of the duplicates" runs once a day. It counts one
 day at most at each run, whatever the clock of the server says: a server
-that was off, or whose clock jumped, keeps the files longer, never less.
+that was off keeps the files longer, and a clock that jumps years ahead takes
+them no sooner than a day or two.
 
 A file leaves only while a version that was kept is still at its place, whole
 and of the same size. When none is, it may be the last one you have: it

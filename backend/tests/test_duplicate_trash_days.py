@@ -15,6 +15,7 @@ from _trash_bench import (
     START,
     TRASH,
     days_pass,
+    full_disk,
     put,
     put_id,
     seen,
@@ -50,11 +51,21 @@ def _wrong_clock(by: float):
     # The task never starts to the second.
     ([(day * A_DAY, day * A_DAY - 300 * (day % 2)) for day in range(40)], 30, 30),
     ([(hour * HOUR, hour * HOUR) for hour in range(40 * 24)], 30, 31),
+    # Other tasks go first, for hours or not at all.
+    *(([(day * A_DAY + HOUR * late[day % 3], day * A_DAY + HOUR * late[day % 3]) for day in range(60)], 30, 31)
+      for late in ([0, 1, 0], [1, 0, 2], [5, 0, 3])),
+    # The server was off every other day: only those it ran count.
+    ([(day * 2 * A_DAY, day * 2 * A_DAY) for day in range(40)], 60, 60),
     (_wrong_clock(YEAR), 30, 33),
     (_wrong_clock(-10 * YEAR), 30, 33),
-    # Two programs on the same media, one of them two days ahead.
-    ([(hour * HOUR, hour * HOUR + ahead) for hour in range(0, 60 * 24, 4) for ahead in (0, 2 * A_DAY)], 60, 60),
-], ids=["every day", "a few minutes early", "every hour", "a year ahead", "ten years back", "two clocks"])
+    # Two programs on the same media, one of them ahead: neither may count what the other has.
+    *(([(hour * HOUR, hour * HOUR + ahead) for hour in range(0, 60 * 24, 4) for ahead in (0, apart * A_DAY)], least, 60)
+      for apart, least in ((0.5, 29), (1.2, 60), (1.9, 60), (2, 60))),
+], ids=[
+    "every day", "a few minutes early", "every hour", "late by an hour", "late by two hours", "late by five hours",
+    "off every other day", "a year ahead", "ten years back", "two clocks half a day apart",
+    "two clocks a day and hours apart", "two clocks nearly two days apart", "two clocks two days apart",
+])
 def test_thirty_days_are_thirty_days(media, passages, least, most):
     waited = _days_waited(media, passages)
     assert least <= (waited if waited is not None else 60) <= most
@@ -70,8 +81,8 @@ def test_what_is_listed_says_the_days_already_counted(media):
 
 
 @pytest.mark.parametrize("told", [
-    "", "[3]", '{"%s": "twelve"}', '{"%s": [-4, 1, 30]}', '{"%s": [25, 1]}', '{"%s": [NaN, 1, 30]}', '{"%s": [25, 1, 0]}',
-    '{"%s": [25, 1, 366]}',
+    "", "[3]", '{"%s": "twelve"}', '{"%s": [-4, 1, 2, 30]}', '{"%s": [25, 1, 30]}', '{"%s": [NaN, 1, 2, 30]}',
+    '{"%s": [25, 1, NaN, 30]}', '{"%s": [25, 1, 1e12, 30]}', '{"%s": [25, 1, 2, 0]}', '{"%s": [25, 1, 2, 366]}',
 ])
 def test_a_count_that_was_lost_starts_again(media, told):
     entry_id = put_id(media, copy(media, "Films"), copy(media, "Kept"))
@@ -85,16 +96,25 @@ def test_a_full_disk_neither_loses_a_card_nor_counts_twice(media, monkeypatch):
     for name in "AB":
         put(copy(media, name), copy(media, "Kept"))
     days_pass(media, 10)
+    full_disk(monkeypatch)
 
-    def full(*_args):
-        raise OSError(28, "No space left on device")
+    for _ in range(3):
+        assert _sweep.count_a_day(media / TRASH, 30, START + 10 * A_DAY) == []
 
-    with monkeypatch.context() as patch:
-        patch.setattr(_sweep, "write_whole", full)
-        for _ in range(3):
-            assert _sweep.count_a_day(media / TRASH, 30, START + 10 * A_DAY) == []
+    assert {(entry["state"], entry["counted"]) for entry in waiting(media)} == {("here", 10)}
 
-    assert {(entry["state"], entry["counted"]) for entry in waiting(media)} == {("here", 9)}
+
+def test_a_disk_that_stays_full_gets_its_room_back_on_time(media, monkeypatch):
+    """What waits there is what fills it: days that no longer pass would leave it full for good."""
+    for n in range(200):
+        put(copy(media, f"Films/{n}"), copy(media, "Kept"))
+    days_pass(media, 8)
+    full_disk(monkeypatch)
+    room = (media / TRASH / "days.json").stat().st_size
+
+    assert days_pass(media, 22, start=8) == []
+    assert (media / TRASH / "days.json").stat().st_size == room  # there is none to take more
+    assert days_pass(media, 1, start=30) == [30] * 200
 
 
 def test_what_is_due_says_what_was_kept(media):

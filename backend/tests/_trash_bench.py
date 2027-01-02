@@ -1,7 +1,9 @@
 """Files put in the trash as the Duplicates page puts them, without the page."""
 from __future__ import annotations
 
+import errno
 import json
+import os
 import re
 from pathlib import Path
 
@@ -49,6 +51,18 @@ def days_pass(media: Path, number: int, *, start: int = 0, limit: int = 30) -> l
             assert not isinstance(_gestures.erase(media / TRASH, due.entry_id, by_hand=False), str)
             gone.append(day)
     return gone
+
+
+def full_disk(monkeypatch) -> None:
+    """No room for the days written anew beside the others: they can only be written over."""
+    replace = os.replace
+
+    def refused(src, target):
+        if Path(target).name == "days.json":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        replace(src, target)
+
+    monkeypatch.setattr(os, "replace", refused)
 
 
 def media_folders(monkeypatch, *folders: Path) -> None:

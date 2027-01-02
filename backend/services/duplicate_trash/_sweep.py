@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from ._cards import DAYS, next_day, read_card, read_days, write_whole
+from ._cards import next_day, read_card, read_days, write_days
 from ._gestures import drop_empty
 from ._trash import LEAVING, Kept, content_of, entries, id_of, is_back, kept_for
 
@@ -25,9 +25,9 @@ def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
     days = {entry.name: next_day(before.get(entry.name), chosen, now) for entry in found if entry.name == id_of(entry)}
     if days != before:
         try:
-            write_whole(trash / DAYS, days)
+            write_days(trash, days)
         except OSError as exc:
-            # A full disk: the same count gives the same answer next time, no day counts twice.
+            # The same count gives the same answer next time: no day counts twice.
             logger.warning("[DUPLICATES] Days not written in %r: %r", str(trash), exc)
     due = []
     for entry in found:

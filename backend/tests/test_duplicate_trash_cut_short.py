@@ -17,7 +17,17 @@ from _power_bench import (
     film_and_kept,
     watched_power,
 )
-from _trash_bench import A_DAY, START, TRASH, days_pass, put, put_id, seen, waiting
+from _trash_bench import (
+    A_DAY,
+    START,
+    TRASH,
+    days_pass,
+    full_disk,
+    put,
+    put_id,
+    seen,
+    waiting,
+)
 
 from services.duplicate_trash import _gestures, _sweep
 
@@ -91,6 +101,23 @@ def test_counting_a_day(media, power, days):
         [entry] = waiting(media)
         assert entry["state"] == "here" and entry["counted"] <= days, where
         gone = days_pass(media, 40, start=days + 1)
+        assert len(gone) == 1 and gone[0] >= 30, where
+
+
+def test_counting_a_day_on_a_full_disk(media, power, monkeypatch):
+    """Written over, the days cut short may be lost: they start again, and the film waits longer."""
+    def prepare() -> str:
+        entry_id = _in_trash(media)
+        days_pass(media, 12)
+        return entry_id
+
+    def count(_entry_id) -> None:
+        with monkeypatch.context() as patch:
+            full_disk(patch)
+            _sweep.count_a_day(media / TRASH, 30, START + 12 * A_DAY)
+
+    for _, where in every_stop(power, prepare, count):
+        gone = days_pass(media, 60, start=13)
         assert len(gone) == 1 and gone[0] >= 30, where
 
 
