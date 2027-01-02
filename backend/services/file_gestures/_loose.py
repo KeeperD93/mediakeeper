@@ -30,7 +30,8 @@ logger = logging.getLogger("mediakeeper.file_gestures")
 _FOLDERS: Final[frozenset[str]] = frozenset({
     "sub", "subs", "subtitle", "subtitles", "sous-titre", "sous-titres", "sous titres", "srt", "untertitel", "subtitulos", "subtítulos",
 })
-_MARKS: Final[frozenset[str]] = frozenset(_LANGUAGES | _FLAGS | _FOLDERS)
+# "es-419", "zh-Hans": what follows a language, as platforms write it.
+_MARKS: Final[frozenset[str]] = frozenset(_LANGUAGES | _FLAGS | _FOLDERS | {"419", "hans", "hant", "latn", "cyrl"})
 # What a player shows of a subtitle beside its language.
 _KEPT_FLAGS: Final[tuple[str, ...]] = ("sdh", "cc", "hi", "commentary")
 _SAME_CODE: Final[dict[str, str]] = {"français": "fr", "francais": "fr"}
@@ -131,7 +132,9 @@ def _tells_another(name: _Name, video: _Name) -> bool:
         return (told.first, told.last) != (its.first, its.last) or len({told.season, its.season} - {None}) > 1
     if video.title_words and video.title_words <= {_plain(word) for word in name.words}:
         more = {word for word in name.words if _plain(word) not in video.title_words}
-        if any(map(_SEQUEL_RE.fullmatch, name.title_words - video.title_words)) or more & _ROMAN and (more - _ROMAN) & _LANGUAGES:
+        # Right after the title: "Movie.2.fr", and neither "2_Movie.fr" nor "Movie.DTS.5.1".
+        after = name.words[max(i for i, word in enumerate(name.words) if _plain(word) in video.title_words) + 1 :][:1]
+        if any(map(_SEQUEL_RE.fullmatch, after)) or more & _ROMAN and (more - _ROMAN) & _LANGUAGES:
             return True
     if name.year is None or video.year is None:
         return False
@@ -210,9 +213,11 @@ def _of_its_rank(some: Sequence[_Subtitle], video: Path) -> Sequence[_Subtitle]:
 def _marks_of(text: str, video: Path) -> list[str]:
     """What its name says of it, as a player reads it: "fr", "forced". Nothing of a word that may be of the title."""
     name, its = _read(text), _read(video.stem)
-    words = [word for word in name.words if not _SEQUEL_RE.fullmatch(word)]
+    # After the whole name of the video, whatever it ends with: "Movie.2020.FR.en".
+    is_whole = name.words[: len(its.words)] == its.words
+    words = [word for word in name.words[len(its.words) if is_whole else 0 :] if not _SEQUEL_RE.fullmatch(word)]
     titles = [[_plain(word) for word in _words(one)] for one in its.titles]
-    if _is_bare(name) and not any(title and [_plain(word) for word in words[: len(title)]] == title for title in titles):
+    if is_whole or _is_bare(name) and not any(title and [_plain(word) for word in words[: len(title)]] == title for title in titles):
         # "French" beside "The French Test": a language, and no word of the title. "It.fr" beside "It" starts with it.
         rest = words
     else:

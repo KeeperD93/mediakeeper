@@ -70,6 +70,11 @@ async def test_they_follow_their_film_and_come_back(authed_client, media, lot, b
     # Of another country, and dated a year apart.
     (FILM, "Subs/Test.Movie.2019.fr.srt", ".fr.srt"), (FILM, "Test.Movie.VI.srt", ".vi.srt"),
     ("Le.Test.italien.2003.mkv", "Subs/The.Italian.Test.en.srt", ".en.srt"), (FILM, "Test.Movie.pt-BR.srt", ".pt.srt"),
+    # After the whole name of the video, whatever it ends with.
+    ("Test.Movie.2020.FR.mkv", "Subs/Test.Movie.2020.FR.en.srt", ".en.srt"), ("Test.Movie.2020.VO.mkv", "Subs/Test.Movie.2020.VO.fr.srt", ".fr.srt"),
+    # As platforms write them, and with a number that is not that of a sequel.
+    (FILM, "Subs/Test.Movie.2020.1080p.es-419.srt", ".es.srt"), (FILM, "Subs/Test.Movie.2020.1080p.zh-Hans.srt", ".zh.srt"),
+    (FILM, "es-419.srt", ".es.srt"), (FILM, "Subs/2_Test.Movie.fr.srt", ".fr.srt"), (FILM, "Subs/Test.Movie.DTS.5.1.fr.srt", ".fr.srt"),
     # But one of the release is.
     ("Test.Movie.2020.FRENCH.1080p.mkv", "Test.Movie.2020.French.srt", ".fr.srt"),
 ])
@@ -179,6 +184,14 @@ async def test_renamed_where_it_is_a_film_leaves_its_folder_of_subtitles_alone(m
         write(lot / name)
     await run(rename(lot, (FILM, "Film (2020).mkv")))
     assert tree(lot).keys() == {"Film (2020).mkv", "Film (2020).en.srt", "Subs/2_French.srt"}
+
+
+async def test_a_subtitle_whose_name_would_be_too_long_does_not_keep_its_video(authed_client, media, lot):  # noqa: F811
+    name = "a" * 245
+    write(lot / "Subs" / "Traditional words of nobody knows which language.srt")
+    await _put_away(authed_client, lot, {FILM: f"{name}.mkv"})
+    assert f"Films/{name}.mkv" in tree(media)
+    assert "Downloads/Lot/Subs/Traditional words of nobody knows which language.srt" in tree(media)
 
 
 async def test_a_folder_that_cannot_be_read_stops_nothing(media, monkeypatch):  # noqa: F811

@@ -263,9 +263,15 @@ def _add_companions(lines: list[Line], wanted: Sequence[Wanted]) -> None:
         main = line.files[0]
         if main.after is None:
             continue
-        # In a folder of their own, they stay there as long as their video stays where it is.
-        stays = main.after.parent == main.before.parent
-        own += [(path, end) for path, end in loose.get(main.before, ()) if not (stays and path.parent != main.before.parent)]
+        if around := loose.get(main.before):
+            # In a folder of their own, they stay there as long as their video stays where it is.
+            stays = main.after.parent == main.before.parent
+            longest = _longest_name(next(folder for folder in main.after.parents if is_there(folder)))
+            own += [
+                (path, end) for path, end in around if not (stays and path.parent != main.before.parent)
+                # One that would be too long stays: its video is not kept from going for it.
+                and len(os.fsencode(main.after.stem + end)) <= longest
+            ]
         line.files += [Carried(path, main.after.with_name(main.after.stem + end), mark_of(path)) for path, end in own]
         line.left = [name for name in line.left if name not in {told_name(path) for path, _ in own}]
 
