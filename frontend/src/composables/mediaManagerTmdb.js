@@ -16,7 +16,7 @@ import {
   titleLang,
   _autoSearchState,
 } from './mediaManagerState'
-import { cleanName, detectSeasonNum, extractYear, _levenshtein } from './mediaManagerHelpers'
+import { cleanName, detectSeasonNum, extractYear } from './mediaManagerHelpers'
 import { titleFolder, titleOf } from './mediaManagerEpisodes'
 import { takeTurn } from './mediaManagerTurns'
 import { checkedFiles, checkedDirs, _registerAutoSearch } from './mediaManagerNavigation'
@@ -147,29 +147,3 @@ export function autoSearch(tmdbQueryEl) {
   }, 600)
 }
 _registerAutoSearch(autoSearch)
-
-// ─── FUZZY SEARCH ───
-export async function fuzzyTmdbSearch(query, type = 'movie') {
-  if (!query?.trim()) return []
-  const clean = query.trim().toLowerCase()
-  try {
-    const lang = titleLang.value
-    const ep = type === 'movie' ? 'movie' : 'tv'
-    const data = await apiGet(
-      `/api/media/tmdb/search/${ep}?q=${encodeURIComponent(query)}&language=${encodeURIComponent(lang)}`,
-    )
-    if (data?.length) return data.slice(0, 8)
-    const words = clean.split(/\s+/).filter(w => w.length > 2)
-    if (!words.length) return []
-    const fallback = await apiGet(
-      `/api/media/tmdb/search/${ep}?q=${encodeURIComponent(words[0])}&language=${encodeURIComponent(lang)}`,
-    )
-    if (!fallback?.length) return []
-    return fallback
-      .map(r => ({ ...r, _dist: _levenshtein(clean, (r.title || r.name || '').toLowerCase()) }))
-      .sort((a, b) => a._dist - b._dist)
-      .slice(0, 6)
-  } catch {
-    return []
-  }
-}

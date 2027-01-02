@@ -50,6 +50,7 @@ export function pairedNames() {
   const given = filesFor(
     alone.map(n => n.name),
     free,
+    alone.map(n => n.numbers),
   )
   return newNames.value.map(n => {
     const file = given[alone.indexOf(n)]

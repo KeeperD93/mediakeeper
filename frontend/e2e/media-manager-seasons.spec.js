@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test'
 import { jsonResponse, mockApi } from './_fixtures/api-mocks.js'
 import { ADMIN_SIGN_IN_ANSWER } from './_fixtures/portal-auth-mocks.js'
+import { usualNames } from '../src/views/__tests__/usualNames.js'
 
 const ROOT = '/media/series'
 const SHOW = 'Test Show (2005)'
@@ -44,6 +45,11 @@ async function openPage(page) {
         hidden: 0,
       })),
       answer('/api/media/tags', {}),
+      {
+        name: 'naming/write',
+        match: url => url.pathname === '/api/media/naming/write',
+        handler: route => jsonResponse(usualNames(route.request().postDataJSON()))(route),
+      },
       answer('/api/media/tmdb/search/tv', url =>
         SERIES.filter(s => [null, s.year].includes(url.searchParams.get('year'))),
       ),

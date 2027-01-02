@@ -25,6 +25,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
+- Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
 
 ### Fixed
 - Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
@@ -45,6 +46,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — renommer retirait la virgule d'un titre, comme « Un jour, une nuit », et collait les mots autour d'une barre oblique. La virgule reste maintenant, et la barre devient une espace.
+- Gestionnaire de médias — dans « Configuration », le format des noms, les règles de remplacement et les profils s'enregistraient sans changer aucun nom. Ils s'appliquent maintenant, et sont les mêmes pour tous les administrateurs.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.

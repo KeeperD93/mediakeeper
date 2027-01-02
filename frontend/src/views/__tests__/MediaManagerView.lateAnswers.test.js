@@ -8,6 +8,7 @@ import * as state from '@/composables/mediaManagerState'
 import { setCat, toggleMultiCat } from '@/composables/mediaManagerNavigation'
 import { doSearch } from '@/composables/mediaManagerTmdb'
 import { click, enter, file, folder, hold, mountMediaManager, tick } from './mediaManagerPage'
+import { usualNames } from './usualNames'
 
 const search = (type, query) => `tmdb/search/${type}?q=${query}&language=fr-FR`
 const film = (id, title) => ({ id, title, year: '2020', type: 'movie' })
@@ -100,7 +101,7 @@ describe('MediaManagerView — names still being generated', () => {
   let release
 
   beforeEach(async () => {
-    release = hold(answers, 'build/movie', body => ({ name: `${body.title}${body.ext}` }))
+    release = hold(answers, 'naming/write', usualNames)
     await tick('alien.mkv')
     state.selectedTmdb.value = film(1, 'Alien')
     await flushPromises()
@@ -147,7 +148,7 @@ describe('MediaManagerView — names still being generated', () => {
   it('show when nothing changed', async () => {
     await release()
 
-    expect(state.newNames.value.map(n => n.name)).toEqual(['Alien.mkv'])
+    expect(state.newNames.value.map(n => n.name)).toEqual(['Alien (2020).mkv'])
   })
 })
 
@@ -202,7 +203,7 @@ describe('MediaManagerView — a season added before its folder is opened', () =
 
 describe('MediaManagerView — Delete in the folder opened during a generation', () => {
   it('works at once: the names given up are not waited for', async () => {
-    hold(answers, 'build/movie', { name: 'Alien.mkv' })
+    hold(answers, 'naming/write', { names: ['Alien.mkv'] })
     await tick('alien.mkv')
     state.selectedTmdb.value = film(1, 'Alien')
     await flushPromises()

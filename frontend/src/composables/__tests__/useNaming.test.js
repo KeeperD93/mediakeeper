@@ -1,0 +1,151 @@
+/** How files are named is shared by every administrator: what each browser had kept is given once. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { useNaming } from '@/composables/file-manager/useNaming'
+import { useToast } from '@/composables/useToast'
+import i18n from '@/i18n'
+import fr from '@/locales/fr.json'
+import { NAMING } from '@/views/__tests__/usualNames'
+
+const { toasts, removeToast } = useToast()
+const keep = (key, value) => localStorage.setItem(key, JSON.stringify(value))
+
+let shared
+let refusals
+let sent
+
+beforeEach(() => {
+  shared = { ...NAMING }
+  refusals = []
+  sent = []
+  localStorage.clear()
+  i18n.global.locale.value = 'fr'
+  toasts.value.forEach(toast => removeToast(toast.id))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, options) => {
+      if (options?.method === 'PUT') {
+        const { settings, replaces } = JSON.parse(options.body)
+        sent.push(settings)
+        expect(replaces).toEqual(shared)
+        const refusal = refusals.shift()
+        if (refusal) return new Response(JSON.stringify({ detail: refusal }), { status: 400 })
+        shared = settings
+      }
+      return new Response(JSON.stringify(shared))
+    }),
+  )
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+async function load() {
+  const { naming, loadNaming } = useNaming()
+  await loadNaming()
+  await flushPromises()
+  return naming.value
+}
+
+describe('what the previous page kept in the browser', () => {
+  const RULES = [
+    { id: 1, from: 'MULTI', to: '', type: 'replace', flags: '', enabled: true },
+    { id: 2, from: '(\\d+)p', to: '[$1]', type: 'regex', flags: 'gi', enabled: false },
+  ]
+  const PROFILE = {
+    id: 'a',
+    name: 'Mine',
+    config: { movie: '{t} {y}', tv: '{n} {sxe} {t} {subt}', lang: 'de-DE' },
+  }
+
+  function keepAll() {
+    keep('mk_anomaly_rules', {
+      maxDots: 5,
+      _tmdbLang: 'it-IT',
+      _renameFormat: { movie: '{t} [{y}]', tv: '{n} - {s00e00} - {airdate}' },
+    })
+    keep('mk_custom_rules', RULES)
+    keep('mk_rename_profiles', [PROFILE])
+  }
+
+  it('counts for every administrator from then on, and leaves the browser', async () => {
+    keepAll()
+
+    expect(await load()).toEqual({
+      language: 'it-IT',
+      digits: 2,
+      series: '{title} - S{season}E{episode} - {date}',
+      movie: '{title} [{year}]',
+      rules: [
+        { find: 'MULTI', replace: '', is_expression: false, is_on: true },
+        { find: '(\\d+)p', replace: '[\\1]', is_expression: true, is_on: false },
+      ],
+      saved: [
+        {
+          name: 'Mine',
+          series: '{title} {season}x{episode} {name} {audio}',
+          movie: '{title} {year}',
+          language: 'de-DE',
+        },
+      ],
+    })
+    expect(toasts.value.map(toast => toast.message)).toEqual([fr.fileManager.model.takenOver])
+    expect(localStorage.getItem('mk_custom_rules')).toBeNull()
+    expect(localStorage.getItem('mk_rename_profiles')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('mk_anomaly_rules'))).toEqual({ maxDots: 5 })
+    await load()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('never takes the place of what an administrator chose for all', async () => {
+    keepAll()
+    const rules = [{ find: 'a', replace: 'b', is_expression: false, is_on: true }]
+    shared = { ...NAMING, language: 'en-US', movie: '{year} {title}', rules }
+
+    const naming = await load()
+
+    expect(naming).toMatchObject({ language: 'en-US', movie: '{year} {title}', rules })
+    expect(naming.saved.map(one => one.name)).toEqual(['Mine'])
+  })
+
+  it('gives its texts to replace without the expressions the server refuses', async () => {
+    keepAll()
+    refusals = ['naming_rule_not_safe']
+
+    expect((await load()).rules.map(rule => rule.find)).toEqual(['MULTI'])
+  })
+
+  it('stays there when the server cannot take it, for the next visit', async () => {
+    keepAll()
+    refusals = ['naming_changed']
+    expect(await load()).toEqual(NAMING)
+    expect(toasts.value).toEqual([])
+
+    expect((await load()).language).toBe('it-IT')
+  })
+
+  it.each([
+    ['nothing', {}],
+    ['the usual models', { _renameFormat: { movie: '{t} ({y})', tv: '{n} - {s00e00} - {t}' } }],
+    [
+      'models that would give one name to several files',
+      { _renameFormat: { movie: '{y}', tv: '{n}' } },
+    ],
+    ['a language that is no longer there', { _tmdbLang: 'xx-XX' }],
+  ])('asks nothing of the server with %s', async (_what, checks) => {
+    keep('mk_anomaly_rules', checks)
+    keep('mk_custom_rules', [{ from: '' }, null, { from: 'a'.repeat(121) }])
+
+    expect(await load()).toEqual(NAMING)
+    expect(sent).toEqual([])
+  })
+
+  it('does not keep the page from its settings when it cannot be read', async () => {
+    localStorage.setItem('mk_custom_rules', '{"a": 1}')
+    localStorage.setItem('mk_rename_profiles', 'not json')
+
+    expect(await load()).toEqual(NAMING)
+  })
+})

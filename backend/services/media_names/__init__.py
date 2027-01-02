@@ -1,6 +1,7 @@
 """The names of media files: read what one tells, and write the one it should bear."""
 from ._audio import mark_with
 from ._catalogue import Catalogue, same_title
+from ._known import KnownFile, name_known
 from ._proposal import Asked, Proposal
 from ._propose import propose
 from ._read import (
@@ -34,6 +35,7 @@ __all__ = [
     "Case",
     "Catalogue",
     "Changes",
+    "KnownFile",
     "NamingSettings",
     "Place",
     "Proposal",
@@ -48,6 +50,7 @@ __all__ = [
     "is_safe_expression",
     "is_season_folder",
     "mark_with",
+    "name_known",
     "propose",
     "read_name",
     "read_title",

@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path, PurePath
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -19,10 +19,12 @@ from services.media_manager.release_tags import get_tags
 from services.media_names import (
     Asked,
     Catalogue,
+    KnownFile,
     NamingSettings,
     Place,
     Proposal,
     get_naming,
+    name_known,
     propose,
     save_naming,
     why_refused,
@@ -97,3 +99,25 @@ async def propose_names(
     await catalogue.open()
     neighbours = await asyncio.to_thread(_names_in, {place.folder for place in places})
     return await propose(req, places, neighbours, catalogue, ignored, language, today)
+
+
+class KnownFilesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    files: list[KnownFile] = Field(min_length=1, max_length=5000)
+
+
+class WrittenNames(BaseModel):
+    # In the order of the files, ``None`` where the settings leave nothing of a name.
+    names: list[str | None]
+
+
+@router.post("/naming/write")
+@limiter.limit(PER_ITEM_LIMIT, key_func=admin_user_or_ip_key)
+async def write_names(
+    request: Request, req: KnownFilesRequest, locale: str = Depends(get_request_locale),
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> WrittenNames:
+    """The names of files whose title and number are known, by the settings saved for everyone."""
+    settings = await get_naming(db)
+    language = tmdb_language(settings.language or locale)
+    return WrittenNames(names=[name_known(file, settings, language) for file in req.files])

@@ -16,7 +16,7 @@ from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
 from ._read import read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
-from ._write import Values, fill_model, write_name
+from ._write import Changes, Values, fill_model, write_name
 
 _QUALITY_RE = re.compile(r"(?<![a-z0-9])(?:(?P<lines>\d{3,4})[pi]|4k|uhd)(?![a-z0-9])", re.IGNORECASE)
 
@@ -105,18 +105,23 @@ def _named(
     """The line of this file, its name written. ``cut`` comes after all that the model says."""
     asked, place = selection.asked, selection.places[i]
     current = place.name
-    stem = stem_of(current)
     # The files of a release may say less than its folder.
-    audio = next(filter(None, map(audio_in, (stem, *reversed(place.folders)))), "")
-    values = values._replace(quality=_quality_in(stem), audio=audio)
-    filled = " - ".join(filter(None, (fill_model(model, values, asked.naming.digits), cut)))
-    name = write_name(filled, current[len(stem):], asked.changes())
+    audio = next(filter(None, map(audio_in, (stem_of(current), *reversed(place.folders)))), "")
+    name = whole_name(current, model, values._replace(audio=audio), asked.naming.digits, asked.changes(), cut)
     if name is None:
         why = Why.NOTHING_LEFT
     numbers = {"season": seat.season, "first": seat.first, "last": seat.last} if seat else {}
     return NamedFile(
         path=asked.files[i].path, name=name, state=_state(name, current, why), why=why, title=0, audio=audio, **numbers,
     )
+
+
+def whole_name(current: str, model: str, values: Values, digits: int, changes: Changes, cut: str = "") -> str | None:
+    """The model filled in, with what the present name of the file tells of it too, its extension kept."""
+    stem = stem_of(current)
+    values = values._replace(quality=_quality_in(stem), audio=values.audio or audio_in(stem))
+    filled = " - ".join(filter(None, (fill_model(model, values, digits), cut)))
+    return write_name(filled, current[len(stem):], changes)
 
 
 def _state(name: str | None, current: str, why: Why | None) -> State:
@@ -128,11 +133,11 @@ def _state(name: str | None, current: str, why: Why | None) -> State:
 
 
 def _film(selection: Selection, i: int, film: dict, why: Why | None) -> NamedFile:
-    cut = _cut_in(stem_of(selection.places[i].name), film, selection.language)
+    cut = cut_in(stem_of(selection.places[i].name), film, selection.language)
     return _named(selection, i, selection.asked.naming.movie, Values(film["title"], _year_of(film)), why, cut=cut)
 
 
-def _cut_in(stem: str, film: dict, language: str) -> str:
+def cut_in(stem: str, film: dict, language: str) -> str:
     """The cut this name announces, unless it is the very title: "The Final Cut". Two films would else bear one name."""
     told = read_title(stem, ())
     # Without a year, nothing says where the title ends.

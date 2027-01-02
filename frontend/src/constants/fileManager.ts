@@ -17,6 +17,12 @@ export const LINES_AT_ONCE = 150
 /** Files named without being asked: beyond, or for every place at once, the page asks first. */
 export const NAMED_AT_ONCE = 300
 
+/** The names given when nobody chose: ``SERIES_MODEL`` and ``MOVIE_MODEL`` of the server. */
+export const USUAL_MODELS = Object.freeze({
+  series: '{title} - S{season}E{episode} - {name}',
+  movie: '{title} ({year})',
+} as const)
+
 /** How the letters of every new name are written. */
 export const NAME_CASE = Object.freeze({
   AS_IS: 'as_is',

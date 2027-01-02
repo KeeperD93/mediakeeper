@@ -7,6 +7,7 @@ import * as state from '@/composables/mediaManagerState'
 import MediaManagerView from '@/views/MediaManagerView.vue'
 import MkConfirmDialog from '@/components/common/MkConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { NAMING, usualNames } from './usualNames'
 
 const TABS = [
   { key: 'dl', label: 'Downloads', path: '/media/dl' },
@@ -14,7 +15,7 @@ const TABS = [
   { key: 'series', label: 'Series', path: '/media/series' },
 ]
 // Asked on the way, without a file at stake: left out of ``page.asked``.
-const READS = /^(tags|check-move-conflicts|folder-contents|build)/
+const READS = /^(tags|check-move-conflicts|folder-contents|naming)/
 
 const { toasts, removeToast } = useToast()
 
@@ -72,7 +73,8 @@ export async function mountMediaManager(answers) {
   const defaults = {
     categories: TABS,
     'check-move-conflicts': { conflicts: [] },
-    'build/movie': body => ({ name: `${body.title} (${body.year})${body.ext}` }),
+    naming: NAMING,
+    'naming/write': usualNames,
     'folder-contents': { files: 0, hidden: 0, complete: true },
     'delete-batch': body => ({ results: body.paths.map(path => ({ path, success: true })) }),
   }
@@ -113,6 +115,7 @@ export async function mountMediaManager(answers) {
   state.sortMode.value = 'name-asc'
   state.searchType.value = 'movie'
   state.dragSources.value = []
+  state.namingSettings.value = null
   // The page's own texts and its menus on <body>, where the test setup stubs both.
   const global = {
     plugins: [i18n],
