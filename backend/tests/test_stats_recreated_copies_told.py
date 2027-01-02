@@ -258,6 +258,15 @@ async def test_a_copy_in_one_of_its_two_libraries_waits(db_session):
     assert await homes(db_session) == {"new"}
 
 
+async def test_put_away_while_a_library_shows_them_all_it_is_no_copy(db_session):
+    every = {"shows": [watched()], "archives": [], "films": [a_film("old", "Test Movie")], "films_archives": []}
+    await an_hour(db_session, START, times=BEFORE, **every, family=[watched()], films_family=[a_film("old", "Test Movie")])
+    await _store(db_session, *seen(), film_seen())
+    new, film = a_copy("new"), a_film("new")
+    await an_hour(db_session, THEN, times=2, shows=[], archives=[new], family=[new], films=[], films_archives=[film], films_family=[film])
+    assert await homes(db_session) == {"new"}
+
+
 async def test_the_copy_of_a_film_in_one_of_its_two_libraries_waits(db_session):
     await an_hour(db_session, START, times=BEFORE, films=[a_film("old", "Test Movie")], films_family=[a_film("old", "Test Movie"), a_film("copy")])
     await _store(db_session, film_seen())

@@ -48,6 +48,13 @@ def _pairs_with_any(group: Group, files: Iterable[File]) -> list[tuple[Clues, Cl
     return [(clues, Clues.of(runtimes=lengths[place])) for place, clues in group.places if place in lengths]
 
 
+def _days_that_tell(left: Shelves, shelves: Shelves) -> Collection[datetime]:
+    """When what holds the file played came to the libraries the title did not leave. In those it left, the day proves
+    nothing: made again, a film keeps that of the one before. Unless it lacks one of them: made again, it would be in each."""
+    elsewhere = [day for library_id, day in shelves.items() if library_id not in left]
+    return elsewhere or ([] if left.keys() <= shelves.keys() else shelves.values())
+
+
 @dataclass(frozen=True)
 class Departures:
     """From which libraries the titles played, and their series, left, and when, as long as these remember them: a week."""
@@ -55,11 +62,11 @@ class Departures:
     left: Mapping[str, Shelves] = field(default_factory=dict)
 
     def is_copy(self, item_id: str, shelves: Shelves) -> bool:
-        """Whether what holds the file played was there beside it, and lacks one of its libraries: the title played can
-        still come back, or be on its way under another id. In every one of them the day proves nothing: made again, a
-        film keeps that of the one before."""
+        """Whether what holds the file played was there beside it: the title played can still come back, or be on its way
+        under another id."""
         left = self.left.get(item_id, {})
-        return bool(shelves) and not left.keys() <= shelves.keys() and min(shelves.values()) < max(left.values())
+        days = _days_that_tell(left, shelves)
+        return bool(left and days) and min(days) < max(left.values())
 
     def of_series(self, group: Group) -> "Departures":
         """What the libraries no longer remember left with the last of its series, at the latest, watched or not."""
