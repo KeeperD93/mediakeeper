@@ -16,10 +16,8 @@ from constants.file_gestures import (
     ITEM_BUSY,
     LEFT_IN_TRASH,
     NOT_DONE,
-    NOT_IN_TRASH,
     NOT_KNOWN,
     OLD_BACK_ALONE,
-    OLD_NOT_BACK,
     OPEN_STATUSES,
     PLACE_NOT_FREED,
     SAME,
@@ -130,8 +128,8 @@ async def _run(gesture_id: str, work: _Work) -> None:
 
 def _taken_back(lines: Sequence[Line]) -> list[int]:
     """The lines of the first gesture these ones put back, each whole: several files may have left for one line."""
-    # What is no longer in the trash never comes back: nothing is left to take back of it either.
-    over = {DONE, SAME, NOT_IN_TRASH, OLD_BACK_ALONE, OLD_NOT_BACK}
+    # What was not found in the trash may be on a disk of a pool that is away: it can be asked for again.
+    over = {DONE, SAME, OLD_BACK_ALONE}
     waiting = {line.of_rank for line in lines if line.result not in over}
     return [rank for rank in dict.fromkeys(line.of_rank for line in lines) if rank is not None and rank not in waiting]
 

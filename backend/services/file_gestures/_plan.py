@@ -139,7 +139,7 @@ def _read_return(rank: int, one: Wanted, entry_id: str, roots: list[Path]) -> Li
     line.around = list(one.around)
     if place is None:
         line.result = PATH_NOT_ALLOWED
-    elif entry := where_is(place, entry_id):
+    elif entry := where_is(place, entry_id, roots):
         line.files = [Carried(entry, place, None, trashed=entry_id)]
     elif is_home(there := Carried(place, place, one.seen)):
         # Put back from the other page since, or it never left.

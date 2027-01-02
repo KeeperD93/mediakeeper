@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -76,14 +77,19 @@ def content_of(entry: Path) -> list[Path]:
         return []
 
 
-def where_is(place: Path, entry_id: str) -> Path | None:
+def where_is(place: Path, entry_id: str, roots: Sequence[Path] | None = None) -> Path | None:
     """The entry that holds what was at this place, whatever its mark. ``None`` once it holds nothing any more. A folder
-    may have left the settings for the one around it since: its trash is still looked into."""
-    roots = _media_roots()
-    inside = [folder for folder in place.parents if any(root == folder or root in folder.parents for root in roots)]
-    trashes = [trash_of(str(folder)) for folder in inside]
-    places = (trash / (entry_id + mark) for trash in trashes if trash for mark in ("", RETURNING, LEAVING))
-    return next(filter(content_of, places), None)
+    may have left the settings for the one around it since: its trash is still looked into. ``roots``: the media
+    folders, to read them once for many places."""
+    roots = _media_roots() if roots is None else roots
+    for folder in place.parents:
+        if not any(root == folder or root in folder.parents for root in roots):
+            break
+        for mark in ("", RETURNING, LEAVING):
+            entry = folder / TRASH_FOLDER / (entry_id + mark)
+            if entry.is_dir() and trash_of(str(folder)) and content_of(entry):
+                return entry
+    return None
 
 
 def size_of(path: Path) -> int:

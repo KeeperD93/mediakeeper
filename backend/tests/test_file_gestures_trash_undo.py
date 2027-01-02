@@ -11,7 +11,6 @@ from constants.file_gestures import (
     NOT_IN_TRASH,
     OLD_BACK_ALONE,
     OLD_NOT_BACK,
-    SAME,
     VOLUME_AWAY,
     Status,
 )
@@ -110,18 +109,29 @@ def _empty_the_trash(media: Path) -> None:  # noqa: F811
 
 
 @pytest.mark.parametrize("made_again", ["empty", "put back"])
-async def test_a_show_gone_from_the_trash_is_told_from_one_that_is_home(authed_client, media, made_again):  # noqa: F811
-    """A folder has nothing to be known by: one another program made again, and left empty, is not it."""
+async def test_a_show_gone_from_the_trash_is_never_said_to_come_back(authed_client, media, made_again):  # noqa: F811
+    """A folder has nothing to be known by: one of its name may hold what another program brought since."""
     write(media / "series/Show/a.mkv", "a")
     told = await _ask(authed_client, "trash", {"path": str(media / "series/Show")})
     _empty_the_trash(media)
     (media / "series/Show").mkdir()
     if made_again == "put back":
         write(media / "series/Show/a.mkv", "a")
-    is_home = made_again == "put back"
-    assert [one["lost"] for one in await _lines(authed_client, told)] == [[] if is_home else ["Show"]]
+    assert [one["lost"] for one in await _lines(authed_client, told)] == [["Show"]]
     [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
-    assert line["result"] == (SAME if is_home else NOT_IN_TRASH)
+    assert line["result"] == NOT_IN_TRASH
+
+
+async def test_what_was_not_found_can_be_asked_for_again(authed_client, media):  # noqa: F811
+    """One disk of a pool is away: its files and their trash are out of sight, and the pool is still mounted."""
+    write(media / "films/a.mkv", "a")
+    told = await _ask(authed_client, "trash", {"path": str(media / "films/a.mkv")})
+    (media / ".mediakeeper-trash").rename(media / "on the disk that is away")
+    [line] = await _lines(authed_client, (await _undo(authed_client, told)).json())
+    assert line["result"] == NOT_IN_TRASH
+    (media / "on the disk that is away").rename(media / ".mediakeeper-trash")
+    assert (await _undo(authed_client, told)).json()["status"] == "done"
+    assert tree(media) == {"films/a.mkv": "a"}
 
 
 async def test_the_trash_of_a_place_that_left_the_settings_is_still_looked_into(authed_client, media, monkeypatch):  # noqa: F811

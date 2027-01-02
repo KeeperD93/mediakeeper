@@ -1,6 +1,7 @@
 """What is done to the files from the new media manager: asked as a whole, followed, stopped and taken back."""
 import asyncio
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from constants.file_gestures import (
 from core.database import get_db, release_connection
 from models.user import User
 from services import file_gestures as gestures
+from services.media_manager._paths import _media_roots
 
 router = APIRouter(prefix="/gestures")
 
@@ -118,7 +120,7 @@ class ToldLine(BaseModel):
     can_join: bool
 
     @classmethod
-    def of(cls, line: gestures.Line, is_undone: bool) -> Self:
+    def of(cls, line: gestures.Line, is_undone: bool, roots: list[Path]) -> Self:
         main = line.main
         after = main and main.after
         is_taken = line.result == DESTINATION_EXISTS
@@ -130,7 +132,7 @@ class ToldLine(BaseModel):
             path=line.asked, after=after and str(after), beside=max(0, len(line.files) - 1), left=line.left,
             returns=line.returns,
             replaced=[one.before.name for one in replaced],
-            lost=[one.before.name for one, around in gone if not is_undone and gestures.is_gone(one, around)],
+            lost=[one.before.name for one, around in gone if not is_undone and gestures.is_gone(one, around, roots)],
             existing_beside=[
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],
@@ -233,7 +235,13 @@ async def lines(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = 
     """What became of each file."""
     found = await gestures.read_lines(db, str(gesture_id))
     await release_connection(db)
-    return await asyncio.to_thread(lambda: [ToldLine.of(line, undone_at is not None) for line, undone_at in found])
+
+    def tell() -> list[ToldLine]:
+        # Read once: each look at them asks the disks.
+        roots = _media_roots()
+        return [ToldLine.of(line, undone_at is not None, roots) for line, undone_at in found]
+
+    return await asyncio.to_thread(tell)
 
 
 @router.get("/{gesture_id}/emptied")

@@ -93,14 +93,15 @@ def is_away(place: Path, around: Sequence[int]) -> bool:
 
 
 def is_home(one: Carried) -> bool:
-    """Whether what is at its place is this very file, and not another one that took it since. A folder has nothing to be
-    known by: one that is empty was made again by another program."""
-    return one.was.fits(mark_of(one.before)) if one.was else is_there(one.before) and not is_empty_folder(one.before)
+    """Whether what is at its place is this very file, and not another one that took it since. Of a folder nobody can
+    tell: another program may have made one of that name again, and filled it."""
+    return one.was is not None and one.was.fits(mark_of(one.before))
 
 
-def is_gone(one: Carried, around: Sequence[int]) -> bool:
-    """Whether nothing can give this file its place back: it never went to the trash, or left it and is not home."""
-    return one.trashed is None or not (is_home(one) or where_is(one.before, one.trashed) or is_away(one.before, around))
+def is_gone(one: Carried, around: Sequence[int], roots: Sequence[Path]) -> bool:
+    """Whether nothing can give this file its place back: it never went to the trash, or left it and is not home.
+    ``roots``: the places of the media, read once for all the files that are asked about."""
+    return one.trashed is None or not (is_home(one) or where_is(one.before, one.trashed, roots) or is_away(one.before, around))
 
 
 def _take_out(place: Path, entry_id: str, around: Sequence[int]) -> str:
