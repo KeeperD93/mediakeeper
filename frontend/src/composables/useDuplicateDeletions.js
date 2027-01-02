@@ -29,10 +29,10 @@ export function useDuplicateDeletions({
   activeDuplicates,
   ignoredRead,
   rules,
-  historyStats,
   readDuplicates,
   loadHistory,
   loadHistoryStats,
+  trash,
 }) {
   const { t, locale } = useI18n()
   const { apiPost } = useApi()
@@ -40,6 +40,34 @@ export function useDuplicateDeletions({
   const mkConfirm = useConfirm()
 
   const deleting = ref(false)
+
+  /**
+   * Ask before files leave: for the trash, unless it is off or the box under the question says
+   * otherwise. ``inTrash`` and ``forGood``: what each says, and what its button does. Resolves to
+   * what was agreed to, ``null`` when nothing was.
+   */
+  async function askFirst({ inTrash, forGood, warning = '' }) {
+    // Read each time: another administrator may have changed them since the page was opened.
+    const settings = await trash.loadTrashSettings()
+    if (!settings) {
+      showToast(t('duplicates.trash.settingsUnread'), TOAST_TYPE.ERR)
+      return null
+    }
+    const { on, days } = settings
+    const { title, message, rest, items, confirmLabel } = on ? inTrash : forGood
+    const promise = on && t('duplicates.trash.promise', { days }, days)
+    const ticked = { ...forGood, message: forGood.message + warning }
+    const option = on ? { label: t('duplicates.trash.rightAway'), checked: false, ticked } : null
+    const confirmed = await mkConfirm({
+      title,
+      message: [message, promise, rest].filter(Boolean).join(' ') + warning,
+      items,
+      variant: 'danger',
+      confirmLabel,
+      option,
+    })
+    return confirmed ? { forGood: !on || option.checked } : null
+  }
 
   const rulesTargets = computed(() =>
     ignoredRead.value
@@ -53,17 +81,26 @@ export function useDuplicateDeletions({
     if (!targets.length) return
     const count = targets.length
     const size = formatBytes(targets.reduce((sum, { src }) => sum + (src.size_bytes || 0), 0))
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.delete'),
-      message: t('duplicates.applyRulesConfirm', { count, size }, count),
-      items: targets.map(({ src, kept }) => tellApart([src, ...kept].map(s => s.path))[0]),
-      variant: 'danger',
-      confirmLabel: t('common.delete'),
+    const items = targets.map(({ src, kept }) => tellApart([src, ...kept].map(s => s.path))[0])
+    const agreed = await askFirst({
+      inTrash: {
+        title: t('duplicates.trash.title'),
+        message: t('duplicates.trash.byRules', { count, size }, count),
+        rest: t('duplicates.trash.byRulesKept'),
+        items,
+        confirmLabel: t('duplicates.trash.confirm'),
+      },
+      forGood: {
+        title: t('common.confirmTitle.delete'),
+        message: t('duplicates.applyRulesConfirm', { count, size }, count),
+        items,
+        confirmLabel: t('common.delete'),
+      },
     })
-    if (!confirmed) return
-    const deleted = await deleteCopies(targets, { by: 'rules' })
-    if (deleted)
-      showToast(t('duplicates.filesDeletedByRules', { count: deleted }, deleted), TOAST_TYPE.OK)
+    if (!agreed) return
+    const done = await deleteCopies(targets, { ...agreed, by: 'rules' })
+    const said = agreed.forGood ? 'filesDeletedByRules' : 'trash.byRulesDone'
+    if (done) showToast(t(`duplicates.${said}`, { count: done }, done), TOAST_TYPE.OK)
   }
 
   const shown = src => ({
@@ -73,11 +110,11 @@ export function useDuplicateDeletions({
     audio: src.audio,
   })
   /**
-   * Delete copies, each with the versions the user was told would stay: the
-   * server checks one of them on the disk first. ``told``: what the user was warned
-   * of, refused otherwise. Resolves to the number deleted.
+   * Delete copies, or put them in the trash, each with the versions the user was told
+   * would stay: the server checks one of them on the disk first. ``told``: what the user
+   * was warned of and promised, refused otherwise. Resolves to how many left.
    */
-  async function deleteCopies(targets, told = {}) {
+  async function deleteCopies(targets, told) {
     let deleted = 0
     let gone = 0
     const failures = new Map()
@@ -86,8 +123,10 @@ export function useDuplicateDeletions({
       const chunk = targets.slice(i, i + DELETE_CHUNK)
       try {
         const { results } = await apiPost('/api/duplicates/delete', {
-          copies: chunk.map(({ src, kept }) => ({
+          for_good: told.forGood,
+          copies: chunk.map(({ item, src, kept }) => ({
             ...shown(src),
+            title: item.title,
             kept: kept.map(shown),
             despite_difference: !!told.differs,
             despite_languages: told.lost ?? [],
@@ -105,14 +144,18 @@ export function useDuplicateDeletions({
             gone++
           } else if (error) failures.set(error, (failures.get(error) || 0) + 1)
         })
-        await forgetCopies(done)
+        done.forEach(unlist)
       } catch (e) {
         await afterNoAnswer(e)
         break
       }
     }
     deleting.value = false
-    if (deleted) await loadHistory()
+    if (deleted) {
+      // Not waited for: a disk that does not answer would hold back what is said of this one.
+      trash.loadTrash()
+      await Promise.all([loadHistory(), loadHistoryStats()])
+    }
     for (const [code, count] of failures) {
       const said = SAID_FOR[told.by]?.[code] ?? code
       const reason = resolveScopedError('duplicates.errors', said, 'duplicates.errors.failed')
@@ -127,6 +170,7 @@ export function useDuplicateDeletions({
     showToast(resolveApiError(error.message, 'duplicates.noAnswer'), TOAST_TYPE.WARN)
     try {
       await readDuplicates(true)
+      trash.loadTrash()
       await Promise.all([loadHistory(), loadHistoryStats()])
     } catch (e) {
       console.error('[useDuplicateDeletions.afterNoAnswer]', e)
@@ -140,26 +184,6 @@ export function useDuplicateDeletions({
       if (copySets(item).length < 2) item.differs_by = null
     }
     duplicates.value = duplicates.value.filter(d => d.sources.length > 1)
-  }
-  async function forgetCopies(copies) {
-    if (!copies.length) return
-    for (const copy of copies) {
-      unlist(copy)
-      historyStats.value.total_deleted++
-      historyStats.value.total_bytes_freed += copy.src.size_bytes || 0
-    }
-    try {
-      await apiPost('/api/duplicates/history/add', {
-        entries: copies.map(({ item, src }) => ({
-          title: item.title,
-          filename: src.name,
-          size_bytes: src.size_bytes || 0,
-          action: 'deleted',
-        })),
-      })
-    } catch {
-      /* silent: history tracking is best-effort */
-    }
   }
   // A deletion by hand may go against the limits of the rules, once told so.
   function warningFor(item, targets) {
@@ -185,17 +209,25 @@ export function useDuplicateDeletions({
     const same = others.filter(s => s.version === src.version)
     const targets = [{ item, src, kept: same.length ? same : others }]
     const { told, warning } = warningFor(item, targets)
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.delete'),
-      message: t('duplicates.deleteOneConfirm') + warning,
-      items: [src.path],
-      variant: 'danger',
-      confirmLabel: t('common.delete'),
+    const agreed = await askFirst({
+      inTrash: {
+        title: t('duplicates.trash.title'),
+        items: [src.path],
+        confirmLabel: t('duplicates.trash.confirm'),
+      },
+      forGood: {
+        title: t('common.confirmTitle.delete'),
+        message: t('duplicates.deleteOneConfirm'),
+        items: [src.path],
+        confirmLabel: t('common.delete'),
+      },
+      warning,
     })
-    if (!confirmed) return
+    if (!agreed) return
     const by = others.length > 1 ? 'unwanted' : undefined
-    if (await deleteCopies(targets, { ...told, by }))
-      showToast(t('duplicates.fileDeleted'), TOAST_TYPE.OK)
+    const said = agreed.forGood ? 'fileDeleted' : 'trash.fileDone'
+    if (await deleteCopies(targets, { ...told, ...agreed, by }))
+      showToast(t(`duplicates.${said}`), TOAST_TYPE.OK)
   }
   async function keepSource(item, keepSrc) {
     const targets = item.sources
@@ -211,18 +243,28 @@ export function useDuplicateDeletions({
       [ends[i], src.resolution, src.size_bytes && formatBytes(src.size_bytes)]
         .filter(Boolean)
         .join(' · ')
-    const confirmed = await mkConfirm({
-      title: t('common.confirmTitle.keepOne'),
-      message: t('duplicates.keepConfirm', { n }, n) + warning,
-      items: files.map((src, i) =>
-        t(i ? 'duplicates.fileGoes' : 'duplicates.fileStays', { file: named(src, i) }),
-      ),
-      variant: 'danger',
-      confirmLabel: t('duplicates.deleteVersions', { n }, n),
+    const lines = goes =>
+      files.map((src, i) => t(i ? goes : 'duplicates.fileStays', { file: named(src, i) }))
+    const title = t('common.confirmTitle.keepOne')
+    const agreed = await askFirst({
+      inTrash: {
+        title,
+        message: t('duplicates.trash.others', { n }, n),
+        items: lines('duplicates.trash.fileGoes'),
+        confirmLabel: t('duplicates.trash.confirm'),
+      },
+      forGood: {
+        title,
+        message: t('duplicates.keepConfirm', { n }, n),
+        items: lines('duplicates.fileGoes'),
+        confirmLabel: t('duplicates.deleteVersions', { n }, n),
+      },
+      warning,
     })
-    if (!confirmed) return
-    const deleted = await deleteCopies(targets, told)
-    if (deleted) showToast(t('duplicates.cleaned', { n: deleted }, deleted), TOAST_TYPE.OK)
+    if (!agreed) return
+    const done = await deleteCopies(targets, { ...told, ...agreed })
+    const said = agreed.forGood ? 'cleaned' : 'trash.versionsDone'
+    if (done) showToast(t(`duplicates.${said}`, { n: done }, done), TOAST_TYPE.OK)
   }
 
   return { deleting, rulesMatchCount, applyRules, deleteSource, keepSource }

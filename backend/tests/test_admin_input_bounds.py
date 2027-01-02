@@ -10,8 +10,9 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from api.duplicates import CleanupEntry, CleanupRequest
+from api.duplicates import DeleteCopiesRequest
 from api.duplicates import IgnoreRequest as DupIgnoreRequest
+from api.duplicates_trash import EntriesRequest, TrashSettingsRequest
 from api.media._release_tags import ReleaseTagsPayload
 from api.portal.requests import BatchStatusQuery, CreateRequest, StatusUpdate
 from api.portal.tickets import CreateTicket, TicketReplyBody, TicketStatusUpdate
@@ -75,27 +76,33 @@ def test_dup_ignore_request_caps_item_and_list():
         DupIgnoreRequest(keys=["k"] * 1001)
 
 
-def test_cleanup_entry_rejects_negative_size_and_oversized_fields():
-    with pytest.raises(ValidationError):
-        CleanupEntry(size_bytes=-1)
-    with pytest.raises(ValidationError):
-        CleanupEntry(action="a" * 33)
-    with pytest.raises(ValidationError):
-        CleanupEntry(title="t" * 513)
+_SHOWN = {"path": "/media/a.mkv", "audio": ["eng"]}
+_LEAVING = {**_SHOWN, "title": "Test Movie", "kept": [_SHOWN]}
+_SETTINGS = {"on": True, "days": 30}
 
 
-def test_cleanup_request_caps_entries():
+def test_copies_to_delete_reject_negative_sizes_and_oversized_fields():
+    assert DeleteCopiesRequest(for_good=True, copies=[_LEAVING])
+    for wrong in ({"size_bytes": -1}, {"title": "t" * 4097}, {"path": "p" * 4097}, {"kept": [_SHOWN] * 1001}):
+        with pytest.raises(ValidationError):
+            DeleteCopiesRequest(for_good=True, copies=[{**_LEAVING, **wrong}])
+
+
+def test_a_request_about_the_trash_caps_its_entries():
+    assert EntriesRequest(ids=["0" * 32] * 100)
     with pytest.raises(ValidationError):
-        CleanupRequest(entries=[CleanupEntry() for _ in range(1001)])
+        EntriesRequest(ids=["0" * 32] * 101)
 
 
 def test_dup_schemas_reject_unknown_fields():
     with pytest.raises(ValidationError):
         DupIgnoreRequest(keys=["k"], bogus=1)
     with pytest.raises(ValidationError):
-        CleanupEntry(title="t", bogus=1)
+        DeleteCopiesRequest(for_good=True, copies=[_LEAVING], bogus=1)
     with pytest.raises(ValidationError):
-        CleanupRequest(entries=[], bogus=1)
+        EntriesRequest(ids=["0" * 32], bogus=1)
+    with pytest.raises(ValidationError):
+        TrashSettingsRequest(**_SETTINGS, replaces=_SETTINGS, bogus=1)
 
 
 def test_stats_schemas_reject_unknown_fields():

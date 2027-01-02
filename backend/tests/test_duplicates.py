@@ -9,11 +9,11 @@ import pytest
 from _duplicates_bench import (
     copy,
     delete,
+    leaving,
     link_folder,
     listed,
     media_root,
     media_server,
-    shown,
 )
 from _subtitle_fakes import _FakeResponse
 
@@ -45,9 +45,9 @@ async def test_two_requests_at_once_leave_one_copy(authed_client, media, monkeyp
     first, second = copy(media, "A"), copy(media, "B")
     delete_file = duplicates.delete_file
 
-    async def slow_delete(path, refuses):
+    async def slow_delete(*asked):
         await asyncio.sleep(0.05)
-        return await delete_file(path, refuses)
+        return await delete_file(*asked)
 
     monkeypatch.setattr(duplicates, "delete_file", slow_delete)
 
@@ -64,8 +64,8 @@ async def test_the_version_chosen_to_stay_is_the_one_checked(authed_client, medi
     """Asked to keep a version gone since: the two others stay."""
     gone, second, third = media / "A" / "Test Movie.mkv", copy(media, "B"), copy(media, "C")
 
-    response = await authed_client.post("/api/duplicates/delete", json={"copies": [
-        {**shown(path), "kept": [shown(gone)]} for path in (second, third)
+    response = await authed_client.post("/api/duplicates/delete", json={"for_good": True, "copies": [
+        leaving(path, gone) for path in (second, third)
     ]})
 
     assert response.json() == {"results": [{"error": "no_other_copy"}, {"error": "no_other_copy"}]}
@@ -233,9 +233,20 @@ async def test_no_answer_is_not_no_duplicate(authed_client, media, monkeypatch, 
 
 async def test_the_request_names_what_stays(authed_client, media):
     movie = copy(media, "A")
-    for copies in ([], [shown(movie)], [{**shown(movie), "kept": []}], [{**shown(movie), "kept": ["/b.mkv"]}]):
-        response = await authed_client.post("/api/duplicates/delete", json={"copies": copies})
+    nothing_named = {key: value for key, value in leaving(movie).items() if key != "kept"}
+    for copies in ([], [nothing_named], [leaving(movie)], [leaving(movie, kept=["/b.mkv"])]):
+        response = await authed_client.post("/api/duplicates/delete", json={"copies": copies, "for_good": True})
         assert response.status_code == 422
+    assert movie.exists()
+
+
+async def test_the_request_says_what_was_promised(authed_client, media):
+    """Gone for good, or kept in the trash: a page that says nothing of it was opened before the trash came."""
+    movie, other = copy(media, "A"), copy(media, "B")
+
+    response = await authed_client.post("/api/duplicates/delete", json={"copies": [leaving(movie, other)]})
+
+    assert response.status_code == 422
     assert movie.exists()
 
 
@@ -243,7 +254,7 @@ async def test_deleting_a_copy_needs_a_sign_in(client, media):
     first, second = copy(media, "A"), copy(media, "B")
 
     response = await client.post(
-        "/api/duplicates/delete", json={"copies": [{**shown(first), "kept": [shown(second)]}]},
+        "/api/duplicates/delete", json={"copies": [leaving(first, second)], "for_good": True},
     )
 
     assert response.status_code == 401

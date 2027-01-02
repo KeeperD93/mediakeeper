@@ -202,7 +202,7 @@ def test_offline_sql_renders_the_polls_and_their_answers():
 
 
 def test_offline_sql_renders_what_members_do_with_the_news():
-    sql = _render("110_the_lists_know_adult_titles:111_members_react_to_the_news")
+    sql = _render("111_gestures_on_files:112_members_react_to_the_news")
     for column in ("reactions_enabled", "counted_from_start"):
         assert f"ALTER TABLE news ADD COLUMN {column} BOOLEAN DEFAULT true NOT NULL;" in sql
     assert "UPDATE news SET counted_from_start = false WHERE start_at IS NULL OR start_at <= CURRENT_TIMESTAMP;" in sql
@@ -217,6 +217,6 @@ def test_offline_sql_renders_what_members_do_with_the_news():
 
 
 def test_offline_sql_renders_the_way_back_from_what_members_do_with_the_news():
-    sql = _render("111_members_react_to_the_news:110_the_lists_know_adult_titles", way="downgrade")
-    assert "SET version_num='110_the_lists_know_adult_titles'" in sql
+    sql = _render("112_members_react_to_the_news:111_gestures_on_files", way="downgrade")
+    assert "SET version_num='111_gestures_on_files'" in sql
     assert "settings" not in sql

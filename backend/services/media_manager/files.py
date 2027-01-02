@@ -5,7 +5,9 @@ import os
 import re
 from pathlib import Path
 
-from services.path_config import is_path_within_backup_dir
+from constants.duplicate_trash import TRASH_FOLDER
+from constants.video_files import DISC_FOLDERS
+from services.path_config import is_in_trash, is_path_within_backup_dir
 
 from ._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from ._paths import (
@@ -48,7 +50,7 @@ def _describe(entry: Path) -> dict | None:
 
     if entry.is_dir():
         kind, size = "folder", 0
-    elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:
+    elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS and not is_in_disc(entry):
         kind, size = "file", st.st_size
     else:
         return None
@@ -59,6 +61,11 @@ def _describe(entry: Path) -> dict | None:
         "size":       size,
         "mtime":      st.st_mtime,
     }
+
+
+def is_in_disc(entry: Path) -> bool:
+    """Whether a file is a part of a disc kept as a folder."""
+    return any(part.upper() in DISC_FOLDERS for part in entry.parent.parts)
 
 
 def by_name(entry: Path) -> list[str | int]:
@@ -72,10 +79,11 @@ def _scan_dir(target: Path) -> dict:
     NAS directories.
 
     ``hidden`` counts what the list leaves out: without it, a folder of
-    subtitles or disc images reads as an empty one.
+    subtitles or disc images reads as an empty one. The trash of the Duplicates
+    page is none of it: every media folder would say so for ever.
     """
     entries = sorted(target.iterdir(), key=by_name)
-    described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM]
+    described = [_describe(e) for e in entries if e.name not in _REBUILT_BY_THE_SYSTEM | {TRASH_FOLDER}]
     items = [item for item in described if item]
     return {"items": items, "hidden": len(described) - len(items)}
 
@@ -91,7 +99,7 @@ async def list_files(folder_key: str, subpath: str = "") -> dict:
     # Downstream filesystem ops MUST consume this returned Path — reconstructing
     # Path(candidate) here would defeat the taint flow break.
     target = _ensure_within_media_roots(candidate)
-    if target is None:
+    if target is None or is_in_trash(target):
         logger.warning("[files] path not allowed: %r", candidate)
         return {"error": "path_not_allowed"}
     target_str = str(target)
@@ -137,6 +145,7 @@ def _count_files(paths: list[str]) -> dict:
                 if (
                     out_of_sight
                     or Path(name).suffix.lower() not in VIDEO_EXTENSIONS
+                    or is_in_disc(Path(root, name))
                     or not _has_listable_name(name)
                 ):
                     hidden += 1

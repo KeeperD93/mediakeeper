@@ -164,7 +164,7 @@ describe('MediaManagerView — "Organize folders"', () => {
   it.each([
     ['that another folder keeps', ['Saison 01', 'Show S02'], 1, 'Saison 01', [1]],
     ['told apart by a capital only', ['Saison 01', 'Show S02'], 1, 'saison 01', [1]],
-    ['the server would clean up', ['Saison 01', 'Show S02'], 1, ' Saison  01, ', [1]],
+    ['the server would clean up', ['Saison 01', 'Show S02'], 1, ' Saison  01? ', [1]],
     ['with another kind of space', ['Saison 01', 'Show S02'], 1, 'Saison\u00a001', [1]],
     ['written with another accent', ['Série', 'Show S02'], 1, 'Se\u0301rie', [1]],
     ['that another folder is about to leave', ['Saison 1', 'Saison 2'], 0, 'Saison 2', [0]],

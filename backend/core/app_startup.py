@@ -5,12 +5,12 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 
-import models  # noqa: F401  # Ensure every SQLAlchemy model is registered on Base.metadata
 from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import models  # noqa: F401  # Ensure every SQLAlchemy model is registered on Base.metadata
 from constants import env_vars
 from core.database import engine
 from core.env_flags import env_truthy
@@ -226,6 +226,7 @@ def _log_deployment_mode() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application startup / shutdown."""
+    from services import file_gestures
     from services.media_manager import clear_interrupted_copies
     from services.subtitle_sources.opensubtitles_source import OpenSubtitlesSource
     from services.subtitle_sources.registry import register_source
@@ -254,7 +255,9 @@ async def lifespan(app: FastAPI):
     rotate_logs_if_needed()
     await apply_runtime_settings()
     await prime_watchlist_cache()
-    await asyncio.to_thread(clear_interrupted_copies)
+    copies = await asyncio.to_thread(clear_interrupted_copies)
+    # Apart: a share that no longer answers would keep the whole application from starting.
+    settling = asyncio.create_task(file_gestures.settle_interrupted(copies))
 
     try:
         from core.database import AsyncSessionLocal
@@ -313,6 +316,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    settling.cancel()
+    await file_gestures.stop_all()
     if background_manager is not None:
         await background_manager.stop()
     await close_clients()

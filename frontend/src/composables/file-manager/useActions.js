@@ -1,0 +1,226 @@
+/** What the buttons, the keys and the menus do with the files: renamed, moved, taken out, deleted. */
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useApi } from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
+import {
+  mediaManagerErrorMessage,
+  mediaManagerFailureMessage,
+} from '@/composables/mediaManagerErrors'
+import { GESTURE, GESTURE_STATUS, LINE_OVER } from '@/constants/fileManager'
+import { FILE_TYPE } from '@/constants/mediaManager'
+import { TOAST_TYPE } from '@/constants/toast'
+import { stemOf } from './useNames'
+
+const isFolder = line => line.type === FILE_TYPE.FOLDER
+/** The file as it is shown: another one that took its place since is left alone. */
+const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: line.mtime } })
+
+/** ``shared``: the gestures, and what was cut, the same for every list of the page. */
+export function useActions(folder, lines, names, shared) {
+  const { apiGet, apiPost } = useApi()
+  const { showToast } = useToast()
+  const { t } = useI18n()
+  const confirm = useConfirm()
+
+  const fail = (where, e) => {
+    console.error(`[useActions.${where}]`, e)
+    showToast(mediaManagerFailureMessage(e), TOAST_TYPE.ERR)
+  }
+
+  /** The ticked files that would change name, each with the name it shows. */
+  const renameHere = () =>
+    shared.run(
+      GESTURE.RENAME,
+      names.toRename.value.map(line => ({
+        path: line.path,
+        name: names.named.value.get(line.path).name,
+        ...seenOf(line),
+      })),
+    )
+
+  /** Give a folder another name. The one that is open stays open under it. */
+  async function renameFolder(line, name) {
+    const isOpen = line.path === folder.listing.value.here
+    const told = await shared.run(GESTURE.RENAME, [{ path: line.path, name }])
+    if (!isOpen || told?.status !== GESTURE_STATUS.DONE) return
+    // Its name as it was written: some signs are refused by the disks.
+    const [{ after }] = await shared.readLines(told)
+    folder.openSibling({ name: after.split('/').at(-1) })
+  }
+
+  /** Make a folder in the one that is open. */
+  async function createFolder(name) {
+    try {
+      const { error, results = [] } = await apiPost('/api/media/create-folders', {
+        folders: [{ parent_path: folder.listing.value.here, folder_name: name }],
+      })
+      const refusal = error ?? results[0]?.error
+      if (refusal) showToast(mediaManagerErrorMessage(refusal), TOAST_TYPE.ERR)
+      folder.reload()
+    } catch (e) {
+      fail('createFolder', e)
+    }
+  }
+
+  /** Put these files and folders in another folder, with their new names when asked to. */
+  const moveTo = (target, some = lines.tickedLines.value, { withNames = false } = {}) =>
+    shared.run(
+      GESTURE.MOVE,
+      some.map(line => ({
+        path: line.path,
+        folder: target,
+        ...(withNames && { name: names.named.value.get(line.path)?.name ?? line.name }),
+        ...seenOf(line),
+      })),
+    )
+
+  /** Move here what was cut, or in this folder. What could not even be asked stays cut. */
+  async function paste(target = folder.listing.value.here) {
+    const some = shared.cut.value
+    if (!target || !some.length) return
+    if (await moveTo(target, some)) shared.uncut()
+  }
+
+  /** The files held by the mouse are let go on this folder. */
+  function dropIn(event, target) {
+    const some = shared.takeFiles(event, target)
+    if (some) moveTo(target, some)
+  }
+
+  /** Put each file in the folder found for it, under its new name. */
+  const putAwayAt = homes =>
+    shared.run(
+      GESTURE.MOVE,
+      homes.flatMap(home =>
+        home.lines.map(line => ({
+          path: line.path,
+          folder: home.folder,
+          name: names.named.value.get(line.path)?.name ?? line.name,
+          ...seenOf(line),
+        })),
+      ),
+    )
+
+  /** Take the files out of these folders, beside them. What is no video stays, and is told. */
+  async function extract(some = tickedFolders.value) {
+    if (shared.isRefused()) return null
+    const { here, place, path } = { here: folder.listing.value.here, ...folder.spot.value }
+    const query = new URLSearchParams({ path })
+    some.forEach(line => query.append('open', line.name))
+    try {
+      const found = await apiGet(`/api/media/folder/${place.key}?${query}`)
+      if (found.error) return showToast(mediaManagerErrorMessage(found.error), TOAST_TYPE.ERR)
+      if (!found.items.length) return showToast(t('fileManager.extract.nothing'), TOAST_TYPE.WARN)
+      // What bears the name of one of these files goes with it.
+      const stems = found.items.map(one => stemOf(one.name))
+      const stays =
+        found.others.filter(one => !stems.some(stem => one.name.startsWith(stem))).length +
+        found.unnamed
+      const isAgreed = await confirm({
+        title: t('fileManager.extract.title', { n: found.items.length }, found.items.length),
+        message: stays
+          ? t('fileManager.extract.stays', { n: stays }, stays)
+          : t('fileManager.extract.message'),
+        items: found.items.map(line => `${line.folder}/${line.name}`),
+        confirmLabel: t('fileManager.extract.do'),
+      })
+      if (!isAgreed) return null
+      return shared.run(
+        GESTURE.EXTRACT,
+        found.items.map(line => ({ path: line.path, folder: here, ...seenOf(line) })),
+      )
+    } catch (e) {
+      return fail('extract', e)
+    }
+  }
+
+  /** Delete for good, once the person has read how many files go. */
+  /** The key: only what somebody ticked, never what the page did by itself as the folder opened. */
+  function deleteTicked() {
+    if (lines.wasTicked.value || !lines.tickedLines.value.length) return deleteThese()
+    if (!shared.isRefused()) showToast(t('fileManager.delete.tickFirst'), TOAST_TYPE.INFO)
+    return null
+  }
+
+  async function deleteThese(some = lines.tickedLines.value) {
+    if (!some.length || shared.isRefused()) return null
+    const paths = some.map(line => line.path)
+    let counted
+    const count = shared.countGoing(paths).then(
+      found => {
+        counted = found
+        return sentenceOf(found)
+      },
+      e => {
+        console.error('[useActions.deleteThese]', e)
+        return t('fileManager.delete.notCounted')
+      },
+    )
+    const isAgreed = await confirm({
+      title: t('fileManager.delete.title', { n: some.length }, some.length),
+      message: t('fileManager.delete.message'),
+      items: some.map(line => line.name),
+      detail: { pending: t('fileManager.delete.counting'), text: count },
+      confirmLabel: t('common.delete'),
+      variant: 'danger',
+    })
+    if (!isAgreed) return null
+    return shared.run(
+      GESTURE.DELETE,
+      some.map(line => ({ path: line.path, ...seenOf(line) })),
+      counted ? { expected_files: counted.files } : {},
+    )
+  }
+
+  function sentenceOf({ files, beside, folders, hidden, links, complete, left }) {
+    return [
+      folders && t('fileManager.delete.inFolders', { n: files, hidden }, files),
+      !folders && beside && t('fileManager.delete.beside', { n: beside }, beside),
+      links && t('fileManager.delete.links', { n: links }, links),
+      left.length && t('fileManager.delete.left', { n: left.length }, left.length),
+      !complete && t('fileManager.delete.incomplete'),
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  async function undoGesture(one) {
+    const done = (await shared.readLines(one)).filter(
+      line => LINE_OVER.includes(line.result) && !line.is_undone,
+    )
+    const lost = done.flatMap(line => line.replaced).length
+    const comesBack = t(`fileManager.undo.${one.kind}`, { n: one.undoable }, one.undoable)
+    const isAgreed = await confirm({
+      title: t('fileManager.undo.title'),
+      message: lost
+        ? `${comesBack} ${t('fileManager.undo.replaced', { n: lost }, lost)}`
+        : comesBack,
+      confirmLabel: t('fileManager.undo.do'),
+      variant: 'warn',
+    })
+    return isAgreed ? shared.undo(one) : null
+  }
+
+  const tickedFolders = computed(() => lines.tickedLines.value.filter(isFolder))
+  // Those whose name is known, even when they already bear it: they may not be where they belong.
+  const toPutAway = computed(() =>
+    lines.tickedLines.value.filter(line => names.named.value.get(line.path)?.name),
+  )
+  return {
+    renameHere,
+    renameFolder,
+    createFolder,
+    moveTo,
+    paste,
+    dropIn,
+    putAwayAt,
+    extract,
+    deleteThese,
+    deleteTicked,
+    undoGesture,
+    tickedFolders,
+    toPutAway,
+  }
+}

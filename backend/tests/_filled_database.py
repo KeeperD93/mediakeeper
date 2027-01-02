@@ -300,6 +300,24 @@ ROWS: dict[str, list[dict]] = {
     "adult_marks": [{"id": 101, "tmdb_id": 99, "media_type": "movie", "title": "Test Refused", "status": "confirmed", "created_at": ago(9)}],
     "adult_mark_reports": [{"mark_id": 101, "user_id": 101, "created_at": ago(9)}],
     "adult_signals": [{"tmdb_id": 99, "media_type": "movie", "is_adult": True, "genreless": False, "asked_at": ago(1), "asked_in": "fr-FR"}],
+    "file_gestures": [
+        {
+            "id": "00000000-0000-4000-8000-000000000101", "user_id": 101, "origin": "person", "kind": "rename", "status": "done",
+            "asked_at": ago(1), "ended_at": ago(1), "total": 1, "done": 1,
+        },
+    ],
+    "file_gesture_lines": [
+        {
+            "gesture_id": "00000000-0000-4000-8000-000000000101", "rank": 0, "result": "done",
+            "line": {
+                "files": [
+                    {"before": "/media/films/old.mkv", "after": "/media/films/Test Movie (2020).mkv", "via": None, "was": [5, 1.5], "now": [5, 1.5]},
+                ],
+                "is_folder": False, "left": [], "replaced": [], "made": [], "around": [1], "blocker": None, "asked": "/media/films/old.mkv",
+                "of_rank": None, "leaves": [],
+            },
+        },
+    ],
 }
 
 # Written by a server as it starts, from its own code but for the pace an administrator gives a
@@ -320,7 +338,7 @@ ON_PURPOSE = {
 
 # The lines the migrations add on purpose to a text, by column. They go as those of ``ON_PURPOSE``.
 ADDED: dict[str, tuple[str, ...]] = {
-    # 111: the privacy text says what is kept of the news and of the polls.
+    # 112: the privacy text says what is kept of the news and of the polls.
     "settings.value": (
         "  <li>Actualités vues et ouvertes, avec les dates, et vos réactions : les administrateurs les voient avec votre nom</li>\n",
         "  <li>Réponses aux sondages, sans lien avec votre nom quand le sondage est anonyme</li>\n",
@@ -329,9 +347,8 @@ ADDED: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# The tables and the columns the migrations rename, "table" or "table.column", with their new
-# name, or None for what they take away: anything else that is gone is a loss. An entry goes
-# with those of ``ON_PURPOSE``, which use the new names.
+# The tables and the columns the migrations rename, "table" or "table.column", with their new name, or None for what they
+# take away: anything else that is gone is a loss. An entry goes with those of ``ON_PURPOSE``, which use the new names.
 MOVED: dict[str, str | None] = {}
 
 # What members wrote or earned, and a running server leaves alone: all the check of the image

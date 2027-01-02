@@ -15,7 +15,7 @@ from tests._connection_pool import pooled_site
 from tests._media_helpers import files_left, single_media_root, write_file
 
 # What works on files outside the media manager.
-ELSEWHERE = {"/api/duplicates/delete"}
+ELSEWHERE = {"/api/duplicates/delete", "/api/duplicates/trash/restore", "/api/duplicates/trash/delete"}
 
 
 @pytest.fixture

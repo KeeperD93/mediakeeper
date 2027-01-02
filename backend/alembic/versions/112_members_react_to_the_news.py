@@ -9,8 +9,8 @@ opened, is not known: ``news.counted_from_start`` is false for those already out
 The privacy text the installation started with says so, and that poll answers are kept. One an
 administrator has rewritten is theirs, and left alone.
 
-Revision ID: 111_members_react_to_the_news
-Revises: 110_the_lists_know_adult_titles
+Revision ID: 112_members_react_to_the_news
+Revises: 111_gestures_on_files
 Create Date: 2027-01-02
 """
 import hashlib
@@ -18,8 +18,8 @@ import hashlib
 import sqlalchemy as sa
 from alembic import context, op
 
-revision = "111_members_react_to_the_news"
-down_revision = "110_the_lists_know_adult_titles"
+revision = "112_members_react_to_the_news"
+down_revision = "111_gestures_on_files"
 branch_labels = None
 depends_on = None
 

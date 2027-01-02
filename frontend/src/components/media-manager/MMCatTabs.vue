@@ -68,6 +68,7 @@
     >
       <Plus :size="14" />
     </button>
+    <FmVersionSwitch class="mm-tabs-version" />
 
     <!-- Add-category modal -->
     <div v-if="showAddModal" class="mm-overlay show" @click.self="showAddModal = false">
@@ -191,8 +192,11 @@ import {
   X,
 } from 'lucide-vue-next'
 import { useConfirm } from '@/composables/useConfirm'
+import { useFolderTrash } from '@/composables/useFolderTrash'
+import FmVersionSwitch from '@/components/file-manager/FmVersionSwitch.vue'
 
 const mkConfirm = useConfirm()
+const saidOfTrash = useFolderTrash()
 
 const { t } = useI18n()
 const { apiGet } = useApi()
@@ -365,13 +369,15 @@ function openDeleteMenu(e, key) {
 }
 
 async function confirmDelete() {
-  const key = deleteMenu.value.key
+  const { key } = deleteMenu.value
+  const path = CATS.value.find(category => category.key === key)?.path
   deleteMenu.value.show = false
   const ok = await mkConfirm({
     title: t('common.confirmTitle.delete'),
     message: t('mediaManager.confirmDeleteTab'),
     variant: 'danger',
     confirmLabel: t('common.delete'),
+    detail: { pending: t('duplicates.trash.folderReading'), text: saidOfTrash(path) },
   })
   if (ok) {
     await removeCategory(key)

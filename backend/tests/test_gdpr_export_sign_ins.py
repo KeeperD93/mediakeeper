@@ -55,6 +55,7 @@ TABLES_NOT_EXPORTED_YET = {
 # Only ever point at the admin who acted, never at the person the row is about.
 TABLES_NAMING_THE_ADMIN = {
     "security_blocks", "news", "featured_heroes", "seasonal_events", "request_blacklist", "adult_marks", "polls",
+    "file_gestures",
 }
 
 

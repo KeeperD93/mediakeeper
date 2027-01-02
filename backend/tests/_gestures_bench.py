@@ -1,0 +1,66 @@
+"""Files on a disk, moved by a gesture as the server plans and does it, without a page or a database."""
+import os
+from collections.abc import Callable
+from pathlib import Path
+from zlib import crc32
+
+from services.file_gestures._line import Line, Mark, mark_of
+from services.file_gestures._order import Part, Step, same_name
+from services.file_gestures._plan import plan_deletions, plan_moves
+from services.file_gestures._runner import _do_step
+from services.file_gestures._wanted import Wanted
+
+LONG_AGO = 1_700_000_000
+
+
+def write(path: Path, content: str | None = None) -> Path:
+    """A file that holds its own name, unless told otherwise: wherever it goes, one knows which it was.
+
+    Each has a date of its own, as files that came one after the other."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = path.name if content is None else content
+    path.write_text(text, encoding="utf-8")
+    at = LONG_AGO + crc32(text.encode()) % 1_000_000 * 10
+    os.utime(path, (at, at))
+    return path
+
+
+def tree(folder: Path) -> dict[str, str]:
+    """Every file under a folder, with what it holds."""
+    return {
+        path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(folder.rglob("*")) if path.is_file()
+    }
+
+
+def rename(folder: Path, *names: tuple[str, str], **more) -> list[Wanted]:
+    return [Wanted(str(folder / old), name=new, **more) for old, new in names]
+
+
+async def run(wanted: list[Wanted], *, before: Callable[[int, Step], bool | None] | None = None, delete: bool = False) -> dict[str, Line]:
+    """Plan a gesture and do it, by the path each line was asked for. ``before`` sees each step and may cut it all short."""
+    lines, steps = (plan_deletions if delete else plan_moves)(wanted)
+    stuck: set[str] = set()
+    aside: set[int] = set()
+    for i, (part, line) in enumerate(steps):
+        if before and before(i, (part, line)) is False:
+            break
+        await _do_step(part, line, stuck, aside)
+    return {Path(line.asked).name: line for line in lines}
+
+
+def results(lines: dict[str, Line]) -> dict[str, str | None]:
+    return {name: line.result for name, line in lines.items()}
+
+
+def back(line: Line) -> Wanted:
+    """What puts a line back."""
+    main = line.files[0]
+    assert main.after
+    return Wanted(
+        str(main.after), str(main.before.parent), main.before.name, seen=main.now, is_exact=True,
+        files=tuple((str(one.after), one.before.name, one.now) for one in line.files[1:]), around=tuple(line.around),
+    )
+
+
+__all__ = ["LONG_AGO", "Mark", "Part", "back", "mark_of", "rename", "results", "run", "same_name", "tree", "write"]

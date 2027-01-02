@@ -1,4 +1,4 @@
-"""Migration 111: what the members do with the news, and the privacy text that says so.
+"""Migration 112: what the members do with the news, and the privacy text that says so.
 
 The database is built from the current models, which already hold everything: the round trip
 downgrade → upgrade is what proves the migration adds it back. On SQLite, then on PostgreSQL.
@@ -16,8 +16,8 @@ from services.portal._html_sanitize import sanitize_html
 from tests._migration_helpers import BACKEND_ROOT, alembic_db_at, postgres_db_at
 from tests._postgres_database import needs_postgres
 
-REVISION = "111_members_react_to_the_news"
-PREVIOUS = "110_the_lists_know_adult_titles"
+REVISION = "112_members_react_to_the_news"
+PREVIOUS = "111_gestures_on_files"
 READ = datetime(2026, 12, 1, 12, tzinfo=UTC)
 ADDED = {"reactions_enabled", "counted_from_start"}
 SAYS = {"fr": "les administrateurs les voient avec votre nom", "en": "the administrators see them with your name"}
