@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.adult_marks import MARK_CONFIRMED
+from constants.tmdb_status import SILENCES_BEFORE_STOPPING
 from core.database import insert_into, release_connection
 from models.portal.adult_mark import AdultMark, AdultSignal
 from models.portal.profile import UserProfile
@@ -54,8 +55,6 @@ PASS_SECONDS: Final = 300
 # At once, and for how long at most, as titles come in. Of those somebody adds, the hourly pass asks about the rest.
 MAX_TITLES_COMING_IN: Final = 20
 ADDING_WAIT_SECONDS: Final = 3.0
-# As many in a row without an answer and TMDB is down: the next pass goes on.
-_SILENCES_BEFORE_STOPPING: Final = 5
 _NOTHING_SAID: Final = {"is_adult": False, "genreless": False}
 
 # A title and its kind: a film and a series can carry the same number.
@@ -167,7 +166,7 @@ async def ask_about_listed_titles(db: AsyncSession) -> None:
             _unanswered.pop(title, None)
             _unanswered[title] = None
             silences += 1
-            if silences == _SILENCES_BEFORE_STOPPING:
+            if silences == SILENCES_BEFORE_STOPPING:
                 logger.warning("[ADULT_LISTS] stopped: TMDB did not answer about %d titles in a row", silences)
                 break
             continue

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.full_recalc import NAMED_SERIES_ASKED_KEY
 from constants.playback import TICKS_PER_SECOND
+from constants.tmdb_status import SILENCES_BEFORE_STOPPING
 from core.database import insert_into
 from core.i18n import normalize_locale
 from models.library_title import LibraryTitle
@@ -47,8 +48,6 @@ logger = logging.getLogger("mediakeeper.portal.named_series")
 
 # TMDB may have it by then, or somebody have watched some more of it.
 _ASK_AGAIN_AFTER = timedelta(days=30)
-# As many names in a row without an answer and TMDB is down: the next pass goes on.
-_SILENCES_BEFORE_STOPPING = 5
 # The names TMDB did not answer about the last time. They come last: five it always refuses would stop every pass.
 _unanswered: set[str] = set()
 
@@ -79,7 +78,7 @@ async def name_gone_series(db: AsyncSession) -> None:
         except TmdbSilent:
             _unanswered.add(key)
             silences += 1
-            if silences == _SILENCES_BEFORE_STOPPING:
+            if silences == SILENCES_BEFORE_STOPPING:
                 logger.warning("[NAMED_SERIES] stopped: TMDB did not answer about %s series in a row", silences)
                 break
             continue

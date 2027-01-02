@@ -57,7 +57,7 @@ def _film(n: int, **fields) -> EmbyTmdbIndex:
     return EmbyTmdbIndex(emby_item_id=f"film-{n}", tmdb_id=n, media_type="movie", title="Test Movie", **fields)
 
 
-async def test_closing_the_accesses_waits_for_no_more_than_a_usual_scan(workspace_tmp_path, asked, monkeypatch):
+async def test_serving_the_requests_waits_for_no_more_than_a_usual_scan(workspace_tmp_path, asked, monkeypatch):
     path = workspace_tmp_path / "scheduler.sqlite"
     path.write_bytes(empty_schema())
     engine = create_async_engine(f"sqlite+aiosqlite:///{path.as_posix()}")
@@ -70,15 +70,15 @@ async def test_closing_the_accesses_waits_for_no_more_than_a_usual_scan(workspac
         await set_setting(db, RECALC_AWAITED_KEY, datetime.now(UTC).isoformat())
     asked_before = []
 
-    async def close_the_accesses(_db):
+    async def serve_the_requests(_db):
         asked_before.append(len(asked))
 
-    monkeypatch.setitem(TASK_DEFINITIONS, "expire_users", {**TASK_DEFINITIONS["expire_users"], "handler": close_the_accesses})
+    monkeypatch.setitem(TASK_DEFINITIONS, "fulfill_requests", {**TASK_DEFINITIONS["fulfill_requests"], "handler": serve_the_requests})
     scheduler = Scheduler(engine)
     async with asyncio.timeout(WAIT_SECONDS):
         scan = asyncio.create_task(scheduler._run_task("emby_full_scan"))
         await asyncio.sleep(0)
-        await scheduler._run_task("expire_users")
+        await scheduler._run_task("fulfill_requests")
         await scan
     assert asked_before == [IN_A_SCAN]
 

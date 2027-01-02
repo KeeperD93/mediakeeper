@@ -25,11 +25,11 @@ _SETTINGS = {
 
 
 class Services:
-    """``gives``: by path, the JSON it answers, a status and its message, a page of text, ``SILENT``, or a
-    function of the request giving one of these. An address nobody filled in is a 404."""
+    """``gives``: by path, the JSON it answers, a status and its message, a page of text, the bytes
+    of a picture, ``SILENT``, or a function of the request giving one of these. An address nobody filled in is a 404."""
 
     def __init__(self) -> None:
-        self.gives: dict[str, Any] = {}
+        self.gives: dict[str, Any] = {"/System/Info": {"ServerName": "Test"}}  # up, whatever it refuses
         self.asked: list[httpx.URL] = []
 
     def answer(self, request: httpx.Request) -> httpx.Response:
@@ -41,6 +41,8 @@ class Services:
             raise httpx.ReadTimeout("no answer", request=request)
         if isinstance(given, int):  # The media server refuses in plain words, the two others in JSON.
             return httpx.Response(given, text="no") if request.url.host == "emby.test" else httpx.Response(given, json={"message": "no"})
+        if isinstance(given, bytes):
+            return httpx.Response(200, content=given)
         return httpx.Response(200, text=given) if isinstance(given, str) else httpx.Response(200, json=given)
 
     def times_asked(self, path: str) -> int:

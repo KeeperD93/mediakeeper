@@ -37,13 +37,13 @@ def _library(
     present: set[tuple[int, int]], emby_down: bool = False,
 ) -> None:
     """Fake TMDB (season -> [(episode, air date)]) and what Emby holds."""
-    async def tmdb_series(_db, _tmdb_id):
+    async def tmdb_series(_db, _tmdb_id, **_how):
         return {
             "status": "Returning Series",
             "seasons": [{"season_number": n} for n in (0, *seasons)],
         }
 
-    async def tmdb_season(_db, _tmdb_id, number):
+    async def tmdb_season(_db, _tmdb_id, number, **_how):
         episodes = seasons.get(number)
         if episodes is None:
             return None
@@ -175,7 +175,7 @@ async def test_a_silent_tmdb_writes_nothing_down(db_session, make_user, monkeypa
     req = await _series_request(db_session, user.id, 9500, TWO_SEASONS)
     _library(monkeypatch, seasons=SEASON_ONE_DONE_TWO_AIRING, present={(1, 1), (1, 2)})
 
-    async def no_tmdb(_db, _tmdb_id):
+    async def no_tmdb(_db, _tmdb_id, **_how):
         return None
 
     monkeypatch.setattr(fulfill, "_tmdb_series", no_tmdb)

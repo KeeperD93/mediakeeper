@@ -304,13 +304,26 @@ async def _release_claim(db: AsyncSession, report_id: int) -> None:
     await db.commit()
 
 
+async def release_interrupted_reports(db: AsyncSession) -> int:
+    """Put back in the queue what a stop left half sent: in no list, it could neither be accepted nor
+    refused. To be called as the process of the pages starts, before it answers anything."""
+    from models.portal.feedback_report import FeedbackReport
+
+    left = await db.execute(
+        update(FeedbackReport).where(FeedbackReport.status == _STATUS_SENDING).values(status=STATUS_PENDING)
+    )
+    await db.commit()
+    return left.rowcount or 0
+
+
 async def validate_feedback_report(db: AsyncSession, report_id: int) -> str:
     """Relay a pending report to Discord then delete it. Returns a status token:
     ``sent`` | ``not_found`` | ``not_configured`` | ``send_failed``.
 
     The atomic pending→sending→(deleted|pending) claim makes two concurrent
     validate calls mutually exclusive, so the same report can never be relayed
-    twice (only the winner's UPDATE matches a row)."""
+    twice (only the winner's UPDATE matches a row). Whatever breaks in between
+    gives it back to the queue."""
     from models.portal.feedback_report import FeedbackReport
 
     claim = await db.execute(
@@ -322,6 +335,16 @@ async def validate_feedback_report(db: AsyncSession, report_id: int) -> str:
         await db.rollback()
         return ERR_NOT_FOUND
     await db.commit()
+    try:
+        return await _relay(db, report_id)
+    except Exception:
+        await db.rollback()
+        await _release_claim(db, report_id)
+        raise
+
+
+async def _relay(db: AsyncSession, report_id: int) -> str:
+    from models.portal.feedback_report import FeedbackReport
 
     cfg = await get_feedback_config(db)
     if not cfg["enabled"] or not cfg["webhook_url"]:

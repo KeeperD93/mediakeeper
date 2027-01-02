@@ -7,11 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ._emby import EmbyUnavailable, _get_emby_episodes
 from ._stamp import stamp_episodes
-from ._tmdb import TmdbSilent, _tmdb_season, _tmdb_series
+from ._tmdb import TmdbSilent, Turns, _tmdb_season, _tmdb_series
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
 _SCAN_CONCURRENCY = 4
+# The series TMDB said nothing of the last time, by the id the media server gives them.
+_unanswered: dict = {}
 
 
 async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
@@ -69,31 +71,32 @@ async def _analyze_one(db: AsyncSession, emby_item: dict) -> dict | None:
     return series | {"missing_count": missing, "upcoming_count": upcoming} if missing or upcoming else None
 
 
-async def _attempt(db: AsyncSession, item: dict) -> tuple[dict | None, int | None]:
-    """What one series lacks, then its TMDB id when it could be told, be it that it lacks nothing."""
+async def _attempt(db: AsyncSession, item: dict) -> tuple[dict | None, int | None, bool]:
+    """What one series lacks, then its TMDB id when it could be told, be it that it lacks nothing, then
+    whether TMDB was silent."""
     try:
         analyzed = await _analyze_one(db, item)
-        return analyzed, int(item.get("ProviderIds", {}).get("Tmdb") or 0) or None
+        return analyzed, int(item.get("ProviderIds", {}).get("Tmdb") or 0) or None, False
     except TmdbSilent:
-        return None, None
+        return None, None, True
     except EmbyUnavailable:
         # Emby is down: aborting beats finishing with a shrunken list
         # that would then be stored in place of the real one.
         raise
     except Exception as e:
         logger.error("Error analyse %s: %s", item.get("Name", "?"), e)
-        return None, None
+        return None, None, False
 
 
 async def _analyze_series_batch(
     db: AsyncSession,
     series_list: list[dict],
     progress_cb=None,
-) -> tuple[list[dict], set[int]]:
+) -> tuple[list[dict], set[int], bool]:
     """Analyze several series with bounded concurrency. Returns those that lack an episode, then
-    the TMDB ids of all it could tell about."""
-    if not series_list:
-        return [], set()
+    the TMDB ids of all it could tell about, then whether it stopped there, TMDB being down."""
+    turns, has_stopped, is_cut = Turns(_unanswered), False, False
+    series_list = turns.in_order(series_list, lambda item: item.get("Id"))
 
     semaphore = asyncio.Semaphore(_SCAN_CONCURRENCY)
     total = len(series_list)
@@ -103,12 +106,16 @@ async def _analyze_series_batch(
 
     async def _run_one(item: dict):
         async with semaphore:
-            return item, *await _attempt(db, item)
+            # Stopped, those under way end by themselves: cut while it reads the database, one of
+            # them would close the connection of the scan, and nothing could be stored.
+            return None if has_stopped else (item, *await _attempt(db, item))
 
     tasks = [asyncio.create_task(_run_one(item)) for item in series_list]
     try:
         for task in asyncio.as_completed(tasks):
-            item, analyzed, tmdb_id = await task
+            if (answer := await task) is None:
+                continue
+            item, analyzed, tmdb_id, was_silent = answer
             completed += 1
             if progress_cb:
                 progress_cb(completed, total, item.get("Name", ""))
@@ -116,9 +123,13 @@ async def _analyze_series_batch(
                 results.append(analyzed)
             if tmdb_id:
                 told.add(tmdb_id)
+                turns.heard(item.get("Id"))
+            if was_silent and turns.silent(item.get("Id")) and not has_stopped:
+                has_stopped, is_cut = True, turns.is_down
+                logger.warning("[WATCHLIST] stopped after %s series of %s: TMDB does not answer", completed, total)
     finally:
         for task in tasks:
             if not task.done():
                 task.cancel()
 
-    return results, told
+    return results, told, is_cut

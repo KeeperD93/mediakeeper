@@ -25,6 +25,7 @@ from services.portal import image_cache
 from tests._portal_profile_helpers import PORTAL_COOKIE, make_portal_user, portal_token
 from tests._session_tokens import session_token
 
+PICTURE = b"\xff\xd8\xff" + b"x" * 97
 IMAGE = "https://image.tmdb.org/t/p/w500/test.jpg"
 
 
@@ -240,7 +241,7 @@ def images(monkeypatch, tmp_path):
     class Source:
         async def get(self, url, **_):
             asked.append(url)
-            return httpx.Response(200, content=b"x" * 100, headers={"content-type": "image/jpeg"})
+            return httpx.Response(200, content=PICTURE, headers={"content-type": "image/jpeg"})
 
     monkeypatch.setattr(image_cache, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(image_cache, "get_external_client", Source)
@@ -252,7 +253,7 @@ def images(monkeypatch, tmp_path):
 async def test_an_image_is_kept_once_whatever_follows_its_address(images):
     asked, folder = images
     for end in ("", "?n=1", "?n=2"):
-        assert (await image_cache.fetch_or_serve(IMAGE + end))[0] == b"x" * 100
+        assert (await image_cache.fetch_or_serve(IMAGE + end))[0] == PICTURE
     assert (asked, len(list(folder.iterdir()))) == ([IMAGE], 1)
 
 
@@ -262,7 +263,7 @@ async def test_an_image_is_passed_on_without_being_kept(images, monkeypatch, set
     for name, value in setting.items():
         monkeypatch.setattr(image_cache, name, value)
     _, folder = images
-    assert (await image_cache.fetch_or_serve(IMAGE))[0] == b"x" * 100
+    assert (await image_cache.fetch_or_serve(IMAGE))[0] == PICTURE
     assert list(folder.iterdir()) == []
 
 

@@ -27,11 +27,14 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.async_utils import each_in_turn
+from core.datetimes import assume_utc
 from models.user import User
 from services.portal.gdpr_erased import prepare_erasure
 from services.settings import get_setting
@@ -224,37 +227,43 @@ async def purge_pending_deletions(db: AsyncSession) -> int:
     Before the FK ``SET NULL`` strips the link, every still-``scheduled``
     ``mk_event`` of the leaving user is moved to ``cancelled`` so it
     doesn't become a zombie nobody can edit. Failures of that side
-    effect are logged and do not abort the purge, short of a database
-    error. A failed ``prepare_erasure`` does abort it:
+    effect are logged and do not abort the purge of the account, short of a
+    database error. A failed ``prepare_erasure`` does abort it:
     forgotten, the person would get an account back from the collector.
+
+    One transaction for each account: the one that cannot be purged keeps
+    none of the others waiting, and the run ends in error.
     """
     if not await is_gdpr_enabled(db):
         return 0
 
     now = datetime.now(timezone.utc)
-    rows = (await db.execute(
-        select(User).where(User.pending_deletion_at.isnot(None))
+    due = (await db.scalars(
+        select(User.id).where(User.pending_deletion_at.isnot(None))
         .where(User.pending_deletion_at <= now)
         .order_by(User.id)  # the order of everything that writes several accounts
-    )).scalars().all()
+    )).all()
 
-    purged = 0
-    for user in rows:
-        await _cancel_scheduled_mk_events(db, user.id)
-        logger.info(
-            "[GDPR] purging user_id=%s scheduled_at=%s",
-            user.id,
-            user.pending_deletion_at.isoformat() if user.pending_deletion_at else None,
-        )
-        # After the cancel above, which commits: what this writes leaves with this deletion.
-        await prepare_erasure(db, user)
-        await db.delete(user)
-        purged += 1
-
+    purged = sum((await each_in_turn(db, [
+        (f"[GDPR] purge of user_id={user_id}", partial(_purge_one, user_id=user_id, now=now)) for user_id in due
+    ])).values())
     if purged:
-        await db.commit()
         logger.info("[GDPR] purge run complete: %s user(s) deleted", purged)
     return purged
+
+
+async def _purge_one(db: AsyncSession, user_id: int, now: datetime) -> bool:
+    user = await db.get(User, user_id, populate_existing=True)
+    due_at = assume_utc(user.pending_deletion_at) if user else None
+    if user is None or due_at is None or due_at > now:
+        return False  # taken back while the ones before were purged
+    logger.info("[GDPR] purging user_id=%s scheduled_at=%s", user_id, due_at.isoformat())
+    await _cancel_scheduled_mk_events(db, user_id)
+    # After the cancel above, which commits: what this writes leaves with this deletion.
+    await prepare_erasure(db, user)
+    await db.delete(user)
+    await db.commit()
+    return True
 
 
 async def _cancel_scheduled_mk_events(db: AsyncSession, user_id: int) -> None:

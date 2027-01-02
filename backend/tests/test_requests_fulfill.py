@@ -70,10 +70,10 @@ def _library(monkeypatch, *, seasons: dict[int, list[tuple[int, str | None]]],
              status: str = "Returning Series", ignored: list[str] | None = None) -> None:
     """Fake TMDB (season -> [(episode, air date)]) and the Emby episodes, the
     same for every Emby series or per series id when ``present`` is a dict."""
-    async def tmdb_series(_db, _tmdb_id):
+    async def tmdb_series(_db, _tmdb_id, **_how):
         return {"status": status, "seasons": [{"season_number": n} for n in (0, *seasons)]}
 
-    async def tmdb_season(_db, _tmdb_id, number):
+    async def tmdb_season(_db, _tmdb_id, number, **_how):
         episodes = seasons.get(number)
         if episodes is None:
             return None
@@ -297,7 +297,7 @@ async def test_unreachable_tmdb_keeps_series_request_open(db_session, checked, m
     req = await _request(db_session, user.id, 7600, "tv")
     _library(monkeypatch, seasons={1: _aired(1)}, present={(1, 1)})
 
-    async def no_tmdb(_db, _tmdb_id):
+    async def no_tmdb(_db, _tmdb_id, **_how):
         return None
 
     monkeypatch.setattr(fulfill, "_tmdb_series", no_tmdb)
@@ -316,13 +316,13 @@ async def test_request_moved_meanwhile_is_left_alone(db_session, checked, monkey
     _library(monkeypatch, seasons={1: _aired(1)}, present={(1, 1)})
     coverage = fulfill._season_coverage
 
-    async def rejected_meanwhile(db, row, series_ids, ignored):
+    async def rejected_meanwhile(db, row, series_ids, ignored, **how):
         await db.execute(
             update(MediaRequest).where(MediaRequest.id == row.id).values(status="rejected")
             .execution_options(synchronize_session="fetch")
         )
         await db.commit()
-        return await coverage(db, row, series_ids, ignored)
+        return await coverage(db, row, series_ids, ignored, **how)
 
     monkeypatch.setattr(fulfill, "_season_coverage", rejected_meanwhile)
 

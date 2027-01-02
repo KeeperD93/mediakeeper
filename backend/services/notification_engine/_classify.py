@@ -17,6 +17,41 @@ from services.watchlist_scanner._emby import _get_emby_episodes
 logger = logging.getLogger("mediakeeper.notifications.classify")
 
 
+def group_entries(entries: list[dict]) -> list[tuple[dict, list[dict]]]:
+    """What to announce of these entries of the queue, each with those it stands for: several episodes of
+    a season make one. Never with one told to other webhooks, which would hear of it twice."""
+    seasons: dict[tuple, list[dict]] = {}
+    announced: list[tuple[dict, list[dict]]] = []
+    for entry in entries:
+        item = entry["item"]
+        series_id, season = item.get("SeriesId"), item.get("ParentIndexNumber")
+        if item.get("Type") == "Episode" and series_id and season is not None:
+            seasons.setdefault((series_id, season, *sorted(entry.get("told", ()))), []).append(entry)
+        else:
+            announced.append((item, [entry]))
+    for group in seasons.values():
+        announced.append((_season_card(group) if len(group) > 1 else group[0]["item"], group))
+    return announced
+
+
+def _season_card(group: list[dict]) -> dict:
+    first, count = group[0]["item"], len(group)
+    season, series = first.get("ParentIndexNumber", 0), first.get("SeriesName", "")
+    logger.info("[NOTIFICATIONS] Grouping %s episodes → 1 notification Season", count)
+    return {
+        "Type":             "Grouped",
+        "Name":             series,
+        "SeriesName":       series,
+        "IndexNumber":      season,
+        "ProductionYear":   first.get("ProductionYear", ""),
+        "SeriesId":         first.get("SeriesId"),
+        "Id":               first.get("SeriesId"),
+        "ChildCount":       count,
+        "ProviderIds":      first.get("SeriesProviderIds", {}),
+        "Overview":         f"A batch of {count} new episodes has been added for season {season} of {series}.",
+    }
+
+
 async def promote_grouped_items(items: list[dict], db: AsyncSession) -> None:
     """Upgrade each ``Grouped`` item to ``Series``/``Season`` when the
     Emby state shows the batch is more than just episode fill-in."""

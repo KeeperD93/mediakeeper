@@ -5,6 +5,7 @@
 import asyncio
 from collections import Counter
 from collections.abc import Collection, Iterable
+from typing import cast
 
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import has_backoffice_access
 from models.portal.profile import UserProfile
 from models.user import User
-from services.portal.account_state import ACTIVE_ACCOUNT
+from services.portal.account_state import ACTIVE_ACCOUNT, has_a_way_in
 from services.portal.admin_users_constants import ROLE_ADMIN
 
 
@@ -65,9 +66,13 @@ async def open_accounts_by_role(db: AsyncSession) -> Counter[str]:
 
 async def _open_accounts(db: AsyncSession) -> list[Row]:
     rows = await db.execute(
-        select(UserProfile.user_id, UserProfile.role, User.username, User.hashed_password)
+        select(
+            UserProfile.user_id, UserProfile.role, UserProfile.source, UserProfile.emby_user_id,
+            User.username, User.hashed_password,
+        )
         .join(User, User.id == UserProfile.user_id)
         .where(ACTIVE_ACCOUNT, UserProfile.account_active.is_(True))
         .order_by(UserProfile.user_id)
     )
-    return list(rows.all())
+    # Not the whole profile: its role, its source and its link are all that is read there.
+    return [row for row in rows if has_a_way_in(cast(UserProfile, row), row.username)]

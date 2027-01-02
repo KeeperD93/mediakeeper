@@ -44,11 +44,14 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — Emby relit la médiathèque tout seul, une minute après le dernier geste, pour montrer les nouveaux noms et les nouvelles places. Un clic droit sur un emplacement le demande tout de suite.
 - Nouveau Gestionnaire — « À changer seulement » ne montre que les fichiers dont le nom n'est pas encore bon, pour voir d'un coup d'œil ce qu'il reste à faire dans un dossier.
 - Nouveau Gestionnaire — « Renommer les dossiers… » propose le nom de chaque dossier coché : le titre et l'année, ou la saison écrite comme les autres. Chaque nom se corrige avant d'être appliqué.
+- Surveillance — rien ne prévenait quand un disque se remplissait. Un message part maintenant sur le salon Discord de surveillance, s'il est réglé, quand il reste moins de 2 Go pour les données ou pour les sauvegardes.
+- Messages d'erreur — rien ne reliait une erreur vue à l'écran à sa ligne dans les Journaux. Quand l'erreur vient du serveur, une partie des messages porte maintenant une courte référence, la même que dans les Journaux.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
 - Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
+- Administrateurs — la liste des administrateurs de la configuration du serveur s'applique maintenant aussi au portail. Un administrateur sans compte Emby y est déconnecté quand son nom en est retiré, comme il l'est du tableau de bord. Un compte relié à Emby garde le rôle qu'il a dans la page « Utilisateurs », où il se change.
 
 ### Fixed
 - Statistiques — une série recréée par Emby pouvait recevoir les lectures d'une autre du même nom, et un seul épisode celles de tout un import. MediaKeeper compare maintenant leurs numéros quand il les connaît, et laisse un tel import de côté.
@@ -106,6 +109,17 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Sous-titres — le même lot lancé deux fois au même moment téléchargeait tout en double et comptait deux fois sur le quota. Le second lancement est maintenant refusé, et un lot qui échoue au départ ne bloque plus les suivants.
 - Suivi — un épisode s'affichait « ignoré » même quand le serveur ne l'avait pas enregistré. Il revient maintenant dans la liste, avec un message.
 - Journaux — une valeur que la base de données ne peut pas enregistrer remplissait le journal d'une longue trace. Elle est maintenant refusée, avec une seule ligne.
+- Planificateur — quand le serveur démarrait avec une mauvaise date, presque toutes les tâches automatiques s'arrêtaient jusqu'au redémarrage suivant. Chacune repart maintenant à son rythme habituel.
+- Planificateur — une tâche qui ne répondait plus, par exemple sur un disque réseau figé, bloquait toutes les suivantes. Elle est maintenant arrêtée au bout d'une heure ou de six selon la tâche, et les autres reprennent.
+- Utilisateurs — un accès arrivé à sa fin restait ouvert tant qu'une longue analyse de la bibliothèque tournait. Il se ferme maintenant sans attendre la fin de l'analyse.
+- Planificateur — quand Emby était éteint ou refusait la clé de MediaKeeper, presque toutes les tâches s'affichaient comme réussies. La page dit maintenant pourquoi Emby est indisponible, et les tâches repartent toutes seules à son retour.
+- Surveillance — une base de données coupée envoyait une quinzaine de messages, et une panne d'Emby n'était pas nommée. Chaque panne a maintenant un seul message, qui dit ce qui manque, puis un autre à son retour, même après un redémarrage.
+- Bibliothèque — quand TMDB ne répondait plus, l'analyse attendait titre par titre, parfois plus d'une demi-heure, et les demandes ne passaient plus « Disponible ». Elle s'arrête maintenant après quelques essais, garde ce qui était connu et réessaie plus tard.
+- Notifications Discord — les films et séries arrivés pendant une panne de Discord, ou à plus de trente d'un coup, n'étaient jamais annoncés. Ils attendent maintenant jusqu'à un jour et partent dès que Discord répond.
+- Notifications Discord — rallumées après plusieurs semaines, elles annonçaient des dizaines de titres arrivés depuis longtemps. Seuls ceux de la dernière journée sont maintenant annoncés.
+- Notifications Discord — un redémarrage pendant l'envoi des ajouts renvoyait ceux qui étaient déjà partis. L'envoi reprend maintenant où il s'était arrêté.
+- Remontées — un signalement accepté juste avant un redémarrage pouvait disparaître sans avoir été envoyé. Il revient maintenant dans la liste à traiter.
+- Affiches — quand TMDB répondait par une erreur, une affiche pouvait rester absente une semaine dans le navigateur, avec le cache d'images activé. Elle est maintenant redemandée dès la visite suivante.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

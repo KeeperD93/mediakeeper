@@ -191,10 +191,7 @@ def _reset_sign_in_turns(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _reset_media_categories_cache():
-    """Drop the module-level media-categories cache between tests.
-    Without this, a test that triggers load_categories/save_categories
-    leaks the populated list into unrelated tests that assume a fresh
-    DB (and therefore zero configured folders)."""
+    """Filled by a test that reads or saves the folders, it would reach those that expect none."""
     from services.media_manager import categories as _cat
     _cat._categories_cache.clear()
     yield
@@ -220,8 +217,10 @@ def _reset_duplicates(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _reset_subtitle_listings(monkeypatch):
-    """The titles found for a question to the media server, read on the event loop of one test."""
+def _reset_media_server_memory(monkeypatch):
+    """Its address, kept half a minute: the next test would ask the server of the one before. And the
+    titles found for a question to it, read on the event loop of one test."""
+    monkeypatch.setattr("services.emby.config._emby_config_cache", None)
     monkeypatch.setattr("services.opensubtitles._listing._listings", {})
 
 

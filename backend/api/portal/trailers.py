@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db, release_connection
 from core.http_client import get_media_stream_client
 from core.i18n import get_request_locale
+from core.log_text import one_line
+from core.relayed_media import relayed_video_type
 from models.user import User
 from models.portal.profile import UserProfile
 from api.portal.deps import get_current_profile
@@ -169,8 +171,13 @@ async def proxy_emby_trailer(
     if resp.status_code != 200:
         await resp.aclose()
         raise HTTPException(status_code=404, detail="trailer_not_available")
-    # Propagate Emby's real Content-Type (mp4/mkv/webm) instead of assuming mp4.
-    content_type = resp.headers.get("content-type") or "video/mp4"
+    # Emby's real Content-Type (mp4/mkv/webm), as long as it is that of a video.
+    announced = resp.headers.get("content-type")
+    content_type = relayed_video_type(announced)
+    if content_type is None:
+        await resp.aclose()
+        logger.warning("[TRAILERS] not a video, left out: %s announced as %s", trailer_id, one_line(announced or ""))
+        raise HTTPException(status_code=404, detail="trailer_not_available")
 
     async def iterator():
         streamed = 0

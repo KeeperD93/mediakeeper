@@ -6,11 +6,13 @@ within minutes of each other at every event.
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from functools import partial
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_EVENT_ROOM_OPEN
+from core.async_utils import each_in_turn
 from models.portal.event import (
     EventStatus,
     InvitationStatus,
@@ -58,29 +60,28 @@ async def announce_open_rooms(db: AsyncSession) -> int:
     event news again. An event that started before anybody looked is left alone:
     a reminder of something already running reminds nobody.
 
-    The rows are locked so a cancellation or a new start time saved meanwhile
-    is either read here or waits for this pass to finish.
+    One transaction for each event, its row locked: a cancellation or a new start
+    time saved meanwhile is either read here or waits for it to end, and an event
+    that cannot be told keeps no other waiting.
     """
     now = datetime.now(timezone.utc)
-    events = (await db.execute(
-        select(MKEvent)
-        .where(
-            MKEvent.status == EventStatus.SCHEDULED.value,
-            MKEvent.scheduled_at > now,
-            MKEvent.scheduled_at <= now + timedelta(minutes=ROOM_OPEN_BEFORE_MIN),
-            MKEvent.announced_for.is_distinct_from(MKEvent.scheduled_at),
-        )
-        .order_by(MKEvent.id)
-        .with_for_update()
-    )).scalars().all()
-    if not events:
-        return 0
+    to_tell = (
+        MKEvent.status == EventStatus.SCHEDULED.value,
+        MKEvent.scheduled_at > now,
+        MKEvent.scheduled_at <= now + timedelta(minutes=ROOM_OPEN_BEFORE_MIN),
+        MKEvent.announced_for.is_distinct_from(MKEvent.scheduled_at),
+    )
 
-    told = 0
-    for event in events:
+    async def tell(db: AsyncSession, event_id: int) -> int:
+        event = (await db.execute(
+            select(MKEvent).where(MKEvent.id == event_id, *to_tell)
+            .with_for_update().execution_options(populate_existing=True)
+        )).scalar_one_or_none()
+        if event is None:
+            return 0
         # The start itself, not the minutes left: those are counted when the
         # message is read, which can be long after it was written.
-        told += await notifs.create_many(
+        told = await notifs.create_many(
             db,
             await _guests_outside(db, event.id, now),
             NOTIF_EVENT_ROOM_OPEN,
@@ -91,6 +92,14 @@ async def announce_open_rooms(db: AsyncSession) -> int:
             },
         )
         event.announced_for = event.scheduled_at
-    await db.commit()
-    logger.info("[MKEVENT] %d guest(s) told over %d open room(s)", told, len(events))
+        await db.commit()
+        return told
+
+    event_ids = (await db.scalars(select(MKEvent.id).where(*to_tell).order_by(MKEvent.id))).all()
+    if not event_ids:
+        return 0
+    told = sum((await each_in_turn(
+        db, [(f"[MKEVENT] room of event {event_id}", partial(tell, event_id=event_id)) for event_id in event_ids],
+    )).values())
+    logger.info("[MKEVENT] %d guest(s) told over %d open room(s)", told, len(event_ids))
     return told

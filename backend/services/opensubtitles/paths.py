@@ -29,6 +29,19 @@ def sizes_for(emby_path: str, said: int) -> set[int]:
 
 
 async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
+    folders: list[str | None] = []
+    if db is not None:
+        try:
+            from services.media_manager import get_categories
+
+            folders = [category.get("path") for category in await get_categories(db)]
+        except Exception as exc:
+            logger.debug("[opensubtitles] Unable to read media categories: %s", exc)
+    # They are looked at on their disks: a share that froze would hold the whole program.
+    return await asyncio.to_thread(_roots_there, folders)
+
+
+def _roots_there(folders: list[str | None]) -> list[Path]:
     roots: list[Path] = []
     seen: set[str] = set()
 
@@ -53,20 +66,8 @@ async def _get_local_path_roots(db: AsyncSession | None) -> list[Path]:
         seen.add(key)
         roots.append(resolved)
 
-    for root in get_existing_media_path_roots():
-        _add_root(root)
-
-    if db is not None:
-        try:
-            from services.media_manager import get_categories
-
-            for category in await get_categories(db):
-                _add_root(category.get("path"))
-        except Exception as exc:
-            logger.debug("[opensubtitles] Unable to read media categories: %s", exc)
-
-    for fallback in ["/media", "/mnt", "/data/media", "/volume1/medias"]:
-        _add_root(fallback)
+    for folder in [*get_existing_media_path_roots(), *folders, "/media", "/mnt", "/data/media", "/volume1/medias"]:
+        _add_root(folder)
 
     return roots
 

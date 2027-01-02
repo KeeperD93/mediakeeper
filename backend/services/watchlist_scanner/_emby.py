@@ -6,23 +6,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.emby_errors import EMBY_NOT_CONFIGURED, EMBY_UNREACHABLE
 from core.database import release_connection
-from core.errors import CodedError
 from core.http_client import get_internal_client
 from models.portal.emby_tmdb_index import EmbyTmdbIndex
 from services.emby import _get_emby_config
+from services.media_server_status import EmbyUnavailable
 from services.portal.iso_lang_map import to_display_code
 
 logger = logging.getLogger("mediakeeper.watchlist.scanner")
 
-
-class EmbyUnavailable(CodedError):
-    """Emby could not be asked, which is not the same as "it holds nothing".
-
-    Only raised by the helpers below when ``strict=True``. A caller that
-    persists what it reads (the watchlist scan) must tell the two apart:
-    taking a failure for an empty library wipes the stored results.
-    """
-
+# The helpers below raise ``EmbyUnavailable`` when ``strict=True`` only. A caller that persists
+# what it reads (the watchlist scan) must tell a failure from an empty library: taking one for the
+# other wipes the stored results.
 
 # Cap the per-episode language list to keep the scan_results JSON bounded
 # even on multi-dub releases. Five distinct dubs already covers the worst

@@ -18,7 +18,15 @@ from services.monitoring import (
     alert_outage,
     alert_outages,
     outage_over,
-    send_alert,
+)
+from services.outage_watch import (
+    DB_TIMEOUT_SEC,
+    FAILURES_BEFORE_ALERT,
+    WATCH_INTERVAL_SEC,
+    DiskWatch,
+    Watch,
+    told_by_its_watch,
+    watch_media_server,
 )
 from services.portal.adult_in_lists import ask_about_listed_titles
 from services.portal.emby_index import ask_about_all_watched
@@ -42,11 +50,6 @@ from services.stats_collector import (
 
 logger = logging.getLogger("mediakeeper")
 
-HEALTH_MONITOR_INTERVAL_SEC = 300
-HEALTH_MONITOR_DB_TIMEOUT_SEC = 3.0
-# Two consecutive failed pings (~10 minutes) before alerting, to ride
-# out brief connectivity blips without spamming the webhook.
-HEALTH_MONITOR_FAILURES_BEFORE_ALERT = 2
 # Past it, a beat the database never answers would silence the next ones for good.
 HEARTBEAT_TIMEOUT_SEC = 60
 # A loop that ran this long was working: crashing now is another outage.
@@ -183,7 +186,9 @@ class BackgroundTaskManager:
                 outage_over(AlertType.BACKGROUND_LOOP_CRASHED, f"library_cache/{name}")
             elif error != RECALCULATION_RUNNING:
                 failed[name] = error
-        # A database or a media server that is away takes most steps with it: one alert.
+        # A database or a media server that is away takes most steps with it, and has an alert of its own.
+        if not failed or await told_by_its_watch(self._engine, asks_emby=True):
+            return
         await alert_outages(
             AlertType.BACKGROUND_LOOP_CRASHED, [f"library_cache/{name}" for name in failed],
             {"loop": "library_cache", "step": ", ".join(failed), "error": ", ".join(dict.fromkeys(failed.values()))},
@@ -239,45 +244,27 @@ class BackgroundTaskManager:
             await asyncio.sleep(21600)  # every 6 hours
 
     async def _periodic_health_monitor(self):
-        """Watch the DB liveness and the connection-pool saturation.
+        """Watch the DB liveness, the room left on the disks and the connection-pool saturation.
 
         Runs independently of ``/api/health`` so it still reports during
         startup hiccups, and never relies on the DB to remember its
         debounce state (which lives in :mod:`services.monitoring`).
         """
         await asyncio.sleep(60)
-        consecutive_failures = 0
-        last_state_was_down = False
+        database = Watch(AlertType.DB_UNAVAILABLE, AlertType.DB_RECOVERED)
+        disks = DiskWatch(self._engine)
         pool_saturation_streak = 0
 
         while True:
-            db_ok = False
             try:
                 async with AsyncSession(self._engine, expire_on_commit=False) as session:
-                    await asyncio.wait_for(
-                        session.execute(text("SELECT 1")),
-                        timeout=HEALTH_MONITOR_DB_TIMEOUT_SEC,
-                    )
-                db_ok = True
+                    await asyncio.wait_for(session.execute(text("SELECT 1")), timeout=DB_TIMEOUT_SEC)
             except Exception as exc:
-                consecutive_failures += 1
-                logger.warning(
-                    "[health_monitor] DB ping failed (%d consecutive): %s",
-                    consecutive_failures,
-                    exc,
-                )
-
-            if db_ok:
-                if last_state_was_down:
-                    await send_alert(AlertType.DB_RECOVERED, {"after_failures": consecutive_failures})
-                    last_state_was_down = False
-                consecutive_failures = 0
-            elif consecutive_failures >= HEALTH_MONITOR_FAILURES_BEFORE_ALERT and not last_state_was_down:
-                await send_alert(
-                    AlertType.DB_UNAVAILABLE,
-                    {"consecutive_failures": consecutive_failures},
-                )
-                last_state_was_down = True
+                await database.failed()
+                logger.warning("[health_monitor] DB ping failed (%d consecutive): %s", database.failures, exc)
+            else:
+                await database.works()
+            await disks.look()
 
             # Non-QueuePool engines (StaticPool for in-memory sqlite tests,
             # NullPool, …) expose no checkout metrics and cannot saturate the
@@ -295,7 +282,7 @@ class BackgroundTaskManager:
                     else:
                         pool_saturation_streak = 0
                         outage_over(AlertType.POOL_SATURATED, "pool")
-                    if pool_saturation_streak >= HEALTH_MONITOR_FAILURES_BEFORE_ALERT:
+                    if pool_saturation_streak >= FAILURES_BEFORE_ALERT:
                         await alert_outage(
                             AlertType.POOL_SATURATED, "pool",
                             {"checked_out": checked_out, "capacity": capacity},
@@ -303,7 +290,7 @@ class BackgroundTaskManager:
                 except Exception as exc:
                     logger.debug("[health_monitor] pool inspection failed: %s", exc)
 
-            await asyncio.sleep(HEALTH_MONITOR_INTERVAL_SEC)
+            await asyncio.sleep(WATCH_INTERVAL_SEC)
 
     async def _periodic_chat_purge(self):
         await asyncio.sleep(120)
@@ -377,6 +364,7 @@ class BackgroundTaskManager:
             asyncio.create_task(self._supervised("chat_purge", self._periodic_chat_purge)),
             asyncio.create_task(self._supervised("notification_purge", self._periodic_notification_purge)),
             asyncio.create_task(self._supervised("health_monitor", self._periodic_health_monitor)),
+            asyncio.create_task(self._supervised("emby_watch", lambda: watch_media_server(self._engine))),
         ]
 
     async def stop(self):

@@ -22,6 +22,7 @@ This section intentionally has no date so it is not shown to users.
 - What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.
 - Sign-in — the wiki icon now opens the GitHub wiki.
+- Error messages — when an error comes from the server, some of the messages now carry a short reference. Giving it to the administrator lets them find what happened.
 
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.
@@ -36,6 +37,7 @@ This section intentionally has no date so it is not shown to users.
 - Home — the "Top 20" row could take more than a minute to come when TMDB did not answer, and stay without the length of its titles after a restart. It now comes in a few seconds, and its list is prepared once for everybody.
 - Notifications — a request, an issue or an event handled twice at the same moment notified twice, or of two opposite things. Only one decision now counts.
 - Movie nights — the last seat could be given to several members who took it together. The others now read that it is full.
+- Posters — when the service that provides them answered with an error, a poster could stay missing for a week. It is now asked for again on the next visit.
 
 ## [1.0.0-rc.12] - 2026-12-31
 
