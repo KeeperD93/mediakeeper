@@ -12,7 +12,7 @@ class Setting(Base):
     """
     __tablename__ = "settings"
 
-    id         = Column(Integer, primary_key=True, index=True)
+    id         = Column(Integer, primary_key=True)
     key        = Column(String(100), unique=True, nullable=False, index=True)
     value      = Column(Text, nullable=True, default="")
     updated_at = Column(

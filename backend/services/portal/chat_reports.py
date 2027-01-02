@@ -1,5 +1,6 @@
 """Messages of the chat reported to the administration, and their deletion by an administrator."""
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from constants.notifications import NOTIF_CHAT_MESSAGE_REPORTED
@@ -43,8 +44,11 @@ async def report_message(
         reporter_id=reporter_id,
         reason=reason,
     )
-    db.add(report)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(report)
+    except IntegrityError:  # a second click, at the same moment
+        return {"success": True, "already_reported": True}
 
     # Push a Portal-bell notification to every admin and moderator so
     # the report shows up next to event/request notifs without forcing

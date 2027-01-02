@@ -88,6 +88,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — changer seulement les majuscules d'un nom pouvait être refusé, comme si un autre fichier le portait. Le changement se fait maintenant.
 - Statistiques — relancer un import qui travaillait encore pouvait bloquer toute l'application pendant des minutes. Le second attend maintenant la fin du premier, puis dit que les lectures sont déjà là.
 - Statistiques — depuis une page restée ouverte, « Fusionner » pouvait envoyer les lectures d'un membre vers un autre effacé entre-temps. C'est maintenant refusé.
+- Listes de l'administration — deux administrateurs qui ajoutaient quelque chose au même moment (épisode ignoré, titre suivi, exclusion des statistiques) perdaient l'un des deux choix. Les deux sont maintenant gardés.
+- Double clic — un message signalé, une alerte lue, un doublon ignoré ou un réglage enregistré pour la première fois pouvaient donner une erreur, ou compter deux fois. Le geste est maintenant pris une seule fois.
+- Accueil du portail — un titre mis en avant deux fois passait deux fois dans la bannière. Il n'y est plus qu'une fois, et l'ajouter de nouveau après l'avoir désactivé le remet en avant.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -23,6 +23,7 @@ from models.settings import Setting
 from services.portal import notifications as notifs
 from services.portal.notification_audience import portal_members
 from services.session_gate import forget_gate, is_portal_closed
+from services.settings import get_setting, lock_setting, set_settings_map
 
 logger = logging.getLogger("mediakeeper.portal.maintenance")
 
@@ -117,21 +118,10 @@ async def update_maintenance_settings(
     if text_en is not None:
         updates["maintenance.text_en"] = text_en.strip()
 
-    turned_on = False
-    for key, val in updates.items():
-        # Locked and read again: of two saves at once, one turns it on.
-        row = (await db.execute(
-            select(Setting)
-            .where(Setting.key == key)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )).scalar_one_or_none()
-        if key == "maintenance.enabled":
-            turned_on = bool(enabled) and not _parse_bool(row.value if row else None)
-        if row:
-            row.value = val
-        else:
-            db.add(Setting(key=key, value=val))
+    # Of two saves at once, one turns it on.
+    await lock_setting(db, "maintenance.enabled")
+    turned_on = bool(enabled) and not _parse_bool(await get_setting(db, "maintenance.enabled"))
+    await set_settings_map(db, updates, commit=False)
     if turned_on:
         async with notifs.best_effort(db, "a maintenance"):
             await notifs.create_many(

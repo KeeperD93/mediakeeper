@@ -12,8 +12,8 @@ class WatchlistScan(Base):
     """
     __tablename__ = "watchlist_scans"
 
-    id          = Column(Integer, primary_key=True, index=True)
-    scan_key    = Column(String(200), unique=True, nullable=False, index=True)
+    id          = Column(Integer, primary_key=True)
+    scan_key    = Column(String(200), unique=True, nullable=False)
     # Ex: "scan_results", "tracked", "ignored", "calendar.2026-03"
     data        = Column(Text, nullable=True, default="{}")
     # schema_version is tracked inside the `data` JSON itself

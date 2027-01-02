@@ -33,9 +33,9 @@ class UserAchievement(Base):
         ),
     )
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     user_id         = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
-                             nullable=False, index=True)
+                             nullable=False)
     achievement_id  = Column(String(50), ForeignKey("achievements.id",
                              ondelete="CASCADE"), nullable=False, index=True)
     progress        = Column(Integer, server_default="0", nullable=False)

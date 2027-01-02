@@ -255,6 +255,7 @@ async def public_profile_by_user(
         select(UserAchievement.achievement_id)
         .where(UserAchievement.user_id == user_id)
         .where(UserAchievement.unlocked.is_(True))
+        .order_by(UserAchievement.id)
     )).scalars().all()
     # Every tier the percentage asks for. The player's own page counts a family as one trophy.
     required = await load_required_trophies(db, user_id)

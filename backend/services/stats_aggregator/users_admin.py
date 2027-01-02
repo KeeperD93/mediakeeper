@@ -5,7 +5,7 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.settings import get_setting, set_setting
+from services.settings import get_setting, lock_setting, set_setting
 from models.playback_stats import PlaybackCompletion, PlaybackPauseEvent, PlaybackSession
 from models.portal.finished_series import FinishedSeries
 from models.user import User
@@ -13,10 +13,12 @@ from services.portal.erased_plays import note_erased_plays
 from services.portal.playback_owner import Holding, holding_of
 from services.portal.user_import import find_account_for_emby_user
 
+_HIDDEN_KEY = "stats.hidden_users"
+
 
 async def _get_hidden_users(db: AsyncSession) -> list[str]:
     """Return the list of hidden user_id values."""
-    raw = await get_setting(db, "stats.hidden_users")
+    raw = await get_setting(db, _HIDDEN_KEY)
     if not raw:
         return []
     try:
@@ -26,18 +28,20 @@ async def _get_hidden_users(db: AsyncSession) -> list[str]:
 
 
 async def _set_hidden_users(db: AsyncSession, user_ids: list[str]):
-    await set_setting(db, "stats.hidden_users", _json.dumps(user_ids))
+    await set_setting(db, _HIDDEN_KEY, _json.dumps(user_ids))
 
 
 async def hide_user(db: AsyncSession, user_id: str) -> list[str]:
+    await lock_setting(db, _HIDDEN_KEY)
     hidden = await _get_hidden_users(db)
     if user_id not in hidden:
         hidden.append(user_id)
-        await _set_hidden_users(db, hidden)
+    await _set_hidden_users(db, hidden)
     return hidden
 
 
 async def unhide_user(db: AsyncSession, user_id: str) -> list[str]:
+    await lock_setting(db, _HIDDEN_KEY)
     hidden = await _get_hidden_users(db)
     hidden = [uid for uid in hidden if uid != user_id]
     await _set_hidden_users(db, hidden)

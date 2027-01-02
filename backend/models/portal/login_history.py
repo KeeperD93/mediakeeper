@@ -16,7 +16,7 @@ class UserLoginHistory(Base):
     )
 
     id          = Column(Integer, primary_key=True, autoincrement=True)
-    user_id     = Column(Integer, nullable=True, index=True)
+    user_id     = Column(Integer, nullable=True)
     username    = Column(String(100), nullable=True)
     source      = Column(String(20), nullable=False)
     success     = Column(Boolean, nullable=False)

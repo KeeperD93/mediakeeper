@@ -6,7 +6,7 @@ class SubtitleProfile(Base):
     """Profil de preferences for les sous-titres."""
     __tablename__ = "subtitle_profiles"
 
-    id               = Column(Integer, primary_key=True, index=True)
+    id               = Column(Integer, primary_key=True)
     name             = Column(String(100),  nullable=False)
     is_default       = Column(Boolean,      default=False)
     languages        = Column(Text,         nullable=False)   # JSON array: ["fre","eng"]

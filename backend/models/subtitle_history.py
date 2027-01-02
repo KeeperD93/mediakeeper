@@ -6,7 +6,7 @@ class SubtitleDownload(Base):
     """History des sous-titres telecharges."""
     __tablename__ = "subtitle_downloads"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     emby_item_id    = Column(String(64),   nullable=False, index=True)
     media_name      = Column(String(500),  nullable=False)
     media_type      = Column(String(20),   nullable=True)   # Movie | Episode

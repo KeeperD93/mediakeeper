@@ -6,11 +6,14 @@ stored and decrypted on read. Callers keep using plaintext — encryption is
 transparent at this layer.
 """
 import json
+import zlib
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.db_locks import LOCK_SETTING
+from core.database import insert_into, lock_until_commit
 from core.encryption import ENCRYPTED_PREFIX, decrypt_value, encrypt_value, is_sensitive_key
 from models.notification_channels import NotificationChannel
 from models.settings import Setting
@@ -41,11 +44,22 @@ def _encode(key: str, value: str) -> str:
     return value
 
 
+async def lock_setting(db: AsyncSession, key: str) -> None:
+    """Before a value is read, changed, then written whole: of two changes at the same moment, the second waits
+    for the first and keeps it. Held until the commit. No lock of its row: the first time, there is none."""
+    await lock_until_commit(db, LOCK_SETTING, zlib.crc32(key.encode()) & 0x7FFFFFFF)
+
+
+async def _add_row(db: AsyncSession, model, column, key: str, **values) -> None:
+    """Write a key that was not there. Another first save may bring it meanwhile: this one is then written over it."""
+    await db.execute(
+        insert_into(db, model).values({column.key: key, **values}).on_conflict_do_update(index_elements=[column], set_=values)
+    )
+
+
 # settings (light config)
 async def get_setting(db: AsyncSession, key: str) -> str:
-    result = await db.execute(select(Setting).where(Setting.key == key))
-    row = result.scalar_one_or_none()
-    return _decode(key, row.value) if row else ""
+    return (await get_settings_map(db, [key]))[key]
 
 
 async def get_settings_map(db: AsyncSession, keys: list[str]) -> dict[str, str]:
@@ -59,18 +73,7 @@ async def get_settings_map(db: AsyncSession, keys: list[str]) -> dict[str, str]:
 
 
 async def set_setting(db: AsyncSession, key: str, value: str, *, commit: bool = True):
-    stored = _encode(key, value)
-    result = await db.execute(select(Setting).where(Setting.key == key))
-    row = result.scalar_one_or_none()
-    if row:
-        row.value = stored
-    else:
-        row = Setting(key=key, value=stored)
-        db.add(row)
-    if commit:
-        await db.commit()
-    else:
-        await db.flush()
+    await set_settings_map(db, {key: value}, commit=commit)
 
 
 async def set_settings_map(
@@ -84,13 +87,14 @@ async def set_settings_map(
         return
     result = await db.execute(select(Setting).where(Setting.key.in_(list(values.keys()))))
     existing_rows = {row.key: row for row in result.scalars().all()}
-    for key, value in values.items():
+    # In one order for all: two first saves of the same keys would otherwise each wait for the other.
+    for key, value in sorted(values.items()):
         stored = _encode(key, value)
         row = existing_rows.get(key)
         if row:
             row.value = stored
         else:
-            db.add(Setting(key=key, value=stored))
+            await _add_row(db, Setting, Setting.key, key, value=stored)
     if commit:
         await db.commit()
     else:
@@ -237,32 +241,17 @@ async def upsert_user_preferences(
 
 
 # watchlist_scans
-async def _get_watchlist_row(db: AsyncSession, scan_key: str) -> WatchlistScan | None:
-    return (await db.execute(
-        select(WatchlistScan).where(WatchlistScan.scan_key == scan_key)
-    )).scalar_one_or_none()
-
-
 async def get_watchlist_data(db: AsyncSession, scan_key: str) -> str:
-    row = await _get_watchlist_row(db, scan_key)
-    return row.data if row else ""
+    """As it is now: read after a lock, a row the session already holds would keep what it had."""
+    return await db.scalar(select(WatchlistScan.data).where(WatchlistScan.scan_key == scan_key)) or ""
 
 
 async def set_watchlist_data(db: AsyncSession, scan_key: str, data: str, *, commit: bool = True):
-    row = await _get_watchlist_row(db, scan_key)
-    if row is None:
-        row = WatchlistScan(scan_key=scan_key)
-        try:
-            async with db.begin_nested():
-                db.add(row)
-                await db.flush()
-        except IntegrityError:
-            # A concurrent first-write won the scan_key unique race; adopt the
-            # winning row (same pattern as upsert_user_preferences).
-            row = await _get_watchlist_row(db, scan_key)
-            if row is None:
-                raise
-    row.data = data
+    row = await db.scalar(select(WatchlistScan).where(WatchlistScan.scan_key == scan_key))
+    if row:
+        row.data = data
+    else:
+        await _add_row(db, WatchlistScan, WatchlistScan.scan_key, scan_key, data=data)
     if commit:
         await db.commit()
     else:
@@ -289,8 +278,7 @@ async def set_notification_channel(
     if row:
         row.data = stored
     else:
-        row = NotificationChannel(channel_key=channel_key, data=stored)
-        db.add(row)
+        await _add_row(db, NotificationChannel, NotificationChannel.channel_key, channel_key, data=stored)
     if commit:
         await db.commit()
     else:

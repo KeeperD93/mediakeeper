@@ -1,3 +1,4 @@
+from itertools import zip_longest
 from pathlib import PurePath
 from typing import Annotated, List, Literal
 
@@ -8,7 +9,7 @@ from sqlalchemy import select, delete, func
 
 from constants.duplicate_errors import KEPT_ELSEWHERE, RULES_CHANGED, TRASH_OFF
 from constants.duplicate_trash import DELETED, TRASHED
-from core.database import get_db, release_connection
+from core.database import get_db, insert_into, release_connection
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from services.duplicate_rules import get_rules, save_rules
 from services.duplicate_trash import Done, get_trash_settings, remember
@@ -148,16 +149,16 @@ async def list_ignored(db: AsyncSession = Depends(get_db), _: User = Depends(get
 
 @router.post("/ignored/add")
 async def add_ignored(req: IgnoreRequest, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    added = 0
-    for i, key in enumerate(req.keys):
-        existing = await db.execute(select(IgnoredDoublon).where(IgnoredDoublon.doublon_key == key))
-        if existing.scalar_one_or_none():
-            continue
-        title = req.titles[i] if i < len(req.titles) else None
-        db.add(IgnoredDoublon(doublon_key=key, title=title))
-        added += 1
-    await db.commit()
-    return {"success": True, "added": added}
+    titles = dict(zip_longest(req.keys, req.titles[:len(req.keys)]))
+    added = []
+    if titles:
+        # In one order for all: the same keys ignored twice at once would otherwise each wait for the other.
+        rows = [{"doublon_key": key, "title": titles[key]} for key in sorted(titles)]
+        added = (await db.scalars(
+            insert_into(db, IgnoredDoublon).values(rows).on_conflict_do_nothing().returning(IgnoredDoublon.id)
+        )).all()
+        await db.commit()
+    return {"success": True, "added": len(added)}
 
 @router.post("/ignored/remove")
 async def remove_ignored(req: IgnoreRequest, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):

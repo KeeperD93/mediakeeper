@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from core.database import get_db
+from core.database import get_db, insert_into
 from api.auth import get_current_user
 from models.user import User
 from models.seen_alert import SeenAlert
@@ -28,14 +28,6 @@ async def mark_alert_seen(
     current_user: User = Depends(get_current_user),
 ):
     """Mark an alert as read for the current user."""
-    # Check if already marked
-    result = await db.execute(
-        select(SeenAlert).where(
-            SeenAlert.user_id == current_user.id,
-            SeenAlert.alert_id == alert_id,
-        )
-    )
-    if not result.scalar_one_or_none():
-        db.add(SeenAlert(user_id=current_user.id, alert_id=alert_id))
-        await db.commit()
+    await db.execute(insert_into(db, SeenAlert).values(user_id=current_user.id, alert_id=alert_id).on_conflict_do_nothing())
+    await db.commit()
     return {"success": True, "alert_id": alert_id}

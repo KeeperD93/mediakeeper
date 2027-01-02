@@ -88,6 +88,9 @@ This section intentionally has no date so it is not shown to users.
 - Media manager — changing only the capitals of a name could be refused, as if another file had it. The change is now made.
 - Statistics — starting an import again while it was still at work could freeze the whole application for minutes. The second one now waits for the first, then says the plays are already here.
 - Statistics — from a page left open, "Merge" could send the plays of a member to another one erased meanwhile. It is now refused.
+- Lists of the administration — two administrators adding something at the same moment (ignored episode, followed title, exclusion from the statistics) lost one of the two choices. Both are now kept.
+- Double click — a message reported, an alert read, a duplicate ignored or a setting saved for the first time could give an error, or count twice. It is now taken once.
+- Portal home — a title featured twice came up twice in the banner. It is now there once, and adding it again after turning it off features it again.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

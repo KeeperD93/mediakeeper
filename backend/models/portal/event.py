@@ -46,7 +46,7 @@ class EventStatus(str, Enum):
 class MKEvent(Base):
     __tablename__ = "mk_events"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     # ``creator_user_id`` becomes nullable + ``ON DELETE SET NULL`` from
     # migration 041. The GDPR purge auto-cancels every still-scheduled
     # event of the leaving user before the FK kicks in, so SET NULL only
@@ -93,9 +93,9 @@ class MKEventInvitation(Base):
         UniqueConstraint("event_id", "user_id", name="uq_mk_event_invitation"),
     )
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     event_id      = Column(Integer, ForeignKey("mk_events.id", ondelete="CASCADE"),
-                           nullable=False, index=True)
+                           nullable=False)
     user_id       = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                            nullable=False, index=True)
     # 'pending' | 'accepted' | 'declined' | 'removed'
@@ -126,7 +126,7 @@ class MKEventMessage(Base):
     __tablename__ = "mk_event_messages"
 
     id        = Column(BigInteger().with_variant(Integer, "sqlite"),
-                       primary_key=True, index=True)
+                       primary_key=True)
     event_id  = Column(Integer, ForeignKey("mk_events.id", ondelete="CASCADE"),
                        nullable=False, index=True)
     # Mirrors ``chat_messages.user_id`` — anonymised on author purge so
@@ -150,7 +150,7 @@ class MKNotification(Base):
     # BigInteger everywhere except SQLite (test suite) where plain INTEGER is
     # required for PK autoincrement to kick in.
     id          = Column(BigInteger().with_variant(Integer, "sqlite"),
-                         primary_key=True, index=True)
+                         primary_key=True)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     type        = Column(String(50), nullable=False)
@@ -163,7 +163,7 @@ class MKNotification(Base):
 class SeasonalEvent(Base):
     __tablename__ = "seasonal_events"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     name          = Column(String(200), nullable=False)
     description   = Column(Text, nullable=True)
     start_date    = Column(DateTime(timezone=True), nullable=False)
@@ -184,9 +184,9 @@ class SeasonalProgress(Base):
         UniqueConstraint("event_id", "user_id", name="uq_seasonal_progress"),
     )
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     event_id    = Column(Integer, ForeignKey("seasonal_events.id",
-                         ondelete="CASCADE"), nullable=False, index=True)
+                         ondelete="CASCADE"), nullable=False)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     progress    = Column(Integer, server_default="0", nullable=False)
@@ -196,7 +196,7 @@ class SeasonalProgress(Base):
 class WatchParty(Base):
     __tablename__ = "watch_parties"
 
-    id                = Column(Integer, primary_key=True, index=True)
+    id                = Column(Integer, primary_key=True)
     # Legacy parallel to ``MKEvent``. ``host_user_id`` becomes nullable
     # + ``ON DELETE SET NULL`` from migration 041 — kept consistent with
     # the rest of the consumer-side FK policy.
@@ -219,9 +219,9 @@ class WatchPartyParticipant(Base):
         UniqueConstraint("party_id", "user_id", name="uq_party_participant"),
     )
 
-    id        = Column(Integer, primary_key=True, index=True)
+    id        = Column(Integer, primary_key=True)
     party_id  = Column(Integer, ForeignKey("watch_parties.id", ondelete="CASCADE"),
-                       nullable=False, index=True)
+                       nullable=False)
     user_id   = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                        nullable=False)
     joined_at = Column(DateTime(timezone=True),

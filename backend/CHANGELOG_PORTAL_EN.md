@@ -30,6 +30,8 @@ This section intentionally has no date so it is not shown to users.
 - What's new today? — opened by a notification, the window could leave the "New" mark on a news item that was read. The mark now goes when it closes, as usual.
 - Posters — with a keyboard, the page of a title did not open and the buttons stayed invisible. Enter now opens the page, and a white outline shows which poster is selected.
 - Notifications — with a keyboard, after "Load more", the Tab key left the window. It now goes to the first notification added.
+- Home — the same title could come up twice in the banner. It is now there once.
+- Chat — when two members opened the portal at the same moment for the very first time, the chat stopped answering everybody. This no longer happens, and a chat already in that state works again.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

@@ -7,7 +7,7 @@ class HealthCheckResult(Base):
     """Result of a health scan for a media item."""
     __tablename__ = "healthcheck_results"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     item_id     = Column(String(100), nullable=False, index=True)
     item_name   = Column(String(500), nullable=False)
     item_type   = Column(String(50), nullable=False)       # Movie, Episode

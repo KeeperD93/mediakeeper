@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
 
 from models.base import Base, OutsideNumber, OutsideText
@@ -23,7 +24,7 @@ class LibraryCache(Base):
     """
     __tablename__ = "library_cache"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     lib_id        = Column(String(100), unique=True, nullable=False, index=True)
     name          = Column(String(300), nullable=False)
     collection_type = Column(String(50), nullable=True)
@@ -53,10 +54,10 @@ class PlaybackSession(Base):
     """
     __tablename__ = "playback_sessions"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     session_key   = Column(String(200), unique=True, nullable=False, index=True)  # unique key per session
 
-    user_id       = Column(String(100), nullable=False, index=True)
+    user_id       = Column(String(100), nullable=False)
     user_name     = Column(OutsideText(200), nullable=False)
     item_id       = Column(String(100), nullable=False, index=True)
     item_name     = Column(OutsideText(500), nullable=False)
@@ -132,6 +133,8 @@ class PlaybackSession(Base):
         Index("ix_playback_user_started", "user_id", "started_at"),
         Index("ix_playback_item_started", "item_type", "started_at"),
         Index("ix_playback_library", "library_name", "started_at"),
+        # Asked for every five seconds, among years of plays: written as the query says it, or it is not used.
+        Index("ix_playback_sessions_live", "id", postgresql_where=text("is_active IS true"), sqlite_where=text("is_active IS true")),
     )
 
 
@@ -147,10 +150,10 @@ class PlaybackPauseEvent(Base):
     """
     __tablename__ = "playback_pause_events"
 
-    id                = Column(Integer, primary_key=True, index=True)
-    session_key       = Column(String(200), nullable=False, index=True)
+    id                = Column(Integer, primary_key=True)
+    session_key       = Column(String(200), nullable=False)
     emby_session_id   = Column(String(200), nullable=True)
-    user_id           = Column(String(100), nullable=False, index=True)
+    user_id           = Column(String(100), nullable=False)
     user_name         = Column(OutsideText(200), nullable=False)
     item_id           = Column(String(100), nullable=False, index=True)
     item_name         = Column(OutsideText(500), nullable=False)
@@ -177,7 +180,7 @@ class PlaybackCompletion(Base):
     """
     __tablename__ = "playback_completions"
 
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     session_id      = Column(
         Integer, ForeignKey("playback_sessions.id", ondelete="CASCADE"), nullable=False, index=True,
     )

@@ -4,12 +4,14 @@ import json as _json
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.portal.exclusions import get_exclusion_filters as _get_exclusion_filters  # noqa: F401 - used next door
-from services.settings import get_setting, set_setting
+from services.settings import get_setting, lock_setting, set_setting
+
+_KEY = "stats.exclusions"
 
 
 async def get_exclusions(db: AsyncSession) -> list:
     """Return the configured exclusion list."""
-    raw = await get_setting(db, "stats.exclusions")
+    raw = await get_setting(db, _KEY)
     if not raw:
         return []
     try:
@@ -20,12 +22,11 @@ async def get_exclusions(db: AsyncSession) -> list:
 
 async def add_exclusion(db: AsyncSession, mode: str, value: str) -> list:
     """Add an exclusion (mode: 'exact' or 'contains')."""
+    await lock_setting(db, _KEY)
     exclusions = await get_exclusions(db)
-    for exc in exclusions:
-        if exc.get("mode") == mode and exc.get("value") == value:
-            return exclusions
-    exclusions.append({"mode": mode, "value": value})
-    await set_setting(db, "stats.exclusions", _json.dumps(exclusions))
+    if not any(exc.get("mode") == mode and exc.get("value") == value for exc in exclusions):
+        exclusions.append({"mode": mode, "value": value})
+    await set_setting(db, _KEY, _json.dumps(exclusions))
     return exclusions
 
 
@@ -35,12 +36,12 @@ async def remove_exclusion(db: AsyncSession, mode: str, value: str) -> list:
     A list shown elsewhere may be out of date, so a position could name another
     entry. An entry already gone leaves the list unchanged.
     """
+    await lock_setting(db, _KEY)
     exclusions = await get_exclusions(db)
     # Entries saved before values were trimmed may still carry spaces.
     kept = [
         exc for exc in exclusions
         if not (exc.get("mode") == mode and str(exc.get("value", "")).strip() == value)
     ]
-    if len(kept) != len(exclusions):
-        await set_setting(db, "stats.exclusions", _json.dumps(kept))
+    await set_setting(db, _KEY, _json.dumps(kept))
     return kept

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.database import get_db
 from models.user import User
-from services.settings import get_setting, set_setting
+from services.settings import get_setting, lock_setting, set_setting
 
 router = APIRouter()
 
@@ -60,6 +60,7 @@ async def save_tags(
     _: User = Depends(get_current_user),
 ):
     """Save/update the category tags (merges with existing data)."""
+    await lock_setting(db, "media.tags")
     raw = await get_setting(db, "media.tags")
     existing = {}
     if raw:
@@ -69,6 +70,7 @@ async def save_tags(
             pass
     existing.update(req.tags)
     if len(existing) > MAX_TAGS:
+        await db.rollback()
         raise HTTPException(400, "too_many_tags")
     await set_setting(db, "media.tags", json.dumps(existing))
     return {"success": True, "count": len(existing)}

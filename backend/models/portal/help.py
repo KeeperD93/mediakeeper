@@ -23,7 +23,7 @@ from models.base import Base
 class HelpArticle(Base):
     __tablename__ = "help_articles"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     slug        = Column(String(160), nullable=False, unique=True, index=True)
     category    = Column(String(40), nullable=False, index=True)
     icon        = Column(String(60), nullable=True)
@@ -57,11 +57,11 @@ class HelpArticleTranslation(Base):
         UniqueConstraint("article_id", "lang", name="uq_help_article_lang"),
     )
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     article_id  = Column(
         Integer,
         ForeignKey("help_articles.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        nullable=False,
     )
     lang        = Column(String(8), nullable=False, index=True)
     title       = Column(String(300), nullable=False)

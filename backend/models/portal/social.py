@@ -18,7 +18,7 @@ VALID_CONTENT_TYPES = {"movies", "series", "documentaries", "mixed"}
 class UserList(Base):
     __tablename__ = "user_lists"
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     user_id       = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                            nullable=False, index=True)
     name          = Column(String(200), nullable=False)
@@ -47,9 +47,9 @@ class UserListItem(Base):
                          name="uq_list_item"),
     )
 
-    id                = Column(Integer, primary_key=True, index=True)
+    id                = Column(Integer, primary_key=True)
     list_id           = Column(Integer, ForeignKey("user_lists.id",
-                               ondelete="CASCADE"), nullable=False, index=True)
+                               ondelete="CASCADE"), nullable=False)
     tmdb_id           = Column(Integer, nullable=False)
     media_type        = Column(String(20), nullable=False)
     # Snapshot of TMDB metadata at add-time so the list can render
@@ -72,9 +72,9 @@ class UserListContributor(Base):
         UniqueConstraint("list_id", "user_id", name="uq_list_contributor"),
     )
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     list_id     = Column(Integer, ForeignKey("user_lists.id", ondelete="CASCADE"),
-                         nullable=False, index=True)
+                         nullable=False)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                          nullable=False, index=True)
     muted       = Column(Boolean, default=False, server_default=false(), nullable=False)
@@ -89,7 +89,7 @@ class UserListHistory(Base):
     For private lists we still log creation + deletion so admins can undo."""
     __tablename__ = "user_list_history"
 
-    id           = Column(Integer, primary_key=True, index=True)
+    id           = Column(Integer, primary_key=True)
     list_id      = Column(Integer, ForeignKey("user_lists.id", ondelete="CASCADE"),
                           nullable=False, index=True)
     user_id      = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"),
@@ -111,9 +111,9 @@ class UserRating(Base):
                          name="uq_user_rating"),
     )
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
-                         nullable=False, index=True)
+                         nullable=False)
     tmdb_id     = Column(Integer, nullable=False, index=True)
     media_type  = Column(String(20), nullable=False)
     rating      = Column(Integer, nullable=False)
@@ -128,9 +128,9 @@ class UserRatingLike(Base):
         UniqueConstraint("rating_id", "user_id", name="uq_rating_like"),
     )
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     rating_id   = Column(Integer, ForeignKey("user_ratings.id", ondelete="CASCADE"),
-                         nullable=False, index=True)
+                         nullable=False)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
                          nullable=False)
 
@@ -144,9 +144,9 @@ class ReleaseReminder(Base):
                          name="uq_release_reminder"),
     )
 
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     user_id       = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
-                           nullable=False, index=True)
+                           nullable=False)
     tmdb_id       = Column(Integer, nullable=False)
     media_type    = Column(String(20), nullable=False)
     # As TMDB gave them the day the reminder was made, in the language of the member.

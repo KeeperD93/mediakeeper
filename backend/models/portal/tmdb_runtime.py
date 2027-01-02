@@ -16,7 +16,7 @@ class TmdbRuntimeCache(Base):
     __tablename__ = "tmdb_runtime_cache"
 
     id          = Column(Integer, primary_key=True)
-    tmdb_id     = Column(Integer, nullable=False, index=True)
+    tmdb_id     = Column(Integer, nullable=False)
     media_type  = Column(String(20), nullable=False)
     runtime     = Column(Integer, nullable=False)  # minutes; 0 = none, always set by the writer
     fetched_at  = Column(DateTime(timezone=True),

@@ -7,7 +7,7 @@ class NotificationLog(Base):
     """Log of every notification sent."""
     __tablename__ = "notification_logs"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     event_type  = Column(String(100), nullable=False, index=True)  # added, offline, duplicate...
     channel     = Column(String(50), default="discord")  # discord, telegram, email
     webhook_name= Column(String(200), nullable=True)

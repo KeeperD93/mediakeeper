@@ -121,27 +121,19 @@ async def test_upsert_user_preferences_absorbs_first_write_race(db_session, admi
 
 
 @pytest.mark.asyncio
-async def test_set_watchlist_data_absorbs_first_write_race(db_session, monkeypatch):
+async def test_set_watchlist_data_absorbs_first_write_race(db_session):
     """A concurrent first-write that wins the scan_key unique race is adopted,
     not surfaced as an IntegrityError (same SAVEPOINT pattern as preferences)."""
     from models.watchlist_scans import WatchlistScan
     from services.settings import _kv
 
-    # A row already exists (a parallel writer just inserted it) but the first
-    # lookup misses it, reproducing the SELECT-then-INSERT window.
+    # A row already exists (a parallel writer just inserted it) when the one whose
+    # lookup missed it writes its own.
     db_session.add(WatchlistScan(scan_key="tracked", data='{"old": 1}'))
     await db_session.commit()
 
-    real_get = _kv._get_watchlist_row
-    seen = {"n": 0}
-
-    async def _missing_first(db, scan_key):
-        seen["n"] += 1
-        return None if seen["n"] == 1 else await real_get(db, scan_key)
-
-    monkeypatch.setattr(_kv, "_get_watchlist_row", _missing_first)
-
-    await set_watchlist_data(db_session, "tracked", '{"new": 2}')
+    await _kv._add_row(db_session, WatchlistScan, WatchlistScan.scan_key, "tracked", data='{"new": 2}')
+    await db_session.commit()
 
     rows = (await db_session.execute(
         select(WatchlistScan).where(WatchlistScan.scan_key == "tracked")

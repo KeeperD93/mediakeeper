@@ -22,7 +22,7 @@ class AccountSignIn(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True,
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
     )
     # As typed, folded: the media server may know the account by another name.
     name = Column(String(100), nullable=False, index=True)

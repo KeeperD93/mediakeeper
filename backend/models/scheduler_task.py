@@ -21,7 +21,7 @@ class TaskStatus(str, Enum):
 class SchedulerTask(Base):
     __tablename__ = "scheduler_tasks"
 
-    id           = Column(Integer,                    primary_key=True, index=True)
+    id           = Column(Integer,                    primary_key=True)
     key          = Column(String(100),  nullable=False, unique=True, index=True)
     label        = Column(String(200),  nullable=False)
     enabled      = Column(Boolean,      default=True)

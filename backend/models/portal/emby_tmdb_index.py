@@ -6,7 +6,7 @@ from models.base import Base
 class EmbyTmdbIndex(Base):
     __tablename__ = "emby_tmdb_index"
 
-    id                 = Column(Integer, primary_key=True, index=True)
+    id                 = Column(Integer, primary_key=True)
     emby_item_id       = Column(String(64), nullable=False, unique=True, index=True)
     tmdb_id            = Column(Integer, nullable=False, index=True)
     media_type         = Column(String(20), nullable=False)

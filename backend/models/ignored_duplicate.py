@@ -10,7 +10,7 @@ class IgnoredDoublon(Base):
     """
     __tablename__ = "ignored_doublons"
 
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     doublon_key = Column(String(500), nullable=False, unique=True, index=True)
     title       = Column(String(500), nullable=True)
     ignored_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

@@ -32,6 +32,8 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — ouverte par une notification, la fenêtre pouvait laisser la marque « Nouveau » sur une actualité pourtant lue. La marque part maintenant à la fermeture, comme d'habitude.
 - Affiches — au clavier, la fiche d'un titre ne s'ouvrait pas et les boutons restaient invisibles. La touche Entrée ouvre maintenant la fiche, et un contour blanc montre l'affiche choisie.
 - Notifications — au clavier, après « Charger plus », la touche Tab sortait de la fenêtre. Elle mène maintenant à la première notification ajoutée.
+- Accueil — un même titre pouvait passer deux fois dans la bannière. Il n'y est plus qu'une fois.
+- Chat — si deux membres ouvraient le portail au même instant pour la toute première fois, le chat ne répondait plus à personne. Cela n'arrive plus, et un chat déjà dans cet état remarche.
 
 ## [1.0.0-rc.12] - 2026-12-31
 
