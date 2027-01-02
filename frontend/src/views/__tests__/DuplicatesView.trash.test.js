@@ -201,4 +201,61 @@ describe('duplicates page — the settings of the trash', () => {
 
     expect(question()).toContain('1 file will be deleted at the next run.')
   })
+
+  it('counts a file one day short of the new time: the next run is that day', async () => {
+    server.settings = { on: true, days: 90 }
+    server.trash = [waiting(1, { left: 81, counted: 9 }), waiting(2, { left: 82, counted: 8 })]
+    await openPage()
+
+    await type('10')
+
+    expect(question()).toContain('1 file will be deleted at the next run.')
+  })
+
+  it('counts a file the list held for due, when a longer time was chosen since', async () => {
+    server.settings = { on: true, days: 10 }
+    server.trash = [waiting(1, { left: 1, counted: 9 })]
+    await openPage()
+    server.settings = { on: true, days: 90 }
+    await click(find('.doub-delete-btn')) // reads the settings again, not the list
+    await click(button('Cancel', find('.mk-confirm-panel')))
+
+    await type('10')
+
+    expect(question()).toContain('1 file will be deleted at the next run.')
+  })
+
+  it.each([
+    ['is still being read', () => (server.hold = new Promise(() => {}))],
+    ['could not be read', () => (server.down = ['/trash'])],
+    ['lacks a folder', () => (server.silent = [{ name: 'Films', media_folder: '/media' }])],
+  ])('a list that %s cannot say how many: the question says which ones', async (_, unread) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.settings = { on: true, days: 90 }
+    unread()
+    await openPage()
+
+    await type('10')
+    expect(question()).toContain('those that have been there for 10 days or more will be deleted')
+    await click(button('Cancel', find('.mk-confirm-panel')))
+    expect(asked('/trash/settings')).toEqual([])
+    expect(days().value).toBe('90')
+
+    // Turned off, the trash keeps its days: there is nothing to warn of.
+    await click(find('.trash-settings .mk-toggle'))
+    expect(asked('/trash/settings')).toEqual([
+      { on: false, days: 90, replaces: { on: true, days: 90 } },
+    ])
+  })
+
+  it('asks nothing when no file goes sooner than it would have', async () => {
+    server.settings = { on: true, days: 90 }
+    server.trash = [waiting(1, { left: 82, counted: 8 }), waiting(2, { left: 1, counted: 89 })]
+    await openPage()
+
+    await type('10')
+
+    expect(find('.mk-confirm-message')).toBeNull()
+    expect(asked('/trash/settings')).toHaveLength(1)
+  })
 })

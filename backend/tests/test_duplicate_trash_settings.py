@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from _duplicates_bench import copy, delete, media_root
 from _postgres_database import needs_postgres, somebody_waits
-from _trash_bench import URL, seen, trash
+from _trash_bench import URL, days_pass, put, seen, trash
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.scheduler_task import SchedulerTask
@@ -55,6 +55,18 @@ async def test_the_settings_of_another_administrator_are_not_written_over(authed
 
     assert (stale.status_code, stale.json()["detail"]) == (409, "trash_settings_changed")
     assert await _settings_of(authed_client) == {"on": True, "days": 90}
+
+
+async def test_turning_the_trash_off_shortens_no_delay(authed_client, media):
+    """Installed again, MediaKeeper shows its thirty days, while each file keeps the year it was promised."""
+    put(copy(media, "A"), copy(media, "Kept"))
+    days_pass(media, 101, limit=365)
+
+    assert (await _set(authed_client, on=False, days=30)).json() == {"on": False, "days": 30}
+    assert [entry["left"] for entry in (await trash(authed_client))["items"]] == [265]
+
+    assert (await _set(authed_client, on=False, days=120)).status_code == 200
+    assert [entry["left"] for entry in (await trash(authed_client))["items"]] == [20]
 
 
 @needs_postgres

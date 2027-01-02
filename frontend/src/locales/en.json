@@ -1002,6 +1002,7 @@
       "enable": "Keep deleted files in the trash",
       "days": "Number of days (1 to {max})",
       "daysShorter": "This also applies to the files already in the trash: {count} file will be deleted at the next run. | This also applies to the files already in the trash: {count} files will be deleted at the next run.",
+      "daysShorterUnread": "This also applies to the files already in the trash: those that have been there for {days} day or more will be deleted at the next run. | This also applies to the files already in the trash: those that have been there for {days} days or more will be deleted at the next run.",
       "saved": "Trash setting saved",
       "notSaved": "The setting was not saved: try again in a moment.",
       "folderReading": "Reading the trash of this folder…",

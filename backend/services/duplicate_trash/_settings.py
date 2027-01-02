@@ -50,5 +50,8 @@ async def save_trash_settings(db: AsyncSession, new: TrashSettings, replaces: Tr
     await lock_until_commit(db, LOCK_DUPLICATE_TRASH)
     if await get_trash_settings(db) != replaces:
         return False
-    await set_settings_map(db, {TRASH_ON_SETTING: _ON if new.on else _OFF, TRASH_DAYS_SETTING: str(new.days)})
+    values = {TRASH_ON_SETTING: _ON if new.on else _OFF}
+    if new.days != replaces.days:  # turned on or off alone, it takes from no file the delay it has
+        values[TRASH_DAYS_SETTING] = str(new.days)
+    await set_settings_map(db, values)
     return True

@@ -1002,6 +1002,7 @@
       "enable": "Garder les fichiers supprimés dans la corbeille",
       "days": "Nombre de jours (de 1 à {max})",
       "daysShorter": "Ce délai vaut aussi pour les fichiers déjà dans la corbeille : {count} fichier sera supprimé au prochain passage. | Ce délai vaut aussi pour les fichiers déjà dans la corbeille : {count} fichiers seront supprimés au prochain passage.",
+      "daysShorterUnread": "Ce délai vaut aussi pour les fichiers déjà dans la corbeille : ceux qui y attendent depuis {days} jour ou plus seront supprimés au prochain passage. | Ce délai vaut aussi pour les fichiers déjà dans la corbeille : ceux qui y attendent depuis {days} jours ou plus seront supprimés au prochain passage.",
       "saved": "Réglage de la corbeille enregistré",
       "notSaved": "Le réglage n'a pas été enregistré : réessayez dans un instant.",
       "folderReading": "Lecture de la corbeille de ce dossier…",

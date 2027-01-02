@@ -60,23 +60,32 @@ export function useDuplicateTrash({ afterGesture }) {
     }
   }
 
-  // The files that would go at the next passage, kept until then by the longer delay.
-  const goneSooner = days =>
+  // The files the next passage, which counts one day more, deletes with these days and not with the former ones.
+  const goneSooner = (days, former) =>
     trashItems.value.filter(
       ({ state, replaced, left, counted }) =>
-        state === TRASH_STATE.HERE && replaced && left && counted >= days,
+        state === TRASH_STATE.HERE &&
+        replaced &&
+        counted + 1 >= days &&
+        (left > 1 || counted + 1 < former),
     ).length
+
+  // What other days do to the files already there, ``null`` when none goes sooner.
+  function warningOf(days, former) {
+    if (days === former) return null
+    // Not read, or not whole, the list cannot say how many.
+    if (!trashRead.value || trashSilent.value.length)
+      return t('duplicates.trash.daysShorterUnread', { days }, days)
+    const count = goneSooner(days, former)
+    return count ? t('duplicates.trash.daysShorter', { count }, count) : null
+  }
 
   async function saveTrashSettings({ on, days }) {
     const replaces = trashSettings.value
-    const count = goneSooner(days)
+    const message = warningOf(days, replaces.days)
     const agreed =
-      !count ||
-      (await mkConfirm({
-        title: t('common.confirmTitle.action'),
-        message: t('duplicates.trash.daysShorter', { count }, count),
-        variant: 'warn',
-      }))
+      !message ||
+      (await mkConfirm({ title: t('common.confirmTitle.action'), message, variant: 'warn' }))
     // A copy: what was typed gives way to what is held, even when nothing changed.
     trashSettings.value = { ...replaces }
     if (!agreed) return
