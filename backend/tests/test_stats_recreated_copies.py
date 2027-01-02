@@ -8,13 +8,13 @@ from constants.libraries import SETTLED_READINGS
 from tests._library_inventory_helpers import HOUR, START
 from tests._recreated_copies_helpers import (
     BEFORE,
-    LENGTH,
     NUMBERS,
     THEN,
     TRANSLATED,
     a_copy,
     a_film,
     an_hour,
+    film_seen,
     homes,
     seen,
     watched,
@@ -26,7 +26,6 @@ from tests._recreated_series_helpers import (
     of_a_file,
     story,
 )
-from tests._stats_recreated_helpers import _movie
 
 pytestmark = pytest.mark.asyncio
 
@@ -151,7 +150,7 @@ async def test_a_film_made_again_is_waited_for(db_session, away):
     """Its new id keeps the day of the former: that day alone would make a copy of it."""
     copy = a_film("copy")
     await an_hour(db_session, START, times=BEFORE, films=[a_film("old", "Test Movie")], films_uhd=[copy])
-    db_session.add(_movie("k1", "old", runtime=LENGTH))
+    db_session.add(film_seen())
     await db_session.commit()
 
     if away:
@@ -165,7 +164,7 @@ async def test_a_film_made_again_is_waited_for(db_session, away):
 
 async def test_a_copy_of_a_film_takes_over_once_the_libraries_forget_it(db_session):
     await an_hour(db_session, START, times=BEFORE, films=[a_film("old", "Test Movie")], films_uhd=[a_film("copy")])
-    db_session.add(_movie("k1", "old", runtime=LENGTH))
+    db_session.add(film_seen())
     await db_session.commit()
     await an_hour(db_session, THEN, times=SETTLED_READINGS - 1, films=[], films_uhd=[a_film("copy")])
     assert await homes(db_session) == {"old"}
@@ -177,7 +176,7 @@ async def test_a_copy_of_a_film_takes_over_once_the_libraries_forget_it(db_sessi
 async def test_a_film_no_library_shows_is_a_doubt_as_well(db_session, gone):
     """The search gives two of them, and only one is in a library that is read."""
     await an_hour(db_session, START, times=BEFORE, films=gone, films_uhd=[a_film("copy")])
-    db_session.add(_movie("k1", "old", runtime=LENGTH))
+    db_session.add(film_seen())
     await db_session.commit()
     out = await an_hour(db_session, THEN, times=3, films=[], films_uhd=[a_film("copy")], unseen=(a_film("mine"),))
     assert (out["paired"], out["skipped_titles"][0]["reason"]) == (0, "movie_not_found")

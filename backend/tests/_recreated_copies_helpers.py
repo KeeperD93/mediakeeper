@@ -1,6 +1,7 @@
 """A series and its copy in two libraries that are read for real, hour after hour, and what was played of it."""
 from datetime import datetime
 
+from models.playback_stats import PlaybackSession
 from tests._library_inventory_helpers import HOUR, START, MediaServer, pages
 from tests._library_inventory_helpers import read as read_libraries
 from tests._recreated_series_helpers import (
@@ -11,7 +12,7 @@ from tests._recreated_series_helpers import (
     plays_of,
     story,
 )
-from tests._stats_recreated_helpers import _client, _run
+from tests._stats_recreated_helpers import _client, _movie, _run
 
 TRANSLATED = "La Série d'essai"
 NUMBERS = range(1, 9)
@@ -33,15 +34,28 @@ def a_film(item_id: str, name: str = "Le Film d'essai") -> dict:
     return {"Id": item_id, "Type": "Movie", "Name": name, "OriginalTitle": "Test Movie", "RunTimeTicks": LENGTH}
 
 
-def seen(**fields) -> list:
-    return plays_of("old", NUMBERS, title=story, seconds=of_a_file, **fields)
+def seen(*, at: datetime = START, library_id: str | None = None, **fields) -> list:
+    plays = plays_of("old", NUMBERS, title=story, seconds=of_a_file, **fields)
+    for play in plays:
+        play.started_at, play.library_id = at, library_id
+    return plays
+
+
+def film_seen(*, library_id: str | None = None) -> PlaybackSession:
+    play = _movie("k1", "old", runtime=LENGTH)
+    play.started_at, play.library_id = START, library_id
+    return play
 
 
 async def an_hour(
-    db, at: datetime, *, times: int = 1, fails: str = "", silent_on: str = "", unseen: tuple[dict, ...] = (), **libraries: list[dict],
+    db, at: datetime, *, times: int = 1, fails: str = "", lacks: str = "", silent_on: str = "", unseen: tuple[dict, ...] = (), **libraries: list[dict],
 ) -> dict:
-    """The libraries are read, then the plays relinked. ``fails``: the one that does not answer. ``silent_on``: a series the
-    media server says nothing of. ``unseen``: what it holds that none of its libraries shows."""
+    """The libraries are read, then the plays relinked. ``fails``: the one that does not answer. ``lacks``: the one that
+    announces a title more than it gives. ``silent_on``: a series the media server says nothing of. ``unseen``: what it
+    holds that none of its libraries shows."""
+    if lacks:
+        twice = a_film("twice", "Another Movie")
+        libraries[lacks] = [*libraries[lacks], twice, twice]
     server = MediaServer(**{library: [
         one for title in titles for one in ([
             {**episode, "Type": "Episode", "SeriesId": title["Id"], "SeriesName": title["Name"]} for episode in title["episodes"]

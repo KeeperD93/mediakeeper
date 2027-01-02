@@ -10,7 +10,9 @@ from tests._recreated_copies_helpers import (
     NUMBERS,
     THEN,
     a_copy,
+    a_film,
     an_hour,
+    film_seen,
     homes,
     seen,
     watched,
@@ -129,4 +131,53 @@ async def test_a_series_moved_two_episodes_an_hour_is_no_copy(db_session):
     for hour in range(1, 5):
         await an_hour(db_session, THEN + hour * HOUR, shows=[_only(range(2 * hour + 1, 9), watched())], uhd=[_only(range(1, 2 * hour + 1), new)])
     await an_hour(db_session, THEN + 5 * HOUR, shows=[], uhd=[new])
+    assert await homes(db_session) == {"new"}
+
+
+@pytest.mark.parametrize(("unread", "library_id"), [("fails", "shows"), ("lacks", "shows"), ("lacks", None)], ids=["it says nothing", "a title is missing", "and its plays do not tell it"])
+@pytest.mark.parametrize("hours", [1, 30])
+async def test_a_library_never_read_whole_makes_a_copy_wait(db_session, unread, library_id, hours):
+    """It does not say when the series left, nor that it did."""
+    never = {unread: "shows"}
+    await an_hour(db_session, START, times=BEFORE, **never, shows=[watched()], uhd=[a_copy()])
+    await _store(db_session, *seen(library_id=library_id))
+    assert (await an_hour(db_session, THEN, times=hours, **never, shows=[], uhd=[a_copy()]))["skipped_titles"] == WAITS
+    await an_hour(db_session, THEN + hours * HOUR, **never, shows=[watched("new")], uhd=[a_copy()])
+    assert await homes(db_session) == {"new"}
+
+
+async def test_a_library_never_read_whole_makes_the_copy_of_a_film_wait(db_session):
+    await an_hour(db_session, START, times=BEFORE, fails="films", films=[a_film("old", "Test Movie")], films_uhd=[a_film("copy")])
+    await _store(db_session, film_seen(library_id="films"))
+    out = await an_hour(db_session, THEN, fails="films", films=[], films_uhd=[a_film("copy")])
+    assert out["skipped_titles"] == [{"title": "Test Movie", "reason": "only_a_copy", "kind": "movie", "count": 1}]
+
+
+@pytest.mark.parametrize("unread", ["fails", "lacks"])
+async def test_a_series_moved_out_of_a_library_never_read_whole_is_no_copy(db_session, unread):
+    never = {unread: "shows"}
+    await an_hour(db_session, START, times=BEFORE, **never, shows=[watched()], uhd=[])
+    await _store(db_session, *seen(library_id="shows"))
+    await an_hour(db_session, THEN, times=2, **never, shows=[], uhd=[a_copy("new")])
+    assert await homes(db_session) == {"new"}
+
+
+async def test_what_was_watched_beside_a_copy_was_there_with_it(db_session):
+    """Its library has not been read whole since before the copy came."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[])
+    await an_hour(db_session, THEN, times=6, fails="shows", shows=[watched()], uhd=[a_copy()])
+    before = seen(at=START, library_id="shows")
+    for play in before:
+        play.session_key += "-before"
+    await _store(db_session, *before, *seen(at=THEN + 5 * HOUR))
+    out = await an_hour(db_session, THEN + 6 * HOUR, fails="shows", shows=[], uhd=[a_copy()])
+    assert {line["reason"] for line in out["skipped_titles"]} == {"only_a_copy"}
+
+
+async def test_a_series_watched_while_it_moved_is_no_copy(db_session):
+    """Its files were in both libraries for an hour."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[])
+    await _store(db_session, *seen(at=THEN + HOUR / 2))
+    await an_hour(db_session, THEN, shows=[watched()], uhd=[a_copy("new")])
+    await an_hour(db_session, THEN + HOUR, times=2, shows=[], uhd=[a_copy("new")])
     assert await homes(db_session) == {"new"}

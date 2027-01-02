@@ -10,12 +10,12 @@ from datetime import datetime, timedelta
 from itertools import batched
 from typing import cast
 
-from sqlalchemy import Row, and_, select
+from sqlalchemy import Row, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.datetimes import assume_utc
 from models.library_title import LibraryTitle
-from models.playback_stats import LibraryCache
+from models.playback_stats import LibraryCache, PlaybackSession
 from services.stats_aggregator.recreated._journal import CHUNK
 from services.stats_aggregator.recreated._known import IS_THERE
 from services.stats_aggregator.recreated._lookup import MOVIE, Episodes, Found, Number
@@ -171,14 +171,27 @@ async def _departures(db: AsyncSession, pasts: Iterable[Past]) -> Departures:
     read = {lib_id: assume_utc(at) for lib_id, at in await db.execute(select(LibraryCache.lib_id, LibraryCache.listed_at))}
     last = max(at for at in read.values() if at)
     left: dict[str, dict[str, datetime]] = defaultdict(dict)
+    watched: dict[str, datetime] = {}
+    play = PlaybackSession
     for some in batched({past.item_id for past in pasts}, CHUNK, strict=False):
         for item_id, library_id, missed in await db.execute(
             select(LibraryTitle.item_id, LibraryTitle.library_id, LibraryTitle.missed_readings).where(LibraryTitle.item_id.in_(some))
         ):
-            # One reading an hour, of a library that is no more as well.
-            if at := read.get(library_id, last):
-                left[item_id][library_id] = at - timedelta(hours=missed) - _ALONG
-    return Departures(left)
+            # One reading an hour, of a library that is no more as well. Never read whole, it tells no day: the title can
+            # have just left.
+            left[item_id][library_id] = (read.get(library_id) or last) - timedelta(hours=missed) - _ALONG
+        for item_id, library_id, at in await db.execute(
+            select(play.item_id, play.library_id, func.max(play.started_at)).where(play.item_id.in_(some)).group_by(play.item_id, play.library_id)
+        ):
+            if library_id in read and not read[library_id]:
+                left[item_id].setdefault(library_id, last - _ALONG)
+            if at:
+                day = cast(datetime, assume_utc(at)) - _ALONG
+                watched[item_id] = max(day, watched.get(item_id, day))
+    # Whatever its library says, it was there when it was last watched.
+    return Departures({
+        item_id: {library_id: max(day, watched.get(item_id, day)) for library_id, day in days.items()} for item_id, days in left.items()
+    })
 
 
 async def _read_files(db: AsyncSession, lengths: Collection[int]) -> tuple[dict[File, set[str]], list[str]]:
