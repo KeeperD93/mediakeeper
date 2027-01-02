@@ -89,10 +89,45 @@ async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypa
     ("Saison 3 (VOSTFR)", ["Saison 01 (MULTI)", "Saison 02 (MULTI)"], ("Saison 03 (VOSTFR)", "sure", None)),
     ("Saison 03 Partie 2", ["Saison 01", "Saison 02"], ("Saison 03 Partie 2", "done", None)),
     ("Specials", ["Saison 01"], ("Specials", "done", None)),
+    ("S03", ["1. Staffel", "2. Staffel"], ("3. Staffel", "sure", None)),
+    ("3. Staffel", ["1. Staffel", "2. Staffel"], ("3. Staffel", "done", None)),
+    ("3. Staffel", [], ("3. Staffel", "done", None)),
+    # A rank is written otherwise for each.
+    ("3rd Season (VF) - The House", ["1st Season"], ("3rd Season (VF) - The House", "done", None)),
+    ("S03", ["1st Season", "2nd Season"], ("Saison 03", "sure", None)),
+    ("Season 3", ["Season 01", *(f"Season {n}" for n in range(10, 15))], ("Season 03", "sure", None)),
+    ("S03", ["Season 1", "Season 02", "Season 04", "Season 11"], ("Season 03", "sure", None)),
+    ("Season 3 - The House (VF)", ["Season 01"], ("Season 03 - The House (VF)", "sure", None)),
+    ("Season 3 1080p WEB-DL", ["Season 1"], ("Season 3", "sure", None)),
+    ("S03.MULTI.1080p.WEB-DL.x264-TEAM", ["Season 1"], ("Season 3 MULTI", "sure", None)),
 ])
 async def test_the_folder_of_a_season(authed_client, media, folder, beside, named):  # noqa: F811
     _fill(media, *(f"series/Test Show/{one}/a.S01E01.mkv" for one in beside), f"series/Test Show/{folder}/Test.Show.S03E01.MULTi.1080p.mkv")
     assert await _named(authed_client, media, f"series/Test Show/{folder}") == [named]
+
+
+@pytest.mark.parametrize("beside", [[], ["Saison 04", "Saison 05"]])
+async def test_a_season_that_says_more_than_its_number_keeps_its_name(authed_client, media, beside):  # noqa: F811
+    """Several seasons in one folder, a version, a count: written shorter, it would say something else."""
+    folders = [
+        "Saison 1-3", "S01-S03", "Saison 1 & 2", "Season 1-5 Complete", "Saison 1 (version longue)", "Saison 1 (Partie 2)", "Season 1 (US)",
+        "Saison 01 - 12 épisodes", "Saison 1 - 24 heures", "Season 1 - Episodes 1-10", "Saison 1 1080p - La maison", "Saison 1.5", "Saison 01bis",
+    ]
+    for n, folder in enumerate(folders):
+        _fill(media, *(f"series/Show {n}/{one}/a.mkv" for one in (folder, *beside)))
+    named = await _named(authed_client, media, *(f"series/Show {n}/{folder}" for n, folder in enumerate(folders)))
+    assert named == [(folder, "done", None) for folder in folders]
+
+
+async def test_the_name_of_a_season_of_another_show_is_never_copied(authed_client, media):  # noqa: F811
+    """Not that of the first show, but that of most of them, and never what it is called."""
+    _fill(
+        media, "series/A Show/Saison 1 - La maison/a.mkv", "series/A Show/Saison 2 - L'asile/a.mkv",
+        *(f"series/{one} Show/Saison 01/a.mkv" for one in "BCD"), "series/E Show/S03/a.mkv",
+    )
+    assert await _named(authed_client, media, "series/B Show/Saison 01", "series/E Show/S03") == [
+        ("Saison 01", "done", None), ("Saison 03", "sure", None),
+    ]
 
 
 async def test_a_word_of_a_title_is_no_language(authed_client, media):  # noqa: F811

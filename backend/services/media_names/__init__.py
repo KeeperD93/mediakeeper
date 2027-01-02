@@ -17,6 +17,7 @@ from ._read import (
     season_of_folder,
     stem_of,
 )
+from ._seasons import SeasonName, read_season_name, usual_name
 from ._selection import Place
 from ._settings import NamingSettings, get_naming, save_naming, why_refused
 from ._write import (
@@ -41,6 +42,7 @@ __all__ = [
     "Place",
     "Proposal",
     "Rule",
+    "SeasonName",
     "Title",
     "Told",
     "Values",
@@ -58,12 +60,14 @@ __all__ = [
     "name_known",
     "propose",
     "read_name",
+    "read_season_name",
     "read_title",
     "same_title",
     "save_naming",
     "season_folder_name",
     "season_of_folder",
     "stem_of",
+    "usual_name",
     "why_refused",
     "write_name",
 ]

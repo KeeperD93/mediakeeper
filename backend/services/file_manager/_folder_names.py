@@ -27,9 +27,9 @@ from services.media_names import (
     common_audio,
     fill_bare_numbers,
     is_season_folder,
-    mark_of,
     mark_with,
     read_name,
+    read_season_name,
     read_title,
     same_title,
     season_folder_name,
@@ -38,16 +38,12 @@ from services.media_names import (
 )
 from services.media_names._catalogue import AskLater
 
-from ._home import _NEIGHBOURS, _as_habit, _folders_in, _habit_in
+from ._home import _NEIGHBOURS, _folders_in, habit_around, habit_of
 from ._view import _is_one_thing
 
 logger = logging.getLogger("mediakeeper.file_manager")
 
 # "[tmdbid-1]", "{imdb-tt1}": what tells a media server the very title. It is kept.
-# "Season 1 - The House": the season has a name of its own after its number.
-_OWN_NAME_RE = re.compile(r"(?<=\d)(?:[ ._]*[-–:][ ._]*|[ ._]+)(?P<words>[^\W\d_].*)$")
-# "Season 1", in any language: a name somebody chose, and not that of a release.
-_PLAIN_RE = re.compile(r"[^\W\d_]{4,} \d+")
 # "Movie CD1", "Movie - part 2": one film in several files.
 _PART_RE = re.compile(r"[ ._-]*(?:cd|dis[ck]|dvd|part|pt)[ ._-]?\d+$", re.IGNORECASE)
 _A_YEAR = 1900
@@ -67,9 +63,9 @@ class _Seen(NamedTuple):
     # Its videos, its trailers left out, and the seasons that have a folder in it.
     videos: list[str]
     has_seasons: bool
-    # The folders of the other seasons beside it, and how the shows around name theirs.
+    # The folders of the other seasons beside it, then those of each show around.
     beside: list[str]
-    habit: str | None
+    around: list[list[str]]
     # Extras, or a disc: media servers know it by its name.
     is_one_thing: bool
 
@@ -82,11 +78,10 @@ async def name_folders(paths: Sequence[str], catalogue: Catalogue, ignored: Sequ
             return [one.name for one in _folders_in(folder) if is_season_folder(one.name, ignored)]
 
         @cache
-        def habits_in(library: Path) -> list[tuple[Path, str]]:
-            shows = _folders_in(library)[:_NEIGHBOURS]
-            return [(show, habit) for show in shows if (habit := _habit_in(show, ignored))]
+        def shows_in(library: Path) -> list[Path]:
+            return _folders_in(library)[:_NEIGHBOURS]
 
-        return [_look(path, ignored, seasons_in, habits_in) for path in paths]
+        return [_look(path, ignored, seasons_in, shows_in) for path in paths]
 
     seen = await asyncio.to_thread(look_at_all)
     named = await asyncio.gather(*(
@@ -115,7 +110,7 @@ def _tell_apart(named: Sequence[NamedFolder]) -> list[NamedFolder]:
 
 
 def _look(
-    path: str, ignored: Sequence[str], seasons_in: Callable[[Path], list[str]], habits_in: Callable[[Path], list[tuple[Path, str]]],
+    path: str, ignored: Sequence[str], seasons_in: Callable[[Path], list[str]], shows_in: Callable[[Path], list[Path]],
 ) -> _Seen | None:
     folder = _entry_within_media_roots(path)
     if folder is None or _must_stay(folder) or not folder.is_dir():
@@ -125,7 +120,8 @@ def _look(
         # Read for a season alone: the folder around a show can hold thousands of them.
         beside = [name for name in seasons_in(folder.parent) if name != folder.name] if is_season else []
         show = folder.parent
-        around = habits_in(show.parent) if is_season and not _must_stay(show) else []
+        shows = shows_in(show.parent) if is_season and not _must_stay(show) else []
+        around = [seasons_in(one) for one in shows if one != show]
         videos = [
             one.name for one in folder.iterdir()
             if one.suffix.lower() in VIDEO_EXTENSIONS and _has_listable_name(one.name) and not BONUS_ENDING.search(one.stem)
@@ -134,8 +130,7 @@ def _look(
     except OSError as exc:
         logger.warning("[FOLDERS] Not read: %r (%s)", str(folder), exc)
         return None
-    habit = next((habit for one, habit in around if one != show), None)
-    return _Seen(folder, sorted(videos), bool(has_seasons), beside, habit, _is_one_thing(folder))
+    return _Seen(folder, sorted(videos), bool(has_seasons), beside, around, _is_one_thing(folder))
 
 
 async def _untold(path: str, why: Why | None, state: State = State.UNKNOWN) -> NamedFolder:
@@ -148,7 +143,7 @@ async def _name(one: _Seen, catalogue: Catalogue, ignored: Sequence[str], langua
         return await _untold(path, Why.BONUS)
     season = season_of_folder(current)
     if season is not None and is_season_folder(current, ignored):
-        return _told(path, current, _name_of_season(one, season, ignored, language), None)
+        return _told(path, current, _name_of_season(one, season, language), None)
     told = [read_name(name) for name in one.videos]
     is_numbered = any(episode.first is not None for episode in told)
     # "01.mkv", "02.mkv": the episodes of a show, or films that only have a number.
@@ -198,38 +193,23 @@ def _is_same(one: Title, other: Title) -> bool:
     return near and any(same_title(words, others) for words in one.titles for others in other.titles)
 
 
-def _own_name(name: str, ignored: Sequence[str]) -> str:
-    """What a season is called after its number, from the sign that comes before it: " - The House"."""
-    found = _OWN_NAME_RE.search(name)
-    return found[0] if found and read_title(found["words"], ignored).titles else ""
-
-
-def _shape(name: str) -> str:
-    """How a season is written, whatever its number and its language."""
-    return re.sub(r"\d+", "0", mark_with(name, "MULTI"))
-
-
-def _name_of_season(one: _Seen, season: int, ignored: Sequence[str], language: str) -> str:
+def _name_of_season(one: _Seen, season: int, language: str) -> str:
     """That of most of the other seasons, else of the shows around, else in the language of the titles. Where others bear
-    the mark of their language, so does this one. What a season is called, and the mark it has, are its own: never given
-    to another, never lost."""
-    if not season:
-        return one.path.name
-    own = _own_name(one.path.name, ignored)
-    mark = mark_of(one.path.name)
-    bare = mark_with(one.path.name.removesuffix(own), "")
-    beside = [name.removesuffix(_own_name(name, ignored)) for name in one.beside]
-    habits = Counter(_shape(name) for name in beside if season_of_folder(name))
-    if habits:
-        # Of two habits as frequent, its own.
-        usual = max(habits, key=lambda shape: (habits[shape], shape == _shape(one.path.name.removesuffix(own))))
-        name = _as_habit(next(name for name in beside if _shape(name) == usual), season)
-    elif one.habit:
-        name = _as_habit(one.habit, season)
+    the mark of their language, so does this one. One that says more than its number keeps the name it has."""
+    current = one.path.name
+    told = read_season_name(current)
+    if not season or told is None:
+        return current
+    others = [name for name in one.beside if season_of_folder(name)]
+    if habit := habit_of(others, told) if others else habit_around(one.around, told):
+        name = habit.for_season(season)
     else:
-        name = bare if _PLAIN_RE.fullmatch(bare) else season_folder_name(season, language)
+        name = told.bare if told.is_chosen else season_folder_name(season, language)
     audio = common_audio([stem_of(name) for name in one.videos])
-    return " ".join(filter(None, (mark_with(name, "" if mark else audio), mark))) + own
+    mark = told.mark or (mark_with(habit.mark, audio) if habit else "")
+    # Where it stands is its own too: "Season 1 (VF) - The House".
+    parts = (name + told.own, mark) if current.endswith(mark) or not told.mark else (name, mark + told.own)
+    return " ".join(filter(None, parts))
 
 
 def _told(path: str, current: str, name: str, why: Why | None) -> NamedFolder:
