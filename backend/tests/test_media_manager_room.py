@@ -75,9 +75,11 @@ async def test_a_subtitle_does_not_leave_without_its_video(gestures, monkeypatch
         write_file(gestures / "Downloads" / name, "x" * (100 if name == "a.mkv" else 1))
     before = files_left(gestures)
     _free(monkeypatch, 60)
-    line = (await run([Wanted(str(gestures / "Downloads/a.mkv"), str(gestures / "Movies"))]))["a.mkv"]
+    line = (await run([Wanted(str(gestures / "Downloads/a.mkv"), str(gestures / "Movies/A (2019)"))]))["a.mkv"]
     assert (line.result, line.left) == ("not_enough_room", [])
     assert files_left(gestures) == before
+    # The folder it was to have is not left empty in the library.
+    assert not (gestures / "Movies/A (2019)").exists()
 
 
 async def test_taken_back_a_file_needs_no_more_than_the_room_it_left(gestures, monkeypatch):

@@ -2,17 +2,19 @@
 import logging
 import os
 import re
-from collections.abc import Collection, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
 from pydantic import BaseModel
 
+from constants.duplicate_trash import TRASH_FOLDER
 from constants.file_gestures import DONE
 from constants.video_files import BONUS_ENDING, BONUS_FOLDERS, VIDEO_SUFFIXES
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _entry_within_media_roots, _must_stay
-from services.media_names import is_season_folder, read_title
+from services.media_names import is_season_folder, read_title, season_of_folder
 
 from ._beside import is_text
 from ._line import Line
@@ -24,6 +26,7 @@ _LIGHT_BYTES: Final[int] = 50 * 1024**2
 _UNFINISHED: Final[frozenset[str]] = frozenset({".!qb", ".!ut", ".aria2", ".bc!", ".crdownload", ".part", ".partial"})
 # "CD1", "Disc 2": the folders of one film.
 _DISC_RE: Final[re.Pattern[str]] = re.compile(r"(?:cd|dvd|dis[ck]|disque)[ ._-]?\d{1,2}", re.IGNORECASE)
+_WORD_RE: Final[re.Pattern[str]] = re.compile(r"\w+")
 
 
 class Emptied(BaseModel):
@@ -35,29 +38,40 @@ class Emptied(BaseModel):
 def find_emptied(lines: Sequence[Line]) -> list[Emptied]:
     """Those the files of these lines left, each with the one above when it was for it alone."""
     found: dict[Path, list[str]] = {}
-    for folder in dict.fromkeys(Path(line.asked).parent for line in lines if line.result == DONE):
+    gone: dict[Path, list[str]] = defaultdict(list)
+    for file in (Path(line.asked) for line in lines if line.result == DONE):
+        gone[file.parent].append(file.name)
+    for folder in gone:
         if (left := left_in(folder)) is not None:
             found[folder] = left
     for folder in list(found):
-        while _was_for(above := folder.parent, found) and (left := left_in(above)) is not None:
+        while _was_for(above := folder.parent, found, gone) and (left := left_in(above)) is not None:
             found[above] = left
             folder = above
     return [Emptied(path=str(one), left=left) for one, left in sorted(found.items()) if not found.keys() & set(one.parents)]
 
 
-def _was_for(above: Path, emptied: Collection[Path]) -> bool:
+def _was_for(above: Path, emptied: Collection[Path], gone: Mapping[Path, list[str]]) -> bool:
     """Whether a folder holds these and nothing else, and was made for them: the show of these seasons, the film of
-    these discs. The one downloads arrive in, or where somebody sorts films, may hold a single one for now: it stays."""
+    these discs. The one downloads arrive in, or where somebody sorts films, may hold a single one for now: it stays.
+    ``gone``: the files that left each of them."""
     try:
-        inside = list(above.iterdir())
+        inside = [one for one in above.iterdir() if one.name not in _REBUILT_BY_THE_SYSTEM]
     except OSError:
         return False
-    titles = read_title(above.name, ()).titles
+    title = read_title(above.name, ())
+
+    def is_of_it(name: str) -> bool:
+        """"Show.S01", "Show - S01E01.mkv" in "Show" or "Show.COMPLETE": the same words, and not the same letters."""
+        told = [_WORD_RE.findall(one.casefold()) for one in read_title(name, ()).titles]
+        return any(words and _WORD_RE.findall(one.casefold())[: len(words)] == words for one in title.titles for words in told)
 
     def is_part(folder: Path) -> bool:
         if is_season_folder(folder.name, ()) or _DISC_RE.fullmatch(folder.name):
-            return True
-        return any(title.casefold().startswith(own.casefold()) for own in read_title(folder.name, ()).titles for title in titles)
+            # A single one tells nothing: what was in it does.
+            return len(inside) > 1 or any(map(is_of_it, gone.get(folder, ())))
+        has_its_year = title.year is not None and title.year == read_title(folder.name, ()).year
+        return is_of_it(folder.name) and (has_its_year or season_of_folder(folder.name) is not None)
 
     return bool(inside) and all(one in emptied and is_part(one) for one in inside)
 
@@ -65,15 +79,15 @@ def _was_for(above: Path, emptied: Collection[Path]) -> bool:
 def left_in(folder: Path) -> list[str] | None:
     """The files of a folder that may go, ``None`` as soon as one of them is a reason to keep it."""
     inside = _entry_within_media_roots(str(folder))
-    if inside is None or _must_stay(inside) or _is_link(inside) or not inside.is_dir():
+    if inside is None or _must_stay(inside) or _is_link(inside) or os.path.ismount(inside) or not inside.is_dir():
         return None
     unreadable: list[OSError] = []
     left = []
     for root, folders, names in os.walk(inside, onerror=unreadable.append):
         place = Path(root)
         folders[:] = [name for name in folders if name not in _REBUILT_BY_THE_SYSTEM]
-        if unreadable or any(_is_link(place / name) or os.path.ismount(place / name) for name in folders):
-            # What another disk holds there is not what was left.
+        if unreadable or TRASH_FOLDER in folders or any(_is_link(place / name) or os.path.ismount(place / name) for name in folders):
+            # What another disk holds there, or the trash of a former place, is not what was left.
             return None
         for name in names:
             if name in _REBUILT_BY_THE_SYSTEM:

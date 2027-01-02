@@ -71,16 +71,17 @@ def _what_changed(line: Line) -> str | None:
 def _carry(part: Part, line: Line) -> None:
     """Move what goes with a video first, and the video last: as long as it has not moved, all of it comes back."""
     pairs = [_from_to(part, one) for one in (*line.files[1:], line.files[0])]
-    if part in {Part.WHOLE, Part.BACK}:
-        pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
     if line.replaced and part in {Part.WHOLE, Part.BACK}:
         _take_place(part, line)
         return
     goes_back = part is Part.HOME or line.of_rank is not None
     if not goes_back:
+        # Before its folder is made: refused, it would leave it empty.
         refuse_unless_room([src for src, _ in pairs], pairs[-1][1].parent)
     moved: list[tuple[Path, Path]] = []
     try:
+        if part in {Part.WHOLE, Part.BACK}:
+            pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
         for src, target in pairs:
             _sync_move(src, target, replace=False, goes_back=goes_back)
             moved.append((src, target))

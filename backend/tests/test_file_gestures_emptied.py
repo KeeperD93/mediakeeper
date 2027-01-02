@@ -53,6 +53,16 @@ async def test_nor_one_with_a_heavy_file_or_a_link(authed_client, media, monkeyp
     assert await _emptied(authed_client, told) == []
 
 
+@pytest.mark.parametrize("disk", ["Disk", "Disk/more"])
+async def test_nor_one_that_is_a_disk_or_holds_one(authed_client, media, monkeypatch, disk):  # noqa: F811
+    for name in ("Disk/a.mkv", "Disk/more/x.txt", "other.mkv"):
+        write(media / "downloads" / name)
+    told = await _take_out(authed_client, media, "downloads/Disk/a.mkv")
+    assert len(await _emptied(authed_client, told)) == 1
+    monkeypatch.setattr("services.file_gestures._emptied.os.path.ismount", lambda path: Path(path) == media / "downloads" / disk)
+    assert await _emptied(authed_client, told) == []
+
+
 async def test_nor_one_with_a_name_that_cannot_be_told(authed_client, media):  # noqa: F811
     write(media / "downloads/Release/a.mkv")
     write(media / "downloads/other.mkv")
@@ -64,9 +74,9 @@ async def test_nor_one_with_a_name_that_cannot_be_told(authed_client, media):  #
 
 
 async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_client, media):  # noqa: F811
-    for name in ("Show/Season 1/a.mkv", "Show/Season 2/b.mkv", "Other/Season 1/c.mkv", "complete/Release-TEAM/d.mkv"):
+    for name in ("Show/Season 1/a.mkv", "Show/Season 2/b.mkv", "Other/Season 1/Other.S01E01.mkv", "complete/Release-TEAM/d.mkv"):
         write(media / "downloads" / name)
-    names = ("Show/Season 1/a.mkv", "Other/Season 1/c.mkv", "complete/Release-TEAM/d.mkv")
+    names = ("Show/Season 1/a.mkv", "Other/Season 1/Other.S01E01.mkv", "complete/Release-TEAM/d.mkv")
     told = await _take_out(authed_client, media, *(f"downloads/{name}" for name in names))
     # The folder of a show goes with its only season. The one the downloads arrive in stays, were it empty for now.
     assert [Path(one["path"]).relative_to(media).as_posix() for one in await _emptied(authed_client, told)] == [
@@ -82,6 +92,16 @@ async def test_the_folders_around_go_with_it_when_they_hold_nothing_else(authed_
     # Something is kept beside them, or the folder is one where films are sorted.
     (("Show/Season 1/a.mkv",), ("Show/notes/read me.txt",), ["Show/Season 1"]),
     (("Westerns/Release-TEAM/a.mkv",), (), ["Westerns/Release-TEAM"]),
+    # A season, or a disc, alone in the folder the downloads arrive in, and a film whose letters begin its name.
+    (("complete/Season 1/Show.S01E01.mkv",), (), ["complete/Season 1"]),
+    (("complete/CD1/Film.2019.avi",), (), ["complete/CD1"]),
+    (("usenet/Us.2019.1080p-TEAM/Us.2019.mkv",), (), ["usenet/Us.2019.1080p-TEAM"]),
+    (("Kids/Kids.1995.1080p-TEAM/Kids.1995.mkv",), (), ["Kids/Kids.1995.1080p-TEAM"]),
+    (("Film (2019)/Film.2019.1080p-TEAM/Film.2019.mkv",), (), ["Film (2019)"]),
+    # What a system makes again by itself is nothing that was left.
+    (("Show/Season 1/a.mkv", "Show/Season 2/b.mkv"), ("Show/@eaDir/x", "Show/Thumbs.db"), ["Show"]),
+    # The trash of a folder that was once a place of the media.
+    (("Show/Season 1/Show.S01E01.mkv",), ("Show/Season 1/.mediakeeper-trash/old.nfo",), []),
 ])
 async def test_the_folder_above_goes_when_it_was_for_these_alone(authed_client, media, moved, beside, told):  # noqa: F811
     for name in (*moved, *beside, "other.mkv"):
