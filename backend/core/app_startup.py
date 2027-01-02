@@ -332,6 +332,8 @@ async def lifespan(app: FastAPI):
     yield
 
     settling.cancel()
+    # It gives its connection back to the database, which would else wait for it as it closes.
+    await asyncio.wait({settling})
     await file_gestures.stop_all()
     if background_manager is not None:
         await background_manager.stop()

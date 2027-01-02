@@ -400,7 +400,8 @@ async def test_the_tasks_ask_for_their_folders_without_holding_the_others(db_ses
     monkeypatch.setenv(PATH_ROOTS_ENV, str(workspace_tmp_path))
     with disk_reads_of_the_loop() as read:
         await ask(db_session)
-    assert read == []
+    # As it connects, the driver of PostgreSQL looks for its own files in the folder of the account.
+    assert [path for path in read if path.is_relative_to(workspace_tmp_path)] == []
 
 
 def test_a_share_that_froze_does_not_hold_the_end_of_the_program(tmp_path):
