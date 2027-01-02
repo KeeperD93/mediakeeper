@@ -40,6 +40,14 @@ def pairs_of(group: Group, episodes: Episodes) -> list[tuple[Clues, Clues]]:
     return [(clues, episodes.by_number[place].clues) for place, clues in group.places if place in episodes.by_number]
 
 
+def _pairs_with_any(group: Group, files: Iterable[File]) -> list[tuple[Clues, Clues]]:
+    """The same with ``files`` that left a library. A place can have held two in turn: it is the one played, if it was there."""
+    lengths = defaultdict(set)
+    for place, length in files:
+        lengths[place].add(length)
+    return [(clues, Clues.of(runtimes=clues.measured & lengths[place] or lengths[place])) for place, clues in group.places if place in lengths]
+
+
 @dataclass(frozen=True)
 class Departures:
     """From which libraries the titles played left, and when, as long as these remember them: a week."""
@@ -61,14 +69,6 @@ class Departures:
 
 
 @dataclass(frozen=True)
-class Former:
-    """A series that left a library this week, with the day each of its files came there."""
-
-    episodes: Episodes
-    since: Mapping[File, datetime]
-
-
-@dataclass(frozen=True)
 class Library:
     # The series of the libraries at rest that may be one of those gone: they bear its name, or hold some of its files.
     series: Mapping[str, Episodes] = field(default_factory=dict)
@@ -80,8 +80,8 @@ class Library:
     files: Mapping[File, Collection[str]] = field(default_factory=dict)
     # Of each series there, the libraries it is in, and the day each of its files came there.
     shelves: Mapping[str, Mapping[str, Mapping[File, datetime]]] = field(default_factory=dict)
-    # By the library they left, and their id there.
-    former: Mapping[tuple[str, str], Former] = field(default_factory=dict)
+    # Of the series that left a library this week, by this one and their id there, the day each of their files came.
+    former: Mapping[tuple[str, str], Mapping[File, datetime]] = field(default_factory=dict)
     departures: Departures = field(default_factory=Departures)
 
     def held_by(self, group: Group, series_id: str) -> list[tuple[Clues, Clues]]:
@@ -120,7 +120,7 @@ class Library:
         """When the library first held the files that came on those ``days``: made again, a copy is still one, and what it
         was left that same library. One file alone tells nothing: any series can hold one as long."""
         former = [self.former[left] for series_id in self._near(group) if (left := (library_id, series_id)) in self.former]
-        before = [one.since for one in former if could_be_same_files(pairs_of(group, one.episodes))]
+        before = [files for files in former if could_be_same_files(_pairs_with_any(group, files))]
         return {file: min(some[file] for some in (days, *before) if file in some) for file in days}
 
     def _near(self, group: Group) -> Set[str]:
@@ -136,7 +136,7 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
     listed: dict[str, list[tuple[Number, Found]]] = defaultdict(list)
     growing: dict[str, list[tuple[Number, Found]]] = defaultdict(list)
     shelves: dict[str, dict[str, dict[File, datetime]]] = defaultdict(lambda: defaultdict(dict))
-    gone: dict[tuple[str, str], list[Row]] = defaultdict(list)
+    former: dict[tuple[str, str], dict[File, datetime]] = defaultdict(dict)
     named: dict[str | None, set[str]] = defaultdict(set)
     title = LibraryTitle
     for column, wanted in ((title.series_id, near), (title.series_key, {past.key for past in episodes} - {None})):
@@ -148,12 +148,12 @@ async def read_library(db: AsyncSession, episodes: Collection[Past]) -> Library:
                 ).where(title.series_id.is_not(None), column.in_(some))
             ):
                 if not row.is_there:
-                    gone[row.library_id, row.series_id].append(row)
+                    days = former[row.library_id, row.series_id]
+                    days[_file(row)] = min(_came(row), days.get(_file(row), _came(row)))
                     continue
                 named[row.series_key].add(row.series_id)
                 shelves[row.series_id][row.library_id][_file(row)] = _came(row)
                 (listed if row.library_id in libraries else growing)[row.series_id].append(_episode(row))
-    former = {left: Former(Episodes.of(map(_episode, rows)), {_file(row): _came(row) for row in rows}) for left, rows in gone.items()}
     series = {series_id: Episodes.of(some) for series_id, some in listed.items()}
     grown = {series_id: Episodes.of(some) for series_id, some in growing.items() if series_id not in series}
     return Library(series, grown, named, files, shelves, former, await _departures(db, episodes) if near else Departures())

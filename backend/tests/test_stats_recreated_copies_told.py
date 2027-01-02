@@ -10,6 +10,7 @@ from tests._recreated_copies_helpers import (
     BEFORE,
     NUMBERS,
     THEN,
+    TRANSLATED,
     a_copy,
     a_film,
     an_hour,
@@ -108,6 +109,21 @@ async def test_a_copy_made_again_is_still_a_copy(db_session, gap, parts):
     assert (out["paired"], out["skipped_titles"]) == (0, WAITS)
 
     await an_hour(db_session, at + 3 * HOUR, times=2, shows=[watched(series_id="new")], uhd=[again])
+    assert await homes(db_session) == {"new"}
+
+
+@pytest.mark.parametrize(("name", "longer"), [(TRANSLATED, 0), ("Essai.1080p", 0), (TRANSLATED, 17)], ids=["renamed", "its name changed with them", "replaced"])
+async def test_a_copy_whose_files_changed_before_its_folder_is_still_one(db_session, name, longer):
+    """Two files, or two ids of one, then left from the same place within the week."""
+    await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[a_copy(seconds=lambda n: of_a_file(n) + longer)])
+    await _store(db_session, *seen())
+    since = {**a_copy("since", name=name), "Id": "copy"}
+    await an_hour(db_session, THEN, times=3, shows=[watched()], uhd=[since])
+
+    again = a_copy("again", name="La Série d'essai (2019)")
+    out = await an_hour(db_session, THEN + 3 * HOUR, times=2, shows=[], uhd=[again])
+    assert (out["paired"], out["skipped_titles"]) == (0, WAITS)
+    await an_hour(db_session, THEN + 5 * HOUR, times=2, shows=[watched(series_id="new")], uhd=[again])
     assert await homes(db_session) == {"new"}
 
 
