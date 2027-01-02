@@ -188,4 +188,67 @@ describe('new media manager — where files go', () => {
     // The place said for new series is the one shown next time.
     expect(localStorage.getItem('mk_file_manager_series')).toBe('downloads')
   })
+
+  it.each([
+    ['leaves where they are', null, ['b.mkv']],
+    ['puts away too, once told to,', 'both', ['a.mkv', 'b.mkv']],
+  ])('%s the files that are in their place under another name', async (_, choice, going) => {
+    const home = { place: 'series', folder: '/media/series/Show/S01', inside: 'Show/S01' }
+    const asked = []
+    await open(
+      { 'a.mkv': 'Show - 01.mkv', 'b.mkv': 'Show - 02.mkv' },
+      {
+        '/api/media/homes': (query, { titles }) =>
+          titles.map(() => ({ ...home, is_there: true, is_known: true })),
+        '/api/media/already': (query, { files }) => {
+          asked.push(...files)
+          return files.map(({ path }) =>
+            path.endsWith('/a.mkv') ? [{ name: 'old 01.avi', size: 2048, mtime: 1 }] : [],
+          )
+        },
+      },
+    )
+    await click(button('Rename and put away…'))
+    expect(asked[0]).toMatchObject({
+      path: `${FOLDER}/a.mkv`,
+      folder: '/media/series/Show/S01',
+      name: 'Show - 01.mkv',
+    })
+    const there = document.querySelector('.fm-pa-already')
+    expect(there.textContent).toContain('You already have 1 of these files, under another name')
+    expect(there.textContent).toContain('Already there: old 01.avi')
+    if (choice) {
+      const radio = there.querySelector(`input[value="${choice}"]`)
+      radio.checked = true
+      radio.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    await click(button(going.length > 1 ? 'Put away 2 files' : 'Put away 1 file'))
+    expect(
+      gestures()
+        .at(-1)[2]
+        .lines.map(one => one.path),
+    ).toEqual(going.map(name => `${FOLDER}/${name}`))
+  })
+
+  it('says so when nothing could tell what is there already', async () => {
+    await open(
+      { 'a.mkv': 'Show - 01.mkv' },
+      {
+        '/api/media/homes': [
+          {
+            place: 'series',
+            folder: '/media/series/S',
+            inside: 'S',
+            is_there: true,
+            is_known: true,
+          },
+        ],
+        '/api/media/already': () => Promise.reject(new TypeError('Failed to fetch')),
+      },
+    )
+    await click(button('Rename and put away…'))
+    expect(document.querySelector('.fm-window').textContent).toContain('Could not check whether')
+    expect(button('Put away 1 file').disabled).toBe(false)
+  })
 })

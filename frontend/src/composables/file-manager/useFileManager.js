@@ -1,5 +1,5 @@
 /** One media manager for the whole page: its parts share it, and it goes with the page. */
-import { computed, inject, onScopeDispose, provide, ref, shallowRef } from 'vue'
+import { computed, inject, onScopeDispose, provide, ref, shallowRef, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GESTURE } from '@/constants/fileManager'
 import { useActions } from './useActions'
@@ -49,9 +49,13 @@ export function createSecondFolder() {
 
 /** A list and what is done with it. ``isOff``: its files are given no new names. */
 function createPane(shared, folder, isOff) {
-  const lines = useLines(folder)
+  // Whether the list only shows the files whose names are still to change.
+  const hidesSettled = ref(false)
+  const hidden = ref(new Set())
+  const lines = useLines(folder, hidden)
   const proposing = useProposal(folder, shared.naming, isOff)
   const names = useNames(folder, lines, proposing)
+  watchEffect(() => (hidden.value = hidesSettled.value ? names.settled.value : new Set()))
   const actions = useActions(folder, lines, names, shared)
 
   /** After a gesture, done from here or not. ``left``: the paths of the files that are no longer there. */
@@ -63,7 +67,16 @@ function createPane(shared, folder, isOff) {
     folder.reload()
   }
 
-  const pane = { ...shared, ...folder, ...lines, ...proposing, ...names, ...actions, settle }
+  const pane = {
+    ...shared,
+    ...folder,
+    ...lines,
+    ...proposing,
+    ...names,
+    ...actions,
+    hidesSettled,
+    settle,
+  }
   shared.panes.value = [...shared.panes.value, pane]
   shared.active.value ??= pane
   onScopeDispose(() => {

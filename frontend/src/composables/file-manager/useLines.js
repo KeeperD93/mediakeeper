@@ -6,7 +6,8 @@ import { LINES_AT_ONCE, SORT } from '@/constants/fileManager'
 /** A text as it is looked for: without accents nor capitals. */
 export const simple = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-export function useLines(folder) {
+/** ``hidden``: the paths the list leaves out, besides those its filter does. */
+export function useLines(folder, hidden) {
   const filter = ref('')
   const sort = ref({ by: SORT.NAME, isReversed: false })
   const ticked = ref(new Set())
@@ -24,7 +25,9 @@ export function useLines(folder) {
 
   const lines = computed(() => {
     const wanted = simple(filter.value.trim())
-    const kept = folder.listing.value.items.filter(one => simple(one.name).includes(wanted))
+    const kept = folder.listing.value.items.filter(
+      one => simple(one.name).includes(wanted) && !hidden.value.has(one.path),
+    )
     const { by, isReversed } = sort.value
     // By name, the server has them in the order people count; the heaviest and the newest come first.
     const sorted =

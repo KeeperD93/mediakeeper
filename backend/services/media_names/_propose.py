@@ -10,13 +10,13 @@ from typing import NamedTuple
 from constants.media_names import CUT_LABELS, NAME_WORDS, State, Why
 from services.duplicate_versions import cuts_in, read_parts
 
-from ._audio import audio_in
+from ._audio import audio_in, without_release_words
 from ._catalogue import AskLater, Catalogue, Found
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
-from ._read import read_title, stem_of
+from ._read import read_episode_title, read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
-from ._write import Values, fill_model, write_name
+from ._write import Changes, Values, fill_model, write_name
 
 _QUALITY_RE = re.compile(r"(?<![a-z0-9])(?:(?P<lines>\d{3,4})[pi]|4k|uhd)(?![a-z0-9])", re.IGNORECASE)
 
@@ -105,18 +105,23 @@ def _named(
     """The line of this file, its name written. ``cut`` comes after all that the model says."""
     asked, place = selection.asked, selection.places[i]
     current = place.name
-    stem = stem_of(current)
     # The files of a release may say less than its folder.
-    audio = next(filter(None, map(audio_in, (stem, *reversed(place.folders)))), "")
-    values = values._replace(quality=_quality_in(stem), audio=audio)
-    filled = " - ".join(filter(None, (fill_model(model, values, asked.naming.digits), cut)))
-    name = write_name(filled, current[len(stem):], asked.changes())
+    audio = next(filter(None, map(audio_in, (stem_of(current), *reversed(place.folders)))), "")
+    name = whole_name(current, model, values._replace(audio=audio), asked.naming.digits, asked.changes(), cut)
     if name is None:
         why = Why.NOTHING_LEFT
     numbers = {"season": seat.season, "first": seat.first, "last": seat.last} if seat else {}
     return NamedFile(
         path=asked.files[i].path, name=name, state=_state(name, current, why), why=why, title=0, audio=audio, **numbers,
     )
+
+
+def whole_name(current: str, model: str, values: Values, digits: int, changes: Changes, cut: str = "") -> str | None:
+    """The model filled in, with what the present name of the file tells of it too, its extension kept."""
+    stem = stem_of(current)
+    values = values._replace(quality=_quality_in(stem), audio=values.audio or audio_in(stem))
+    filled = " - ".join(filter(None, (fill_model(model, values, digits), cut)))
+    return write_name(filled, current[len(stem):], changes)
 
 
 def _state(name: str | None, current: str, why: Why | None) -> State:
@@ -128,23 +133,29 @@ def _state(name: str | None, current: str, why: Why | None) -> State:
 
 
 def _film(selection: Selection, i: int, film: dict, why: Why | None) -> NamedFile:
-    cut = _cut_in(stem_of(selection.places[i].name), film, selection.language)
+    cut = cut_in(stem_of(selection.places[i].name), film, selection.language)
     return _named(selection, i, selection.asked.naming.movie, Values(film["title"], _year_of(film)), why, cut=cut)
 
 
-def _cut_in(stem: str, film: dict, language: str) -> str:
-    """The cut this name announces, unless it is the very title: "The Final Cut". Two films would else bear one name."""
+def cut_in(stem: str, film: dict, language: str) -> str:
+    """The cut this name announces, in words. Two films would else bear one name."""
+    labels = CUT_LABELS.get(language, CUT_LABELS["en-US"])
+    found = cuts_beside((film["title"], film.get("original") or ""), stem)
+    return " ".join(dict.fromkeys(labels.get(cut) or string.capwords(re.sub(r"[\s._-]+", " ", words)) for cut, words in found))
+
+
+def cuts_beside(titles: Sequence[str], stem: str) -> list[tuple[str, str]]:
+    """The cuts a name announces, those of the very title left out: "The Final Cut"."""
     told = read_title(stem, ())
     # Without a year, nothing says where the title ends.
-    titles = (film["title"], film.get("original") or "", *(told.titles if told.year else ()))
-    own = max((Counter(cut for cut, _ in cuts_in(title)) for title in titles), key=Counter.total)
-    labels, found = CUT_LABELS.get(language, CUT_LABELS["en-US"]), []
+    known = (*titles, *(told.titles if told.year else ()))
+    own, found = max((Counter(cut for cut, _ in cuts_in(title)) for title in known), key=Counter.total), []
     for cut, words in cuts_in(stem):
         if own[cut]:
             own[cut] -= 1
         else:
-            found.append(labels.get(cut) or string.capwords(re.sub(r"[\s._-]+", " ", words)))
-    return " ".join(dict.fromkeys(found))
+            found.append((cut, words))
+    return found
 
 
 async def _name_episodes(
@@ -157,18 +168,38 @@ async def _name_episodes(
     used = sorted({seat.season for seat in seats})
     told = await asyncio.gather(*(catalogue.episodes(series["id"], season) for season in used)) if series["id"] else ()
     episodes = {season: None if known is None else {one["number"]: one for one in known} for season, known in zip(used, told, strict=False)}
+    other_orders = await _other_orders(catalogue, series["id"], seats, episodes)
+    episodes |= other_orders
     seats = number_files(seats, clues, [selection.places[i].name for i in members], wishes, episodes, asked.start)
     if why is None and series["id"] and (seasons is None or None in told):
         why = Why.TMDB_SILENT
     missing = [
         {"season": season, "number": number, "name": one["name"]}
-        for season, known in episodes.items() for number, one in (known or {}).items()
+        for season, known in episodes.items() if season not in other_orders for number, one in (known or {}).items()
         if "" < one["date"] <= selection.today
         and not any(seat.season == season and seat.first is not None and seat.first <= number <= (seat.last or 0) for seat in seats)
     ]
     return title.model_copy(update={"seasons": seasons or [], "missing": missing}), {
-        i: _episode(selection, i, series, seat, episodes.get(seat.season), why) for i, seat in zip(members, seats, strict=True)
+        i: _episode(selection, i, series, seat, episodes.get(seat.season), why or (Why.OTHER_ORDER if seat.season in other_orders else None)) for i, seat in zip(members, seats, strict=True)
     }
+
+
+async def _other_orders(
+    catalogue: Catalogue, series: int | None, seats: Sequence[Seat], episodes: Mapping[int, dict | None],
+) -> dict[int, dict]:
+    """The seasons TMDB does not have under their number, as another of its orders counts them."""
+    found = {}
+    if series is None:
+        return found
+    for season in (season for season, known in episodes.items() if known == {}):
+        last = max((seat.last or 0 for seat in seats if seat.season == season), default=0)
+        told = await catalogue.elsewhere(series, season, last) if last else None
+        if told:
+            found[season] = {one["number"]: one for one in told}
+    return found
+
+
+_NO_TITLE_RE = re.compile(rf"(?:{'|'.join({words.episode for words in NAME_WORDS.values()})}) \d+", re.IGNORECASE)
 
 
 def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mapping[int, dict] | None, why: Why | None) -> NamedFile:
@@ -179,13 +210,17 @@ def _episode(selection: Selection, i: int, series: dict, seat: Seat, told: Mappi
         return line.model_copy(update={"season": seat.season})
     span = range(seat.first, seat.last + 1)
     names = [known[number]["name"] for number in span if number in known]
-    why = why or seat.why
-    if told is not None and len(names) < len(span):
+    why, kept = why or seat.why, without_release_words(read_episode_title(selection.places[i].name))
+    is_missing = len(names) < len(span)
+    if kept and all(_NO_TITLE_RE.fullmatch(name) for name in names):
+        # "Episode 5": TMDB waits for a title, and the file has one.
+        names = names and [kept]
+    if told is not None and is_missing:
         why = why or (Why.NOT_ON_TMDB if known else Why.SEASON_NOT_ON_TMDB)
         # Never the title of another episode.
-        names = names or [f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]
+        names = names or [kept or f"{NAME_WORDS.get(selection.language, NAME_WORDS['en-US']).episode} {seat.first}"]
     values = Values(
-        series["title"], _year_of(series), seat.season, (seat.first, seat.last), " + ".join(filter(None, names)),
+        series["title"], _year_of(series), seat.season, (seat.first, seat.last), " + ".join(filter(None, names)) or kept,
         date=known[seat.first]["date"] if seat.first in known else selection.clues[i].date or "",
     )
     return _named(selection, i, selection.asked.naming.series, values, why, seat)

@@ -1401,7 +1401,6 @@
     "renameAll": "Renommer tout",
     "organizeFolders": "Organiser les dossiers",
     "configuration": "Configuration",
-    "advancedTools": "Outils avancés",
     "extractSubfolders": "Extraire",
     "extractSubfoldersTitle": "Extraire les fichiers des sous-dossiers sélectionnés vers le dossier courant",
     "cancelExtraction": "Annuler l'extraction en cours",
@@ -1491,26 +1490,12 @@
     "newBadge": "NOUVEAU",
     "configTitle": "Configuration",
     "formatTab": "Format",
-    "profilesTab": "Profils",
     "anomalyTab": "Règles",
     "langTab": "Langue",
     "exportTab": "Export",
     "importTab": "Import",
     "crossCatTab": "Cross-cat.",
-    "formatSyntaxHint": "{n} nom série · {t} titre épisode · {y} année · {s00e00} S01E01 · {sxe} 1x01 · {subt} audio",
-    "formatMovies": "Films",
-    "formatSeries": "Séries",
-    "formatPreview": "Aperçu :",
-    "formatExamples": "Exemples de formats",
-    "clickToUse": "Cliquer pour utiliser",
-    "saveBtnLabel": "Enregistrer",
     "savedBtnLabel": "Enregistré ✓",
-    "profilesDesc": "Sauvegardez votre configuration comme profil réutilisable.",
-    "availableProfiles": "Profils disponibles",
-    "saveCurrentProfile": "Sauvegarder la configuration actuelle",
-    "profileNamePlaceholder": "Nom du profil…",
-    "saveBtnProfile": "Sauvegarder",
-    "savedBtnProfile": "Sauvegardé ✓",
     "anomalyDesc": "Critères utilisés lors de l'analyse des noms de fichiers.",
     "ruleResolution": "Résolution manquante",
     "ruleResolutionHint": "480p, 720p, 1080p, 2160p, 4K…",
@@ -1527,17 +1512,9 @@
     "ruleMax": "max",
     "langDesc": "Langue utilisée pour les titres et noms d'épisodes lors du renommage.",
     "renameLanguage": "Langue de renommage",
-    "advProfilesDesc": "Configurations complètes. Cliquez pour appliquer instantanément.",
-    "saveCurrentProfileAdv": "Sauvegarder le profil actuel",
-    "customRulesDesc": "Créez des règles de remplacement personnalisées qui s'appliquent automatiquement à chaque nom généré. Utile pour supprimer des mots indésirables, corriger des formats ou normaliser l'écriture. Chaque règle remplace un texte (ou une regex) par un autre dans le nom du fichier.",
-    "customRulesExamplesTitle": "Exemples de règles :",
-    "noRules": "Aucune règle définie",
-    "addRule": "Ajouter une règle",
-    "regexLabel": "Regex",
     "downloadTemplate": "Télécharger le modèle CSV",
     "exportDesc": "Exportez la liste des renommages pour audit ou validation externe.",
     "exportLabel": "Export",
-    "exportCsvCount": "Exporter {count} fichier(s) en CSV",
     "importLabel": "Import",
     "expectedColumns": "Colonnes attendues : Ancien nom, Nouveau nom, Extension",
     "dragCsv": "Glisser un CSV ici ou parcourir",
@@ -1663,7 +1640,6 @@
     "renameResult": "{ok} renommé(s) · {errors} erreur(s) — voir les logs",
     "filesRenamed": "{count} fichiers renommés",
     "cancelRenameConfirm": "Annuler le renommage de {count} fichier(s) ?",
-    "profileSaved": "Profil \"{name}\" enregistré",
     "filesWithAnomalies": "{count} fichier(s) avec anomalies",
     "noAnomalies": "Aucune anomalie",
     "seriesNameMissing": "Nom de série manquant",
@@ -1686,19 +1662,14 @@
     "suggestedMatch": "Suggéré",
     "suggestedMatchApprox": "~Suggéré",
     "confirmDeleteTab": "Supprimer l'onglet ?",
-    "renameFormatSaved": "Format de renommage enregistré",
     "anomalyRulesSaved": "Règles d'anomalie enregistrées",
+    "namingSaved": "Noms enregistrés pour tous les administrateurs",
     "tmdbLangSaved": "Langue TMDB enregistrée",
-    "profileApplied": "Profil \"{name}\" appliqué",
-    "enterProfileName": "Entrez un nom",
-    "ruleAdded": "Règle ajoutée",
     "csvLinesLoaded": "{count} lignes chargées",
     "csvError": "Erreur CSV",
     "namesLoaded": "{count} noms chargés",
-    "renameFormatLabel": "Format de renommage",
     "anomalyRulesLabel": "Règles d'anomalie",
     "tmdbLangLabel": "Langue TMDB",
-    "customRulesTab": "Règles custom",
     "releaseTagsTab": "Mots à ignorer",
     "releaseTagsDesc": "Liste des mots retirés du nom de fichier avant la recherche TMDB automatique. Inclut les tags par défaut (gris) et vos ajouts (couleur d'accent). Vous pouvez supprimer n'importe quel mot — par exemple « DVD » si un de vos films s'appelle littéralement « The DVD Story ». Insensible à la casse.",
     "releaseTagsAdd": "Ajouter un mot",
@@ -1727,6 +1698,7 @@
       "check_conflicts_failed": "Impossible de vérifier si ces fichiers existent déjà dans le dossier de destination.",
       "move_failed": "Le déplacement a échoué : vérifiez les droits d'accès et l'espace disque.",
       "move_overwrite_failed": "Le remplacement a échoué, l'ancien fichier est intact : vérifiez les droits d'accès et l'espace disque.",
+      "not_enough_room": "Pas assez de place sur le disque d'arrivée : rien n'a été copié, et l'original n'a pas bougé. Libérez de la place, ou choisissez un autre disque.",
       "copy_mismatch": "Rien n'a été déplacé : la copie n'est pas identique à l'original. Il a changé pendant la copie, ou deux noms ne diffèrent que par une majuscule.",
       "source_changed": "L'original a disparu pendant la copie : ce qui était copié, peut-être une partie seulement, est gardé à l'arrivée.",
       "copy_set_aside": "L'original a changé ou disparu pendant la copie : une copie, peut-être incomplète, est gardée à l'arrivée, son nom suivi de « (MediaKeeper) ».",
@@ -1794,7 +1766,10 @@
       "noFolder": "Aucun dossier ici.",
       "forget": "Retirer de la liste",
       "forgetTitle": "Retirer « {name} » de la liste ?",
-      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau."
+      "forgetMessage": "Le dossier et ses fichiers restent sur le disque. Vous pourrez l'ajouter de nouveau.",
+      "lookAgain": "Faire relire la médiathèque par Emby",
+      "looking": "Emby relit la médiathèque.",
+      "notLooking": "Emby n'a pas pu être prévenu : vérifiez sa connexion dans les paramètres."
     },
     "path": {
       "title": "Dossier ouvert",
@@ -1809,6 +1784,7 @@
       "files": "{n} fichier | {n} fichiers"
     },
     "bar": {
+      "toChange": "À changer seulement ({n}) | À changer seulement ({n})",
       "filter": "Filtrer",
       "order": "Trier par",
       "by": {
@@ -1824,6 +1800,7 @@
       "hideOthers": "Cacher les autres éléments"
     },
     "list": {
+      "allSettled": "Tous les noms sont déjà bons ici",
       "title": "Fichiers et dossiers",
       "new": "Nouveau",
       "retry": "Réessayer",
@@ -1880,6 +1857,12 @@
     },
     "model": {
       "window": "Modèles et remplacements",
+      "takenOver": "Vos réglages des noms, gardés jusqu'ici dans ce navigateur, ont été repris.",
+      "forAll": "Ils servent maintenant à tous les administrateurs.",
+      "rulesOff": "Vos remplacements sont ajoutés à ceux de tous, mais éteints.",
+      "kept": "Vos modèles sont gardés parmi les modèles enregistrés.",
+      "fromBrowser": "Réglages d'un navigateur",
+      "notTaken": "Cette expression n'a pas pu être reprise : {found}. | Ces expressions n'ont pas pu être reprises : {found}.",
       "series": "Séries",
       "movie": "Films",
       "insert": "Ajouter ce mot à l'endroit du curseur",
@@ -1950,6 +1933,8 @@
       "moveName": "Glissez ce nom sur une autre ligne"
     },
     "menu": {
+      "info": "Informations",
+      "infoKey": "I",
       "open": "Ouvrir",
       "together": "Ouvrir ensemble les dossiers cochés",
       "rename": "Écrire le nom",
@@ -1981,6 +1966,9 @@
       "kept": "Pas touché"
     },
     "why": {
+      "not_a_title": "Ni film ni série",
+      "several_titles": "Plusieurs titres",
+      "one_season": "Une seule saison",
       "title_unknown": "Titre introuvable",
       "title_unsure": "Titre à vérifier",
       "tmdb_silent": "TMDB muet",
@@ -1992,6 +1980,7 @@
       "no_number": "Sans numéro",
       "not_on_tmdb": "Absent de TMDB",
       "season_not_on_tmdb": "Saison absente",
+      "other_order": "Autre numérotation",
       "same_name": "Nom en double",
       "name_taken": "Existe déjà",
       "nothing_left": "Nom vide",
@@ -1999,6 +1988,9 @@
       "moved": "Nom déplacé"
     },
     "whyLong": {
+      "not_a_title": "Aucun film ni aucune série reconnus dans ce dossier : aucun titre ne peut lui être donné.",
+      "several_titles": "Ce dossier range plusieurs titres : aucun d'eux ne lui donne son nom. Tapez-le si vous voulez le changer.",
+      "one_season": "Ce dossier contient une saison sous le nom d'un téléchargement. Ouvrez-le, puis « Renommer et ranger » mettra ses fichiers à leur place.",
       "title_unknown": "TMDB n'a pas ce titre. Cherchez-en un autre, ou tapez le nom.",
       "title_unsure": "Plusieurs titres se ressemblent : vérifiez que c'est le bon.",
       "tmdb_silent": "TMDB ne répond pas : le nom vient du fichier seul.",
@@ -2009,14 +2001,16 @@
       "counted_on": "Les numéros continuent d'une saison à l'autre : celui-ci est calculé dans sa saison.",
       "no_number": "Aucun numéro trouvé, et aucun épisode libre.",
       "not_on_tmdb": "TMDB n'a pas cet épisode : le fichier garde son numéro.",
-      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, sans titre d'épisode.",
-      "same_name": "Un autre fichier de la liste porterait le même nom.",
-      "name_taken": "Un fichier de ce nom est déjà dans le dossier.",
+      "season_not_on_tmdb": "TMDB n'a pas cette saison : le fichier garde son numéro, et son titre d'épisode s'il en a un.",
+      "other_order": "TMDB numérote cette saison autrement : le titre vient d'un autre de ses découpages. Vérifiez-le.",
+      "same_name": "Un autre élément de la liste porterait le même nom.",
+      "name_taken": "Un élément de ce nom est déjà dans le dossier.",
       "nothing_left": "Il ne reste rien du nom après les remplacements.",
       "bonus": "Un bonus (bande-annonce, extrait, vidéo d'ambiance) : Emby le reconnaît à son dossier ou à la fin de son nom, qui reste le sien.",
       "moved": "Ce nom a été pris sur une autre ligne."
     },
     "actions": {
+      "nameFolders": "Renommer les dossiers…",
       "title": "Actions sur les fichiers cochés",
       "together": "Ouvrir ensemble",
       "move": "Déplacer…",
@@ -2027,7 +2021,7 @@
     "extract": {
       "do": "Extraire",
       "title": "Extraire {n} fichier ? | Extraire {n} fichiers ?",
-      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent.",
+      "message": "Vers le dossier ouvert, sous-titres compris. Les dossiers vidés restent : la page proposera ensuite de les supprimer.",
       "stays": "Vers le dossier ouvert, sous-titres compris. {n} autre élément peut rester dans les dossiers. | Vers le dossier ouvert, sous-titres compris. {n} autres éléments peuvent rester dans les dossiers.",
       "nothing": "Aucune vidéo dans ces dossiers."
     },
@@ -2096,7 +2090,7 @@
       "title": "Ce fichier existe déjà | {n} fichiers existent déjà",
       "hint": "Comparez, puis choisissez. Un fichier remplacé est supprimé pour de bon. Ses sous-titres et ses images restent, sauf ceux que le nouveau apporte.",
       "alsoReplaced": "Remplacé avec lui : {names}. | Remplacés avec lui : {names}.",
-      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}.",
+      "besideOnly": "La place de la vidéo est libre, mais celle d'un fichier qui l'accompagne est prise : {names}. Si vous gardez l'ancien, la vidéo reste où elle est. | La place de la vidéo est libre, mais celle des fichiers qui l'accompagnent est prise : {names}. Si vous gardez les anciens, la vidéo reste où elle est.",
       "forAll": "Pour tous :",
       "new": "Remplacer",
       "old": "Garder l'ancien",
@@ -2187,6 +2181,10 @@
         "key": "F2",
         "does": "Écrire le nom du fichier, ou renommer le dossier"
       },
+      "info": {
+        "key": "I",
+        "does": "Informations du fichier : image, son, sous-titres"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Couper ce qui est coché"
@@ -2211,6 +2209,80 @@
         "key": "F5",
         "does": "Relire le dossier"
       }
+    },
+    "tour": {
+      "start": "Visite guidée",
+      "at": "{n} sur {total}",
+      "skip": "Passer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "welcome": {
+        "title": "Bienvenue dans le nouveau Gestionnaire",
+        "text": "Vos fichiers arrivent en vrac : cette page trouve leur titre, propose leur nom, puis le dossier où les ranger. Vous vérifiez, vous validez. Renommer et déplacer peuvent toujours s'annuler."
+      },
+      "places": {
+        "title": "Vos emplacements",
+        "text": "Un onglet par dossier de votre médiathèque. « Tout voir » les réunit. Un fichier glissé sur un onglet y est déplacé."
+      },
+      "path": {
+        "title": "Se déplacer",
+        "text": "Un double-clic ouvre un dossier. Les flèches passent à la saison ou au dossier d'à côté, et chaque partie du chemin vous y ramène."
+      },
+      "bar": {
+        "title": "Trouver et cocher",
+        "text": "Filtrez, triez, cochez tout. Maj et Ctrl cochent plusieurs lignes, et un rectangle tracé à la souris aussi."
+      },
+      "names": {
+        "title": "Le titre reconnu",
+        "text": "Il apparaît ici dès qu'un dossier contient des vidéos. Changez le titre, la saison, le modèle de nom ou la langue : tous les noms suivent."
+      },
+      "list": {
+        "title": "Un nouveau nom par fichier",
+        "text": "Le nom actuel à gauche, le nouveau en face, modifiable d'un clic. Un nom « Reconnu » est coché d'office, un nom « À vérifier » ne l'est jamais. Un clic droit montre tout ce qui est possible."
+      },
+      "actions": {
+        "title": "Renommer et ranger",
+        "text": "Ce qui est coché s'utilise ici : renommer sur place, ou ranger chaque fichier dans le dossier de son titre. Les sous-titres et les images suivent leur vidéo."
+      },
+      "duo": {
+        "title": "Deux dossiers côte à côte",
+        "text": "Ouvrez un second dossier en face du premier, puis glissez les fichiers de l'un à l'autre, ou coupez et collez-les."
+      },
+      "history": {
+        "title": "Revenir en arrière",
+        "text": "« Derniers gestes » garde tout ce qui a été fait, fichier par fichier. « Annuler ce geste » remet les noms et les fichiers à leur place. Une suppression, elle, ne s'annule pas."
+      },
+      "version": {
+        "title": "L'ancienne version reste là",
+        "text": "Ce bouton y ramène, un autre vous fait revenir ici. Le point d'interrogation relance cette visite quand vous voulez."
+      }
+    },
+    "sheet": {
+      "title": "Informations du fichier",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "silent": "Ce fichier n'a aucune piste audio.",
+      "notMulti": "Le nom annonce plusieurs langues, mais le fichier n'en contient qu'une."
+    },
+    "emptied": {
+      "do": "Supprimer le dossier vidé… | Supprimer {n} dossiers vidés…",
+      "title": "Supprimer ce dossier vidé ? | Supprimer ces {n} dossiers vidés ?",
+      "left": "Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichier. | Il n'y a plus de film ni d'épisode dedans. Ce qui reste part avec, pour de bon : {n} fichiers.",
+      "nothing": "Il ne reste rien dedans."
+    },
+    "already": {
+      "title": "Vous avez déjà {n} de ces fichiers, sous un autre nom | Vous avez déjà {n} de ces fichiers, sous un autre nom",
+      "there": "Déjà là : {name} ({size})",
+      "leave": "Ne pas le ranger : il reste où il est | Ne pas les ranger : ils restent où ils sont",
+      "both": "Le ranger aussi, et garder les deux | Les ranger aussi, et garder les deux",
+      "unsure": "Impossible de vérifier si vous avez déjà certains de ces fichiers."
+    },
+    "folderNames": {
+      "title": "Renommer ce dossier | Renommer ces {n} dossiers",
+      "hint": "Le nom proposé vient de ce que le dossier contient : le titre et l'année, ou la saison écrite comme les autres. Seuls les dossiers cochés sont renommés.",
+      "tick": "Renommer {name}",
+      "newName": "Nouveau nom de {name}",
+      "do": "Renommer {n} dossier | Renommer {n} dossiers"
     }
   },
   "settings": {

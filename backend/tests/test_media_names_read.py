@@ -6,6 +6,7 @@ import pytest
 from services.media_manager import DEFAULT_RELEASE_TAGS
 from services.media_names import (
     Told,
+    audio_in,
     bare_episodes,
     fill_bare_numbers,
     is_season_folder,
@@ -205,3 +206,12 @@ def test_a_name_made_to_slow_the_reading_down_does_not(part):
     read_title(name, DEFAULT_RELEASE_TAGS, this_year=2027)
     bare_episodes([name], IN_SEASON)
     assert time.process_time() - start < 1
+
+
+@pytest.mark.parametrize(("name", "audio"), [
+    ("Show.S01E01.German.DTS.1080p", "GERMAN"), ("Show.S01E01.German.EAC3.1080p", "GERMAN"), ("Show.S01E01.German.DDP5.1.WEB", "GERMAN"),
+    ("Show.S01E01.iTALiAN.AAC.720p", "ITALIAN"), ("Show.S01E01.French.Proper.HDTV", "FRENCH"), ("Show.S01E01.German.HDR10.2160p", "GERMAN"),
+    ("Show.S06E15.The.French.Mistake.1080p", ""), ("Show.S01E01.The.German.Website.1080p", ""), ("Show.S06E15.The.French.Mistake.FRENCH.1080p", "FRENCH"),
+])
+def test_the_language_of_a_release_is_told_from_a_word_of_its_title(name, audio):
+    assert audio_in(name) == audio

@@ -2,9 +2,9 @@
  * Media Manager (file browser) enums.
  *
  * FILE_TYPE is the discriminator on `files[].type` returned by the
- * file-list API. RULE_TYPE drives the rename rule engine in
- * `composables/mediaManagerRules.js`. DIFF_TYPE tags chunks of the
- * rename preview diff.
+ * file-list API. RULE_TYPE tells the replacements once kept in the
+ * browser (`composables/file-manager/browserNaming.js`). DIFF_TYPE
+ * tags chunks of the rename preview diff.
  */
 export const FILE_TYPE = Object.freeze({
   FILE: 'file',

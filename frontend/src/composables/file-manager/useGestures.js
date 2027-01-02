@@ -34,6 +34,8 @@ export function useGestures(whenOver) {
   // What could not be done, and the files to compare with those of the same name.
   const failures = ref(null)
   const toCompare = ref(null)
+  // The folders the last gesture took the last video of, with what they still hold.
+  const emptied = ref([])
   let isGone = false
   onScopeDispose(() => (isGone = true))
 
@@ -82,6 +84,7 @@ export function useGestures(whenOver) {
       done: 0,
     }
     let lost = null
+    emptied.value = []
     try {
       try {
         gesture.value = await apiPost(address, body)
@@ -131,6 +134,17 @@ export function useGestures(whenOver) {
     if (taken.length) toCompare.value = { gesture: told, lines: taken }
     const others = failed.filter(one => !taken.includes(one))
     if (others.length) failures.value = { gesture: told, lines: others }
+    if (told.done && [GESTURE.MOVE, GESTURE.EXTRACT].includes(told.kind)) await lookForEmptied(told)
+  }
+
+  async function lookForEmptied({ id }) {
+    try {
+      const found = await apiGet(`${ROUTE}/${id}/emptied`)
+      if (gesture.value?.id === id) emptied.value = found
+    } catch (e) {
+      // They can be deleted as any other folder.
+      console.error('[useGestures.lookForEmptied]', e)
+    }
   }
 
   async function readLines({ id }) {
@@ -180,6 +194,7 @@ export function useGestures(whenOver) {
     isRefused,
     failures,
     toCompare,
+    emptied,
     run,
     undo,
     stopGesture: stop,

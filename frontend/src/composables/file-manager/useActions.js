@@ -13,6 +13,7 @@ import { FILE_TYPE } from '@/constants/mediaManager'
 import { TOAST_TYPE } from '@/constants/toast'
 import { stemOf } from './useNames'
 
+const GOES_WITH_RE = /\.(?:srt|ass|ssa|vtt|sub|idx|nfo|jpe?g|png|webp|tbn|gif|bmp)$/i
 const isFolder = line => line.type === FILE_TYPE.FOLDER
 /** The file as it is shown: another one that took its place since is left alone. */
 const seenOf = line => (isFolder(line) ? {} : { seen: { size: line.size, mtime: line.mtime } })
@@ -113,11 +114,12 @@ export function useActions(folder, lines, names, shared) {
       const found = await apiGet(`/api/media/folder/${place.key}?${query}`)
       if (found.error) return showToast(mediaManagerErrorMessage(found.error), TOAST_TYPE.ERR)
       if (!found.items.length) return showToast(t('fileManager.extract.nothing'), TOAST_TYPE.WARN)
-      // What bears the name of one of these files goes with it.
+      // The subtitles and the pictures that bear the name of one of these files go with it.
       const stems = found.items.map(one => stemOf(one.name))
       const stays =
-        found.others.filter(one => !stems.some(stem => one.name.startsWith(stem))).length +
-        found.unnamed
+        found.others.filter(
+          one => !GOES_WITH_RE.test(one.name) || !stems.some(stem => one.name.startsWith(stem)),
+        ).length + found.unnamed
       const isAgreed = await confirm({
         title: t('fileManager.extract.title', { n: found.items.length }, found.items.length),
         message: stays
@@ -174,6 +176,27 @@ export function useActions(folder, lines, names, shared) {
     )
   }
 
+  /** Delete the folders the last gesture emptied, once the person has read what is still in them. */
+  async function deleteEmptied() {
+    const some = shared.emptied.value
+    const nLeft = some.reduce((sum, one) => sum + one.left.length, 0)
+    const isAgreed = await confirm({
+      title: t('fileManager.emptied.title', { n: some.length }, some.length),
+      message: nLeft
+        ? t('fileManager.emptied.left', { n: nLeft }, nLeft)
+        : t('fileManager.emptied.nothing'),
+      // With the folder it is in: "Season 1" alone says nothing.
+      items: some.map(({ path, left }) =>
+        [path.split('/').slice(-2).join(' › '), ...left].join(' · '),
+      ),
+      confirmLabel: t('common.delete'),
+      variant: 'danger',
+    })
+    if (!isAgreed) return null
+    const lines = some.map(({ path, left }) => ({ path, left }))
+    return shared.run(GESTURE.DELETE, lines, { expected_files: nLeft })
+  }
+
   function sentenceOf({ files, beside, folders, hidden, links, complete, left }) {
     return [
       folders && t('fileManager.delete.inFolders', { n: files, hidden }, files),
@@ -219,6 +242,7 @@ export function useActions(folder, lines, names, shared) {
     extract,
     deleteThese,
     deleteTicked,
+    deleteEmptied,
     undoGesture,
     tickedFolders,
     toPutAway,

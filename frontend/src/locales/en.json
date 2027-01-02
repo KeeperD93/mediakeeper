@@ -1401,7 +1401,6 @@
     "renameAll": "Rename all",
     "organizeFolders": "Organize folders",
     "configuration": "Configuration",
-    "advancedTools": "Advanced tools",
     "extractSubfolders": "Extract",
     "extractSubfoldersTitle": "Extract files from selected subfolders to the current folder",
     "cancelExtraction": "Cancel ongoing extraction",
@@ -1491,26 +1490,12 @@
     "newBadge": "NEW",
     "configTitle": "Configuration",
     "formatTab": "Format",
-    "profilesTab": "Profiles",
     "anomalyTab": "Rules",
     "langTab": "Language",
     "exportTab": "Export",
     "importTab": "Import",
     "crossCatTab": "Cross-cat.",
-    "formatSyntaxHint": "{n} series name · {t} episode title · {y} year · {s00e00} S01E01 · {sxe} 1x01 · {subt} audio",
-    "formatMovies": "Movies",
-    "formatSeries": "Series",
-    "formatPreview": "Preview:",
-    "formatExamples": "Format examples",
-    "clickToUse": "Click to use",
-    "saveBtnLabel": "Save",
     "savedBtnLabel": "Saved ✓",
-    "profilesDesc": "Save your configuration as a reusable profile.",
-    "availableProfiles": "Available profiles",
-    "saveCurrentProfile": "Save current configuration",
-    "profileNamePlaceholder": "Profile name…",
-    "saveBtnProfile": "Save",
-    "savedBtnProfile": "Saved ✓",
     "anomalyDesc": "Criteria used when analyzing file names.",
     "ruleResolution": "Missing resolution",
     "ruleResolutionHint": "480p, 720p, 1080p, 2160p, 4K…",
@@ -1527,17 +1512,9 @@
     "ruleMax": "max",
     "langDesc": "Language used for titles and episode names when renaming.",
     "renameLanguage": "Rename language",
-    "advProfilesDesc": "Complete configurations. Click to apply instantly.",
-    "saveCurrentProfileAdv": "Save current profile",
-    "customRulesDesc": "Create custom replacement rules that are automatically applied to each generated name. Useful for removing unwanted words, fixing formats, or normalizing naming. Each rule replaces a text (or regex) with another in the filename.",
-    "customRulesExamplesTitle": "Rule examples:",
-    "noRules": "No rules defined",
-    "addRule": "Add a rule",
-    "regexLabel": "Regex",
     "downloadTemplate": "Download CSV template",
     "exportDesc": "Export the rename list for auditing or external validation.",
     "exportLabel": "Export",
-    "exportCsvCount": "Export {count} file(s) to CSV",
     "importLabel": "Import",
     "expectedColumns": "Expected columns: Old name, New name, Extension",
     "dragCsv": "Drag a CSV here or browse",
@@ -1663,7 +1640,6 @@
     "renameResult": "{ok} renamed · {errors} error(s) — see logs",
     "filesRenamed": "{count} files renamed",
     "cancelRenameConfirm": "Cancel rename of {count} file(s)?",
-    "profileSaved": "Profile \"{name}\" saved",
     "filesWithAnomalies": "{count} file(s) with anomalies",
     "noAnomalies": "No anomalies",
     "seriesNameMissing": "Series name missing",
@@ -1686,19 +1662,14 @@
     "suggestedMatch": "Suggested",
     "suggestedMatchApprox": "~Suggested",
     "confirmDeleteTab": "Delete this tab?",
-    "renameFormatSaved": "Rename format saved",
     "anomalyRulesSaved": "Anomaly rules saved",
+    "namingSaved": "Names saved for every administrator",
     "tmdbLangSaved": "TMDB language saved",
-    "profileApplied": "Profile \"{name}\" applied",
-    "enterProfileName": "Enter a name",
-    "ruleAdded": "Rule added",
     "csvLinesLoaded": "{count} lines loaded",
     "csvError": "CSV error",
     "namesLoaded": "{count} names loaded",
-    "renameFormatLabel": "Rename format",
     "anomalyRulesLabel": "Anomaly rules",
     "tmdbLangLabel": "TMDB Language",
-    "customRulesTab": "Custom rules",
     "releaseTagsTab": "Words to ignore",
     "releaseTagsDesc": "List of words stripped from the filename before the automatic TMDB search. Includes the built-in defaults (grey) and your custom entries (accent color). You can remove any word — for instance \"DVD\" if one of your movies is literally titled \"The DVD Story\". Case-insensitive.",
     "releaseTagsAdd": "Add a word",
@@ -1727,6 +1698,7 @@
       "check_conflicts_failed": "Could not check whether these files already exist in the destination folder.",
       "move_failed": "The move failed: check the access rights and the disk space.",
       "move_overwrite_failed": "The replacement failed, the old file is intact: check the access rights and the disk space.",
+      "not_enough_room": "Not enough room on the disk it goes to: nothing was copied, and the original did not move. Free some room, or choose another disk.",
       "copy_mismatch": "Nothing was moved: the copy is not the same as the original. It changed during the copy, or two names differ only by a capital letter.",
       "source_changed": "The original went away during the copy: what was copied, maybe only a part of it, is kept in the destination.",
       "copy_set_aside": "The original changed or went away during the copy: a copy, maybe incomplete, is kept in the destination, its name marked (MediaKeeper).",
@@ -1794,7 +1766,10 @@
       "noFolder": "No folder here.",
       "forget": "Remove from the list",
       "forgetTitle": "Remove \"{name}\" from the list?",
-      "forgetMessage": "The folder and its files stay on the disk. You can add it again."
+      "forgetMessage": "The folder and its files stay on the disk. You can add it again.",
+      "lookAgain": "Have Emby look at the library again",
+      "looking": "Emby is looking at the library again.",
+      "notLooking": "Emby could not be told: check its connection in the settings."
     },
     "path": {
       "title": "Open folder",
@@ -1809,6 +1784,7 @@
       "files": "{n} file | {n} files"
     },
     "bar": {
+      "toChange": "Only those to change ({n}) | Only those to change ({n})",
       "filter": "Filter",
       "order": "Sort by",
       "by": {
@@ -1824,6 +1800,7 @@
       "hideOthers": "Hide the other items"
     },
     "list": {
+      "allSettled": "All the names are right here",
       "title": "Files and folders",
       "new": "New",
       "retry": "Try again",
@@ -1880,6 +1857,12 @@
     },
     "model": {
       "window": "Models and replacements",
+      "takenOver": "Your settings of names, kept until now in this browser, were taken over.",
+      "forAll": "They now serve every administrator.",
+      "rulesOff": "Your replacements are added to those of all, but turned off.",
+      "kept": "Your models are kept among the saved ones.",
+      "fromBrowser": "Settings of a browser",
+      "notTaken": "This expression could not be taken over: {found}. | These expressions could not be taken over: {found}.",
       "series": "Series",
       "movie": "Films",
       "insert": "Add this word where the cursor is",
@@ -1950,6 +1933,8 @@
       "moveName": "Drag this name to another line"
     },
     "menu": {
+      "info": "Details",
+      "infoKey": "I",
       "open": "Open",
       "together": "Open the ticked folders together",
       "rename": "Write the name",
@@ -1981,6 +1966,9 @@
       "kept": "Left alone"
     },
     "why": {
+      "not_a_title": "No film nor series",
+      "several_titles": "Several titles",
+      "one_season": "One season only",
       "title_unknown": "Title not found",
       "title_unsure": "Title to check",
       "tmdb_silent": "TMDB silent",
@@ -1992,6 +1980,7 @@
       "no_number": "No number",
       "not_on_tmdb": "Not on TMDB",
       "season_not_on_tmdb": "Season not found",
+      "other_order": "Other numbering",
       "same_name": "Same name twice",
       "name_taken": "Already there",
       "nothing_left": "Empty name",
@@ -1999,6 +1988,9 @@
       "moved": "Name moved"
     },
     "whyLong": {
+      "not_a_title": "No film nor series was recognised in this folder: no title can be given to it.",
+      "several_titles": "This folder keeps several titles: none of them gives it its name. Type it if you want to change it.",
+      "one_season": "This folder holds one season under the name of a download. Open it, then “Rename and put away” puts its files in their place.",
       "title_unknown": "TMDB does not have this title. Look for another one, or type the name.",
       "title_unsure": "Several titles look alike: check that it is the right one.",
       "tmdb_silent": "TMDB does not answer: the name comes from the file alone.",
@@ -2009,14 +2001,16 @@
       "counted_on": "The numbers go on from one season to the next: this one is worked out in its season.",
       "no_number": "No number was found, and no episode is left.",
       "not_on_tmdb": "TMDB does not have this episode: the file keeps its number.",
-      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, without an episode title.",
-      "same_name": "Another file of the list would have the same name.",
-      "name_taken": "A file of this name is already in the folder.",
+      "season_not_on_tmdb": "TMDB does not have this season: the file keeps its number, and its episode title if it has one.",
+      "other_order": "TMDB numbers this season otherwise: the title comes from another of its orders. Please check it.",
+      "same_name": "Another item of the list would have the same name.",
+      "name_taken": "An item of this name is already in the folder.",
       "nothing_left": "Nothing is left of the name once the replacements are made.",
       "bonus": "An extra (trailer, clip, ambient video): Emby knows it by its folder or by the end of its name, which it keeps.",
       "moved": "This name was taken from another line."
     },
     "actions": {
+      "nameFolders": "Rename the folders…",
       "title": "Actions on the ticked files",
       "together": "Open together",
       "move": "Move…",
@@ -2027,7 +2021,7 @@
     "extract": {
       "do": "Extract",
       "title": "Extract {n} file? | Extract {n} files?",
-      "message": "To the folder that is open, subtitles included. The emptied folders stay.",
+      "message": "To the folder that is open, subtitles included. The emptied folders stay: the page will then offer to delete them.",
       "stays": "To the folder that is open, subtitles included. {n} other item may stay in the folders. | To the folder that is open, subtitles included. {n} other items may stay in the folders.",
       "nothing": "No video in these folders."
     },
@@ -2096,7 +2090,7 @@
       "title": "This file is already there | {n} files are already there",
       "hint": "Compare, then choose. A replaced file is deleted for good. Its subtitles and pictures stay, except those the new one brings.",
       "alsoReplaced": "Replaced with it: {names}. | Replaced with it: {names}.",
-      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. | The place of the video is free, but that of the files that go with it is taken: {names}.",
+      "besideOnly": "The place of the video is free, but that of a file that goes with it is taken: {names}. If you keep the old one, the video stays where it is. | The place of the video is free, but that of the files that go with it is taken: {names}. If you keep the old ones, the video stays where it is.",
       "forAll": "For all:",
       "new": "Replace",
       "old": "Keep the old one",
@@ -2187,6 +2181,10 @@
         "key": "F2",
         "does": "Write the name of the file, or rename the folder"
       },
+      "info": {
+        "key": "I",
+        "does": "Details of the file: picture, sound, subtitles"
+      },
       "cut": {
         "key": "Ctrl + X",
         "does": "Cut what is ticked"
@@ -2211,6 +2209,80 @@
         "key": "F5",
         "does": "Read the folder again"
       }
+    },
+    "tour": {
+      "start": "Guided tour",
+      "at": "{n} of {total}",
+      "skip": "Skip",
+      "previous": "Previous",
+      "next": "Next",
+      "welcome": {
+        "title": "Welcome to the new media manager",
+        "text": "Your files arrive in bulk: this page finds their title, proposes their name, then the folder to put them in. You check, you confirm. Renaming and moving can always be undone."
+      },
+      "places": {
+        "title": "Your places",
+        "text": "One tab for each folder of your library. \"Show all\" brings them together. A file dropped on a tab is moved there."
+      },
+      "path": {
+        "title": "Moving around",
+        "text": "A double click opens a folder. The arrows go to the season or the folder beside, and each part of the path takes you back to it."
+      },
+      "bar": {
+        "title": "Finding and ticking",
+        "text": "Filter, sort, tick all. Shift and Ctrl tick several lines, and so does a rectangle drawn with the mouse."
+      },
+      "names": {
+        "title": "The title recognized",
+        "text": "It appears here as soon as a folder holds videos. Change the title, the season, the model of names or the language: every name follows."
+      },
+      "list": {
+        "title": "A new name for each file",
+        "text": "The current name on the left, the new one beside it, changed with a click. A name marked \"Recognized\" is ticked by itself, one marked \"To check\" never is. A right click shows all that can be done."
+      },
+      "actions": {
+        "title": "Renaming and putting away",
+        "text": "What is ticked is used here: rename on the spot, or put each file in the folder of its title. Subtitles and pictures follow their video."
+      },
+      "duo": {
+        "title": "Two folders side by side",
+        "text": "Open a second folder facing the first, then drag files from one to the other, or cut and paste them."
+      },
+      "history": {
+        "title": "Going back",
+        "text": "\"Last actions\" keeps all that was done, file by file. \"Undo this action\" puts names and files back in their place. A deletion cannot be undone."
+      },
+      "version": {
+        "title": "The previous version is still there",
+        "text": "This button goes back to it, another one brings you here again. The question mark starts this tour whenever you want."
+      }
+    },
+    "sheet": {
+      "title": "Details of the file",
+      "previous": "Previous",
+      "next": "Next",
+      "silent": "This file has no audio track.",
+      "notMulti": "The name announces several languages, but the file holds only one."
+    },
+    "emptied": {
+      "do": "Delete the emptied folder… | Delete {n} emptied folders…",
+      "title": "Delete this emptied folder? | Delete these {n} emptied folders?",
+      "left": "There is no film nor episode left in it. What remains goes too, for good: {n} file. | There is no film nor episode left in them. What remains goes too, for good: {n} files.",
+      "nothing": "Nothing is left inside."
+    },
+    "already": {
+      "title": "You already have {n} of these files, under another name | You already have {n} of these files, under another name",
+      "there": "Already there: {name} ({size})",
+      "leave": "Do not put it away: it stays where it is | Do not put them away: they stay where they are",
+      "both": "Put it away too, and keep both | Put them away too, and keep both",
+      "unsure": "Could not check whether you already have some of these files."
+    },
+    "folderNames": {
+      "title": "Rename this folder | Rename these {n} folders",
+      "hint": "The name proposed comes from what the folder holds: the title and the year, or the season written as the others are. Only the ticked folders are renamed.",
+      "tick": "Rename {name}",
+      "newName": "New name of {name}",
+      "do": "Rename {n} folder | Rename {n} folders"
     }
   },
   "settings": {

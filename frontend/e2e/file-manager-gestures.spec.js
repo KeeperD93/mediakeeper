@@ -134,3 +134,45 @@ test('deleting says what goes, and waits for a yes', async ({ page }) => {
   await expect(actions(page)).toContainText('6 items deleted.')
   await expect(actions(page).getByRole('button', { name: 'Undo this action' })).toHaveCount(0)
 })
+
+test('the folders a move emptied are offered to be deleted, with what they still hold', async ({
+  page,
+}) => {
+  const folder = '/media/downloads/Test.Show.S02.1080p-TEAM'
+  const sent = await open(page, {
+    emptied: ({ kind }) => (kind === 'move' ? [{ path: folder, left: ['release.nfo'] }] : []),
+  })
+  await page.getByRole('button', { name: 'Rename and put away…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Put away 6 files' }).click()
+  await page.getByRole('button', { name: 'Delete the emptied folder…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete this emptied folder?' })
+  await expect(dialog).toContainText('Test.Show.S02.1080p-TEAM · release.nfo')
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect(actions(page)).not.toContainText('emptied')
+  expect(gestures(sent).at(-1)).toMatchObject({
+    kind: 'delete',
+    lines: [{ path: folder }],
+    expected_files: 1,
+  })
+})
+
+test('an episode already in its place under another name stays here, unless told otherwise', async ({
+  page,
+}) => {
+  const there = [{ name: 'Test.Show.S02E01.720p.avi', size: 700 * 1024 ** 2, mtime: 1 }]
+  const sent = await open(page, {
+    answers: {
+      '/api/media/already': request =>
+        request.postDataJSON().files.map(({ first }) => (first === 1 ? there : [])),
+    },
+  })
+  await page.getByRole('button', { name: 'Rename and put away…' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('You already have 1 of these files, under another name')
+  await expect(dialog).toContainText('Already there: Test.Show.S02E01.720p.avi (700 MB)')
+  await expect(dialog.getByRole('button', { name: 'Put away 5 files' })).toBeVisible()
+  await dialog.getByText('Put it away too, and keep both').click()
+  await dialog.getByRole('button', { name: 'Put away 6 files' }).click()
+  await expect(dialog).toBeHidden()
+  expect(gestures(sent)[0].lines).toHaveLength(6)
+})

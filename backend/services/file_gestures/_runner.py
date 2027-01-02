@@ -27,6 +27,7 @@ from services.media_manager._claims import claim, in_use
 from services.media_manager.files import count_files
 
 from . import _store as store
+from ._afterwards import look_again_soon, look_before_leaving
 from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
 from ._order import Part, same_name
@@ -98,6 +99,7 @@ async def stop_all() -> None:
         work.is_stopped = True
     if tasks:
         await asyncio.wait(tasks, timeout=_STOP_S)
+    await look_before_leaving()
 
 
 async def _run(gesture_id: str, work: _Work) -> None:
@@ -111,6 +113,8 @@ async def _run(gesture_id: str, work: _Work) -> None:
             if taken.undoes:
                 await store.mark_undone(db, taken.undoes, _taken_back(work.lines))
             await store.finish(db, gesture_id, status)
+        if any(line.result == DONE for line in work.lines):
+            look_again_soon()
     except Exception:
         logger.exception("[FILES] Gesture %s cut short", gesture_id)
         # Should the database be away, the next one to look at it settles it.

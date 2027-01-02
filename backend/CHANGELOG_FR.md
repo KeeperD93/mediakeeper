@@ -22,10 +22,19 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
 - Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
 - Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
+- Nouveau Gestionnaire — une visite guidée présente la page la première fois, avec des bulles sur chaque partie. Un bouton en forme de point d'interrogation la relance.
+- Nouveau Gestionnaire — la fiche d'un fichier montre son image, ses pistes audio et ses sous-titres, et passe au fichier suivant sans se refermer. Elle prévient quand un nom annonce plusieurs langues et que le fichier n'en contient qu'une.
+- Nouveau Gestionnaire — ranger ou extraire laisse derrière des dossiers sans vidéo. La page propose ensuite de les supprimer, après avoir montré ce qu'ils contiennent encore.
+- Nouveau Gestionnaire — certaines saisons, souvent d'animés, n'existent pas sur TMDB sous le même numéro. Le titre de l'épisode est alors cherché dans ses autres numérotations et reste à vérifier, sinon celui qui est déjà dans le nom est gardé.
+- Nouveau Gestionnaire — avant de ranger, la page dit quels épisodes ou films vous avez déjà sous un autre nom, avec les deux tailles. Ces fichiers restent où ils sont, sauf si vous demandez à garder les deux.
+- Nouveau Gestionnaire — Emby relit la médiathèque tout seul, une minute après le dernier geste, pour montrer les nouveaux noms et les nouvelles places. Un clic droit sur un emplacement le demande tout de suite.
+- Nouveau Gestionnaire — « À changer seulement » ne montre que les fichiers dont le nom n'est pas encore bon, pour voir d'un coup d'œil ce qu'il reste à faire dans un dossier.
+- Nouveau Gestionnaire — « Renommer les dossiers… » propose le nom de chaque dossier coché : le titre et l'année, ou la saison écrite comme les autres. Chaque nom se corrige avant d'être appliqué.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
+- Gestionnaire de médias — la langue des titres se choisissait dans chaque navigateur. Elle est maintenant la même pour tous les administrateurs.
 
 ### Fixed
 - Doublons — une règle pouvait supprimer la seule version française d'un film. Chaque version montre maintenant ses langues, et la seule à en parler une n'est plus jamais supprimée par une règle.
@@ -46,11 +55,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
 - Gestionnaire de médias — renommer retirait la virgule d'un titre, comme « Un jour, une nuit », et collait les mots autour d'une barre oblique. La virgule reste maintenant, et la barre devient une espace.
+- Gestionnaire de médias — dans « Configuration », le format des noms, les règles de remplacement et les profils s'enregistraient sans changer aucun nom. Ils s'appliquent maintenant, et sont les mêmes pour tous les administrateurs.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.
 - Gestionnaire de médias — la recherche automatique coupait certains titres, comme « Independence Day », cherché « Ind ». Elle cherche maintenant le titre entier.
 - Gestionnaire de médias — déplacer une quinzaine de fichiers d'un disque à un autre bloquait MediaKeeper pour tout le monde, jusqu'à la fin des copies. Tout le monde peut maintenant continuer à naviguer pendant ce temps.
+- Gestionnaire de médias — une copie vers un autre disque partait sans regarder la place, et pouvait le remplir avant d'échouer. Elle est maintenant refusée tout de suite quand il n'y en a pas assez, et l'original ne bouge pas.
 - Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
 - Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
 - Gestionnaire de médias — un fichier dont TMDB n'a pas l'épisode, comme la seconde moitié d'un épisode double, pouvait recevoir le nom d'un autre. Il garde maintenant son numéro, et sa ligne dit « Absent de TMDB ».

@@ -12,12 +12,12 @@ const STEPS = Object.freeze({
   End: Infinity,
 })
 
-/** ``list``: the element that holds the lines. ``open`` and ``edit`` are done by it, to the line of this rank. */
-export function useListKeys(list, { open, edit }) {
-  const { spot, filter, lines, shown, showMore, ticked, tick, tickAll, untick, climb } =
-    useFileManager()
+/** ``list``: the element that holds the lines. ``open``, ``edit`` and ``tell`` are done by it, to one of them. */
+export function useListKeys(list, { open, edit, tell }) {
+  const { spot, filter, hidesSettled, lines, shown, showMore } = useFileManager()
+  const { ticked, tick, tickAll, untick, climb } = useFileManager()
   const stop = ref(0)
-  watch([spot, filter], () => (stop.value = 0))
+  watch([spot, filter, hidesSettled], () => (stop.value = 0))
 
   async function focusLine(i) {
     const at = Math.max(0, Math.min(i, lines.value.length - 1))
@@ -46,6 +46,7 @@ export function useListKeys(list, { open, edit }) {
     else if (event.key === 'F2') act = () => edit(stop.value)
     else if (event.key === 'Backspace') act = climb
     else if (isCtrl && event.key.toLowerCase() === 'a') act = tickAll
+    else if (!isCtrl && event.key.toLowerCase() === 'i') act = () => tell(line)
     if (!act) return
     event.preventDefault()
     event.stopPropagation()

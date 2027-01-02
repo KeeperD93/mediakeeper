@@ -10,6 +10,7 @@ import {
   line,
   listing,
   messages,
+  names,
   NAMING,
   openFileManager,
   press,
@@ -255,6 +256,37 @@ describe('new media manager — names', () => {
     await settle()
     expect(asked).toHaveLength(calls)
     expect(state('c.mkv')).toBe('Unknown')
+  })
+
+  it('shows only the names that are to change, once asked to', async () => {
+    const done = ['a.mkv', 'done'] // as it is already
+    await open(proposal({ ...ABC, 'a.mkv': done }))
+    await click(button('Only those to change (2)'))
+    expect(names()).toEqual(['b.mkv', 'c.mkv'])
+    // One that is renamed leaves the list, as one that is left alone.
+    await choose('b.mkv', 'Keep its current name')
+    expect(names()).toEqual(['c.mkv'])
+    await click(button('Only those to change (1)'))
+    expect(names()).toEqual(['a.mkv', 'b.mkv', 'c.mkv'])
+    // Shorter all at once, the list still has a line the Tab key stops at.
+    line('c.mkv').focus()
+    await press('End', {}, line('c.mkv'))
+    await click(button('Only those to change (1)'))
+    expect(line('c.mkv').tabIndex).toBe(0)
+  })
+
+  it('leaves in the list the line that is being typed, were its name the present one for a while', async () => {
+    await open(proposal({ ...ABC, 'a.mkv': ['a.mkv', 'done'] }))
+    await click(button('Only those to change (2)'))
+    const input = field('b.mkv')
+    input.focus()
+    for (const typed of ['b', 'b 2']) {
+      input.value = typed
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      expect(names()).toEqual(['b.mkv', 'c.mkv'])
+      expect(document.activeElement).toBe(input)
+    }
   })
 
   it('an answer for the folder just left is not shown in this one', async () => {

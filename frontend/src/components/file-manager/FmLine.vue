@@ -41,7 +41,7 @@
         {{ line.name }}
       </button>
       <span v-else class="fm-file">{{ line.name }}</span>
-      <i v-if="where" class="fm-tag">{{ where }}</i>
+      <i v-if="where" class="fm-tag fm-tag--where" :title="where">{{ where }}</i>
       <i v-if="isNewFile" class="fm-tag fm-tag--new">{{ $t('fileManager.list.new') }}</i>
     </span>
     <template v-if="hasNames">
@@ -275,6 +275,15 @@ defineExpose({ edit: () => newName.value?.edit() })
   line-height: 1.6;
   background: var(--surface-3);
   border-radius: var(--radius-sm);
+}
+
+/* The name of the file comes first: a long one of its folder gives way. */
+.fm-tag--where {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fm-tag--new {

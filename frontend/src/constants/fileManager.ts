@@ -17,6 +17,26 @@ export const LINES_AT_ONCE = 150
 /** Files named without being asked: beyond, or for every place at once, the page asks first. */
 export const NAMED_AT_ONCE = 300
 
+/** The names given when nobody chose: ``SERIES_MODEL`` and ``MOVIE_MODEL`` of the server. */
+export const USUAL_MODELS = Object.freeze({
+  series: '{title} - S{season}E{episode} - {name}',
+  movie: '{title} ({year})',
+} as const)
+
+/** What the guided tour shows, in order: each is the ``data-tour`` of a part of the page. */
+export const TOUR_STEPS = Object.freeze([
+  'welcome',
+  'places',
+  'path',
+  'bar',
+  'names',
+  'list',
+  'actions',
+  'duo',
+  'history',
+  'version',
+] as const)
+
 /** How the letters of every new name are written. */
 export const NAME_CASE = Object.freeze({
   AS_IS: 'as_is',
@@ -49,6 +69,10 @@ export const NAME_WHY = Object.freeze({
   NO_NUMBER: 'no_number',
   NOT_ON_TMDB: 'not_on_tmdb',
   SEASON_NOT_ON_TMDB: 'season_not_on_tmdb',
+  OTHER_ORDER: 'other_order',
+  NOT_A_TITLE: 'not_a_title',
+  SEVERAL_TITLES: 'several_titles',
+  ONE_SEASON: 'one_season',
   SAME_NAME: 'same_name',
   NAME_TAKEN: 'name_taken',
   NOTHING_LEFT: 'nothing_left',
@@ -84,3 +108,6 @@ export const GESTURE_LINES_MAX = 2000
 
 /** What a title is: new ones of each kind have a place of their own. */
 export const KIND = Object.freeze({ SERIES: 'series', FILMS: 'films' } as const)
+
+/** What to do with files whose place has the same episode or film under another name. */
+export const ALREADY = { LEAVE: 'leave', BOTH: 'both' } as const

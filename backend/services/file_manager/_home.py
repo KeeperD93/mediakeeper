@@ -1,7 +1,7 @@
 """Where a title belongs in the media: in the folder it has, or in one made in a place and named as its neighbours."""
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cache, cached_property, partial
 from itertools import islice
 from pathlib import Path
@@ -16,13 +16,16 @@ from services.media_manager._paths import VIDEO_EXTENSIONS, _ensure_within_media
 from services.media_manager.files import _has_listable_name, by_name
 from services.media_manager.naming import build_movie_name, build_series_folder_name
 from services.media_names import (
+    SeasonName,
     is_season_folder,
     mark_with,
     read_name,
+    read_season_name,
     read_title,
     same_title,
     season_folder_name,
     season_of_folder,
+    usual_name,
 )
 from services.path_config import is_path_within_backup_dir
 
@@ -37,7 +40,6 @@ _LIKE_EPISODES_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}[ ._-]\d{2}[ ._-]\d{2}(?!\
 # "[tmdbid-1]", "{imdb-tt1}": what media servers read there.
 _WITH_ITS_YEAR_RE = re.compile(r"\((?:19|20)\d{2}\)$")
 _IDENTIFIERS_RE = re.compile(r"\[[^\[\]]*\]|\{[^{}]*\}")
-_WITH_NUMBERS_RE = re.compile(r"\s*(?:\([^()]*\d[^()]*\)|\[[^\[\]]*\d[^\[\]]*\])")
 
 
 # What the media server finds in each place, ``None`` when nothing tells.
@@ -81,13 +83,13 @@ class _Place:
         self.folders = _folders_in(root)
         self._read = [(one, read_title(one.name, ignored), season_of_folder(one.name)) for one in self.folders]
         # Looked into once, however many titles ask for it.
-        self.habit_in = cache(partial(_habit_in, ignored=ignored))
+        self.seasons_in = cache(partial(_seasons_in, ignored=ignored))
         self.videos_in = cache(_videos_in)
 
     @cached_property
     def has_habits(self) -> bool:
         """Whether one of its first folders is that of a show that has some for its seasons."""
-        return any(map(self.habit_in, self.folders[:_NEIGHBOURS]))
+        return any(map(self.seasons_in, self.folders[:_NEIGHBOURS]))
 
     def folder_of(self, title: Title, season: int | None = None) -> Path | None:
         """The one this title has, or this season of it: of two of one name, that of its year, and never a release's
@@ -104,7 +106,7 @@ class _Place:
     def _is_of_the_other(self, title: Title, folder: Path) -> bool:
         """A film and a show can bear one title: whether a folder of this name is that of the other one."""
         videos = self.videos_in(folder)
-        if self.habit_in(folder) is not None or _tell_episodes(videos):
+        if self.seasons_in(folder) or _tell_episodes(videos):
             return not title.is_series
         return title.is_series and any(
             title.is_named(text) for name in videos for text in read_title(name, self.ignored).titles
@@ -121,7 +123,7 @@ class _Place:
         if own is None:
             return False, False, False
         year = read_title(own.name, self.ignored).year
-        is_sure = title.is_series and self.habit_in(own) is not None
+        is_sure = title.is_series and bool(self.seasons_in(own))
         return is_sure, year is not None and year == title.year, title.is_alone_in(own.name)
 
     def has_its_own(self, title: Title) -> bool:
@@ -133,7 +135,7 @@ class _Place:
         """How many of its first folders hold a show with its seasons, or of its first films bear their title and their
         year, each in a folder or all in one: less than nothing when it rather holds the other kind."""
         some = self.folders[:_NEIGHBOURS]
-        shows = sum(1 for one in some if self.habit_in(one))
+        shows = sum(1 for one in some if self.seasons_in(one))
         if series:
             return shows
         videos = (self.videos_in(one) for one in some if _WITH_ITS_YEAR_RE.search(one.name))
@@ -167,7 +169,7 @@ class _Place:
 
     def _is_like(self, title: Title, folder: Path, *, by_habit: bool) -> bool:
         videos = self.videos_in(folder)
-        has_seasons, has_episodes = self.habit_in(folder) is not None, _tell_episodes(videos)
+        has_seasons, has_episodes = bool(self.seasons_in(folder)), _tell_episodes(videos)
         if title.is_series:
             return has_seasons or has_episodes and not by_habit
         return bool(videos) and not has_seasons and not has_episodes
@@ -186,12 +188,11 @@ class _Place:
         return len(self.folders) >= loose
 
     def season_name(self, season: int, show: Path | None, audio: str) -> str:
-        """That of the other seasons of the show, else of the shows beside it, else of the language of the titles.
-        Where seasons bear a mark for theirs, as "Season 1 (MULTI)", this one bears its own."""
-        for folder in (show, *self.folders[:_NEIGHBOURS]):
-            habit = self.habit_in(folder) if folder else None
-            if habit:
-                return mark_with(_as_habit(habit, season), audio)
+        """That of most of the other seasons of the show, else of the shows beside it, else in the language of the
+        titles. Where seasons bear a mark for theirs, as "Season 1 (MULTI)", this one bears its own."""
+        habit = habit_of(self.seasons_in(show)) if show else None
+        if habit := habit or habit_around(map(self.seasons_in, self.folders[:_NEIGHBOURS])):
+            return " ".join(filter(None, (habit.for_season(season), mark_with(habit.mark, audio))))
         return season_folder_name(season, self.language)
 
     def home_of(self, title: Title) -> tuple[Path, bool]:
@@ -237,19 +238,23 @@ def _tell_episodes(videos: Sequence[str]) -> bool:
     return any(read_name(name).first is not None or _LIKE_EPISODES_RE.search(name) for name in videos)
 
 
-def _habit_in(show: Path, ignored: Sequence[str]) -> str | None:
-    """The name of a season folder of a show, one that holds its number and nothing else."""
+def _seasons_in(show: Path, ignored: Sequence[str]) -> list[str]:
+    """The names of the folders of its seasons, and of nothing else."""
     try:
-        return next((one.name for one in _folders_in(show) if season_of_folder(one.name) and is_season_folder(one.name, ignored)), None)
+        return [one.name for one in _folders_in(show) if is_season_folder(one.name, ignored)]
     except OSError:
-        return None
+        return []
 
 
-def _as_habit(name: str, season: int) -> str:
-    """The same name for another season: "Season 1" gives "Season 12", and "S01" gives "S12". A year or a definition
-    beside it is that of the first one only."""
-    bare = _WITH_NUMBERS_RE.sub("", name).strip() or name
-    return re.sub(r"\d+", lambda number: f"{season:0{len(number[0])}d}", bare, count=1)
+def habit_of(seasons: Iterable[str], own: SeasonName | None = None) -> SeasonName | None:
+    """How most of these seasons are written. The specials have a word of their own."""
+    told = (read_season_name(name, as_model=True) for name in seasons if season_of_folder(name))
+    return usual_name(filter(None, told), own)
+
+
+def habit_around(shows: Iterable[Iterable[str]], own: SeasonName | None = None) -> SeasonName | None:
+    """The same for the seasons of several shows: each show counts once, however many it has."""
+    return usual_name(filter(None, (habit_of(seasons, own) for seasons in shows)), own)
 
 
 def find_homes(

@@ -16,6 +16,7 @@ from constants.file_gestures import (
     TARGET_CHANGED,
 )
 from services.media_manager._io import MoveStopped, _sync_delete, _sync_remove_emptied
+from services.media_manager._room import refuse_unless_room
 from services.media_manager._transfer import _sync_move
 
 from ._line import Carried, Line, is_as_agreed, is_there, mark_of
@@ -70,15 +71,19 @@ def _what_changed(line: Line) -> str | None:
 def _carry(part: Part, line: Line) -> None:
     """Move what goes with a video first, and the video last: as long as it has not moved, all of it comes back."""
     pairs = [_from_to(part, one) for one in (*line.files[1:], line.files[0])]
-    if part in {Part.WHOLE, Part.BACK}:
-        pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
     if line.replaced and part in {Part.WHOLE, Part.BACK}:
         _take_place(part, line)
         return
+    goes_back = part is Part.HOME or line.of_rank is not None
+    if not goes_back:
+        # Before its folder is made: refused, it would leave it empty.
+        refuse_unless_room([src for src, _ in pairs], pairs[-1][1].parent)
     moved: list[tuple[Path, Path]] = []
     try:
+        if part in {Part.WHOLE, Part.BACK}:
+            pairs[-1][1].parent.mkdir(parents=True, exist_ok=True)
         for src, target in pairs:
-            _sync_move(src, target, replace=False)
+            _sync_move(src, target, replace=False, goes_back=goes_back)
             moved.append((src, target))
     except BaseException as exc:
         if not (isinstance(exc, MoveStopped) and exc.code in _IN_PLACE and len(moved) == len(pairs) - 1):
@@ -102,6 +107,8 @@ def _take_place(part: Part, line: Line) -> None:
     Nothing of the old one goes before the new one is there, and the rest of what went with it stays."""
     main, *companions = line.files
     src, place = _from_to(part, main)
+    # The old one may have gone since, and its folder with it.
+    place.parent.mkdir(parents=True, exist_ok=True)
     _sync_move(src, place, replace=line.may_replace(place))
     for one in companions:
         src, place = _from_to(part, one)
@@ -119,7 +126,7 @@ def _take_place(part: Part, line: Line) -> None:
 def _bring_back(moved: Sequence[tuple[Path, Path]]) -> None:
     for src, target in reversed(moved):
         try:
-            _sync_move(target, src, replace=False)
+            _sync_move(target, src, replace=False, goes_back=True)
         except OSError:
             logger.exception("[FILES] Could not be put back: %r", str(target))
 

@@ -2,9 +2,16 @@
 import { computed, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import { mediaManagerFailureMessage } from '@/composables/mediaManagerErrors'
-import { KIND } from '@/constants/fileManager'
+import { ALREADY, KIND } from '@/constants/fileManager'
 import { useFileManager } from './useFileManager'
 import { keepUsual, readUsual } from './recentPlaces'
+
+/** The languages the files of a season announce, those most of them do when they differ. */
+function commonAudio(all) {
+  const told = all.filter(Boolean)
+  const count = audio => told.filter(one => one === audio).length
+  return told.toSorted((a, b) => count(b) - count(a))[0] ?? ''
+}
 
 export function useHomes(lines) {
   const { places, spot, named, proposal, naming } = useFileManager()
@@ -19,7 +26,7 @@ export function useHomes(lines) {
     const { is_series: isSeries, found } = title
     // One folder for a season, even when one of its files does not say the same.
     const season = `${one.title}/${one.season}`
-    if (!audios.get(season)) audios.set(season, one.audio ?? '')
+    audios.set(season, [...(audios.get(season) ?? []), one.audio ?? ''])
     return [
       {
         line,
@@ -34,7 +41,7 @@ export function useHomes(lines) {
       },
     ]
   })
-  titled.forEach(one => (one.title.audio = audios.get(one.season)))
+  titled.forEach(one => (one.title.audio = commonAudio(audios.get(one.season))))
   const kindOf = title => (title.is_series ? KIND.SERIES : KIND.FILMS)
 
   /** Where new titles of this kind went last time. At first, the server looks for the likeliest place. */
@@ -50,7 +57,19 @@ export function useHomes(lines) {
   const toSay = ref([])
   const isReading = ref(false)
   const error = ref('')
-  const nFiles = computed(() => homes.value.reduce((sum, one) => sum + one.lines.length, 0))
+  // What its place has of the same episode or film under another name, by path, and what to do with these files.
+  const already = ref(new Map())
+  const isUnsure = ref(false)
+  const whenAlready = ref(ALREADY.LEAVE)
+  const leftHere = computed(() => (whenAlready.value === ALREADY.LEAVE ? already.value : new Map()))
+  const going = computed(() =>
+    homes.value
+      .map(one => ({ ...one, lines: one.lines.filter(line => !leftHere.value.has(line.path)) }))
+      .filter(one => one.lines.length),
+  )
+  const count = some => some.reduce((sum, one) => sum + one.lines.length, 0)
+  const nFiles = computed(() => count(going.value))
+  const nHomeless = computed(() => lines.length - count(homes.value))
 
   let turn = 0
   async function look() {
@@ -69,6 +88,10 @@ export function useHomes(lines) {
       })
       if (mine !== turn) return
       show(new Map([...asked.keys()].map((key, i) => [key, found[i]])))
+      const there = await readAlready()
+      if (mine !== turn) return
+      already.value = there ?? new Map()
+      isUnsure.value = !there
     } catch (e) {
       if (mine !== turn) return
       console.error('[useHomes.look]', e)
@@ -76,6 +99,26 @@ export function useHomes(lines) {
       error.value = mediaManagerFailureMessage(e)
     } finally {
       if (mine === turn) isReading.value = false
+    }
+  }
+
+  /** What is there already, by path; ``null`` when the server could not say. */
+  async function readAlready() {
+    const titles = new Map(titled.map(({ line, title }) => [line.path, title]))
+    const files = homes.value.flatMap(({ folder, lines: some }) =>
+      some.map(({ path, name }) => {
+        const one = named.value.get(path)
+        const [first, last] = [one.first ?? null, one.last ?? null]
+        return { path, folder, name: one.name ?? name, title: titles.get(path), first, last }
+      }),
+    )
+    if (!files.length) return new Map()
+    try {
+      const found = await apiPost('/api/media/already', { files })
+      return new Map(files.map(({ path }, i) => [path, found[i]]).filter(([, one]) => one.length))
+    } catch (e) {
+      console.error('[useHomes.readAlready]', e)
+      return null
     }
   }
 
@@ -103,5 +146,19 @@ export function useHomes(lines) {
   }
   const keepPlaces = () => toSay.value.forEach(kind => keepUsual(kind, newPlaces.value[kind]))
 
-  return { homes, newPlaces, toSay, nFiles, isReading, error, look, choosePlace, keepPlaces }
+  return {
+    going,
+    already,
+    isUnsure,
+    whenAlready,
+    newPlaces,
+    toSay,
+    nFiles,
+    nHomeless,
+    isReading,
+    error,
+    look,
+    choosePlace,
+    keepPlaces,
+  }
 }

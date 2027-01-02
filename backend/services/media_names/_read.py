@@ -37,6 +37,8 @@ _NUMBERED_RE = re.compile(
     rf"|(?:{_SEASON_WORDS}|[eé]p(?:isode)?|epis[oó]dio|folge|cap[ií]tulo)s?[ ._-]{{0,3}}\d|e\d{{2,4}}(?![a-z0-9]))",
     re.IGNORECASE,
 )
+# "Show - S01E02 - The Title", as somebody wrote it: what follows the number of a release is no title.
+_TITLED_RE = re.compile(r"(?<![a-z0-9])(?:s\d{1,4}e\d{1,4}(?:[ -]?e\d{1,4})*|\d{1,2}x\d{2,3}) - (?P<title>.+)$", re.IGNORECASE)
 _YEAR_RE = re.compile(r"(?<![a-z0-9])(?P<year>(?:19|20)\d{2})(?![a-z0-9])", re.IGNORECASE)
 _SURE_RE = re.compile(rf"(?<![a-z0-9])(?:{'|'.join(SURE_TAGS)})(?![a-z0-9])", re.IGNORECASE)
 _GROUPS_RE = re.compile(r"\[[^\[\]]{0,200}\]|\((?!(?:19|20)\d{2}\))[^()]{0,200}\)")
@@ -93,6 +95,16 @@ def read_name(name: str) -> Told:
         return Told(_season_beside_a_number(text))
     number = int(match["number"])
     return Told(_season_in(text), number, number)
+
+
+def read_episode_title(name: str) -> str:
+    """The title an episode has in the name of its file, none in that of a release."""
+    match = _TITLED_RE.search(_readable(name))
+    if not match:
+        return ""
+    title = _GROUPS_RE.sub(" ", match["title"])
+    sure = _SURE_RE.search(title)
+    return " ".join((title[: sure.start()] if sure else title).split()).strip(_EDGES)
 
 
 def _find_season(text: str) -> re.Match[str] | None:

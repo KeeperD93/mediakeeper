@@ -1,5 +1,10 @@
 <template>
-  <section v-if="files.length" class="fm-names" :aria-label="$t('fileManager.names.title')">
+  <section
+    v-if="files.length"
+    class="fm-names"
+    data-tour="names"
+    :aria-label="$t('fileManager.names.title')"
+  >
     <p v-if="waitsForConsent" class="fm-names-ask">
       {{ $t('fileManager.names.many', { n: files.length }, files.length) }}
       <MkButton size="sm" @click="nameAll">{{ $t('fileManager.names.nameAll') }}</MkButton>

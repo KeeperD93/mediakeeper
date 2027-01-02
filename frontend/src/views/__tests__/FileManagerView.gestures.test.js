@@ -170,8 +170,8 @@ describe('new media manager — gestures', () => {
         '/api/media/folder/downloads': query =>
           query.getAll('open').length
             ? listing(inside, {
-                // The subtitle goes with its video: only the other one may stay.
-                others: ['one.fr.srt', 'x.txt'].map(name => ({ name, path: '', size: 1 })),
+                // The subtitle goes with its video: only the other one stays.
+                others: ['one.fr.srt', 'one.sfv'].map(name => ({ name, path: '', size: 1 })),
               })
             : listing([folder(`${FOLDER}/Show`), ...after], { here: FOLDER }),
       },

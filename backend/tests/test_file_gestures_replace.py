@@ -7,6 +7,7 @@ import pytest
 from constants.file_gestures import DESTINATION_EXISTS, DONE, TARGET_CHANGED
 from services.file_gestures import _work
 from services.file_gestures._line import Mark, mark_of
+from services.file_gestures._plan import plan_moves
 from services.file_gestures._wanted import Wanted
 from services.media_manager._io import MoveStopped
 from tests._gestures_bench import Part, back, rename, results, run, tree, write
@@ -209,3 +210,29 @@ async def test_a_subtitle_whose_original_cannot_go_took_its_place_all_the_same(m
     line = (await run([_replacing(old, source)]))["Movie.mkv"]
     assert (line.result, line.left) == (DONE, ["Movie.fr.srt"])
     assert ([one.before.name for one in line.replaced], len(line.files)) == (["Movie.mkv", "Movie.fr.srt"], 2)
+
+
+@pytest.mark.parametrize("names", [("movie.mkv", "Movie.mkv"), ("caf\u0065\u0301.mkv", "caf\u00e9.mkv")])
+async def test_two_files_that_a_disk_keeps_apart_are_compared(media, names):
+    """One letter in capitals, or an accent written otherwise: the second is another file, and not the first one."""
+    for name in names:
+        write(media / name)
+        write(media / name.replace(".mkv", ".fr.srt"))
+    if len(tree(media)) < 4:
+        pytest.skip("this disk takes them for one")
+    source, name = str(media / names[0]), names[1]
+    refused = (await run([Wanted(source, name=name)]))[names[0]]
+    assert (refused.result, refused.blocker) == (DESTINATION_EXISTS, name)
+    agreed = Wanted(source, name=name, replaces=mark_of(media / name), replaces_beside=tuple(refused.in_the_way()))
+    assert results(await run([agreed])) == {names[0]: DONE}
+    assert tree(media) == {name: names[0], name.replace(".mkv", ".fr.srt"): names[0].replace(".mkv", ".fr.srt")}
+
+
+async def test_the_old_one_and_its_folder_may_go_meanwhile(media):
+    """Somebody deletes them while the gesture waits for its turn: nothing is in the way any more."""
+    old, new = write(media / "films/Movie/Movie.mkv", "old"), write(media / "new/Movie.mkv", "better")
+    [line], _ = plan_moves([Wanted(str(new), folder=str(old.parent), replaces=mark_of(old))])
+    old.unlink()
+    old.parent.rmdir()
+    assert _work.do(Part.WHOLE, line) == DONE
+    assert tree(media) == {"films/Movie/Movie.mkv": "better"}

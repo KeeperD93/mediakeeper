@@ -64,11 +64,14 @@ class AskedLine(_Strict):
     replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=LINES_MAX)
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
+    # For a folder that was emptied, to delete it: the files the person was told that it still held.
+    left: list[str] | None = Field(None, max_length=LINES_MAX)
 
     def wanted(self) -> gestures.Wanted:
         return gestures.Wanted(
             self.path, self.folder, self.name, self.seen and self.seen.mark(), self.replaces and self.replaces.mark(),
             tuple((one.name, one.mark()) for one in self.replaces_beside), merges=self.merges,
+            left=None if self.left is None else tuple(self.left),
         )
 
 
@@ -218,6 +221,19 @@ async def lines(gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = 
     found = await gestures.read_lines(db, str(gesture_id))
     await release_connection(db)
     return await asyncio.to_thread(lambda: [ToldLine.of(line, undone_at is not None) for line, undone_at in found])
+
+
+@router.get("/{gesture_id}/emptied")
+async def emptied(
+    gesture_id: UUID, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> list[gestures.Emptied]:
+    """The folders it took the last video of, with what is still in them."""
+    told = await _told(db, str(gesture_id))
+    if told.status in OPEN_STATUSES or told.kind not in {Kind.MOVE, Kind.EXTRACT}:
+        return []
+    found = [line for line, undone_at in await gestures.read_lines(db, told.id) if undone_at is None]
+    await release_connection(db)
+    return await asyncio.to_thread(gestures.find_emptied, found)
 
 
 @router.post("/{gesture_id}/stop")

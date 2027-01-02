@@ -8,6 +8,7 @@ import {
   FolderInput,
   FolderOpen,
   FolderUp,
+  Info,
   ListPlus,
   Lock,
   Pencil,
@@ -21,8 +22,8 @@ import { NAME_STATE, SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useFileManager } from './useFileManager'
 
-/** ``open``, ``edit`` and ``move`` are done by the list: a folder opened, a name written, a place chosen. */
-export function useLineMenu({ open, edit, move }) {
+/** What the list does: ``open`` a folder, ``edit`` a name, choose where to ``move``, ``tell`` what a file holds. */
+export function useLineMenu({ open, edit, move, tell }) {
   const {
     named,
     wishes,
@@ -56,6 +57,9 @@ export function useLineMenu({ open, edit, move }) {
   const withTicked = line => (ticked.value.has(line.path) ? tickedLines.value : [line])
   const forBoth = line => [
     { isLine: true },
+    ...(line.type === FILE_TYPE.FILE
+      ? [item('info', Info, () => tell(line), { keys: t('fileManager.menu.infoKey') })]
+      : []),
     item('cut', Scissors, () => cutThese(withTicked(line)), { keys: t('fileManager.menu.cutKey') }),
     item('move', FolderInput, () => move(withTicked(line))),
     item('delete', Trash2, () => deleteThese(withTicked(line)), {

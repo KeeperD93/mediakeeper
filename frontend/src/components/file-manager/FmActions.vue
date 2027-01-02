@@ -21,6 +21,9 @@
         >
           {{ $t('fileManager.undo.do') }}
         </MkButton>
+        <MkButton v-if="emptied.length" variant="ghost" size="sm" @click="active.deleteEmptied()">
+          {{ $t('fileManager.emptied.do', { n: emptied.length }, emptied.length) }}
+        </MkButton>
         <MkButton
           variant="icon"
           size="sm"
@@ -66,6 +69,14 @@
       >
         {{ $t('fileManager.extract.do') }}
       </MkButton>
+      <MkButton
+        v-if="folders.length"
+        variant="ghost"
+        size="sm"
+        @click="emit('name-folders', folders)"
+      >
+        {{ $t('fileManager.actions.nameFolders') }}
+      </MkButton>
       <MkButton variant="ghost" size="sm" @click="emit('move', ticked)">
         {{ $t('fileManager.actions.move') }}
       </MkButton>
@@ -105,9 +116,9 @@ import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { GESTURE_STATUS, SCOPE } from '@/constants/fileManager'
 
-const emit = defineEmits(['move', 'put-away'])
-const { active, facing, gesture, isBusy, stopGesture, putAside, undoGesture, cut, uncut } =
-  useFileManager()
+const emit = defineEmits(['move', 'put-away', 'name-folders'])
+const { active, facing, cut, uncut } = useFileManager()
+const { gesture, isBusy, stopGesture, putAside, undoGesture, emptied } = useFileManager()
 // Files are only named in the first list, and when it is alone.
 const { toRename, toPutAway, renameHere } = useFileManager()
 const { t } = useI18n()

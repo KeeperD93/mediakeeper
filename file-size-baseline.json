@@ -5,7 +5,7 @@
   "backend/tests/test_lists.py": 567,
   "backend/tests/test_path_safety_attacks.py": 587,
   "backend/tests/test_portal_admin_users.py": 788,
-  "frontend/src/assets/mediamanager.css": 2246,
+  "frontend/src/assets/mediamanager.css": 2105,
   "frontend/src/assets/styles/move-modal.css": 664,
   "frontend/src/assets/styles/notifications-view.css": 1142,
   "frontend/src/assets/styles/onboarding-wizard.css": 1181,

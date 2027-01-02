@@ -2,84 +2,13 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { TOAST_TYPE } from '@/constants/toast'
-import { RULE_TYPE } from '@/constants/mediaManager'
 import { useMediaManager } from '@/composables/useMediaManager'
 
-/**
- * Shared handlers for the profile / custom-rule / CSV tabs that appear
- * in both MMConfigPanels (main config modal) and MMAdvancedToolsModal
- * (legacy alias kept for compatibility). Extracting them avoids
- * duplicating 100+ lines across both components.
- */
+/** Handlers of the CSV tab of the configuration. */
 export function useMMConfigPanels() {
   const { t } = useI18n()
   const { showToast } = useToast()
-  const {
-    anomalyRules,
-    titleLang,
-    saveAnomalyRules,
-    showAdvancedModal,
-    saveProfile,
-    applyProfile,
-    customRules,
-    addCustomRule,
-    newNames,
-    importRenameCsv,
-  } = useMediaManager()
-
-  // ── Profiles ──
-  const newProfileName = ref('')
-
-  function applyProfileLocal(p) {
-    const cfg = applyProfile(p)
-    saveAnomalyRules({
-      ...anomalyRules.value,
-      _renameFormat: { movie: cfg.movie, tv: cfg.tv },
-      _tmdbLang: cfg.lang || anomalyRules.value._tmdbLang,
-    })
-    showToast(t('mediaManager.profileApplied', { name: p.name }), TOAST_TYPE.OK)
-    showAdvancedModal.value = false
-    return cfg
-  }
-
-  function saveCurrentAsProfile() {
-    if (!newProfileName.value.trim()) {
-      showToast(t('mediaManager.enterProfileName'), TOAST_TYPE.WARN)
-      return false
-    }
-    const fmt = anomalyRules.value._renameFormat || {
-      movie: '{t} ({y})',
-      tv: '{n} - {s00e00} - {t}',
-    }
-    const lang = titleLang.value
-    saveProfile(newProfileName.value.trim(), { ...fmt, lang })
-    newProfileName.value = ''
-    return true
-  }
-
-  // ── Custom rules ──
-  const newRule = ref({ from: '', to: '', isRegex: false, flags: 'gi' })
-
-  function addRuleLocal() {
-    if (!newRule.value.from) return
-    addCustomRule({
-      from: newRule.value.from,
-      to: newRule.value.to,
-      type: newRule.value.isRegex ? RULE_TYPE.REGEX : RULE_TYPE.REPLACE,
-      flags: newRule.value.isRegex ? newRule.value.flags : '',
-      enabled: true,
-    })
-    newRule.value = { from: '', to: '', isRegex: false, flags: 'gi' }
-    showToast(t('mediaManager.ruleAdded'), TOAST_TYPE.OK)
-  }
-
-  function saveRulesChange() {
-    try {
-      localStorage.setItem('mk_custom_rules', JSON.stringify(customRules.value))
-    } catch {
-      /* silent: localStorage quota/privacy mode */
-    }
-  }
+  const { newNames, importRenameCsv } = useMediaManager()
 
   // ── CSV import/export ──
   const csvDragOver = ref(false)
@@ -114,7 +43,6 @@ export function useMMConfigPanels() {
       mismatch: false,
     }))
     csvPreview.value = []
-    showAdvancedModal.value = false
     showToast(t('mediaManager.namesLoaded', { count: newNames.value.length }), TOAST_TYPE.OK)
   }
 
@@ -134,12 +62,6 @@ export function useMMConfigPanels() {
   }
 
   return {
-    newProfileName,
-    applyProfileLocal,
-    saveCurrentAsProfile,
-    newRule,
-    addRuleLocal,
-    saveRulesChange,
     csvDragOver,
     csvPreview,
     dropCsv,

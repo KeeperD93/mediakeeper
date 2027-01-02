@@ -149,8 +149,11 @@ export function proposeNames({ files, title, season, start, find, replace, namin
 }
 
 const GESTURES = '/api/media/gestures'
-/** The server that does what is asked to the files: each gesture is over at once, unless ``outcome`` says more. */
-function gestureServer(outcome) {
+/**
+ * The server that does what is asked to the files: each gesture is over at once, unless ``outcome`` says more.
+ * ``emptied`` gives the folders one of them took the last video of.
+ */
+function gestureServer(outcome, emptied = () => []) {
   const all = []
   const write = (body, more) => {
     const total = body.lines?.length ?? 1
@@ -206,6 +209,7 @@ function gestureServer(outcome) {
     if (!id) return request.method() === 'POST' ? write(body, outcome?.(body)) : all
     const one = all.find(gesture => gesture.id === id)
     if (what === 'lines') return one.lines
+    if (what === 'emptied') return emptied(one)
     if (what === 'undo') {
       one.undoable = 0
       return write(body, { undoable: 0 })
@@ -221,15 +225,17 @@ function gestureServer(outcome) {
  */
 export async function mockFileManager(
   page,
-  { version = 'new', answers = {}, locale = 'en', outcome } = {},
+  { version = 'new', answers = {}, locale = 'en', outcome, emptied, isNewcomer = false } = {},
 ) {
   const sent = []
   await page.addInitScript(
-    ([kept, lang]) => {
+    ([kept, lang, isShown]) => {
       window.localStorage.setItem('mediakeeper_locale', lang)
       if (kept) window.localStorage.setItem('mk_file_manager', kept)
+      // The guided tour would stand in the way of every other test.
+      if (isShown) window.localStorage.setItem('mk_file_manager_tour', 'true')
     },
-    [version, locale],
+    [version, locale, !isNewcomer],
   )
   const all = {
     '/api/auth/me': ADMIN_SIGN_IN_ANSWER,
@@ -239,6 +245,8 @@ export async function mockFileManager(
     '/api/media/naming': request =>
       request.method() === 'GET' ? NAMING : request.postDataJSON().settings,
     '/api/media/naming/propose': request => proposeNames(request.postDataJSON()),
+    '/api/media/naming/folders': request =>
+      request.postDataJSON().paths.map(path => ({ path, name: null, state: 'unknown', why: null })),
     '/api/media/homes': request => {
       const { titles, new_series } = request.postDataJSON()
       const place = new_series ?? 'series'
@@ -248,6 +256,7 @@ export async function mockFileManager(
         return { place, folder: `/media/${place}/${inside}`, inside, is_there, is_known: is_there }
       })
     },
+    '/api/media/already': request => request.postDataJSON().files.map(() => []),
     '/api/media/categories': PLACES,
     '/api/media/categories/order': request => ({
       categories: request.postDataJSON().keys.map(key => PLACES.find(one => one.key === key)),
@@ -286,7 +295,7 @@ export async function mockFileManager(
     ),
     ...answers,
   }
-  const gestures = gestureServer(outcome)
+  const gestures = gestureServer(outcome, emptied)
   await mockApi(page, {
     overrides: [
       {

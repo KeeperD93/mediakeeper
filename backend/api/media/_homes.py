@@ -10,7 +10,14 @@ from core.database import get_db, release_connection
 from core.i18n import get_request_locale
 from models.user import User
 from services.emby.library import get_library_folders
-from services.file_manager import Home, Title, find_homes
+from services.file_manager import (
+    Arriving,
+    Home,
+    There,
+    Title,
+    find_already,
+    find_homes,
+)
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager.release_tags import get_tags
 from services.tmdb import tmdb_language
@@ -43,6 +50,32 @@ class AskedHomes(_Strict):
     new_films: str | None = None
     # That of the titles, as the page names files: a season folder is made in it where no other shows the way.
     language: str = Field("", max_length=10)
+
+
+class ArrivingFile(_Strict):
+    path: str = Field(min_length=1, max_length=4096)
+    folder: str = Field(min_length=1, max_length=4096)
+    name: str = Field(min_length=1, max_length=255)
+    title: TitleToPutAway
+    first: int | None = Field(None, ge=0)
+    last: int | None = Field(None, ge=0)
+
+
+class AskedAlready(_Strict):
+    files: list[ArrivingFile] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/already")
+async def already(
+    req: AskedAlready, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user),
+) -> list[list[There]]:
+    """For each of these files, in the same order, those its place has of the same episode or film, under other names."""
+    ignored = await get_tags(db)
+    await release_connection(db)
+    arriving = [
+        Arriving(one.path, one.folder, one.name, Title(**one.title.model_dump()), one.first, one.last) for one in req.files
+    ]
+    return await asyncio.to_thread(find_already, arriving, ignored)
 
 
 @router.post("/homes")

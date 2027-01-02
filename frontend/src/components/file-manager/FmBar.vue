@@ -33,6 +33,16 @@
         </span>
       </button>
     </div>
+    <MkButton
+      v-if="settled.size"
+      variant="ghost"
+      size="sm"
+      class="fm-to-change"
+      :aria-pressed="hidesSettled"
+      @click="hidesSettled = !hidesSettled"
+    >
+      {{ $t('fileManager.bar.toChange', { n: nToChange }, nToChange) }}
+    </MkButton>
     <MkButton variant="ghost" size="sm" aria-keyshortcuts="Control+A" @click="tickAll">
       {{ $t(isAllTicked ? 'fileManager.bar.untickAll' : 'fileManager.bar.tickAll') }}
     </MkButton>
@@ -63,10 +73,12 @@ import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SORT } from '@/constants/fileManager'
 
 const { listing, lines, filter, sort, sortBy, tickedLines, tickAll, showsOthers } = useFileManager()
+const { named, settled, hidesSettled } = useFileManager()
 const input = ref(null)
 
 const notShown = computed(() => listing.value.others.length + listing.value.unnamed)
 const hasLines = computed(() => listing.value.items.length > 0 || notShown.value > 0)
+const nToChange = computed(() => named.value.size - settled.value.size)
 const isAllTicked = computed(
   () => lines.value.length > 0 && tickedLines.value.length === lines.value.length,
 )
@@ -93,6 +105,11 @@ defineExpose({ focusFilter: () => input.value?.focus() })
   background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-btn);
+}
+
+.fm-to-change[aria-pressed='true'] {
+  color: var(--text-primary);
+  border-color: var(--accent-400);
 }
 
 .fm-filter:focus-within {
