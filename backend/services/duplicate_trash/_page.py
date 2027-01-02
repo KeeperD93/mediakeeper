@@ -12,7 +12,8 @@ from services.media_manager import get_categories
 from services.media_manager._claims import claim, in_use
 
 from ._cards import is_replaced
-from ._folders import ANSWER_TIMEOUT_S, ask, ask_each, still_there, trash_in
+from ._disks import ask
+from ._folders import ANSWER_TIMEOUT_S, ask_each, still_there, trash_in
 from ._gestures import Done, aim_of, erase, give_back
 from ._history import remember
 from ._settings import chosen_days

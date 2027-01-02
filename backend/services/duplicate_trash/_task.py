@@ -18,7 +18,8 @@ from models.scheduler_task import SchedulerTask
 from services.media_manager import load_categories
 
 from ._cards import is_replaced
-from ._folders import ask, ask_each, still_there, trash_in
+from ._disks import ask
+from ._folders import ask_each, still_there, trash_in
 from ._gestures import erase
 from ._history import remember
 from ._settings import chosen_days

@@ -9,6 +9,8 @@ from typing import NamedTuple
 from constants.duplicate_trash import TRASH_DAYS_DEFAULT, TRASH_DAYS_MAX
 from services.path_config import is_in_trash
 
+from ._disks import one_more_read
+
 logger = logging.getLogger("mediakeeper.duplicates")
 
 CARD, DAYS = "card.json", "days.json"
@@ -56,6 +58,8 @@ def _read(path: Path, longest: int) -> object:
     except (ValueError, RecursionError):
         logger.warning("[DUPLICATES] Unreadable in the trash: %r", str(path))
         return None
+    finally:
+        one_more_read()
 
 
 def read_card(entry: Path) -> Card | None:
