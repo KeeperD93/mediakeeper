@@ -12,7 +12,6 @@ export const baseName = path => path.slice(path.lastIndexOf('/') + 1)
 export function sanitize(n) {
   return n
     .replace(/\s*:\s*/g, ' - ')
-    .replace(/,/g, '')
     .replace(/[/\\]/g, ' ')
     .replace(/[<>"|?*]/g, '')
     .replace(/\s+/g, ' ')

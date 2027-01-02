@@ -14,6 +14,14 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Doublons — un fichier supprimé était perdu tout de suite. Il attend maintenant dans une corbeille, 30 jours ou le délai choisi, et peut être remis en place. La place n'est libérée qu'ensuite.
 - Actualités — le texte était brut, sans gras ni titre. Il se met maintenant en forme comme un article d'aide (titres, tailles, couleurs, listes, liens), et un aperçu montre le résultat avant la publication.
 - Actualités — le texte en cours d'écriture était perdu si la fenêtre se fermait. Il est maintenant gardé au fur et à mesure dans le navigateur, et revient à la réouverture avec un bouton pour repartir de zéro.
+- Gestionnaire de médias — une nouvelle version de la page peut être essayée. Un bouton y mène, un autre ramène à l'ancienne, qui reste celle qui s'ouvre au départ.
+- Nouveau Gestionnaire — chaque fichier a son nouveau nom en face de lui, déjà rempli et modifiable. La ligne dit si le nom est sûr ou à vérifier, et rien d'incertain n'est coché d'office.
+- Nouveau Gestionnaire — le modèle des noms et les remplacements automatiques sont les mêmes pour tous les administrateurs, et s'appliquent à tous les noms proposés.
+- Nouveau Gestionnaire — « Renommer et ranger » envoie chaque fichier dans le dossier de son titre, celui qui existe déjà ou un nouveau. Les dossiers sont montrés avant le moindre déplacement.
+- Nouveau Gestionnaire — renommer, déplacer et extraire peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
+- Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
+- Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
 
 ### Changed
 - Barre latérale — les icônes Discord, GitHub et Wiki ne se voyaient que sur l'écran de connexion. Elles sont maintenant aussi en bas de la barre, au-dessus de « À propos ».
@@ -37,6 +45,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Administration du portail — au clavier, après un enregistrement refusé, la touche Tab passait derrière la fenêtre, par exemple celle d'une actualité. Elle y reste maintenant.
 - Tableau de bord — un membre qui avait seulement laissé Emby ouvert pouvait apparaître comme « regarde », en pause et sans titre, et compter dans les lectures en cours. Seules les vraies lectures sont maintenant affichées.
 - Sauvegardes — une sauvegarde faite avec les journaux, ou d'une grosse base, pouvait être refusée au moment de la remettre alors qu'elle était bonne. Elle est maintenant acceptée.
+- Gestionnaire de médias — renommer retirait la virgule d'un titre, comme « Un jour, une nuit », et collait les mots autour d'une barre oblique. La virgule reste maintenant, et la barre devient une espace.
 - Gestionnaire de médias — « Saison 10 » était rangée avant « Saison 2 ». Les dossiers, les fichiers et les séries du Suivi se rangent maintenant dans l'ordre des nombres.
 - Gestionnaire de médias — avec plusieurs saisons dans la liste, un épisode pouvait recevoir le nom d'un autre. Un nom va maintenant au fichier qui porte son numéro, dans le dossier de sa saison.
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.
@@ -45,6 +54,8 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
 - Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
 - Gestionnaire de médias — un fichier dont TMDB n'a pas l'épisode, comme la seconde moitié d'un épisode double, pouvait recevoir le nom d'un autre. Il garde maintenant son numéro, et sa ligne dit « Absent de TMDB ».
+- Gestionnaire de médias — les vidéos en .ts, .m2ts, .webm ou .mpg n'apparaissaient pas dans la liste. Elles y sont maintenant.
+- Gestionnaire de médias — changer seulement les majuscules d'un nom pouvait être refusé, comme si un autre fichier le portait. Le changement se fait maintenant.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

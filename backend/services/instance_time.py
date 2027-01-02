@@ -81,6 +81,11 @@ async def get_instance_zone(db: AsyncSession) -> tzinfo:
     return _load_zone(name) if name else UTC
 
 
+async def today_iso(db: AsyncSession) -> str:
+    """Today on the calendar of the instance, "2027-01-31"."""
+    return datetime.now(await get_instance_zone(db)).date().isoformat()
+
+
 def zone_is_chosen(zone: tzinfo) -> bool:
     """Whether ``zone`` is a saved one: the fallback is the UTC constant, a saved UTC a ZoneInfo."""
     return zone is not UTC

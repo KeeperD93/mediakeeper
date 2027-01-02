@@ -1,18 +1,20 @@
 """Path validation and name sanitisation."""
 import os
-import re
 from pathlib import Path
 
-from ._io import _is_link
-from .categories import MEDIA_FOLDERS
+from constants.video_files import LISTED_SUFFIXES
 from services.path_config import (
     get_configured_path_roots,
     holds_backup_dir,
+    is_in_trash,
     is_path_within_backup_dir,
     validate_path_in_roots,
 )
 
-VIDEO_EXTENSIONS = {'.mkv', '.mp4', '.avi', '.mov', '.m4v', '.wmv'}
+from ._io import _is_link
+from .categories import MEDIA_FOLDERS
+
+VIDEO_EXTENSIONS = LISTED_SUFFIXES
 
 
 def _media_roots() -> list[Path]:
@@ -131,8 +133,9 @@ def _entry_within_media_roots(path: str, roots: list[Path] | None = None) -> Pat
 
 
 def _must_stay(entry: Path) -> bool:
-    """Whether a media folder or the backups are this very entry, or somewhere inside it."""
-    return holds_backup_dir(entry) or any(entry == root or entry in root.parents for root in _media_roots())
+    """Whether a media folder or the backups are this very entry, or somewhere inside it. What the trash of the
+    Duplicates page holds only leaves it from there."""
+    return is_in_trash(entry) or holds_backup_dir(entry) or any(entry == root or entry in root.parents for root in _media_roots())
 
 
 def _validate_path(path: str) -> str | None:
@@ -156,25 +159,6 @@ def _validate_path(path: str) -> str | None:
     if resolved is not None and is_path_within_backup_dir(resolved):
         return "path_not_allowed"
     return None
-
-
-def _sanitize_name(name: str) -> str:
-    """Sanitise a file/folder name.
-
-    Linear-time rewrite of the previous ``re.sub(r'\\s*:\\s*', ...)`` +
-    ``re.sub(r'\\s{2,}', ...)`` combo, which CodeQL flagged as
-    polynomial-degree (py/polynomial-redos #143). The ``\\s*X\\s*`` greedy
-    pattern is O(n²) on inputs made of unmatched whitespace; ``split``
-    + ``join`` is O(n) with the same effective output for well-formed
-    inputs. As a side benefit, isolated tabs/newlines in filenames
-    (which are anomalous and break shell scripts / display) are now
-    normalised to single spaces.
-    """
-    name = name.replace('/', ' ').replace('\\', ' ').replace(',', '')
-    name = re.sub(r'[<>"|?*]', '', name)
-    if ':' in name:
-        name = ' - '.join(part.strip() for part in name.split(':'))
-    return ' '.join(name.split())
 
 
 def _validate_name(name: str) -> str | None:

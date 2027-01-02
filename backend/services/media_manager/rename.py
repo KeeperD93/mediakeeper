@@ -1,6 +1,9 @@
 """Renaming of files/folders + merge of same-named folders."""
+import asyncio
 import logging
 from pathlib import Path
+
+from services.path_config import is_in_trash
 
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _is_link, _name_taken, _remove_emptied
@@ -8,12 +11,13 @@ from ._paths import (
     _ensure_within_media_roots,
     _entry_within_media_roots,
     _must_stay,
-    _sanitize_name,
     _validate_name,
     _validate_path,
 )
+from ._scratch import _visible_names
 from ._transfer import _fast_move
 from .categories import MEDIA_FOLDERS
+from .naming import sanitize_filename
 
 logger = logging.getLogger("mediakeeper.media_manager")
 
@@ -129,6 +133,19 @@ async def _merge_folder_into(src_path: str, dest_path: str, claimed: tuple[Path,
         return {"error": "merge_failed"}
 
 
+async def _change_capitals(src: Path, dest: Path) -> None:
+    """Give a name that only differs by its capitals, where a disk takes the two for one: by another name on the way,
+    one that can be seen, should it stop there."""
+    names = _visible_names(src, folder=await asyncio.to_thread(src.is_dir), marked=True)
+    aside = next(name for name in names if not _name_taken(name))
+    await _fast_move(str(src), str(aside))
+    try:
+        await _fast_move(str(aside), str(dest))
+    except Exception:
+        await _fast_move(str(aside), str(src))
+        raise
+
+
 async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dict:
     """Rename a file, a folder or a link. A folder joins the one that has the name already
     when ``merge`` says that the user agreed to it."""
@@ -140,7 +157,7 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
     name_err = _validate_name(new_name)
     if name_err:
         return {"error": name_err}
-    new_name = _sanitize_name(new_name)
+    new_name = sanitize_filename(new_name)
     # Re-validate after sanitisation: a name of only strippable chars ("<>",
     # "***", ",") collapses to "" (or "..," to ".."), making dest == src.parent
     # and silently merging+deleting the folder into its parent. Fail closed.
@@ -155,10 +172,10 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
 
     # ``dest`` is built from ``src`` (already sanitised by the helper) and
     # ``new_name`` (validated by ``_validate_name`` + sanitised by
-    # ``_sanitize_name``). Fed back through the realpath+prefix barrier all the
+    # ``sanitize_filename``). Fed back through the realpath+prefix barrier all the
     # same: something of that name may lead out of the roots or to the backups.
     dest = _entry_within_media_roots(str(src.parent / new_name))
-    if dest is None:
+    if dest is None or is_in_trash(dest):
         logger.error("[RENAME] Containment rejected dest: old=%s new=%s", old_path, new_name)
         return {"error": "path_not_allowed"}
 
@@ -180,6 +197,11 @@ async def apply_rename(old_path: str, new_name: str, merge: bool = False) -> dic
         return {"error": "item_busy"}
     try:
         with claim(*places):
+            if src.name.casefold() == new_name.casefold() and dest.exists() and dest.samefile(src):
+                # Windows gave ``dest`` the capitals of what is there already.
+                renamed = dest.with_name(new_name)
+                await _change_capitals(src, renamed)
+                return {"success": True, "new_path": str(renamed)}
             if dest.exists():
                 # Even if dest.exists() is true, reject the merge when
                 # dest points to the same inode as src.
@@ -253,7 +275,7 @@ async def apply_rename_batch(items: list[dict], cat: str = "") -> list[dict]:
             results.append({"old_path": item["old_path"], "error": name_err})
             continue
 
-        clean_name = _sanitize_name(item["new_name"])
+        clean_name = sanitize_filename(item["new_name"])
         r = await apply_rename(abs_path, clean_name, merge=item.get("merge", False))
         r["old_path"] = item["old_path"]
         results.append(r)
@@ -266,7 +288,7 @@ def preview_rename(old_path: str, new_name: str) -> dict:
 
     INTENTIONALLY performs no path/name validation: this is a pure display
     helper that never touches the filesystem. ``apply_rename`` revalidates
-    (``_validate_name`` + ``_sanitize_name`` + containment) before any real
+    (``_validate_name`` + ``sanitize_filename`` + containment) before any real
     operation, so a preview may legitimately show a target the rename would
     later reject.
     """

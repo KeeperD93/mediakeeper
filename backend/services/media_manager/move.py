@@ -4,6 +4,8 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
+from services.path_config import is_in_trash
+
 from ._claims import claim, in_use, is_claimed
 from ._io import MoveStopped, _force_delete, _is_link, _name_taken, _sync_delete
 from ._paths import (
@@ -77,7 +79,7 @@ async def create_folders_batch(folders: list) -> dict:
             folder_name = f["folder_name"]
 
             parent = _ensure_within_media_roots(parent_path)
-            if parent is None:
+            if parent is None or is_in_trash(parent / folder_name):
                 results.append({"parent_path": parent_path, "folder_name": folder_name, "error": "path_not_allowed"})
                 continue
 
@@ -162,7 +164,7 @@ async def _move(src_path: str, dest_folder: str, *, overwrite: bool) -> dict:
     logger.info("[%s] %r → %r", tag, src_path, dest_folder)
     src = _entry_within_media_roots(src_path)
     dest = _ensure_within_media_roots(dest_folder)
-    if src is None or dest is None or _must_stay(src):
+    if src is None or dest is None or _must_stay(src) or is_in_trash(dest):
         logger.warning("[%s] Containment rejected: src=%r dest=%r", tag, src_path, dest_folder)
         return {"error": "path_not_allowed"}
 

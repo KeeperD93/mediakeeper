@@ -1,0 +1,86 @@
+/** The media manager in its new version: which one is open, and how its list is shown. */
+export const FILE_MANAGER_VERSION = Object.freeze({ CLASSIC: 'classic', NEW: 'new' } as const)
+
+export type FileManagerVersion = (typeof FILE_MANAGER_VERSION)[keyof typeof FILE_MANAGER_VERSION]
+
+/** What the list shows: one folder, several of them opened together, or every place at once. */
+export const SCOPE = Object.freeze({ FOLDER: 'folder', TOGETHER: 'together', ALL: 'all' } as const)
+
+export const SORT = Object.freeze({ NAME: 'name', SIZE: 'size', DATE: 'date' } as const)
+
+/** A file dropped there since less than a day is marked as new. */
+export const NEW_FILE_MS = 24 * 60 * 60 * 1000
+
+/** Lines drawn at once: a folder can hold thousands of them. */
+export const LINES_AT_ONCE = 150
+
+/** Files named without being asked: beyond, or for every place at once, the page asks first. */
+export const NAMED_AT_ONCE = 300
+
+/** How the letters of every new name are written. */
+export const NAME_CASE = Object.freeze({
+  AS_IS: 'as_is',
+  TITLE: 'title',
+  UPPER: 'upper',
+  LOWER: 'lower',
+} as const)
+
+/** What the page says of a new name. The last three are decided here, the others by the server. */
+export const NAME_STATE = Object.freeze({
+  SURE: 'sure',
+  CHECK: 'check',
+  UNKNOWN: 'unknown',
+  WAITING: 'waiting',
+  DONE: 'done',
+  MINE: 'mine',
+  KEPT: 'kept',
+} as const)
+
+/** Why a name is to be checked, or why there is none. ``MOVED`` is decided here. */
+export const NAME_WHY = Object.freeze({
+  TITLE_UNKNOWN: 'title_unknown',
+  TITLE_UNSURE: 'title_unsure',
+  TMDB_SILENT: 'tmdb_silent',
+  SEASON_DIFFERS: 'season_differs',
+  SEASON_GUESSED: 'season_guessed',
+  BY_ORDER: 'by_order',
+  NUMBER_ALONE: 'number_alone',
+  COUNTED_ON: 'counted_on',
+  NO_NUMBER: 'no_number',
+  NOT_ON_TMDB: 'not_on_tmdb',
+  SEASON_NOT_ON_TMDB: 'season_not_on_tmdb',
+  SAME_NAME: 'same_name',
+  NAME_TAKEN: 'name_taken',
+  NOTHING_LEFT: 'nothing_left',
+  BONUS: 'bonus',
+  MOVED: 'moved',
+} as const)
+
+/** What is done to files, as the server knows it. */
+export const GESTURE = Object.freeze({
+  RENAME: 'rename',
+  MOVE: 'move',
+  EXTRACT: 'extract',
+  DELETE: 'delete',
+  UNDO: 'undo',
+} as const)
+
+export const GESTURE_STATUS = Object.freeze({
+  ASKED: 'asked',
+  RUNNING: 'running',
+  DONE: 'done',
+  PARTIAL: 'partial',
+  STOPPED: 'stopped',
+  INTERRUPTED: 'interrupted',
+} as const)
+
+/** How a line of a gesture ends when nothing went wrong. */
+export const LINE_OVER: readonly string[] = Object.freeze(['done', 'same'])
+/** Another file has this name there: the two can be compared. */
+export const NAME_TAKEN_THERE = 'destination_exists'
+
+/** The files of one gesture, at most. */
+export const GESTURE_LINES_MAX = 2000
+
+/** What a title is: new ones of each kind have a place of their own. */
+export const KIND = Object.freeze({ SERIES: 'series', FILMS: 'films' } as const)
