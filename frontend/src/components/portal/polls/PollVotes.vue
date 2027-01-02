@@ -75,6 +75,8 @@ const props = defineProps({
   poll: { type: Object, required: true },
   /** The answers of the reader, by place. */
   mine: { type: Array, default: () => [] },
+  /** Nothing unfolds: neither names nor texts. */
+  numbersOnly: { type: Boolean, default: false },
 })
 
 const { t } = useI18n()
@@ -87,7 +89,10 @@ const noneKey = computed(() => {
   if (!props.poll.open) return 'portal.polls.nobody'
   return isWritten.value ? 'portal.polls.noAnswer' : 'portal.polls.noVote'
 })
-const rows = computed(() => pollRows(props.poll, t('portal.polls.other')))
+const rows = computed(() => {
+  const all = pollRows(props.poll, t('portal.polls.other'))
+  return props.numbersOnly ? all.map(row => ({ ...row, unfolds: false })) : all
+})
 
 function toggle(pick) {
   openPick.value = openPick.value === pick ? null : pick

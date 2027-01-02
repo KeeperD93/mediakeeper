@@ -91,6 +91,7 @@
    * tone as the portal they manage. ─── */
   --color-premium: #a855f7;
   --color-premium-rgb: 168, 85, 247;
+  --color-premium-light: #d8b4fe; /* text on a purple tint, mirrors --portal-color-premium-light */
 
   /* ─── MkButton brand palette — MediaKeeper signature, deliberately
    * decoupled from --accent-* (global decorations), --color-* (semantic

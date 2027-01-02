@@ -3778,7 +3778,8 @@
       "search": "Search",
       "calendar": "Calendar",
       "parties": "Watch parties",
-      "wrapped": "Year in review"
+      "wrapped": "Year in review",
+      "news": "News and polls"
     },
     "chat": "Chat",
     "chatUnread": "Chat, 1 unread message | Chat, {n} unread messages",
@@ -5227,6 +5228,30 @@
         "maintenance": "Maintenance",
         "event": "Event",
         "other": "Other"
+      },
+      "reactions": {
+        "title": "Reactions",
+        "react": "React to this news item",
+        "more": "More reactions",
+        "less": "Fewer reactions",
+        "names": {
+          "like": "Like",
+          "love": "Love",
+          "laugh": "Funny",
+          "wow": "Surprising",
+          "sad": "Sad",
+          "party": "Bravo"
+        },
+        "count": "{name}: no reactions | {name}: {n} reaction | {name}: {n} reactions",
+        "saved": "Your reaction is saved: {name}.",
+        "removed": "Your reaction is removed.",
+        "failed": "Your reaction was not sent. Try again.",
+        "refused": {
+          "not_found": "This news item no longer exists.",
+          "news_over": "This news item is over: it takes no more reactions.",
+          "news_reactions_off": "Reactions have just been turned off for this news item.",
+          "news_another_account": "Another account signed in on this browser: nothing was sent."
+        }
       }
     },
     "polls": {
@@ -6376,13 +6401,14 @@
         "imagePreviewFailed": "This image does not load: check the address.",
         "startAtLabel": "Start date (optional)",
         "endAtLabel": "End date (optional)",
+        "endAtHint": "A news item that is over can still be read in “News and polls”. To take it away from the members for good, delete it.",
         "pinnedLabel": "Pin this news item",
         "pinnedBadge": "Pinned",
         "scheduledBadge": "Scheduled",
         "expiredBadge": "Expired",
         "editButton": "Edit",
         "deleteButton": "Delete",
-        "confirmDelete": "Permanently delete this news entry?",
+        "confirmDelete": "Delete this news item for good? Its views, its openings and its reactions go with it.",
         "editMode": "Edit news entry",
         "editSave": "Save",
         "count": "{n} / {max} characters",
@@ -6413,7 +6439,40 @@
           "content_required": "The content is required.",
           "content_too_long": "The content is too long: 10,000 characters at most, formatting not counted.",
           "not_found": "This news item no longer exists."
-        }
+        },
+        "reactionsLabel": "Members can react with a smiley",
+        "stats": {
+          "seen": "Not seen yet | Seen by {n} member | Seen by {n} members",
+          "opens": "Never opened | Opened {n} time | Opened {n} times",
+          "openers": "by {n} member | by {n} members",
+          "reactions": "{n} reaction | {n} reactions",
+          "cut": "Reactions off",
+          "show": "See who",
+          "hide": "Hide"
+        },
+        "uncounted": {
+          "seen": "No views counted",
+          "opened": "No openings counted",
+          "why": "Out before the update that counts views and openings: the earlier ones are not all known."
+        },
+        "audience": {
+          "title": "Who saw this news item",
+          "seen": "Seen ({n})",
+          "opened": "Opened ({n})",
+          "reacted": "Reactions ({n})",
+          "seenOn": "Seen on {date}",
+          "openedOn": "Opened once, on {first} | Opened {n} times, from {first} to {last}",
+          "reactedOn": "{name}, on {date}",
+          "none": {
+            "seen": "Nobody has seen it yet.",
+            "opened": "Nobody opened it.",
+            "reacted": "Nobody reacted."
+          },
+          "hint": "“Seen”: the title showed on this member's screen. “Opened” counts each “Read more” and each row unfolded; two clicks less than ten seconds apart are one."
+        },
+        "currentTitle": "Current and upcoming",
+        "currentEmpty": "No current news",
+        "pastTitle": "History"
       },
       "polls": {
         "title": "Polls",
@@ -6492,7 +6551,8 @@
         "leaveTitle": "Close without saving?",
         "leaveMessage": "What you wrote will be lost.",
         "leave": "Close",
-        "stay": "Continue"
+        "stay": "Continue",
+        "resultKept": "Past that time, the result stays in “News and polls”, without the names."
       },
       "req": {
         "title": "Requests",
@@ -7133,6 +7193,19 @@
     "type": {
       "tv": "TV show",
       "movie": "Movie"
+    },
+    "newsHistory": {
+      "title": "News and polls",
+      "subtitle": "The news that came out, and the results of the finished polls.",
+      "news": {
+        "title": "News",
+        "empty": "No news yet.",
+        "over": "This news item is over."
+      },
+      "polls": {
+        "title": "Finished polls",
+        "empty": "No poll result yet."
+      }
     }
   }
 }

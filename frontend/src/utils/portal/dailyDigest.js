@@ -41,6 +41,9 @@ export function newsView(item) {
     imageUrl: item.image_url || null,
     pinned: !!item.pinned,
     isNew: !!item.is_new,
+    // None where an administrator cut them; only counted once the item is over.
+    reactions: item.reactions ?? null,
+    over: item.live === false,
     typeKey: `portal.news.types.${type}`,
     badgeClass: tone ? `dd-badge--${tone}` : '',
     date: item.created_at ? localizedDate(item.created_at, { day: 'numeric', month: 'short' }) : '',

@@ -54,6 +54,14 @@ async def list_polls(request: Request, up: Member, db: Db):
     return {"items": await polls.list_polls(db, user.id, profile.role), "member": user.id}
 
 
+@router.get("/history")
+@limiter.limit("60/minute", key_func=portal_user_or_ip_key)
+async def list_past_polls(
+    request: Request, up: Member, db: Db, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    return await polls.list_past_polls(db, up[1].role, cursor, limit)
+
+
 @router.get("/{poll_id}/answers")
 @limiter.shared_limit("60/minute", scope="poll-read", key_func=portal_user_or_ip_key)
 async def read_answers(

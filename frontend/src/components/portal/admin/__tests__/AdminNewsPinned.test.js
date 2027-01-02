@@ -17,8 +17,9 @@ const fetchNews = vi.fn()
 const news = ref([])
 
 vi.mock('@/composables/portal/usePortalNews', () => ({
-  usePortalNews: () => ({
-    news,
+  usePortalNews: ({ past } = {}) => ({
+    news: past ? ref([]) : news,
+    failed: ref(false),
     hasMore: ref(false),
     loading: ref(false),
     fetchNews,

@@ -23,8 +23,10 @@
       :news="digest.news"
       :release="digest.release"
       :boosts="digest.xp_boosts"
+      @shown="$emit('shown-news', $event)"
       @read="$emit('read-news', $event)"
       @seen="$emit('seen-news', $event)"
+      @react="(id, reaction) => $emit('react-to-news', id, reaction)"
       @open-release="$emit('open-release')"
     />
     <template v-else>
@@ -67,6 +69,9 @@
 
     <footer class="ddc-foot">
       <p class="ddc-foot-text">{{ $t('portal.dailyDigest.footerShort') }}</p>
+      <router-link class="dd-link" :to="{ name: PORTAL_TAB.NEWS }" @click="$emit('leave')">
+        {{ $t('portal.newsHistory.title') }}
+      </router-link>
       <button type="button" class="dd-cta dd-cta--compact" @click="$emit('close')">
         {{ $t('common.close') }}
       </button>
@@ -79,6 +84,7 @@ import { toRef } from 'vue'
 import AvatarFrame from '@/components/portal/common/AvatarFrame.vue'
 import { useDailyDigestPresenters } from '@/composables/portal/useDailyDigestPresenters'
 import { usePolls } from '@/composables/portal/usePolls'
+import { PORTAL_TAB } from '@/constants/portal'
 import DigestBoosts from './DigestBoosts.vue'
 import DigestCompactNews from './DigestCompactNews.vue'
 import DigestCompactProgress from './DigestCompactProgress.vue'
@@ -94,7 +100,15 @@ import '@/assets/styles/portal/daily-digest-compact.css'
 const props = defineProps({
   digest: { type: Object, required: true },
 })
-defineEmits(['close', 'leave', 'read-news', 'seen-news', 'open-release'])
+defineEmits([
+  'close',
+  'leave',
+  'shown-news',
+  'read-news',
+  'seen-news',
+  'react-to-news',
+  'open-release',
+])
 
 const { formattedDate, greeting, statCards, level, achievement, expiry, forYou, events } =
   useDailyDigestPresenters(toRef(props, 'digest'))
