@@ -170,11 +170,11 @@ describe('duplicates page — the settings of the trash', () => {
   )
 
   it('a shorter time says how many files it lets go, and a no gives the former one back', async () => {
-    // Waiting for 20 and 5 days; the third waits for a version that is gone.
+    // The third waits for a version that is gone.
     server.trash = [
-      waiting(1, { left: 10 }),
-      waiting(2, { left: 25 }),
-      waiting(3, { left: 1, replaced: false }),
+      waiting(1, { left: 10, counted: 20 }),
+      waiting(2, { left: 25, counted: 5 }),
+      waiting(3, { left: 1, counted: 29, replaced: false }),
     ]
     await openPage()
 
@@ -187,5 +187,18 @@ describe('duplicates page — the settings of the trash', () => {
     await type('15')
     await answerYes()
     expect(asked('/trash/settings')).toHaveLength(1)
+  })
+
+  it('a shorter time is told of too when another administrator has just changed it', async () => {
+    server.settings = { on: true, days: 90 }
+    server.trash = [waiting(1, { left: 78, counted: 12 })]
+    await openPage()
+    server.settings = { on: true, days: 30 }
+    await click(find('.doub-delete-btn')) // reads the settings again, not the list
+    await click(button('Cancel', find('.mk-confirm-panel')))
+
+    await type('10')
+
+    expect(question()).toContain('1 file will be deleted at the next run.')
   })
 })

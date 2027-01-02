@@ -63,8 +63,8 @@ export function useDuplicateTrash({ afterGesture }) {
   // The files that would go at the next passage, kept until then by the longer delay.
   const goneSooner = days =>
     trashItems.value.filter(
-      ({ state, replaced, left }) =>
-        state === TRASH_STATE.HERE && replaced && left && trashSettings.value.days - left >= days,
+      ({ state, replaced, left, counted }) =>
+        state === TRASH_STATE.HERE && replaced && left && counted >= days,
     ).length
 
   async function saveTrashSettings({ on, days }) {

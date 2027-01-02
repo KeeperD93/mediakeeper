@@ -83,7 +83,7 @@ async def test_a_copy_goes_to_the_trash_then_comes_back(authed_client, media, mo
     assert entry.pop("at") > 0
     assert entry == {
         "id": entry["id"], "state": "here", "title": "Test Movie", "name": TEST_MOVIE, "folder": "A", "size": 10,
-        "left": 30, "replaced": True, "media_folder": str(media),
+        "left": 30, "counted": 0, "replaced": True, "media_folder": str(media),
     }
     assert (told["silent"], told["task"]) == ([], None)
     # Out of sight, but its place is not given back.
@@ -279,7 +279,7 @@ async def test_the_last_file_put_there_comes_first_with_the_days_it_has_left(aut
 
     items = (await trash(authed_client))["items"]
 
-    assert [(entry["folder"], entry["left"]) for entry in items] == [("Second", 30), ("First", 18)]
+    assert [(entry["folder"], entry["counted"], entry["left"]) for entry in items] == [("Second", 0, 30), ("First", 12, 18)]
 
 
 async def test_each_disk_is_only_asked_for_its_own_files(media, monkeypatch):

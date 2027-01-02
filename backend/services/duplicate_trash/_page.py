@@ -36,7 +36,7 @@ async def list_trash(db: AsyncSession) -> dict:
     return {
         "items": [
             {
-                **{key: value for key, value in entry.items() if key not in ("counted", "limit", "kept", "every")},
+                **{key: value for key, value in entry.items() if key not in ("limit", "kept", "every")},
                 "left": max(0, (days or entry["limit"]) - entry["counted"]),
                 "replaced": is_replaced(entry["kept"], entry["every"], there),
             }

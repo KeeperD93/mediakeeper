@@ -25,6 +25,7 @@ export const waiting = (id, more = {}) => ({
   size: GB,
   at: 1_800_000_000,
   left: 12,
+  counted: 18,
   replaced: true,
   ...more,
 })
