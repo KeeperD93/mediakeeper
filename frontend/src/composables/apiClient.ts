@@ -82,6 +82,17 @@ export function extractDetailCode(data: unknown, fallback: string): string {
 }
 
 /**
+ * The code of an answer that gave none: its status, then the reference the log of the
+ * server knows this error by (``http_500#1a2b3c4d``).
+ */
+export function bareStatusCode(status: number, data: unknown): string {
+  const reference = (data as { reference?: unknown } | null | undefined)?.reference
+  return typeof reference === 'string' && reference
+    ? `http_${status}#${reference}`
+    : `http_${status}`
+}
+
+/**
  * Too many calls, a restart, a proxy error: an answer that says nothing about the
  * session. Only a refusal ends it.
  */

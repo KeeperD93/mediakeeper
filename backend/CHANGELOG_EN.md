@@ -35,6 +35,7 @@ This section intentionally has no date so it is not shown to users.
 - New media manager — “Only those to change” shows the files whose name is not right yet, and nothing else, to see at a glance what is left to do in a folder.
 - New media manager — “Rename the folders…” proposes the name of each ticked folder: the title and the year, or the season written as the others are. Each name can be changed before it is applied.
 - Monitoring — nothing warned when a disk was filling up. A message is now sent to the monitoring Discord channel, if one is set, when less than 2 GB is left for the data or for the backups.
+- Error messages — nothing linked an error seen on the screen to its line in the Logs. When the error comes from the server, some of the messages now carry a short reference, the same as in the Logs.
 
 ### Changed
 - Sidebar — the Discord, GitHub and Wiki icons only showed on the sign-in screen. They are now also at the bottom of the bar, above "About".
@@ -80,7 +81,7 @@ This section intentionally has no date so it is not shown to users.
 - Scheduler — when the server started with a wrong date, almost every automatic task stopped until the next restart. Each one now goes on at its usual pace.
 - Scheduler — a task that no longer answered, on a frozen network drive for example, blocked all the next ones. It is now stopped after one hour or six depending on the task, and the others go on.
 - Users — an access that had come to its end stayed open for as long as a long scan of the library was running. It now closes without waiting for the scan to end.
-- Scheduler — when Emby was off or refused the key of MediaKeeper, every task was shown as successful. The page now says why Emby is unavailable, and the tasks start again on their own when it is back.
+- Scheduler — when Emby was off or refused the key of MediaKeeper, almost every task was shown as successful. The page now says why Emby is unavailable, and the tasks start again on their own when it is back.
 - Monitoring — a database that was cut sent some fifteen messages, and an outage of Emby was not named. Each outage now has a single message, which says what is missing, then another one when it is back.
 - Library — when TMDB no longer answered, the scan waited title by title, sometimes for more than half an hour, and requests were no longer marked available. It now stops after a few tries, keeps what was known and tries again later.
 - Discord notifications — films and series that arrived while Discord was down, or more than thirty at once, were never announced. They now wait for up to a day, and leave as soon as Discord answers.

@@ -67,6 +67,7 @@
     "networkError": "Erreur réseau",
     "unknownError": "Erreur inconnue",
     "apiError": {
+      "withReference": "{message} (Référence {reference})",
       "http_413": "Fichier trop volumineux.",
       "not_configured": "Service non configuré",
       "invalid_webhook": "Lien webhook Discord invalide",

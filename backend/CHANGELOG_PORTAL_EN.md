@@ -18,6 +18,7 @@ This section intentionally has no date so it is not shown to users.
 - What's new today? — the line breaks of a news item or of an XP boost could vanish. Each text now shows as it was written, and a news item can have headings, colors and lists.
 - Trophies — the details of "Explorer" said how many libraries were left, but not which ones. They are now named, and the details say since when the plays count, as for the other trophies of the kind.
 - Sign-in — the wiki icon now opens the GitHub wiki.
+- Error messages — when an error comes from the server, some of the messages now carry a short reference. Giving it to the administrator lets them find what happened.
 
 ### Fixed
 - Trophies — "Explorer" also asked for the libraries closed to the member in Emby, and could then never be earned. Only those the member can open now count.

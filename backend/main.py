@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import secrets
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -219,14 +220,18 @@ async def global_exception_handler(request: Request, exc: Exception):
     ``?token=...`` or any other secret-bearing parameter to disk. The
     full URL stays accessible to local developers via the ``request``
     object — production logs only see ``scheme://host/path``.
+
+    The reference is drawn for this error alone: shown with the message, it
+    finds this line among the others.
     """
+    reference = secrets.token_hex(4)
     logger.error(
-        "Unhandled error on %s %s: %s",
-        request.method, safe_request_url(request), exc,
+        "Unhandled error %s on %s %s: %s",
+        reference, request.method, safe_request_url(request), exc,
         exc_info=True,
     )
     # No ``detail`` code: each screen then names the action that failed.
-    return JSONResponse(status_code=500, content={"error": "internal_error"})
+    return JSONResponse(status_code=500, content={"error": "internal_error", "reference": reference})
 
 
 # SPA served via a 404 exception handler (see app_spa.register_spa): it leaves

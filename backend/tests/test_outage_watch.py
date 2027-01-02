@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from constants.emby_errors import EMBY_UNREACHABLE
 from models.scheduler_task import SchedulerTask, TaskStatus
 from services import background_tasks, media_server_status, outage_watch
 from services.background_tasks import BackgroundTaskManager
@@ -175,7 +176,7 @@ ASKS_EMBY = {
 async def test_while_emby_is_away_the_tasks_that_need_it_say_so_and_send_no_alert(channel, emby, tasks, answer):
     emby.answers = answer
 
-    assert await tasks.run() == dict.fromkeys(ASKS_EMBY, "EmbyUnavailable")
+    assert await tasks.run() == dict.fromkeys(ASKS_EMBY, EMBY_UNREACHABLE)
 
     assert set(tasks.ran) == TASK_DEFINITIONS.keys() - ASKS_EMBY
     assert channel.told == []

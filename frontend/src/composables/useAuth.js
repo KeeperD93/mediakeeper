@@ -1,6 +1,6 @@
 import { ref, readonly } from 'vue'
 import { fetchApiResponse } from '@/composables/useApi'
-import { extractDetailCode, isTemporaryFailure } from '@/composables/apiClient'
+import { bareStatusCode, extractDetailCode, isTemporaryFailure } from '@/composables/apiClient'
 import { parseRetryAfter, rateLimitCode } from '@/composables/handle429'
 import { usePortalAuth } from '@/composables/portal/usePortalAuth'
 import { PASSWORD_RULE_ERRORS } from '@/constants/auth'
@@ -74,7 +74,7 @@ export function useAuth() {
 
     if (!res.ok) {
       // A server failure is not a wrong password.
-      const fallback = res.status >= 500 ? `http_${res.status}` : 'invalid_credentials'
+      const fallback = res.status >= 500 ? bareStatusCode(res.status, data) : 'invalid_credentials'
       throw new Error(extractDetailCode(data, fallback))
     }
 
@@ -151,7 +151,7 @@ export function useAuth() {
     if (!res.ok) {
       // A refused input comes as a list, where a broken password rule gives its name.
       const rule = data?.detail?.find?.(entry => PASSWORD_RULE_ERRORS.includes(entry?.type))
-      throw new Error(rule?.type ?? extractDetailCode(data, `http_${res.status}`))
+      throw new Error(rule?.type ?? extractDetailCode(data, bareStatusCode(res.status, data)))
     }
     if (!data) throw new Error('unexpected')
 

@@ -20,6 +20,7 @@ utilisateurs.
 - Quoi de neuf aujourd'hui ? — les retours à la ligne d'une actualité ou d'un bonus d'XP pouvaient disparaître. Chaque texte s'affiche maintenant comme il a été écrit, et une actualité peut avoir des titres, des couleurs et des listes.
 - Trophées — le détail d'« Explorateur » disait combien de bibliothèques manquaient, sans dire lesquelles. Il les nomme maintenant, et rappelle depuis quelle date les lectures comptent, comme les autres trophées de ce genre.
 - Connexion — l'icône du wiki ouvre maintenant le wiki de GitHub.
+- Messages d'erreur — quand une erreur vient du serveur, une partie des messages porte maintenant une courte référence. La donner à l'administrateur lui permet de retrouver ce qui s'est passé.
 
 ### Fixed
 - Trophées — « Explorateur » demandait aussi les bibliothèques fermées au membre dans Emby, et ne pouvait alors jamais être gagné. Seules celles que le membre peut ouvrir comptent maintenant.

@@ -30,66 +30,74 @@ class Stopped(BaseException):
     """MediaKeeper is stopped there."""
 
 
+class World:
+    """Emby, Discord and the time. ``answer``: what a webhook answers, by its address."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
+        self.now = START
+        self.shelf: list[dict] = []
+        self.heard: Counter = Counter()
+        self.tries = 0
+        self.answer = lambda _webhook: 204
+
+    async def latest(self, _db, limit: int) -> list[dict]:
+        return sorted(self.shelf, key=lambda item: item["DateCreated"], reverse=True)[:limit]
+
+    async def item_by_id(self, _db, item_id: str) -> dict | None:
+        return next((item for item in self.shelf if item["Id"] == item_id), None)
+
+    async def post(self, url: str, *, content, headers, timeout):
+        self.tries += 1
+        answer = self.answer(url)
+        if isinstance(answer, BaseException):
+            raise answer
+        if answer == 204:
+            self.heard[url.split("/")[-2], json.loads(content)["said"]] += 1
+        return SimpleNamespace(status_code=answer, headers={"Retry-After": "0"})
+
+    async def passes(self, seconds: int = MINUTE) -> None:
+        """The task of every minute, for that long."""
+        for _ in range(0, seconds, MINUTE):
+            async with AsyncSession(self._db.bind, expire_on_commit=False) as db:
+                await added_media._process_notifications(db)
+            self.now += timedelta(seconds=MINUTE)
+
+    async def listen(self, *urls: str) -> None:
+        webhooks = [{"url": url, "name": url.split("/")[-2], "events": {"added": True}} for url in urls]
+        await set_notification_channel(self._db, "discord", json.dumps({"enabled": True, "delay": 0, "webhooks": webhooks}))
+
+    def arrive(self, *numbers: int, **fields) -> None:
+        self.shelf += [{
+            "Id": f"film-{n}", "Type": "Movie", "Name": f"Test Movie {n}", "Overview": "x", "ProductionYear": 2026,
+            "DateCreated": (self.now + timedelta(milliseconds=n)).isoformat(), **fields,
+        } for n in numbers]
+
+
+async def _payload(item, *_args, **_kwargs) -> dict:
+    return {"said": f"{item['Name']} {item['ChildCount']}" if item["Type"] in ("Grouped", "Season", "Series") else item["Name"]}
+
+
 @pytest.fixture
 async def world(db_session, monkeypatch):
-    world = SimpleNamespace(now=START, shelf=[], heard=Counter(), tries=0, answer=lambda _webhook: 204, between=lambda: None)
+    world = World(db_session)
 
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
             return world.now
 
-    async def latest(_db, limit):
-        return sorted(world.shelf, key=lambda item: item["DateCreated"], reverse=True)[:limit]
-
-    async def post(url, *, content, headers, timeout):
-        world.tries += 1
-        answer = world.answer(url)
-        if isinstance(answer, BaseException):
-            raise answer
-        if answer == 204:
-            world.heard[url.split("/")[-2], json.loads(content)["said"]] += 1
-        return SimpleNamespace(status_code=answer, headers={"Retry-After": "0"})
-
-    async def payload(item, *_args, **_kwargs):
-        return {"said": f"{item['Name']} {item['ChildCount']}" if item["Type"] in ("Grouped", "Season", "Series") else item["Name"]}
-
-    async def sleep(_seconds):
-        world.between()
-
-    async def item_by_id(_db, item_id):
-        return next((item for item in world.shelf if item["Id"] == item_id), None)
-
-    monkeypatch.setattr(added_media, "datetime", Clock)
-    monkeypatch.setattr(added_media.asyncio, "sleep", sleep)
-    monkeypatch.setattr(added_media, "_get_emby_config", AsyncMock(return_value=("http://emby.test", "key")))
-    monkeypatch.setattr(added_media, "get_latest_items", latest)
-    monkeypatch.setattr(added_media, "fetch_item_by_id", item_by_id)
-    monkeypatch.setattr(added_media, "build_discord_payload", payload)
+    for name, value in {
+        "datetime": Clock, "get_latest_items": world.latest, "fetch_item_by_id": world.item_by_id,
+        "build_discord_payload": _payload, "_get_emby_config": AsyncMock(return_value=("http://emby.test", "key")),
+    }.items():
+        monkeypatch.setattr(added_media, name, value)
+    monkeypatch.setattr(added_media.asyncio, "sleep", AsyncMock())
     monkeypatch.setattr(_classify, "_get_emby_episodes", AsyncMock(return_value={}))
-    monkeypatch.setattr(send, "get_external_client", lambda: SimpleNamespace(post=post))
+    monkeypatch.setattr(send, "get_external_client", lambda: SimpleNamespace(post=world.post))
     monkeypatch.setattr("core.webhooks.validate_outbound_url", AsyncMock())
-
-    async def passes(seconds: int = MINUTE) -> None:
-        """The task of every minute, for that long."""
-        for _ in range(0, seconds, MINUTE):
-            async with AsyncSession(db_session.bind, expire_on_commit=False) as db:
-                await added_media._process_notifications(db)
-            world.now += timedelta(seconds=MINUTE)
-
-    async def listen(*urls: str) -> None:
-        webhooks = [{"url": url, "name": url.split("/")[-2], "events": {"added": True}} for url in urls]
-        await set_notification_channel(db_session, "discord", json.dumps({"enabled": True, "delay": 0, "webhooks": webhooks}))
-
-    def arrive(*numbers: int, **fields) -> None:
-        world.shelf += [{
-            "Id": f"film-{n}", "Type": "Movie", "Name": f"Test Movie {n}", "Overview": "x", "ProductionYear": 2026,
-            "DateCreated": (world.now + timedelta(milliseconds=n)).isoformat(), **fields,
-        } for n in numbers]
-
-    world.passes, world.listen, world.arrive = passes, listen, arrive
-    await listen(MAIN)
-    await passes()  # the first one only notes the date
+    await world.listen(MAIN)
+    await world.passes()  # the first one only notes the date
     return world
 
 

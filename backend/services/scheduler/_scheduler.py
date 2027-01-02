@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from constants.background_jobs import TASK_CUT_SHORT
 from core.datetimes import assume_utc
+from core.errors import CodedError
 from core.instance_role import (
     TEST_ROLES,
     instance_role,
@@ -130,9 +131,11 @@ class Scheduler:
                         await need_media_server(db)
                     await defn["handler"](db)
         except Exception as e:
-            # The admin screen and the alert name the exception class only; its
-            # message (a path, a query) stays in the log.
-            error = TASK_CUT_SHORT if limit.expired() else type(e).__name__
+            # The admin screen and the alert name the code, or the exception class
+            # only; its message (a path, a query) stays in the log.
+            error = e.code if isinstance(e, CodedError) else type(e).__name__
+            if limit.expired():
+                error = TASK_CUT_SHORT
             # An expected outage needs no stack trace.
             logger.error("[scheduler] Task error %s: %s", key, e, exc_info=not isinstance(e, EmbyUnavailable))
             # Once per outage: the retries that fail add none, nor what fails for want of the database or of Emby.
