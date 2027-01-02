@@ -40,15 +40,16 @@ async def ask_each[T](
 
 async def still_there(
     kept: Iterable[Kept], answers: Mapping[str, object], *, patience: float | None = None,
-) -> set[Kept]:
-    """Those of these versions that are at their place, whole. ``answers``: what each media folder has just said, for
-    one that said nothing not to be waited for twice."""
-    wanted = set(kept)
-    if not wanted:
-        return set()
-    awake = [folder for folder, answer in answers.items() if answer is not None]
-    told = await ask_each(awake, _standing, wanted, patience=patience)
-    return set().union(*(found for found in told.values() if found))
+) -> tuple[set[Kept], bool]:
+    """Those of these versions that are at their place, whole, and whether every media folder answered: the others may be
+    on a disk that said nothing. ``answers``: what each folder has just said, for one that said nothing not to be waited
+    for twice."""
+    wanted, awake = set(kept), [folder for folder, answer in answers.items() if answer is not None]
+    told = await ask_each(awake, _standing, wanted, patience=patience) if wanted else {}
+    return (
+        set().union(*(found for found in told.values() if found)),
+        len(awake) == len(answers) and None not in told.values(),
+    )
 
 
 def _standing(folder: str, kept: set[Kept]) -> set[Kept]:

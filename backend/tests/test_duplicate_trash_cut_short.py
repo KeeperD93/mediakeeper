@@ -87,6 +87,57 @@ def test_being_erased_by_hand(media, power):
         assert waiting(media) == [], where
 
 
+DISC = {f"Films/Test Movie/BDMV/STREAM/0000{n}.m2ts": f"part {n}" for n in range(3)}
+
+
+def _disc_in_trash(media: Path) -> str:
+    film_and_kept(media)
+    for path, text in DISC.items():
+        folder, _, name = path.rpartition("/")
+        copy(media, folder, text, name)
+    for name in FILES:
+        (media / "Films/Test Movie" / name).unlink()
+    return put_id(media, media / "Films/Test Movie", media / "Kept/Test Movie 4K.mkv")
+
+
+@pytest.mark.parametrize("prepare, film, states", [
+    (_in_trash, {"Films/Test Movie/Test Movie.mkv": "the film"}, {"here"}), (_disc_in_trash, DISC, {"here", "leaving"}),
+], ids=["a file", "a disc"])
+def test_being_erased_then_left_without_its_version(media, power, prepare, film, states):
+    """What is no longer whole never passes for a film that waits, and nothing of it goes by itself any more."""
+    seen_as = set()
+    for entry_id, where in every_stop(
+        power, lambda: prepare(media), lambda entry_id: _gestures.erase(media / TRASH, entry_id, by_hand=False),
+    ):
+        (media / "Kept/Test Movie 4K.mkv").unlink()
+        before = seen(media)
+        for due in _sweep.count_a_day(media / TRASH, 30, START):
+            assert due.kept or not before, where
+        for entry in waiting(media):
+            seen_as.add(entry["state"])
+            if entry["state"] == "here":
+                assert not isinstance(_gestures.give_back(media / TRASH, entry_id), str), where
+                assert film.items() <= seen(media).items(), where
+
+    assert states <= seen_as
+
+
+def test_a_disc_that_can_no_longer_be_read_is_not_gone(media, monkeypatch):
+    entry_id = _disc_in_trash(media)
+    entry = media / TRASH / entry_id
+    entry.rename(entry.with_name(entry_id + ".leaving"))
+    iterdir = Path.iterdir
+
+    def refuse(place):
+        if place.name == "STREAM":
+            raise PermissionError(place)
+        return iterdir(place)
+
+    monkeypatch.setattr(Path, "iterdir", refuse)
+
+    assert _sweep.count_a_day(media / TRASH, 30, START) == []
+
+
 @pytest.mark.parametrize("days", [0, 1, 29])
 def test_counting_a_day(media, power, days):
     """What is cut short costs a day at worst, never the origin of a file, nor a day too soon."""

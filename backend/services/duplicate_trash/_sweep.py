@@ -3,9 +3,12 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from ._cards import next_day, read_card, read_days, write_days
+from services.media_manager._io import _is_link, _name_taken
+
+from ._cards import Card, next_day, read_card, read_days, write_days
 from ._gestures import drop_empty
 from ._trash import (
+    CONTENT,
     LEAVING,
     RETURNING,
     Kept,
@@ -14,6 +17,7 @@ from ._trash import (
     id_of,
     is_back,
     kept_for,
+    size_of,
 )
 
 logger = logging.getLogger("mediakeeper.duplicates")
@@ -52,17 +56,29 @@ def count_a_day(trash: Path, chosen: int | None, now: float) -> list[Due]:
 
 
 def _due(entry: Path, waited_enough: bool) -> list[Due]:
-    if cut_short := entry.name.endswith(LEAVING):
-        if not content_of(entry):
-            return [Due(entry.parent, id_of(entry))]
-        # Begun again from the start: the version kept that stood for it then may have gone since.
-        entry = entry.rename(entry.with_name(id_of(entry)))
+    cut_short, inside = entry.name.endswith(LEAVING), content_of(entry)
+    if cut_short and all(map(_holds_nothing, inside)):
+        return [Due(entry.parent, id_of(entry))]
     card = read_card(entry)
     if card is None:  # nobody knows where it comes from: it only goes by hand
         return []
-    if not content_of(entry) and is_back(entry, card):
+    if cut_short and _is_whole(entry, card):
+        # Begun again from the start: the version kept that stood for it then may have gone since. What has lost a part
+        # of it keeps its mark: it must neither pass for a film that waits, nor be given back.
+        entry = entry.rename(entry.with_name(id_of(entry)))
+    if not inside and is_back(entry, card):
         drop_empty(entry)
         return []
     if not (waited_enough or cut_short):
         return []
     return [Due(entry.parent, id_of(entry), kept_for(entry, card), card.every)]
+
+
+def _holds_nothing(place: Path) -> bool:
+    """Folders and nothing else. One that cannot be read raises: what it holds is not known."""
+    return not _is_link(place) and place.is_dir() and all(map(_holds_nothing, place.iterdir()))
+
+
+def _is_whole(entry: Path, card: Card) -> bool:
+    main = entry / CONTENT / card.name
+    return _name_taken(main) and size_of(main) >= card.size > 0

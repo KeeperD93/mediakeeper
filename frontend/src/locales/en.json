@@ -983,6 +983,8 @@
         "last": "The version that was kept was not found as it was: this file waits, it will not be deleted on its own.",
         "returning": "Put back halfway: it can be started again.",
         "leaving": "Deleted halfway: it will be tried again at the next run, or can be started again now.",
+        "leavingLast": "Deleted halfway, and the version that was kept was not found as it was: it will not be tried again on its own.",
+        "unsure": "A media folder does not answer: the version that was kept could not be checked. This file goes at the end of its time if it is still there.",
         "missing": "Not found: this file left the trash without MediaKeeper.",
         "unknown": "Unknown origin: it would come back at the top of its media folder. It is never deleted on its own."
       },

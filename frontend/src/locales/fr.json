@@ -983,6 +983,8 @@
         "last": "La version gardée n'a pas été retrouvée telle quelle : ce fichier attend, il ne sera pas supprimé tout seul.",
         "returning": "Remise en place interrompue : elle peut être relancée.",
         "leaving": "Suppression inachevée : elle reprendra au prochain passage, ou peut être relancée tout de suite.",
+        "leavingLast": "Suppression inachevée, et la version gardée n'a pas été retrouvée telle quelle : elle ne reprendra pas toute seule.",
+        "unsure": "Un dossier de médias ne répond pas : la version gardée n'a pas pu être vérifiée. Ce fichier partira à la fin de son délai si elle y est toujours.",
         "missing": "Introuvable : ce fichier a quitté la corbeille sans passer par MediaKeeper.",
         "unknown": "Origine inconnue : il reviendrait en haut de son dossier de médias. Il n'est jamais supprimé tout seul."
       },

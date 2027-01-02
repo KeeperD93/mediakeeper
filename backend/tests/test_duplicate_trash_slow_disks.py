@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import time
 from pathlib import Path
@@ -10,7 +11,15 @@ import pytest
 from _duplicates_bench import copy, media_root
 from _trash_bench import START, daily_task, media_folders, put, waiting
 
-from services.duplicate_trash import _cards, _disks, _folders, _page, _task
+from services.duplicate_trash import (
+    _cards,
+    _disks,
+    _folders,
+    _gestures,
+    _page,
+    _task,
+    list_trash,
+)
 from services.settings import set_setting
 
 # One file in less than the patience a disk is given, ten of them in more.
@@ -159,3 +168,84 @@ async def test_a_disk_only_the_daily_task_wakes_empties_in_time(media, db_sessio
         counted.append([entry["counted"] for entry in waiting(held)])
 
     assert counted == [[0], [1], [2], []]
+
+
+@pytest.mark.parametrize("question", [_page._read, _folders._standing], ids=["at once", "once its folders are read"])
+async def test_a_version_on_a_disk_that_says_nothing_is_not_said_gone(media, db_session, monkeypatch, question):
+    """The daily task waits longer, finds it there, and lets the file go: the page must not promise it will stay."""
+    held, kept = media / "Awake", media / "Asleep"
+    media_folders(monkeypatch, held, kept)
+    put(copy(held, "A"), copy(kept, "Kept"))
+    put(copy(held, "B"))
+    read, released = _disks._read, threading.Event()
+
+    def sleeps(folder, work, *args):
+        if Path(folder) == kept and work is question:
+            released.wait(SIDE_BY_SIDE_S)
+        return read(folder, work, *args)
+
+    monkeypatch.setattr(_disks, "_read", sleeps)
+    monkeypatch.setattr(_folders, "ANSWER_TIMEOUT_S", PATIENCE_S)
+    try:
+        told = {entry["folder"]: entry["replaced"] for entry in (await list_trash(db_session))["items"]}
+    finally:
+        released.set()
+
+    assert told == {"A": None, "B": False}
+
+
+@pytest.fixture
+async def last_day(media, db_session, monkeypatch):
+    """A file whose version kept is on another disk, and the passage that is to delete it."""
+    held, kept = media / "Held", media / "Kept"
+    media_folders(monkeypatch, held, kept, media / "Other")
+    version = copy(kept, "A")
+    put(copy(held, "A"), version)
+    await set_setting(db_session, "duplicates.trash_days", "1")
+    days_pass = daily_task(monkeypatch, db_session)
+    await days_pass(1)
+    return version, days_pass
+
+
+@pytest.mark.parametrize("deleted", [False, True], ids=["still there", "deleted meanwhile"])
+async def test_an_answer_that_took_long_is_asked_again(media, monkeypatch, last_day, deleted):
+    """Another disk held the question up: what the one of the version kept said at first is old by then."""
+    version, days_pass = last_day
+    standing, said, others = _folders._standing, threading.Event(), []
+
+    def late(folder, kept):
+        if Path(folder).name == "Other" and not others:
+            others.append(folder)
+            said.wait(SIDE_BY_SIDE_S)
+            time.sleep(0.1)
+        found = standing(folder, kept)
+        if Path(folder).name == "Kept" and not said.is_set():
+            if deleted:
+                version.unlink()
+            said.set()
+        return found
+
+    monkeypatch.setattr(_folders, "_standing", late)
+    monkeypatch.setattr(_task, "ANSWER_TIMEOUT_S", 0.05)
+    await days_pass(1)
+
+    assert len(waiting(media / "Held")) == deleted
+
+
+@pytest.mark.parametrize("awakes_after_s, left", [(0, 0), (0.3, 1)], ids=["at once", "too late"])
+async def test_a_deletion_its_disk_held_up_does_not_begin(media, monkeypatch, last_day, awakes_after_s, left):
+    """The task gave up on it long ago: somebody may have deleted the version kept since."""
+    version, days_pass = last_day
+    rename = os.rename
+
+    def held_up(src, target, **more):
+        if str(target).endswith(".leaving") and awakes_after_s:
+            time.sleep(awakes_after_s)
+            version.unlink()
+        rename(src, target, **more)
+
+    monkeypatch.setattr(_gestures.os, "rename", held_up)
+    monkeypatch.setattr(_task, "WAKE_TIMEOUT_S", 0.2)
+    await days_pass(1)
+
+    assert len(waiting(media / "Held")) == left

@@ -60,7 +60,11 @@ const named = key => t(`duplicates.trash.${key}`, { title: props.entry.title || 
 // Why it does not simply wait for its day.
 const warning = computed(() => {
   const { state, replaced } = props.entry
-  if (state !== TRASH_STATE.HERE) return t(`duplicates.trash.states.${state}`)
-  return replaced ? '' : t('duplicates.trash.states.last')
+  const said = key => t(`duplicates.trash.states.${key}`)
+  if (state === TRASH_STATE.LEAVING && replaced === false) return said('leavingLast')
+  if (state !== TRASH_STATE.HERE) return said(state)
+  // null: a disk says nothing, and the version kept may be there.
+  if (replaced === null) return said('unsure')
+  return replaced ? '' : said('last')
 })
 </script>

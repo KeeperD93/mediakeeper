@@ -1,6 +1,7 @@
 """The daily task: what has waited long enough goes, as long as a version kept still stands for it."""
 import logging
 import time
+from collections.abc import Mapping
 from functools import partial
 
 from sqlalchemy import select
@@ -19,7 +20,7 @@ from services.media_manager import load_categories
 
 from ._cards import is_replaced
 from ._disks import ask
-from ._folders import ask_each, still_there, trash_in
+from ._folders import ANSWER_TIMEOUT_S, ask_each, still_there, trash_in
 from ._gestures import erase
 from ._history import remember
 from ._settings import chosen_days
@@ -42,16 +43,13 @@ async def empty_trash(db: AsyncSession) -> None:
     due = await ask_each(media_folders(), _count, days, time.time(), patience=WAKE_TIMEOUT_S)
     for folder, found in due.items():
         for one in found or ():
-            if one.kept is not None:
-                # Asked for each, just before it goes: a version kept may leave while the others do.
-                there = await still_there(one.kept, due, patience=WAKE_TIMEOUT_S)
-                # Nothing stands for it any more: it may be the last one, and only goes by hand.
-                if not is_replaced(one.kept, one.every, there):
-                    continue
+            # Nothing stands for it any more: it may be the last one, and only goes by hand.
+            if not await _has_its_version(one, due):
+                continue
+            # Should its disk stop here for longer, the version kept may have gone when it wakes.
+            work = partial(erase, by_hand=False, until=time.monotonic() + WAKE_TIMEOUT_S)
             try:
-                done = await ask(
-                    folder, partial(erase, by_hand=False), one.trash, one.entry_id, seconds=ERASE_TIMEOUT_S,
-                )
+                done = await ask(folder, work, one.trash, one.entry_id, seconds=ERASE_TIMEOUT_S)
             except TimeoutError:
                 logger.warning("[DUPLICATES] The disk of %r stopped answering, its trash waits for tomorrow", folder)
                 break
@@ -59,6 +57,18 @@ async def empty_trash(db: AsyncSession) -> None:
                 continue  # told in the log already
             logger.info("[DUPLICATES] Gone from the trash, its days are over: %r", done.name)
             await remember(db, DELETED, done)
+
+
+async def _has_its_version(one: Due, answers: Mapping[str, object]) -> bool:
+    """Asked for each, just before it goes: a version kept may leave while the others do."""
+    if one.kept is None:
+        return True  # nothing of it is left but its card
+    asked = time.monotonic()
+    there, _ = await still_there(one.kept, answers, patience=WAKE_TIMEOUT_S)
+    if time.monotonic() - asked > ANSWER_TIMEOUT_S:
+        # What the quick disks said is as old as the slowest answer, and that one is quick now.
+        there, _ = await still_there(one.kept, answers, patience=WAKE_TIMEOUT_S)
+    return is_replaced(one.kept, one.every, there)
 
 
 def _count(folder: str, days: int | None, now: float) -> list[Due]:

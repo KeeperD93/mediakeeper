@@ -292,7 +292,7 @@ async def test_each_disk_is_only_asked_for_its_own_files(media, monkeypatch):
     monkeypatch.setattr(_folders, "_vouches", lambda *question: bool(asked.append(question)) or True)
     kept = [_trash.Kept(str(path), 1, 1) for path in (here, there)]
 
-    assert await _folders.still_there(kept, {str(media): [], str(other): []}) == set(kept)
+    assert await _folders.still_there(kept, {str(media): [], str(other): []}) == (set(kept), True)
 
     assert sorted(asked) == sorted([(kept[0], str(media)), (kept[1], str(other))])
 

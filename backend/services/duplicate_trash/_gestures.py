@@ -279,8 +279,9 @@ def forget(trash: Path, entry_id: str) -> Done | str:
     return errs.DELETE_FAILED if _name_taken(entry) else errs.ALREADY_DONE
 
 
-def erase(trash: Path, entry_id: str, *, by_hand: bool) -> Done | str:
-    """Delete an entry for good. ``by_hand``: asked for in the page, what came back half way may go too."""
+def erase(trash: Path, entry_id: str, *, by_hand: bool, until: float | None = None) -> Done | str:
+    """Delete an entry for good. ``by_hand``: asked for in the page, what came back half way may go too.
+    ``until``: once past, nothing is deleted any more, the version kept was looked for too long ago."""
     if isinstance(forget(trash, entry_id), Done):
         return errs.ALREADY_DONE  # its file is elsewhere on the disk: no place is given back
     try:
@@ -288,6 +289,8 @@ def erase(trash: Path, entry_id: str, *, by_hand: bool) -> Done | str:
         if entry is None:
             return errs.ALREADY_DONE
         done = _done(entry, read_card(entry), content_of(entry))
+        if until is not None and time.monotonic() > until:
+            raise TimeoutError("its disk answers too late")
         return done if _erase(entry) else errs.ALREADY_DONE
     except OSError as exc:
         # Still listed, as being deleted: the daily task tries again.
