@@ -61,7 +61,7 @@ class AskedLine(_Strict):
     # The file of this name that the person agreed to replace.
     replaces: SeenFile | None = None
     # The same for its subtitles and pictures: those of the same names that were shown.
-    replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=200)
+    replaces_beside: list[SeenBeside] = Field(default_factory=list, max_length=LINES_MAX)
     # For a folder: the one of this name that the person agreed to join.
     merges: bool = False
 
@@ -119,7 +119,8 @@ class ToldLine(BaseModel):
                 SeenBeside(name=name, size=mark.size, mtime=mark.mtime) for name, mark in (line.in_the_way() if is_taken else ())
             ],
             result=line.result, blocker=line.blocker, is_undone=is_undone,
-            was=SeenFile.of(main and (gestures.seen_at(main.before) if is_taken else main.was)),
+            # It may have gone since: the plan then tells what it was.
+            was=SeenFile.of(main and (is_taken and gestures.seen_at(main.before) or main.was)),
             # A whole folder is never replaced.
             existing=SeenFile.of(gestures.seen_at(after)) if after and is_taken and not line.is_folder else None,
             can_join=bool(main and after and is_taken and line.is_folder and gestures.can_join(main.before, after)),

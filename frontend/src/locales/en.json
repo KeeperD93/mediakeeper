@@ -1693,6 +1693,7 @@
       "done_twice": "It is in both places: the move was cut short. Compare the two, then delete the one too many.",
       "not_known": "MediaKeeper was stopped during this action, and this file was not found: check both folders.",
       "half_deleted": "MediaKeeper was stopped during this action: this folder is still there, but may have lost some of its files. Check it.",
+      "folder_not_emptied": "This folder is not empty: what is left in it was not moved, its name cannot be read or it came meanwhile.",
       "not_done": "Not done: the action was stopped before."
     }
   },

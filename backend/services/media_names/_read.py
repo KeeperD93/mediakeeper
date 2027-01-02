@@ -6,7 +6,12 @@ from functools import lru_cache
 from pathlib import PurePath
 from typing import NamedTuple
 
-from constants.media_names import NAME_WORDS, SPECIALS_FOLDERS, SURE_TAGS
+from constants.media_names import (
+    NAME_WORDS,
+    OTHER_SEASON_WORDS,
+    SPECIALS_FOLDERS,
+    SURE_TAGS,
+)
 from constants.video_files import VIDEO_SUFFIXES
 from services.duplicate_versions import read_episodes
 
@@ -14,19 +19,20 @@ from services.duplicate_versions import read_episodes
 _BESIDE_SUFFIXES = frozenset({".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup", ".nfo", ".jpg", ".png"})
 _FIRST_YEAR = 1900
 
-_SEASON_WORDS = "|".join(sorted({words.season for words in NAME_WORDS.values()}))
+_SEASON_WORDS = "|".join(sorted({words.season for words in NAME_WORDS.values()} | OTHER_SEASON_WORDS))
 # "Folge 9", "Capítulo 14", "Episódio 3": the words ``read_episodes`` does not know.
 _EPISODE_WORD_RE = re.compile(r"(?<!\w)(?:epis[oó]dio|folge|cap[ií]tulo)[ ._-]{0,3}(?P<number>\d{1,4})(?!\d)", re.IGNORECASE)
 # "ShowE05": the capital tells it from the name.
 _GLUED_RE = re.compile(r"(?<=[a-zà-ÿ])E(?P<number>\d{1,4})(?!\d)")
-# "2nd Season", "3e saison", "2. Staffel": told by its rank.
-_RANKED = rf"(?:st|nd|rd|th|er?|re|ère|[eè]me|nde|[ªº°.])[ ._-]{{1,3}}(?:{_SEASON_WORDS})(?!\w)"
-_SEASON_RANK_RE = re.compile(rf"(?<!\w)(?P<season>\d{{1,2}}){_RANKED}", re.IGNORECASE)
+# "2nd Season", "3e saison", "2. Staffel": told by its rank. After an article, it is the title: "Friday the 13th Season 2".
+_NO_ARTICLE = "".join(rf"(?<!\b{article}[ ._-])" for article in ("the", "le", "la", "les", "der", "die", "das", "el", "il", "a", "o"))
+_RANKED = rf"(?:st|nd|rd|th|a|[drtv]a|er?|re|ère|[eè]me|nde|[ªº°.])[ ._-]{{1,3}}(?:{_SEASON_WORDS})(?!\w)"
+_SEASON_RANK_RE = re.compile(rf"(?<!\w){_NO_ARTICLE}(?P<season>\d{{1,2}}){_RANKED}", re.IGNORECASE)
 _SEASON_WORD_RE = re.compile(rf"(?<!\w)(?:{_SEASON_WORDS})[ ._-]{{0,3}}(?P<season>\d{{1,2}})(?!\d)", re.IGNORECASE)
 _SEASON_LETTER_RE = re.compile(r"(?<![a-z0-9])s(?P<season>\d{1,2})(?![a-z0-9])", re.IGNORECASE)
 # Where a title ends when the name goes on with its season or its episode.
 _NUMBERED_RE = re.compile(
-    rf"(?<![a-z0-9])(?:\d{{1,2}}{_RANKED}|"
+    rf"(?<![a-z0-9])(?:{_NO_ARTICLE}\d{{1,2}}{_RANKED}|"
     r"s\d{1,4}(?:[ ._-]{0,3}e\d{1,4}|(?![a-z0-9]))|\d{1,2}x\d{2,3}(?!\d)"
     rf"|(?:{_SEASON_WORDS}|[eé]p(?:isode)?|epis[oó]dio|folge|cap[ií]tulo)s?[ ._-]{{0,3}}\d|e\d{{2,4}}(?![a-z0-9]))",
     re.IGNORECASE,
@@ -84,15 +90,28 @@ def read_name(name: str) -> Told:
         return Told(season, found.first, found.last)
     match = _EPISODE_WORD_RE.search(text) or _GLUED_RE.search(text)
     if not match:
-        # "Show S2 - 05": the season is told, its bare number is read with those of its neighbours.
-        return Told(_season_in(text))
+        return Told(_season_beside_a_number(text))
     number = int(match["number"])
     return Told(_season_in(text), number, number)
 
 
+def _find_season(text: str) -> re.Match[str] | None:
+    return _SEASON_RANK_RE.search(text) or _SEASON_WORD_RE.search(text) or _SEASON_LETTER_RE.search(text)
+
+
 def _season_in(text: str) -> int | None:
-    match = _SEASON_RANK_RE.search(text) or _SEASON_WORD_RE.search(text) or _SEASON_LETTER_RE.search(text)
+    match = _find_season(text)
     return int(match["season"]) if match else None
+
+
+def _season_beside_a_number(text: str) -> int | None:
+    """The season of "Show S2 - 05", whose bare number is read with those of its neighbours. The only number of "Show
+    Second Season - 05" is that of its episode."""
+    match = _find_season(text)
+    if not match:
+        return None
+    rest = _GROUPS_RE.sub(" ", f"{text[: match.start()]} {text[match.end():]}").strip()
+    return int(match["season"]) if any(place.match(rest) for place in _BARE_PLACES) else None
 
 
 def _is_specials(text: str) -> bool:

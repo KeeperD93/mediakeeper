@@ -300,10 +300,11 @@ async def test_what_is_deleted_goes_with_what_goes_with_it(media):
 
 async def test_a_video_is_only_deleted_when_it_is_asked_for_itself(media):
     """Said to be a subtitle or a picture that goes with it, another film would go without a word."""
-    for name in ("crime.mkv", "crime.fr.srt", "crime-scene.mkv", "crime-trailer.mkv"):
+    others = ["crime-scene.fr.srt", "crime-scene.mkv", "crime-trailer.mkv"]
+    for name in ("crime.mkv", "crime.fr.srt", *others):
         write(media / name)
     lines = await run([Wanted(str(media / "crime.mkv"))], delete=True)
-    assert (tree(media).keys(), lines["crime.mkv"].left) == ({"crime-scene.mkv", "crime-trailer.mkv"}, ["crime-trailer.mkv"])
+    assert (sorted(tree(media)), sorted(lines["crime.mkv"].left)) == (others, others)
 
 
 async def test_two_files_that_only_differ_by_their_capitals_are_two_files(media):
@@ -311,24 +312,29 @@ async def test_two_files_that_only_differ_by_their_capitals_are_two_files(media)
     if (media / "movie.mkv").exists():
         pytest.skip("this disk takes them for one")
     write(media / "movie.mkv")
+    # Sent to two places, both come back.
+    moved = await run([Wanted(str(media / name), name=f"{n}.mkv") for n, name in enumerate(("Movie.mkv", "movie.mkv"))])
+    assert set(results(moved).values()) == {DONE}
+    assert set(results(await run([back(line) for line in moved.values()])).values()) == {DONE}
+    assert tree(media) == {"Movie.mkv": "Movie.mkv", "movie.mkv": "movie.mkv"}
     lines = await run([Wanted(str(media / name)) for name in ("Movie.mkv", "movie.mkv")], delete=True)
     assert (set(results(lines).values()), tree(media)) == ({DONE}, {})
 
 
 @needs_symlinks
-async def test_a_library_of_links_is_put_in_order_like_any_other(media, tmp_path):
+async def test_a_library_of_links_is_put_in_order_like_any_other(media):
     """A list tells the size of the file a link leads to, not that of the link."""
-    real = write(tmp_path / "elsewhere/real.mkv", "a whole film")
+    real = write(media / "store/real.mkv", "a whole film")
     (media / "films").mkdir()
     (media / "a.mkv").symlink_to(real)
     other = media / "films/Movie.mkv"
-    other.symlink_to(write(tmp_path / "elsewhere/other.mkv", "another"))
+    other.symlink_to(write(media / "store/other.mkv", "another"))
     wanted = Wanted(str(media / "a.mkv"), folder=str(media / "films"), name="Movie.mkv", seen=seen_at(media / "a.mkv"))
     refused = (await run([wanted]))["a.mkv"]
     assert refused.result == DESTINATION_EXISTS
     assert results(await run([replace(wanted, replaces=seen_at(other))])) == {"a.mkv": DONE}
     assert (other.is_symlink(), other.read_text(), real.read_text()) == (True, "a whole film", "a whole film")
-    assert (tmp_path / "elsewhere/other.mkv").read_text() == "another"
+    assert (media / "store/other.mkv").read_text() == "another"
 
 
 async def test_deleting_the_old_version_keeps_the_subtitles_of_the_new_one(media):

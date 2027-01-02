@@ -9,6 +9,7 @@ from api.auth import get_current_user
 from core.database import get_db, release_connection
 from core.i18n import get_request_locale
 from models.user import User
+from services.emby.library import get_library_folders
 from services.file_manager import Home, Title, find_homes
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager.release_tags import get_tags
@@ -53,8 +54,9 @@ async def homes(
     if not {req.here, req.new_series or req.here, req.new_films or req.here} <= MEDIA_FOLDERS.keys():
         raise HTTPException(status_code=404, detail="category_not_found")
     ignored = await get_tags(db)
+    libraries = await get_library_folders(db)
     await release_connection(db)
     return await asyncio.to_thread(
         find_homes, dict(MEDIA_FOLDERS), [Title(**one.model_dump()) for one in req.titles], ignored,
-        tmdb_language(req.language or locale), here=req.here, new_series=req.new_series, new_films=req.new_films,
+        tmdb_language(req.language or locale), here=req.here, new_series=req.new_series, new_films=req.new_films, libraries=libraries,
     )

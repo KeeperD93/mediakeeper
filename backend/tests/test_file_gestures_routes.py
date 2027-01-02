@@ -383,3 +383,13 @@ async def test_what_was_not_replaced_is_not_told_as_replaced(authed_client, medi
     write(media / "films/Movie.mkv", "better than both")
     [told] = await _lines(authed_client, await _ask(authed_client, "move", line | {"replaces": told["existing"]}))
     assert (told["result"], told["replaced"]) == (TARGET_CHANGED, [])
+
+
+async def test_a_file_gone_since_it_was_refused_is_still_told_to_compare(authed_client, media):
+    """Another program took it meanwhile: without its size, the page could compare none of the others."""
+    for name in ("films/Movie.mkv", "new/Movie.mkv"):
+        write(media / name, name)
+    told = await _ask(authed_client, "move", {"path": str(media / "new/Movie.mkv"), "folder": str(media / "films")})
+    (media / "new/Movie.mkv").unlink()
+    [line] = await _lines(authed_client, told)
+    assert (line["was"]["size"], line["existing"]["size"]) == (len("new/Movie.mkv"), len("films/Movie.mkv"))

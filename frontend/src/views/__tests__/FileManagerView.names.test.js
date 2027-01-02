@@ -237,16 +237,13 @@ describe('new media manager — names', () => {
     expect(asked).toHaveLength(calls)
   })
 
-  it('goes on for as long as names come, then gives up rather than search for ever', async () => {
+  it('goes on for as long as its size may ask for, then gives up', async () => {
     const waits = [null, 'waiting']
-    // One more name at each of the first calls, then none.
+    // Seasons and episodes are asked for first: several calls may bring no name.
     await open((_, call) =>
-      proposal(
-        Object.fromEntries(
-          Object.entries(ABC).map(([name, named], i) => [name, i < call ? named : waits]),
-        ),
-        { is_partial: true },
-      ),
+      proposal(call < 8 ? { ...ABC, 'b.mkv': waits, 'c.mkv': waits } : ABC, {
+        is_partial: call < 8,
+      }),
     )
     await settle()
     expect(newNames()).toEqual(['Show - S01E01', 'Show - S01E02', 'Show - S01E03'])
@@ -254,7 +251,7 @@ describe('new media manager — names', () => {
     await open(proposal({ ...ABC, 'c.mkv': waits }, { is_partial: true }))
     await settle()
     const calls = asked.length
-    expect(calls).toBeLessThan(10)
+    expect(calls).toBeLessThan(20)
     await settle()
     expect(asked).toHaveLength(calls)
     expect(state('c.mkv')).toBe('Unknown')

@@ -9,7 +9,7 @@ from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _ensure_within_media_roots
 from services.media_manager.files import _describe, _has_listable_name, by_name
-from services.media_names import season_of_folder
+from services.media_names import read_title, season_of_folder
 from services.path_config import is_path_within_backup_dir
 
 logger = logging.getLogger("mediakeeper.file_manager")
@@ -70,16 +70,21 @@ def _files_inside(folder: Path, unreadable: list[OSError], whole: list[Path]) ->
 
 
 def _is_one_thing(folder: Path) -> bool:
-    """Whether what a folder holds is to be left in it: a disc, or the extras of a film or of a show. One that holds
-    seasons is a show of that name."""
+    """Whether what a folder holds is to be left in it: a disc, or the extras of a film or of a show."""
     if folder.name.upper() in DISC_FOLDERS:
         return True
     try:
-        return folder.name.lower() in BONUS_FOLDERS and not any(
-            season_of_folder(one.name) is not None for one in folder.iterdir() if one.is_dir()
-        )
+        return folder.name.lower() in BONUS_FOLDERS and not _is_a_show(folder)
     except OSError:
         return True
+
+
+def _is_a_show(folder: Path) -> bool:
+    """Whether a folder that is named as extras are is a show of this name: it has seasons, and those around it none."""
+    def has_seasons(one: Path) -> bool:
+        return any(season_of_folder(inside.name) is not None for inside in one.iterdir() if inside.is_dir())
+
+    return has_seasons(folder) and not has_seasons(folder.parent) and read_title(folder.parent.name, ()).year is None
 
 
 def _together(folder: Path, opened: Sequence[str]) -> dict:

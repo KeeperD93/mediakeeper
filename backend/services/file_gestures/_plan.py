@@ -67,10 +67,10 @@ def plan_deletions(wanted: Sequence[Wanted]) -> tuple[list[Line], list[Step]]:
     _refuse_twice(lines)
     good = [line for line in lines if line.result is None]
     for line, own in _companions([line for line in good if not line.is_folder]):
-        # Another video only goes when it is asked for itself, were it a trailer.
-        videos = [path for path in own if path.suffix.lower() in VIDEO_SUFFIXES]
-        line.left += [path.name for path in videos]
-        line.files += [Carried(path, None, mark_of(path)) for path in own if path not in videos]
+        # Another video only goes when it is asked for itself, were it a trailer: it stays with its own subtitles.
+        extras = tuple(path.stem for path in own if path.suffix.lower() in VIDEO_SUFFIXES)
+        line.left += [path.name for path in own if path.name.startswith(extras)]
+        line.files += [Carried(path, None, mark_of(path)) for path in own if not path.name.startswith(extras)]
     return lines, [(Part.WHOLE, line) for line in good]
 
 
@@ -238,9 +238,13 @@ def _take_agreed(line: Line, one: Wanted, *, is_taken: bool) -> tuple[str | None
         if line.is_folder or main.after.is_dir():
             return DESTINATION_EXISTS, main.after.name
         agreed[main.after.name] = one.replaces
-    for carried in line.files:
+    for carried in list(line.files):
         # The other files of the one replaced stay: only the names that are needed are taken.
         place = carried.after
+        if carried is not main and place and place.is_dir():
+            # A folder is never replaced, and nobody could tell what to do with it.
+            line.leave(carried, carried.before)
+            continue
         seen = agreed.get(place.name) if place else None
         if place and seen and is_there(place):
             if not is_as_seen(place, seen):
@@ -272,11 +276,13 @@ def _refuse_taken(lines: list[Line], wanted: Sequence[Wanted]) -> None:
         refused = []
         for line in kept:
             given = {same_name(one.before) for one in line.replaced}
-            for one in line.files:
-                spot = same_name(one.after) if one.after else ""
-                is_taken = one.after is not None and is_there(one.after) and spot not in leaving and spot not in given
-                if is_taken or taken.setdefault(spot, line.rank) != line.rank:
-                    line.result, line.blocker = DESTINATION_EXISTS, one.after and one.after.name
+            for place in (one.after for one in line.files if one.after):
+                spot = same_name(place)
+                is_taken = is_there(place) and spot not in leaving and spot not in given
+                # Put back, two files were side by side already, were it by their capitals alone.
+                claimed = str(place) if wanted[line.rank].is_exact else spot
+                if is_taken or taken.setdefault(claimed, line.rank) != line.rank:
+                    line.result, line.blocker = DESTINATION_EXISTS, place.name
                     refused.append(line)
                     break
         if not refused:

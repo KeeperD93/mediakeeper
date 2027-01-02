@@ -17,6 +17,7 @@ def _told(folder, video: str, *others: str) -> tuple[set[str], set[str], set[str
 @pytest.mark.parametrize("name", [
     "Movie.srt", "Movie.fr.srt", "Movie.pt-BR.forced.ass", "Movie.idx", "Movie.sub", "Movie.nfo", "Movie.jpg",
     "Movie-poster.jpg", "Movie-fanart1.webp", "Movie-thumb.PNG", "Movie-trailer.mp4", "Movie-deletedscene2.mkv", "Movie.sample.mkv",
+    "Movie-interview.mkv", "Movie-short.mkv", "Movie-scene.mkv", "Movie-deleted.mkv", "Movie-other.mkv",
 ])
 def test_what_is_its_own(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == ({name}, set(), set())
@@ -27,7 +28,7 @@ def test_what_starts_with_its_name_and_says_no_more_is_named(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), {name})
 
 
-@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg", "Movieland-trailer.mkv", "Movie.trailer.mkv", "Movie-scene.mkv", "Movie-short.mkv", "Movie-interview.mkv"])
+@pytest.mark.parametrize("name", ["Movies.fr.srt", "Another.srt", "folder.jpg", "movie.nfo.txt", "tvshow.nfo", "Movieland-poster.jpg", "Movieland-trailer.mkv", "Movie.trailer.mkv"])
 def test_what_is_of_something_else_is_not_told(tmp_path, name):
     assert _told(tmp_path, "Movie.mkv", name) == (set(), set(), set())
 
@@ -68,3 +69,8 @@ def test_a_name_that_is_no_text_stays_and_is_told_as_far_as_it_can_be(tmp_path):
         pytest.skip("this disk takes no such name")
     own, _, left = files_beside([video])[video]
     assert (own, [told_name(path) for path in left]) == ([], ["Movie.?.srt"])
+
+
+def test_the_subtitle_of_an_extra_goes_where_the_extra_does(tmp_path):
+    others = {"Movie-interview.mkv", "Movie-interview.fr.srt", "Movie.fr.srt"}
+    assert _told(tmp_path, "Movie.mkv", *others) == (others, set(), set())

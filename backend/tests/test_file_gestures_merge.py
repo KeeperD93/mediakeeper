@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from constants.file_gestures import NOT_EMPTIED
 from tests._gestures_bench import tree, write
 from tests._media_helpers import link_folder
 from tests.test_file_gestures_routes import ROUTE, _ask, _undo, media  # noqa: F401
@@ -133,3 +134,24 @@ async def test_a_disc_joins_the_rest_as_a_whole(authed_client, media):  # noqa: 
         "films/Movie/BDMV/STREAM/00001.m2ts", "films/Movie/BDMV/index.bdmv", "films/Movie/extra.nfo", "films/Movie/Movie.mkv",
     }
     assert not (media / "new/Movie").exists()
+
+
+async def test_what_cannot_be_named_is_told_through_its_folder(authed_client, media):  # noqa: F811
+    """A name that is no text cannot be written down: left without a word, nobody would look for it."""
+    write(media / "new/Show/a.mkv")
+    write(media / "series/Show/b.mkv")
+    try:
+        write(media / "new/Show/\udce9.srt", "x")
+        write(media / "new/Show/\udce9/c.mkv", "y")
+    except (OSError, UnicodeError):
+        pytest.skip("this disk takes no such name")
+    told = await _ask(authed_client, "move", {"path": str(media / "new/Show"), "folder": str(media / "series"), "merges": True})
+    lines = (await authed_client.get(f"{ROUTE}/{told['id']}/lines")).json()
+    assert {Path(one["path"]).name: one["result"] for one in lines} == {"Show": NOT_EMPTIED, "a.mkv": "done"}
+
+
+async def test_two_empty_folders_go_together(authed_client, media):  # noqa: F811
+    for name in ("new/Show/Season 1", "new/Show/Season 2", "series/Show/Season 1"):
+        (media / name).mkdir(parents=True)
+    told = await _ask(authed_client, "move", {"path": str(media / "new/Show"), "folder": str(media / "series"), "merges": True})
+    assert (told["status"], list((media / "new").iterdir())) == ("done", [])

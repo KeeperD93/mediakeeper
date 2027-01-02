@@ -1,6 +1,7 @@
 """After a brutal stop: what became of a line, as the disks tell. Each file is looked for at both of its places."""
 import logging
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
 from constants.file_gestures import DONE, HALF_DELETED, NOT_DONE, NOT_KNOWN, SAME, TWICE
@@ -21,8 +22,7 @@ def judge(line: Line) -> str:
         return NOT_DONE if is_there(main.before) else SAME
     if main.after is None:
         return _judge_deletion(line)
-    for one in line.files:
-        _out_of_aside(one)
+    _out_of_aside(line)
     was_left, is_arrived = _is_it(main.before, main, line), _is_it(main.after, main, line)
     if line.around and not is_disk_there(main.before.parent, line.around):
         # Its disk may come back with the original still there.
@@ -35,6 +35,27 @@ def judge(line: Line) -> str:
         for one in line.files:
             one.now = one.after and mark_of(one.after)
     return DONE if is_arrived else NOT_DONE
+
+
+def is_waiting(line: Line) -> bool:
+    """Whether a file of this line still bears the name it waited with."""
+    return any(one.via is not None and is_there(one.via) for one in line.files)
+
+
+def finish_exchanges(lines: Sequence[Line]) -> None:
+    """Carry to their end the exchanges that were cut when neither place of a file was free: the lines that were to free
+    them are done, the last one first, as they would have been."""
+    left = {same_name(line.files[0].before): line for line in lines if line.result == NOT_DONE and not line.is_folder}
+    for line in filter(is_waiting, lines):
+        chain = [line]
+        while (after := chain[-1].files[0].after) and (following := left.pop(same_name(after), None)):
+            chain.append(following)
+        for one in reversed(chain[1:]):
+            for carried in one.files:
+                if carried.after and not is_there(carried.after):
+                    _move(carried.before, carried.after)
+            one.result = judge(one)
+        line.result = judge(line)
 
 
 def _judge_deletion(line: Line) -> str:
@@ -69,10 +90,20 @@ def _is_written_so(path: Path, one: Carried) -> bool:
         return False
 
 
-def _out_of_aside(one: Carried) -> None:
-    """A file left under the name it waited with takes its own, or the one it had."""
-    if one.via and one.after and is_there(one.via):
-        _move(one.via, one.before if is_there(one.after) else one.after)
+def _out_of_aside(line: Line) -> None:
+    """Files left under the names they waited with take their own once the video has its place, or can have it, else
+    those they had."""
+    main = line.files[0]
+    if main.after is None:
+        return
+    is_waiting = main.via is not None and is_there(main.via)
+    goes_on = not is_there(main.after) or line.may_replace(main.after) if is_waiting else _is_it(main.after, main, line)
+    for one in line.files:
+        if one.via is None or one.after is None or not is_there(one.via):
+            continue
+        is_agreed = goes_on and line.may_replace(one.after)
+        first, other = (one.after, one.before) if goes_on else (one.before, one.after)
+        _move(one.via, first if is_agreed or not is_there(first) else other, replace=is_agreed)
 
 
 def _join(one: Carried, line: Line, is_arrived: bool) -> None:

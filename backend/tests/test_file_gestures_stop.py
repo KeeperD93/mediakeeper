@@ -5,7 +5,7 @@ import pytest
 
 from constants.file_gestures import DONE, HALF_DELETED, NOT_DONE, NOT_KNOWN, TWICE
 from services.file_gestures import _work
-from services.file_gestures._judge import judge
+from services.file_gestures._judge import finish_exchanges, judge
 from services.file_gestures._line import Line, mark_of
 from services.file_gestures._order import in_order
 from services.file_gestures._plan import plan_deletions, plan_moves
@@ -56,6 +56,7 @@ def _run_until_cut(wanted: list[Wanted]) -> list[Line]:
 def _settle(lines: list[Line]) -> dict[str, str]:
     for line in reversed(lines):
         line.result = judge(line)
+    finish_exchanges(lines)
     return {Path(line.asked).name: line.result or "" for line in lines}
 
 
@@ -91,6 +92,24 @@ async def test_an_exchange_cut_in_the_middle_hides_nothing(media, monkeypatch, m
     assert sorted(held.values()) == ["E1.fr.srt", "E1.mkv", "E2.fr.srt", "E2.mkv"]
     assert not any("MediaKeeper" in name for name in held), held
     assert set(told.values()) <= {DONE, NOT_DONE}
+
+
+@pytest.mark.parametrize("moves", range(11))
+async def test_a_round_of_three_cut_in_its_middle_is_carried_to_its_end(media, monkeypatch, moves):
+    """Neither place of the one that waits may be free: a file nobody looks for would keep a name of passage."""
+    for n in (1, 2, 3, 4):
+        write(media / f"E{n}.mkv")
+        write(media / f"E{n}.fr.srt")
+    _cut_after(monkeypatch, moves)
+    lines = _run_until_cut(rename(media, ("E1.mkv", "E2.mkv"), ("E2.mkv", "E3.mkv"), ("E3.mkv", "E1.mkv"), ("E4.mkv", "E5.mkv")))
+    monkeypatch.undo()
+    told = _settle(lines)
+    held = tree(media)
+    assert not [name for name in held if "MediaKeeper" in name], held
+    assert set(told.values()) <= {DONE, NOT_DONE}
+    for line in lines:
+        place = line.files[0].after if line.result == DONE else line.files[0].before
+        assert (held[place.name], held[place.with_suffix(".fr.srt").name]) == (Path(line.asked).name, f"{Path(line.asked).stem}.fr.srt")
 
 
 async def test_a_file_at_both_places_is_told_so(media):
@@ -184,3 +203,18 @@ async def test_a_subtitle_copied_whose_original_stays_took_its_place_all_the_sam
     write(media / "new/Movie.fr.srt", "new")
     assert _settle([line]) == {"Movie.mkv": DONE}
     assert (line.left, [one.before.name for one in line.replaced], len(line.files)) == (["Movie.fr.srt"], ["Movie.mkv", "Movie.fr.srt"], 2)
+
+
+@pytest.mark.parametrize("moves", range(9))
+async def test_a_chain_of_subtitles_that_replaces_one_hides_nothing_when_cut(media, monkeypatch, moves):
+    """Each takes the name of the one before, and the first that of an orphan that was agreed to."""
+    for name in ("Movie.fr.mkv", "Movie.fr.srt", "Movie.fr.fr.srt", "Movie.srt"):
+        write(media / name)
+    beside = (("Movie.srt", mark_of(media / "Movie.srt")),)
+    _cut_after(monkeypatch, moves)
+    told = _settle(_run_until_cut([Wanted(str(media / "Movie.fr.mkv"), name="Movie.mkv", replaces_beside=beside)]))
+    held = tree(media)
+    assert not [name for name in held if "MediaKeeper" in name], held
+    assert set(held.values()) >= {"Movie.fr.mkv", "Movie.fr.srt", "Movie.fr.fr.srt"}
+    if told == {"Movie.fr.mkv": DONE}:
+        assert (held["Movie.srt"], held["Movie.fr.srt"]) == ("Movie.fr.srt", "Movie.fr.fr.srt")

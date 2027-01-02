@@ -19,6 +19,11 @@ NAME_WORDS: Final[dict[str, NameWords]] = {
     "ja-JP": NameWords("Season", "Episode"),
 }
 
+# The folder of a season in languages titles are not looked up in: a library may be kept in any of them.
+OTHER_SEASON_WORDS: Final[frozenset[str]] = frozenset({
+    "seizoen", "säsong", "sæson", "sesong", "kausi", "sezon", "сезон", "シーズン", "시즌",
+})
+
 # How the cut of a film is written at the end of its name, by the names ``cuts_in`` gives them. Media servers show
 # what follows the last dash as the version. Another cut keeps the words it came with.
 CUT_LABELS: Final[dict[str, dict[str, str]]] = {
