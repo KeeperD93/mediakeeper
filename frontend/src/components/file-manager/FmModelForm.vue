@@ -5,6 +5,7 @@
       <input
         :ref="element => (inputs[kind.key] = element)"
         v-model="models[kind.key]"
+        :data-first="kind.key === first || undefined"
         class="fm-mw-input"
         maxlength="200"
         required
@@ -66,7 +67,11 @@ import FmRules from './FmRules.vue'
 import { exampleOf, MOVIE_WORDS, SERIES_WORDS, toKept, toShown } from './models'
 
 /** The models and the replacements of every name. ``save`` gives what changes in these settings. */
-const props = defineProps({ naming: { type: Object, required: true } })
+const props = defineProps({
+  naming: { type: Object, required: true },
+  // The model to write first.
+  first: { type: String, default: 'series' },
+})
 const emit = defineEmits(['save'])
 const { t } = useI18n()
 
@@ -122,8 +127,6 @@ const save = () =>
     saved: saved.value,
     rules: rules.value.filter(one => one.find),
   })
-
-defineExpose({ focus: kind => inputs[kind].focus() })
 </script>
 
 <style scoped>

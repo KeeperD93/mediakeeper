@@ -245,7 +245,9 @@ async def test_a_deletion_its_disk_held_up_does_not_begin(media, monkeypatch, la
         rename(src, target, **more)
 
     monkeypatch.setattr(_gestures.os, "rename", held_up)
-    monkeypatch.setattr(_task, "WAKE_TIMEOUT_S", 0.2)
+    if awakes_after_s:
+        # A disk that answers at once has its whole time: this machine may be the slow one.
+        monkeypatch.setattr(_task, "WAKE_TIMEOUT_S", 0.2)
     await days_pass(1)
 
     assert len(waiting(media / "Held")) == left

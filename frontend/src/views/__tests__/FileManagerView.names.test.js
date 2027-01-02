@@ -29,6 +29,8 @@ const TITLE = {
   missing: [],
 }
 const SHOW = { id: 1, title: 'Show', year: '2005', poster: '' }
+/** What tells where a title is put away, whoever chose it. */
+const KNOWN = { original: 'その他', genre_ids: [16], language: 'ja' }
 
 /** What the server proposes: for each file its name, then its state and why. */
 const proposal = (lines, more = {}) => ({
@@ -202,14 +204,14 @@ describe('new media manager — names', () => {
   it('a title is chosen for all, or for the ticked lines only', async () => {
     await open(
       proposal(ABC, {
-        titles: [{ ...TITLE, found: SHOW, others: [{ ...SHOW, id: 2, title: 'Other' }] }],
+        titles: [{ ...TITLE, found: SHOW, others: [{ ...SHOW, ...KNOWN, id: 2, title: 'Other' }] }],
       }),
     )
     await click(line('a.mkv').querySelector('.fm-box')) // b and c stay ticked
     await choose('b.mkv', 'Give another title')
     await click(document.querySelector('.fm-tw-one'))
     await settle()
-    const other = { id: 2, is_series: true, title: 'Other', year: 2005 }
+    const other = { id: 2, is_series: true, title: 'Other', year: 2005, ...KNOWN }
     expect(asked.at(-1).files.map(one => one.title)).toEqual([undefined, other, other])
 
     await click(document.querySelector('.fm-title'))
@@ -236,6 +238,19 @@ describe('new media manager — names', () => {
     const calls = asked.length
     await settle()
     expect(asked).toHaveLength(calls)
+  })
+
+  it('counts the names to change among those that were looked for', async () => {
+    const [waits, letGo] = held(proposal(ABC))
+    const some = { ...ABC, 'a.mkv': ['a.mkv', 'done'], 'c.mkv': [null, 'waiting'] }
+    let isAnswered = false
+    await open(() => {
+      if (isAnswered) return waits()
+      isAnswered = true
+      return proposal(some, { is_partial: true })
+    })
+    expect(document.querySelector('.fm-to-change').textContent).toContain('(1)')
+    await letGo()
   })
 
   it('goes on for as long as its size may ask for, then gives up', async () => {

@@ -10,11 +10,14 @@ from threading import Thread
 from typing import cast
 
 from constants.file_gestures import (
+    ARRIVED,
     CONTENTS_CHANGED,
     DONE,
     ITEM_BUSY,
+    LEFT_IN_TRASH,
     NOT_DONE,
     NOT_KNOWN,
+    OLD_BACK_ALONE,
     OPEN_STATUSES,
     PLACE_NOT_FREED,
     SAME,
@@ -30,7 +33,7 @@ from . import _store as store
 from ._afterwards import look_again_soon, look_before_leaving
 from ._judge import finish_exchanges, is_waiting, judge
 from ._line import Line
-from ._order import Part, same_name
+from ._order import Part, Step, same_name
 from ._plan import plan_deletions, plan_moves
 from ._wanted import Wanted
 from ._work import do
@@ -113,7 +116,8 @@ async def _run(gesture_id: str, work: _Work) -> None:
             if taken.undoes:
                 await store.mark_undone(db, taken.undoes, _taken_back(work.lines))
             await store.finish(db, gesture_id, status)
-        if any(line.result == DONE for line in work.lines):
+        # An undo may have moved files whatever it says of its lines.
+        if taken.undoes or any(line.result in ARRIVED | {LEFT_IN_TRASH} for line in work.lines):
             look_again_soon()
     except Exception:
         logger.exception("[FILES] Gesture %s cut short", gesture_id)
@@ -123,14 +127,22 @@ async def _run(gesture_id: str, work: _Work) -> None:
 
 
 def _taken_back(lines: Sequence[Line]) -> list[int]:
-    """The lines of the first gesture these ones put back."""
-    return [line.of_rank for line in lines if line.of_rank is not None and line.result in {DONE, SAME}]
+    """The lines of the first gesture these ones put back, each whole: several files may have left for one line."""
+    # What was not found in the trash may be on a disk of a pool that is away: it can be asked for again.
+    over = {DONE, SAME, OLD_BACK_ALONE}
+    waiting = {line.of_rank for line in lines if line.result not in over}
+    return [rank for rank in dict.fromkeys(line.of_rank for line in lines) if rank is not None and rank not in waiting]
+
+
+def _plan(taken: store.Taken) -> tuple[list[Line], list[Step]]:
+    if taken.kind in {Kind.DELETE, Kind.TRASH}:
+        return plan_deletions(taken.wanted, to_trash=taken.kind is Kind.TRASH)
+    return plan_moves(taken.wanted)
 
 
 async def _do_all(gesture_id: str, work: _Work, taken: store.Taken) -> Status:
-    plan = plan_deletions if taken.kind is Kind.DELETE else plan_moves
     try:
-        lines, steps = await asyncio.to_thread(plan, taken.wanted)
+        lines, steps = await asyncio.to_thread(_plan, taken)
     except OSError:
         # A folder went while it was read: nothing was touched yet.
         logger.exception("[FILES] Gesture %s not planned", gesture_id)

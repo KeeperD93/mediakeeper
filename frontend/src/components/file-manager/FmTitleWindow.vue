@@ -17,6 +17,7 @@
       </div>
       <input
         v-model.trim="words"
+        data-first
         class="fm-tw-input"
         maxlength="200"
         required
@@ -118,6 +119,9 @@ function choose(found) {
     is_series: isSeries.value,
     title: found.title,
     year: found.year ? Number(found.year) : null,
+    original: found.original ?? '',
+    genre_ids: found.genre_ids ?? [],
+    language: found.language ?? '',
   }
   if (props.paths) props.paths.forEach(path => wish(path, { title }))
   else wanted.value = { ...wanted.value, title }

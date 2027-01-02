@@ -1,8 +1,16 @@
 """A line of a gesture as it was asked, kept as such until it is planned."""
 from dataclasses import dataclass
-from typing import Self
+from typing import NamedTuple, Self
 
 from ._line import Mark
+
+
+class GivenBack(NamedTuple):
+    """A file of the trash: the place it had, its entry, what it was, and the numbers of the folders around it."""
+    place: str
+    entry_id: str
+    was: Mark | None
+    around: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -28,6 +36,12 @@ class Wanted:
     # The folders to remove once they are empty, the outermost first: those made for it then, or those it leaves.
     made: tuple[str, ...] = ()
     of_rank: int | None = None
+    # What it replaces is lost, and not put in the trash.
+    for_good: bool = False
+    # To take out of the trash: the entry that holds what was at ``path``.
+    entry_id: str | None = None
+    # What comes back from the trash as this file leaves the place it had taken.
+    gives_back: tuple["GivenBack", ...] = ()
     # To delete a folder that was emptied: what it still held when the person agreed.
     left: tuple[str, ...] | None = None
 
@@ -37,7 +51,9 @@ class Wanted:
             "replaces": _told(self.replaces), "replaces_beside": [[name, _told(mark)] for name, mark in self.replaces_beside],
             "merges": self.merges, "is_exact": self.is_exact, "is_husk": self.is_husk,
             "files": [[path, name, _told(mark)] for path, name, mark in self.files], "around": list(self.around),
-            "made": list(self.made), "of_rank": self.of_rank, "left": None if self.left is None else list(self.left),
+            "made": list(self.made), "of_rank": self.of_rank, "for_good": self.for_good, "entry_id": self.entry_id,
+            "gives_back": [[one.place, one.entry_id, _told(one.was), one.around] for one in self.gives_back],
+            "left": None if self.left is None else list(self.left),
         }
 
     @classmethod
@@ -47,7 +63,11 @@ class Wanted:
             tuple((name, Mark(*mark)) for name, mark in told["replaces_beside"]),
             merges=told["merges"], is_exact=told["is_exact"], is_husk=told["is_husk"],
             files=tuple((path, name, _mark(mark)) for path, name, mark in told["files"]), around=tuple(told["around"]),
-            made=tuple(told["made"]), of_rank=told["of_rank"], left=None if told.get("left") is None else tuple(told["left"]),
+            made=tuple(told["made"]), of_rank=told["of_rank"], for_good=told.get("for_good", False), entry_id=told.get("entry_id"),
+            gives_back=tuple(
+                GivenBack(place, entry_id, _mark(was), tuple(around)) for place, entry_id, was, around in told.get("gives_back", ())
+            ),
+            left=None if told.get("left") is None else tuple(told["left"]),
         )
 
 

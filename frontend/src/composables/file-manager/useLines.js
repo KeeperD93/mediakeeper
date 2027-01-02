@@ -15,8 +15,13 @@ export function useLines(folder, hidden) {
   const wasTicked = ref(false)
   const showsOthers = ref(false)
   const drawn = ref(LINES_AT_ONCE)
-  // Where a selection with Shift starts from.
+  // Where a selection with Shift starts from, and what was ticked by then: it grows and shrinks from there.
   let from = null
+  let before = new Set()
+  const startFrom = (path, all) => {
+    from = path
+    before = new Set(all)
+  }
 
   /** One line: where a second click on the same order turns it round. */
   function sortBy(by) {
@@ -50,18 +55,34 @@ export function useLines(folder, hidden) {
     const paths = lines.value.map(one => one.path)
     const start = paths.indexOf(from)
     const end = paths.indexOf(path)
-    const next = isAlone ? new Set() : new Set(ticked.value)
     if (isRange && start >= 0) {
-      paths.slice(Math.min(start, end), Math.max(start, end) + 1).forEach(one => next.add(one))
-    } else {
-      if (!isAlone && next.has(path)) next.delete(path)
-      else next.add(path)
-      from = path
+      const inside = paths.slice(Math.min(start, end), Math.max(start, end) + 1)
+      ticked.value = new Set([...before, ...inside])
+      return
     }
+    const next = isAlone ? new Set() : new Set(ticked.value)
+    if (!isAlone && next.has(path)) next.delete(path)
+    else next.add(path)
+    startFrom(path, next)
+    ticked.value = next
+  }
+  /** Before a selection with Shift and the arrows: from this line, unless one is under way. */
+  function startRange(path) {
+    if (from !== null && ticked.value.has(path)) return
+    ticked.value = new Set([...ticked.value, path])
+    startFrom(path, ticked.value)
+    wasTicked.value = true
+  }
+  /** One line more, or less, which nobody clicked: the page may still tick the others. */
+  function tickOne(path, isOn) {
+    const next = new Set(ticked.value)
+    if (isOn) next.add(path)
+    else next.delete(path)
     ticked.value = next
   }
   const tickAll = () => {
     wasTicked.value = true
+    from = null
     const isAll = tickedLines.value.length === lines.value.length
     ticked.value = new Set(isAll ? [] : lines.value.map(one => one.path))
   }
@@ -72,6 +93,7 @@ export function useLines(folder, hidden) {
   }
   /** These lines and no other. */
   const setTicked = paths => {
+    from = null
     wasTicked.value = true
     ticked.value = new Set(paths)
   }
@@ -107,6 +129,8 @@ export function useLines(folder, hidden) {
     wasTicked,
     tickedLines,
     tick,
+    tickOne,
+    startRange,
     tickAll,
     untick,
     setTicked,

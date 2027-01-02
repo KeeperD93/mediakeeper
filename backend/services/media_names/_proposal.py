@@ -20,6 +20,10 @@ class ChosenTitle(_Strict):
     is_series: bool
     title: str = Field(min_length=1, max_length=300)
     year: int | None = Field(None, ge=1800, le=2200)
+    # What TMDB says besides: nothing of it makes the name, but where the title is put away depends on it.
+    original: str = Field("", max_length=300)
+    genre_ids: list[int] = Field([], max_length=50)
+    language: str = Field("", max_length=10)
 
 
 class AskedFile(_Strict):

@@ -98,9 +98,8 @@ export function useLineMenu({ open, edit, move, tell }) {
   }
 
   function forFolder(line) {
-    const folders = tickedLines.value.filter(
-      one => one.type === FILE_TYPE.FOLDER && one.place === line.place,
-    )
+    const tickedHere = tickedLines.value.filter(one => one.place === line.place)
+    const folders = tickedHere.filter(one => one.type === FILE_TYPE.FOLDER)
     const some = withTicked(line).filter(one => one.type === FILE_TYPE.FOLDER)
     return [
       item('open', FolderOpen, () => open(line)),
@@ -110,7 +109,7 @@ export function useLineMenu({ open, edit, move, tell }) {
         ? [item('extract', FolderUp, () => extract(some))]
         : []),
       ...(ticked.value.has(line.path) && folders.length > 1 && spot.value.place.key === line.place
-        ? [item('together', FolderOpen, () => openTogether(folders.map(one => one.name)))]
+        ? [item('together', FolderOpen, () => openTogether(tickedHere.map(one => one.name)))]
         : []),
     ]
   }

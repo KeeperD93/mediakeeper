@@ -62,7 +62,7 @@ async def empty_trash(db: AsyncSession) -> None:
 async def _has_its_version(one: Due, answers: Mapping[str, object]) -> bool:
     """Asked for each, just before it goes: a version kept may leave while the others do."""
     if one.kept is None:
-        return True  # nothing of it is left but its card
+        return True
     asked = time.monotonic()
     there, _ = await still_there(one.kept, answers, patience=WAKE_TIMEOUT_S)
     if time.monotonic() - asked > ANSWER_TIMEOUT_S:

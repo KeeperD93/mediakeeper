@@ -70,8 +70,8 @@ async def test_the_extras_of_a_show_keep_the_name_they_are_known_by(authed_clien
 async def test_a_folder_of_thousands_is_read_once(authed_client, media, monkeypatch):  # noqa: F811
     shows = [f"Show {n}" for n in range(30)]
     _fill(media, *(f"series/{one}/Season {n}/a.mkv" for one in shows for n in (1, 2)))
-    read, folders_in = [], _folder_names._folders_in
-    monkeypatch.setattr(_folder_names, "_folders_in", lambda folder: read.append(folder) or folders_in(folder))
+    read, folders_in = [], _folder_names.folders_in
+    monkeypatch.setattr(_folder_names, "folders_in", lambda folder: read.append(folder) or folders_in(folder))
     await _named(authed_client, media, *(f"series/{one}" for one in shows), *(f"series/Show 1/Season {n}" for n in (1, 2)))
     # Each once, the one that holds them all included.
     assert sorted(folder.name for folder in read) == sorted([*shows, "Season 1", "Season 2", "series"])

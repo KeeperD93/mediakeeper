@@ -179,7 +179,7 @@ describe('duplicates page — the settings of the trash', () => {
     await openPage()
 
     await type('15')
-    expect(question()).toContain('1 file will be deleted at the next run.')
+    expect(question()).toContain('1 item will be deleted at the next run.')
     await click(button('Cancel', find('.mk-confirm-panel')))
     expect(asked('/trash/settings')).toEqual([])
     expect(days().value).toBe('30')
@@ -199,7 +199,7 @@ describe('duplicates page — the settings of the trash', () => {
 
     await type('10')
 
-    expect(question()).toContain('1 file will be deleted at the next run.')
+    expect(question()).toContain('1 item will be deleted at the next run.')
   })
 
   it('counts a file one day short of the new time: the next run is that day', async () => {
@@ -209,7 +209,7 @@ describe('duplicates page — the settings of the trash', () => {
 
     await type('10')
 
-    expect(question()).toContain('1 file will be deleted at the next run.')
+    expect(question()).toContain('1 item will be deleted at the next run.')
   })
 
   it('counts a file the list held for due, when a longer time was chosen since', async () => {
@@ -222,7 +222,7 @@ describe('duplicates page — the settings of the trash', () => {
 
     await type('10')
 
-    expect(question()).toContain('1 file will be deleted at the next run.')
+    expect(question()).toContain('1 item will be deleted at the next run.')
   })
 
   it.each([

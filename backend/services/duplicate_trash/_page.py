@@ -36,9 +36,9 @@ async def list_trash(db: AsyncSession) -> dict:
     return {
         "items": [
             {
-                **{key: value for key, value in entry.items() if key not in ("limit", "kept", "every")},
+                **{key: value for key, value in entry.items() if key not in ("limit", "kept", "every", "agreed")},
                 "left": max(0, (days or entry["limit"]) - entry["counted"]),
-                "replaced": is_replaced(entry["kept"], entry["every"], there)
+                "replaced": entry["agreed"] or is_replaced(entry["kept"], entry["every"], there)
                 # A disk says nothing: the daily task, which waits longer, may find them on it.
                 or (None if entry["kept"] and not all_answered else False),
             }

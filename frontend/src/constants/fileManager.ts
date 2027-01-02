@@ -86,6 +86,7 @@ export const GESTURE = Object.freeze({
   MOVE: 'move',
   EXTRACT: 'extract',
   DELETE: 'delete',
+  TRASH: 'trash',
   UNDO: 'undo',
 } as const)
 
@@ -107,7 +108,32 @@ export const NAME_TAKEN_THERE = 'destination_exists'
 export const GESTURE_LINES_MAX = 2000
 
 /** What a title is: new ones of each kind have a place of their own. */
-export const KIND = Object.freeze({ SERIES: 'series', FILMS: 'films' } as const)
+export const KIND = Object.freeze({
+  SERIES: 'series',
+  SERIES_ANIME: 'series_anime',
+  SERIES_ANIMATION: 'series_animation',
+  SERIES_DOCUMENTARY: 'series_documentary',
+  FILMS: 'films',
+  FILMS_ANIME: 'films_anime',
+  FILMS_ANIMATION: 'films_animation',
+  FILMS_DOCUMENTARY: 'films_documentary',
+} as const)
+
+export type Kind = (typeof KIND)[keyof typeof KIND]
+
+const TMDB_ANIMATION = 16
+const TMDB_DOCUMENTARY = 99
+
+/** The kind of a title, as TMDB describes it. */
+export function kindOf(
+  isSeries: boolean,
+  { genre_ids: genres = [], language }: { genre_ids?: number[]; language?: string },
+): Kind {
+  const base = isSeries ? KIND.SERIES : KIND.FILMS
+  if (genres.includes(TMDB_DOCUMENTARY)) return `${base}_documentary`
+  if (!genres.includes(TMDB_ANIMATION)) return base
+  return language === 'ja' ? `${base}_anime` : `${base}_animation`
+}
 
 /** What to do with files whose place has the same episode or film under another name. */
 export const ALREADY = { LEAVE: 'leave', BOTH: 'both' } as const

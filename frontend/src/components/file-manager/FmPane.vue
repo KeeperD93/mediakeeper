@@ -21,7 +21,7 @@
     >
       <FmNames />
     </div>
-    <FmBar ref="bar" data-tour="bar" />
+    <FmBar ref="bar" data-tour="bar" @go="list.focusLine(0)" />
     <FmList ref="list" @move="emit('move', $event)" @rename-folder="renaming = $event" />
     <FmFolderName
       v-if="renaming"

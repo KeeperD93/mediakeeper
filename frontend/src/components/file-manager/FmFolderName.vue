@@ -6,6 +6,7 @@
         :id="nameId"
         ref="input"
         v-model.trim="typed"
+        data-first
         class="fm-folder-name"
         maxlength="255"
         required

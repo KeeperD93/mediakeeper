@@ -1,8 +1,10 @@
 <template>
   <div
     v-if="ticked.length || cut.length || gesture"
+    ref="bar"
     class="fm-actions"
     role="region"
+    tabindex="-1"
     :aria-label="$t('fileManager.actions.title')"
   >
     <div v-if="gesture" class="fm-going">
@@ -57,7 +59,7 @@
         v-if="folders.length && isOnePlace"
         variant="ghost"
         size="sm"
-        @click="active.openTogether(folders.map(one => one.name))"
+        @click="active.openTogether(ticked.map(one => one.name))"
       >
         {{ $t('fileManager.actions.together') }}
       </MkButton>
@@ -110,7 +112,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MkButton from '@/components/common/MkButton.vue'
 import { useFileManager } from '@/composables/file-manager/useFileManager'
@@ -134,6 +136,12 @@ const canCross = computed(() => {
   const there = hereOf(facing.value)
   return Boolean(there) && there !== hereOf(active.value)
 })
+// The window, or the button, a gesture was asked from is gone: the keyboard goes to what is said of it.
+const bar = ref(null)
+watch(isBusy, async () => {
+  await nextTick()
+  if (document.activeElement === document.body) bar.value?.focus()
+})
 const told = computed(() => {
   const { kind, status, done, total } = gesture.value
   if (isBusy.value) return t(`fileManager.gesture.going.${kind}`, { done, total })
@@ -154,6 +162,7 @@ const told = computed(() => {
   border: 1px solid var(--border-intense);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-popover);
+  outline: none;
 }
 
 .fm-going,

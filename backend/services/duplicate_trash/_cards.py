@@ -39,6 +39,7 @@ class Card:
     # The versions that stood for it, from the media folder on when in it, what each weighs, and its date (``date_of``).
     kept: list[tuple[str, int, int]]
     every: bool  # all of them did, not one at least
+    agreed: bool = False  # somebody deleted it: at the end of its days it goes, whatever stays
 
 
 def _write_whole(path: Path, text: str) -> None:
@@ -87,6 +88,7 @@ def read_card(entry: Path) -> Card | None:
         size=size if type(size) is int and size >= 0 else 0, at=at if type(at) is int and at >= 0 else 0,
         kept=_versions(kept),
         every=told.get("every") is not False,
+        agreed=told.get("agreed") is True,
     )
 
 

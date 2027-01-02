@@ -14,7 +14,7 @@ from core.database import get_db
 from core.i18n import get_request_locale
 from core.rate_limit import PER_ITEM_LIMIT, admin_user_or_ip_key, limiter
 from models.user import User
-from services.file_manager import NamedFolder, name_folders
+from services.file_manager import NamedFolder, PutAway, name_folders
 from services.instance_time import today_iso
 from services.media_manager._paths import _ensure_within_media_roots, _media_roots
 from services.media_manager.release_tags import get_tags
@@ -100,7 +100,7 @@ async def propose_names(
     # From here on, the database is not needed: a disk and TMDB may both be long to answer.
     await catalogue.open()
     neighbours = await asyncio.to_thread(_names_in, {place.folder for place in places})
-    return await propose(req, places, neighbours, catalogue, ignored, language, today)
+    return await propose(req, places, neighbours, catalogue, ignored, language, today, PutAway(ignored))
 
 
 class FoldersRequest(BaseModel):

@@ -32,6 +32,8 @@
     :aria-label="$t('fileManager.list.title')"
     :aria-rowcount="lines.length"
     aria-multiselectable="true"
+    @click.capture="ignoreSecondClick"
+    @dblclick.capture="ignoreSecondClick"
     @keydown="onKeydown"
     @pointerdown="rectangle.start"
     @pointermove="rectangle.move"
@@ -83,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderOpen, FolderPlus } from 'lucide-vue-next'
 import MkButton from '@/components/common/MkButton.vue'
@@ -93,6 +95,7 @@ import { useFileManager } from '@/composables/file-manager/useFileManager'
 import { SCOPE } from '@/constants/fileManager'
 import { FILE_TYPE } from '@/constants/mediaManager'
 import { useEndless } from '@/composables/file-manager/useEndless'
+import { folderLeft } from '@/composables/file-manager/useFolder'
 import { useFileSheet } from '@/composables/file-manager/useFileSheet'
 import { useLineMenu } from '@/composables/file-manager/useLineMenu'
 import { useListKeys } from '@/composables/file-manager/useListKeys'
@@ -161,6 +164,14 @@ function open(line) {
   openFolder(line.place, above + line.name)
 }
 
+// The first click of a double one opens a folder: the second falls on what this one holds, which nobody aimed at.
+let isJustOpened = false
+watch(spot, () => (isJustOpened = true))
+function ignoreSecondClick(event) {
+  if (event.detail < 2) isJustOpened = false
+  else if (isJustOpened) event.stopPropagation()
+}
+
 const list = ref(null)
 // The new names, beside the files once there are any to name.
 const hasNames = computed(() => files.value.length > 0 && !waitsForConsent.value)
@@ -186,6 +197,17 @@ const { menu, titled, openMenu } = useLineMenu({
   edit: line => editName(lines.value.indexOf(line)),
   move: some => emit('move', some),
   tell,
+})
+
+// Back from a folder, the list is where it was left: on that folder, the keyboard too.
+let left = null
+watch(spot, (now, before) => (left = folderLeft(before, now)))
+watch(listing, async () => {
+  const at = left ? lines.value.findIndex(one => one.name === left) : -1
+  if (listing.value.items.length) left = null
+  if (at < 0) return
+  await focusLine(at)
+  document.activeElement.scrollIntoView?.({ block: 'center' })
 })
 
 const { held, target, holdName, aim, letGo } = useNameDrag()

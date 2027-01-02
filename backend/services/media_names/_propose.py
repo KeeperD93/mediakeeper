@@ -5,20 +5,31 @@ import string
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from constants.media_names import CUT_LABELS, NAME_WORDS, State, Why
 from services.duplicate_versions import cuts_in, read_parts
 
 from ._audio import audio_in, without_release_words
-from ._catalogue import AskLater, Catalogue, Found
+from ._catalogue import AskLater, Catalogue, Found, bears
 from ._numbers import Seat, number_files, seat_files
 from ._proposal import Asked, ChosenTitle, NamedFile, NamedTitle, Proposal
-from ._read import read_episode_title, read_title, stem_of
+from ._read import Told, read_episode_title, read_title, stem_of
 from ._selection import Clue, Group, Place, read_places
 from ._write import Changes, Values, fill_model, write_name
 
 _QUALITY_RE = re.compile(r"(?<![a-z0-9])(?:(?P<lines>\d{3,4})[pi]|4k|uhd)(?![a-z0-9])", re.IGNORECASE)
+
+
+class Library(Protocol):
+    """What somebody already has."""
+    def among(self, shows: Sequence[dict]) -> list[dict]:
+        """Those of these shows that are put away there."""
+        ...
+
+    def holds(self, show: dict, episodes: Collection[Told]) -> bool:
+        """Whether one of these episodes of a show that is put away there is there too."""
+        ...
 
 
 class Selection(NamedTuple):
@@ -28,16 +39,17 @@ class Selection(NamedTuple):
     clues: Sequence[Clue]
     language: str
     today: str
+    library: Library | None
 
 
 async def propose(
     asked: Asked, places: Sequence[Place], neighbours: Mapping[tuple[str, ...], Collection[str]],
-    catalogue: Catalogue, ignored: Sequence[str], language: str, today: str,
+    catalogue: Catalogue, ignored: Sequence[str], language: str, today: str, library: Library | None = None,
 ) -> Proposal:
     """Name these files. ``neighbours`` holds the names already there, by ``Place.folder``, ``today`` the day here."""
     chosen = [file.title or asked.title for file in asked.files]
     clues, groups = read_places(places, ignored, asked.is_series, neighbours)
-    selection = Selection(asked, places, clues, language, today)
+    selection = Selection(asked, places, clues, language, today, library)
     titled = [*_by_hand(chosen), *((group, None) for group in _without(groups, chosen))]
     told = await asyncio.gather(*(_name_group(selection, catalogue, group, title) for group, title in titled))
     files = {i: file.model_copy(update={"title": n}) for n, (_, named) in enumerate(told) for i, file in named.items()}
@@ -78,7 +90,7 @@ async def _name_group(
         if chosen:
             found, why = Found(chosen.model_dump(), is_sure=True), None
         else:
-            found = await catalogue.find(group.titles, group.is_series)
+            found = await _by_what_is_there(selection, group, await catalogue.find(group.titles, group.is_series))
             why = None if found.is_sure else Why.TITLE_UNSURE
             if not found.best:
                 why = Why.TMDB_SILENT if found.is_silent else Why.TITLE_UNKNOWN
@@ -93,6 +105,26 @@ async def _name_group(
         return await _name_episodes(selection, catalogue, group, title, found.best, why)
     except AskLater:
         return title, _unnamed(selection, group, State.WAITING)
+
+
+async def _by_what_is_there(selection: Selection, group: Group, found: Found) -> Found:
+    """Of several shows that may be meant, the only one somebody already has is the one: each new episode would else ask
+    for the same check."""
+    if found.is_sure or not found.best or not group.is_series or selection.library is None:
+        return found
+    years = {title.year for title in group.titles if title.year}
+    may_be = [
+        one for one in (found.others or [found.best])
+        if one is found.best or any(bears(one, words) for title in group.titles for words in title.titles)
+    ]
+    of_its_year = [one for one in may_be if not years or any(abs(int(one.get("year") or 0) - year) <= 1 for year in years)]
+    library = selection.library
+    there = await asyncio.to_thread(library.among, of_its_year)
+    if len(there) != 1:
+        return found
+    # Its next episodes, no doubt. One that is there already may be that of the other show, which is new.
+    told = [selection.clues[i].told for i in group.members]
+    return found._replace(best=there[0], is_sure=not await asyncio.to_thread(library.holds, there[0], told))
 
 
 def _unnamed(selection: Selection, group: Group, state: State, why: Why | None = None) -> dict[int, NamedFile]:

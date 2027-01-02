@@ -18,9 +18,13 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Nouveau Gestionnaire — chaque fichier a son nouveau nom en face de lui, déjà rempli et modifiable. La ligne dit si le nom est sûr ou à vérifier, et rien d'incertain n'est coché d'office.
 - Nouveau Gestionnaire — le modèle des noms et les remplacements automatiques sont les mêmes pour tous les administrateurs, et s'appliquent à tous les noms proposés.
 - Nouveau Gestionnaire — « Renommer et ranger » envoie chaque fichier dans le dossier de son titre, celui qui existe déjà ou un nouveau. Les dossiers sont montrés avant le moindre déplacement.
-- Nouveau Gestionnaire — renommer, déplacer et extraire peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — les médiathèques rangées par lettre, par année, par genre ou par collection gardent leur rangement. Un titre déjà là est retrouvé dans son sous-dossier, et un nouveau va à sa lettre ou à son année.
+- Nouveau Gestionnaire — un titre qui n'a pas encore de dossier va à l'emplacement choisi pour son genre : série, animé, documentaire ou film. Ce choix est retenu pour les suivants, et se change au moment de ranger.
+- Nouveau Gestionnaire — renommer, déplacer, extraire et supprimer peuvent s'annuler, tout de suite ou plus tard depuis « Derniers gestes ». Les sous-titres et les images suivent leur vidéo.
+- Nouveau Gestionnaire — ce qui est supprimé ou remplacé attend dans la même corbeille que celle de Doublons, 30 jours ou le délai choisi. « Supprimer tout de suite » reste proposé.
 - Nouveau Gestionnaire — deux dossiers peuvent s'ouvrir côte à côte. Les fichiers passent de l'un à l'autre à la souris, ou avec couper et coller.
-- Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés par taille et par date. Aucun n'est remplacé sans l'avoir demandé.
+- Nouveau Gestionnaire — quand un fichier existe déjà à l'arrivée, les deux sont comparés : image, langues, durée, taille et date. Aucun n'est remplacé sans l'avoir demandé.
+- Nouveau Gestionnaire — quand plusieurs séries portent le même nom, celle que vous avez déjà est choisie. Si vous n'en avez aucune, ou plusieurs, le titre reste à vérifier.
 - Nouveau Gestionnaire — un film en version longue, du réalisateur ou 3D garde cette mention à la fin de son nom.
 - Nouveau Gestionnaire — une visite guidée présente la page la première fois, avec des bulles sur chaque partie. Un bouton en forme de point d'interrogation la relance.
 - Nouveau Gestionnaire — la fiche d'un fichier montre son image, ses pistes audio et ses sous-titres, et passe au fichier suivant sans se refermer. Elle prévient quand un nom annonce plusieurs langues et que le fichier n'en contient qu'une.
@@ -65,6 +69,7 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Gestionnaire de médias — ouvrir « Saison 01 » faisait oublier la série choisie. Elle reste maintenant choisie, et la saison ouverte se sélectionne toute seule.
 - Gestionnaire de médias — la recherche automatique coupait certains titres, comme « Independence Day », cherché « Ind ». Elle cherche maintenant le titre entier.
 - Gestionnaire de médias — déplacer une quinzaine de fichiers d'un disque à un autre bloquait MediaKeeper pour tout le monde, jusqu'à la fin des copies. Tout le monde peut maintenant continuer à naviguer pendant ce temps.
+- Gestionnaire de médias — la fiche d'un fichier vide ou abîmé s'ouvrait sans rien dedans. Elle dit maintenant qu'il n'a pas pu être lu.
 - Gestionnaire de médias — une copie vers un autre disque partait sans regarder la place, et pouvait le remplir avant d'échouer. Elle est maintenant refusée tout de suite quand il n'y en a pas assez, et l'original ne bouge pas.
 - Gestionnaire de médias — derrière un proxy qui coupe après une ou deux minutes, un long déplacement était annoncé comme un échec alors qu'il continuait. L'écran dit maintenant qu'il continue peut-être, et de vérifier la liste.
 - Gestionnaire de médias — avec les fichiers de plusieurs dossiers affichés ensemble, en supprimer un ramenait à la liste des dossiers. Seule sa ligne disparaît maintenant, et la liste reste ouverte une fois triée, filtrée ou renommée.
