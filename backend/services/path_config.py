@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from typing import Iterable
 
+from constants.duplicate_trash import TRASH_FOLDER
+
 PATH_ROOTS_ENV = "MEDIAKEEPER_PATH_ROOTS"
 BACKUP_PATH_ENV = "BACKUP_PATH"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -83,6 +85,11 @@ def holds_backup_dir(folder: Path) -> bool:
     """Whether the backups are somewhere below a (resolved) folder: they would go with it."""
     backup_dir = _safe_resolve_backup_dir()
     return backup_dir is not None and folder in backup_dir.parents
+
+
+def is_in_trash(path: str | Path) -> bool:
+    """Whether a path, as this disk or the media server writes it, is a trash of the Duplicates page or in one."""
+    return TRASH_FOLDER in str(path).replace("\\", "/").split("/")
 
 
 def get_existing_media_path_roots() -> list[Path]:

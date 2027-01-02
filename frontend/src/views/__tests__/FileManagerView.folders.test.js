@@ -240,6 +240,7 @@ describe('new media manager — places', () => {
         ok: true,
         categories: [{ key: 'series', label: 'Series' }],
       },
+      '/api/duplicates/trash': { items: [{ media_folder: '/media/downloads' }], silent: [] },
     })
     const open = async () => {
       document
@@ -249,6 +250,8 @@ describe('new media manager — places', () => {
       await click([...document.querySelectorAll('[role="menuitem"]')].at(-1))
     }
     await open()
+    // Nothing will show its trash, nor empty it, afterwards.
+    expect(document.querySelector('.mk-confirm-detail').textContent).toContain('still holds 1 file')
     await click(button('Cancel'))
     expect(page.sent).toEqual([])
     await open()

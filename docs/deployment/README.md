@@ -105,6 +105,8 @@ Emby names each file by that path, and MediaKeeper looks for it there.
   disk, Linux copies a file instead of renaming it, and moving a film from
   one library to another takes minutes. Mount the folder that holds them
   all when Emby reads them under one.
+- **Writable at the top**: the duplicates you delete wait in a
+  [trash](../operations/duplicates-trash.md) there, out of sight of Emby.
 - **Under another path**, no duplicate can be deleted: nothing says for
   certain that the file found is the one Emby means. A subtitle is still
   downloaded, and a track removed, when a single file found has the same

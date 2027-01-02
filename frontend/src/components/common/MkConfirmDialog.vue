@@ -5,19 +5,19 @@
       class="mk-modal-sheet mk-confirm-overlay"
       role="dialog"
       aria-modal="true"
-      :aria-labelledby="state.title ? 'mk-confirm-title' : null"
+      :aria-labelledby="said.title ? 'mk-confirm-title' : null"
       @click.self="cancel"
     >
       <div ref="panelRef" class="mk-modal-sheet-panel mk-confirm-panel">
-        <h2 v-if="state.title" id="mk-confirm-title" class="mk-confirm-title">
-          {{ state.title }}
+        <h2 v-if="said.title" id="mk-confirm-title" class="mk-confirm-title">
+          {{ said.title }}
         </h2>
-        <p v-if="state.message" class="mk-confirm-message">
-          {{ state.message }}
+        <p v-if="said.message" class="mk-confirm-message">
+          {{ said.message }}
         </p>
 
-        <ul v-if="state.items.length" class="mk-confirm-items" tabindex="0">
-          <li v-for="(line, i) in state.items" :key="i">{{ line }}</li>
+        <ul v-if="said.items.length" class="mk-confirm-items" tabindex="0">
+          <li v-for="(line, i) in said.items" :key="i">{{ line }}</li>
         </ul>
 
         <div v-if="state.detail" class="mk-confirm-detail" role="status">
@@ -91,7 +91,11 @@ function accept() {
 const panelRef = ref(null)
 const cancelBtn = ref(null)
 
-const confirmLabel = computed(() => state.value.confirmLabel || t('common.confirm'))
+// What the question says, the box under it taken into account.
+const said = computed(() =>
+  state.value.optionChecked ? { ...state.value, ...state.value.ticked } : state.value,
+)
+const confirmLabel = computed(() => said.value.confirmLabel || t('common.confirm'))
 const cancelLabel = computed(() => state.value.cancelLabel || t('common.cancel'))
 
 function onKey(e) {

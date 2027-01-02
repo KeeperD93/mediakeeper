@@ -33,6 +33,7 @@ from services.media_manager._paths import (
 )
 from services.media_manager._scratch import _longest_name
 from services.media_manager.naming import sanitize_filename
+from services.path_config import is_in_trash
 
 from ._beside import files_beside, told_name
 from ._line import Carried, Line, is_as_seen, is_there, mark_of
@@ -103,7 +104,7 @@ def _read(rank: int, one: Wanted, roots: list[Path]) -> Line:
     if name is None:
         return line
     target = _entry_within_media_roots(str(folder / name), roots)
-    if target is None:
+    if target is None or is_in_trash(target):
         line.result = PATH_NOT_ALLOWED
         return line
     # Windows gives the name of what is there already, in its own capitals.

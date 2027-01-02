@@ -6,6 +6,7 @@ from ._handlers import (
     _handler_cleanup_available_requests,
     _handler_clear_image_cache,
     _handler_duplicates,
+    _handler_duplicates_trash,
     _handler_emby_accounts_check,
     _handler_emby_full_scan,
     _handler_emby_recent_scan,
@@ -69,6 +70,16 @@ TASK_DEFINITIONS: dict[str, dict] = {
         "acts_outside": False,
         "handler":     _handler_duplicates,
         "description": "scheduler.duplicates",
+    },
+    "duplicates_trash": {
+        "label":       "Empty the trash of the duplicates",
+        "label_key":   "scheduler.tasks.duplicates_trash",
+        "default_sec": 86400,   # Counts one day at most at each run: less often, files
+                                # stay longer than the page says, never the other way.
+        "default_on":  True,
+        "acts_outside": True,   # Deletes files of the media folders.
+        "handler":     _handler_duplicates_trash,
+        "description": "scheduler.duplicates_trash",
     },
     "emby_refresh": {
         "label":       "Refresh Emby library",

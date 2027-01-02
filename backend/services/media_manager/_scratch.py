@@ -83,7 +83,7 @@ def scratch_beside(target: Path, source: Path, state: State) -> Iterator[Path]:
 
 @dataclass
 class _Aside:
-    """What is out of sight, and whether it is gone for good."""
+    """What is out of sight, and whether it is gone from there: deleted for good, or put in the trash."""
 
     hidden: Path
     deleted: bool = False
@@ -107,7 +107,7 @@ def out_of_sight(entry: Path) -> Iterator[_Aside]:
     finally:
         if aside.deleted:
             # Never looked at again: a folder that went too, or a late name, would deny the deletion.
-            _forget(note)
+            _forget(note, hidden.parent)
         else:
             # Should the name not come back, or its volume be away, the note stays for the next start.
             _settle_aside(note, told)
@@ -126,9 +126,12 @@ def _give_back(hidden: Path, name: str) -> None:
         return
 
 
-def _forget(note: Path) -> None:
-    """A note that cannot go changes nothing to what was done: the next start looks at it again."""
+def _forget(note: Path, folder: Path) -> None:
+    """The note goes last, on the disk too: after a power cut, nothing else would find a file still out of sight.
+    One that cannot go changes nothing to what was done: the next start looks at it again."""
     try:
+        with contextlib.suppress(FileNotFoundError):  # the folder went too
+            _flush_folder(folder)
         note.unlink(missing_ok=True)
     except OSError as exc:
         logger.warning("[DELETE] Note left for the next start: %r (%s)", note.name, exc)
@@ -143,7 +146,7 @@ def _settle_aside(note: Path, told: dict) -> None:
         logger.warning("[DELETE] Volume away, file out of sight left for another start: %r", hidden)
         return
     _give_back(hidden, told["name"])
-    _forget(note)
+    _forget(note, hidden.parent)
 
 
 def clear_interrupted_copies() -> list[Thread]:
@@ -201,7 +204,12 @@ def _write_note(copy: _Copy) -> None:
 def _keep_note(note: Path, told: dict) -> None:
     try:
         _NOTES_DIR.mkdir(exist_ok=True)
-        note.write_text(json.dumps(told), encoding="ascii")
+        with open(note, "w", encoding="ascii") as f:
+            f.write(json.dumps(told))
+            f.flush()
+            # Often on another disk than the file: what flushes that one would not bring the note along.
+            os.fsync(f.fileno())
+        _flush_folder(_NOTES_DIR)
     except OSError as exc:
         logger.warning("[MOVE] No note kept, a brutal stop would leave %r behind: %r", note.name, exc)
 

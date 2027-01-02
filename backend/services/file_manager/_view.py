@@ -4,19 +4,20 @@ import os
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from constants.duplicate_trash import TRASH_FOLDER
 from constants.video_files import AMBIENCE_FOLDERS, BONUS_FOLDERS, DISC_FOLDERS
 from services.media_manager import MEDIA_FOLDERS
 from services.media_manager._io import _REBUILT_BY_THE_SYSTEM, _is_link
 from services.media_manager._paths import _ensure_within_media_roots
 from services.media_manager.files import _describe, _has_listable_name, by_name
 from services.media_names import read_title, season_of_folder
-from services.path_config import is_path_within_backup_dir
+from services.path_config import is_in_trash, is_path_within_backup_dir
 
 logger = logging.getLogger("mediakeeper.file_manager")
 
 
 def _entries(folder: Path) -> list[Path]:
-    return sorted((one for one in folder.iterdir() if one.name not in _REBUILT_BY_THE_SYSTEM), key=by_name)
+    return sorted((one for one in folder.iterdir() if one.name not in _REBUILT_BY_THE_SYSTEM | {TRASH_FOLDER}), key=by_name)
 
 
 def _line(entry: Path) -> dict | None:
@@ -96,7 +97,7 @@ def _together(folder: Path, opened: Sequence[str]) -> dict:
     whole: list[Path] = []
     for name in opened:
         inside = _ensure_within_media_roots(str(folder / name))
-        if inside is None or not inside.is_dir():
+        if inside is None or is_in_trash(inside) or not inside.is_dir():
             unreadable.append(NotADirectoryError(name))
         elif len(opened) > 1 and _is_one_thing(inside):
             # Ticked along with the others. Alone, it is opened on purpose.
@@ -134,7 +135,7 @@ def view_folder(folder_key: str, path: str, opened: Sequence[str]) -> dict:
     wanted = Path(root, *filter(None, path.split("/")))
     # Downstream, only the path that went through the barrier is used (CodeQL py/path-injection).
     folder = _ensure_within_media_roots(str(wanted))
-    if folder is None:
+    if folder is None or is_in_trash(folder):
         return {"error": "path_not_allowed"}
     if not folder.exists():
         return {"error": "directory_not_found"}
