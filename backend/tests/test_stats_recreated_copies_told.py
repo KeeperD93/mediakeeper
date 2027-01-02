@@ -68,16 +68,15 @@ def _season_two(series_id: str) -> dict:
     return held(series_id, range(1, 4), season=2, seconds=_longer)
 
 
-@pytest.mark.parametrize(
-    ("better", "late", "seen_since"), [(False, False, range(1, 4)), (True, False, range(1, 4)), (False, True, range(1, 4)), (False, True, ())],
-    ids=["deleted", "better files came", "before the copy came", "the next one never watched"],
-)
-async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_latest(db_session, better, late, seen_since):
+@pytest.mark.parametrize(("better", "late", "seen_since", "known"), [
+    (False, False, range(1, 4), "old"), (True, False, range(1, 4), "old"), (False, True, range(1, 4), "old"), (False, True, (), "old"), (False, False, range(1, 4), None),
+], ids=["deleted", "better files came", "before the copy came", "the next one never watched", "the plays do not say their series"])
+async def test_a_season_the_libraries_forgot_left_with_the_next_one_at_the_latest(db_session, better, late, seen_since, known):
     """Only the copy still has its files, and only the series watched has the next season: nothing else says that the two
     were there together."""
     one, two = held("old", NUMBERS, seconds=of_a_file), _season_two("old-two")
     plays = [
-        *plays_of("old", NUMBERS, series_id="old", seconds=of_a_file), *plays_of("old-two", seen_since, series_id="old", season=2, seconds=_longer),
+        *plays_of("old", NUMBERS, series_id=known, seconds=of_a_file), *plays_of("old-two", seen_since, series_id=known, season=2, seconds=_longer),
     ]
     for play in plays:
         play.started_at = START
@@ -127,12 +126,15 @@ async def test_a_copy_made_again_is_still_a_copy(db_session, gap, parts):
     assert await homes(db_session) == {"new"}
 
 
-@pytest.mark.parametrize(("name", "longer"), [(TRANSLATED, 0), ("Essai.1080p", 0), (TRANSLATED, 17)], ids=["renamed", "its name changed with them", "replaced"])
-async def test_a_copy_whose_files_changed_before_its_folder_is_still_one(db_session, name, longer):
+@pytest.mark.parametrize(
+    ("name", "longer", "then"), [(TRANSLATED, 0, 0), ("Essai.1080p", 0, 0), (TRANSLATED, 17, 0), (TRANSLATED, 0, 17)],
+    ids=["renamed", "its name changed with them", "replaced", "replaced, and put back with it"],
+)
+async def test_a_copy_whose_files_changed_before_its_folder_is_still_one(db_session, name, longer, then):
     """Two files, or two ids of one, then left from the same place within the week."""
     await an_hour(db_session, START, times=BEFORE, shows=[watched()], uhd=[a_copy(seconds=lambda n: of_a_file(n) + longer)])
     await _store(db_session, *seen())
-    since = {**a_copy("since", name=name), "Id": "copy"}
+    since = {**a_copy("since", name=name, seconds=lambda n: of_a_file(n) + then), "Id": "copy"}
     await an_hour(db_session, THEN, times=3, shows=[watched()], uhd=[since])
 
     again = a_copy("again", name="La Série d'essai (2019)")
