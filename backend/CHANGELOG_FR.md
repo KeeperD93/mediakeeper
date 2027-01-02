@@ -93,6 +93,9 @@ Cette section est volontairement sans date pour ne pas être affichée aux utili
 - Accueil du portail — un titre mis en avant deux fois passait deux fois dans la bannière. Il n'y est plus qu'une fois, et l'ajouter de nouveau après l'avoir désactivé le remet en avant.
 - Bibliothèque — un seul film mal renseigné dans Emby (numéro TMDB ou année impossible, nom très long) arrêtait la mise à jour de toute la bibliothèque : plus rien ne passait « Disponible ». Il est maintenant laissé de côté, et les autres continuent.
 - Grandes installations — chaque message du chat, demande ou sondage faisait recompter tous les trophées, et pouvait ralentir tout le portail. Seuls les trophées concernés sont maintenant vérifiés.
+- Demandes — une demande approuvée depuis une page restée ouverte, ou par deux administrateurs au même moment, prévenait le membre deux fois, ou de deux choses contraires. Une seule décision compte maintenant, et le second administrateur est averti.
+- Sous-titres — le même lot lancé deux fois au même moment téléchargeait tout en double et comptait deux fois sur le quota. Le second lancement est maintenant refusé, et un lot qui échoue au départ ne bloque plus les suivants.
+- Suivi — un épisode s'affichait « ignoré » même quand le serveur ne l'avait pas enregistré. Il revient maintenant dans la liste, avec un message.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

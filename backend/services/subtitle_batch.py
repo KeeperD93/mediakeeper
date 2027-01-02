@@ -45,6 +45,11 @@ def cancel_batch():
     _batch_state["cancel"] = True
 
 
+def end_batch() -> None:
+    """Once it stopped, for whatever reason: a page that still reads it as running waits without end."""
+    _batch_state["running"] = False
+
+
 async def batch_download(
     db: AsyncSession,
     items: list[dict],

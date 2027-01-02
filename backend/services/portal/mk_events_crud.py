@@ -20,7 +20,7 @@ from services.portal.admin import (
     get_event_capacity_bounds,
 )
 from services.portal.mk_events_utils import (
-    LONGEST_EVENT, _user_label, _serialize_event, for_everybody, is_event_terminated,
+    LONGEST_EVENT, _user_label, _serialize_event, for_everybody, hold_event, is_event_terminated,
     is_for_everybody, is_invitable, serialize_events,
 )
 from services.portal.notification_audience import portal_members
@@ -197,9 +197,7 @@ async def cancel_event(
     event_id: int,
     creator_user_id: int,
 ) -> dict:
-    event = (await db.execute(
-        select(MKEvent).where(MKEvent.id == event_id)
-    )).scalar_one_or_none()
+    event = await hold_event(db, event_id)
     if not event:
         return {"error": "not_found"}
     if event.creator_user_id != creator_user_id:

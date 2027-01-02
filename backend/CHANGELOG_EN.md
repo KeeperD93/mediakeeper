@@ -93,6 +93,9 @@ This section intentionally has no date so it is not shown to users.
 - Portal home — a title featured twice came up twice in the banner. It is now there once, and adding it again after turning it off features it again.
 - Library — a single film with odd details in Emby (impossible TMDB number or year, very long name) stopped the update of the whole library: nothing became "Available" any more. It is now left aside, and the others go on.
 - Large installations — every chat message, request or poll had all the trophies counted again, and could slow the whole portal down. Only the trophies concerned are now checked.
+- Requests — a request approved from a page left open, or by two administrators at the same moment, told the member twice, or two opposite things. Only one decision now counts, and the second administrator is told.
+- Subtitles — the same batch started twice at the same moment downloaded everything twice and counted twice on the quota. The second start is now refused, and a batch that fails as it starts no longer blocks the next ones.
+- Watchlist — an episode showed as ignored even when the server had not saved it. It now comes back to the list, with a message.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

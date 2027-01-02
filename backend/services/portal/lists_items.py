@@ -39,7 +39,10 @@ async def _reward(db: AsyncSession, lst: UserList) -> None:
     added the rows — only the owner's collection grew. ``lists_max_items``
     tracks the peak count across the owner's lists, so re-running the
     check is enough to catch any tier crossing."""
-    from services.portal.achievements import BESIDE_WATCHING, safe_check_all_achievements
+    from services.portal.achievements import (
+        BESIDE_WATCHING,
+        safe_check_all_achievements,
+    )
     await safe_check_all_achievements(db, lst.user_id, source="list_items_added", only=BESIDE_WATCHING)
 
 

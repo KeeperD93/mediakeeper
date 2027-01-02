@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def at_once(db: AsyncSession, *calls) -> list:
-    """What each of these calls answers, all started together. None may wait for the others without end."""
+    """What each of these calls answers, all started together. None may wait for the others without end.
+    Fourteen at most: the pool has fifteen connections, and the test holds one."""
     ready = asyncio.Barrier(len(calls))
 
     async def alone(call):

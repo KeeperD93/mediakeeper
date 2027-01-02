@@ -50,6 +50,8 @@ class StatusUpdate(BaseModel):
     reason: str | None = Field(None, max_length=500)
     # Mark available even though Emby does not hold the content (admin confirmed).
     force: bool = False
+    # What the page showed: decided otherwise since, the administrator is told.
+    expected: str | None = Field(None, pattern="^(pending|approved|rejected|available)$")
 
 
 @router.get("")
@@ -220,10 +222,10 @@ async def update_status(
 ):
     user, _ = admin
     result = await req_svc.update_request_status(
-        db, request_id, data.status, user.id, data.reason, force=data.force
+        db, request_id, data.status, user.id, data.reason, force=data.force, expected=data.expected,
     )
     if "error" in result:
-        # 409: the content is not (verifiably) in Emby, the admin may force it.
+        # 409: the content is not (verifiably) in Emby, the admin may force it; or somebody else decided first.
         status_code = 404 if result["error"] == "not_found" else 409
         raise HTTPException(status_code=status_code, detail=result["error"])
 

@@ -128,7 +128,13 @@ const { requests, total, fetchAdminRequests, updateRequestStatus, deleteRequest 
   usePortalRequests()
 const { stats, fetchStats } = usePortalAdmin()
 const { busyIds, rejectTarget, onAction, onRejectConfirm, cancelReject, onDelete } =
-  useAdminRequestActions({ updateRequestStatus, deleteRequest, onStatusChanged, onDeleted })
+  useAdminRequestActions({
+    updateRequestStatus,
+    deleteRequest,
+    onStatusChanged,
+    onDecidedElsewhere: refresh,
+    onDeleted,
+  })
 
 const filter = ref('')
 const typeFilter = ref('')
@@ -177,6 +183,11 @@ async function loadRequests() {
   } finally {
     loading.value = false
   }
+}
+
+function refresh() {
+  loadRequests()
+  fetchStats()
 }
 
 // Any status/type/sort/size change resets to the first page before reloading.
@@ -241,8 +252,5 @@ function onDeleted() {
   fetchStats()
 }
 
-onMounted(() => {
-  loadRequests()
-  fetchStats()
-})
+onMounted(refresh)
 </script>

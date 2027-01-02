@@ -34,6 +34,8 @@ This section intentionally has no date so it is not shown to users.
 - Chat — when two members opened the portal at the same moment for the very first time, the chat stopped answering everybody. This no longer happens, and a chat already in that state works again.
 - Chat — on a large installation, a lively conversation could slow the whole portal down. It no longer does.
 - Home — the "Top 20" row could take more than a minute to come when TMDB did not answer, and stay without the length of its titles after a restart. It now comes in a few seconds, and its list is prepared once for everybody.
+- Notifications — a request, an issue or an event handled twice at the same moment notified twice, or of two opposite things. Only one decision now counts.
+- Movie nights — the last seat could be given to several members who took it together. The others now read that it is full.
 
 ## [1.0.0-rc.12] - 2026-12-31
 

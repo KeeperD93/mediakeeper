@@ -36,6 +36,8 @@ utilisateurs.
 - Chat — si deux membres ouvraient le portail au même instant pour la toute première fois, le chat ne répondait plus à personne. Cela n'arrive plus, et un chat déjà dans cet état remarche.
 - Chat — sur une grande installation, une discussion animée pouvait ralentir tout le portail. Ce n'est plus le cas.
 - Accueil — la rangée « Top 20 » pouvait mettre plus d'une minute à venir quand TMDB ne répondait pas, et rester sans la durée de ses titres après un redémarrage. Elle arrive maintenant en quelques secondes, et sa liste n'est préparée qu'une fois pour tous.
+- Notifications — une demande, un problème ou une soirée traités deux fois au même moment prévenaient deux fois, ou de deux choses contraires. Une seule décision compte maintenant.
+- Soirées ciné — la dernière place pouvait être donnée à plusieurs membres qui l'acceptaient ensemble. Les suivants lisent maintenant « complet ».
 
 ## [1.0.0-rc.12] - 2026-12-31
 

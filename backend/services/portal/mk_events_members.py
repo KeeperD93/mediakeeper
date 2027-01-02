@@ -19,6 +19,7 @@ from services.portal.mk_events_utils import (
     _compact_seats,
     _has_conflict,
     _user_label,
+    hold_event,
     is_event_terminated,
     is_for_everybody,
     is_invitable,
@@ -169,9 +170,8 @@ async def _accept_within_capacity(
 ) -> bool:
     """Flip one invitation to accepted, unless the event is already full.
 
-    The count sits inside the UPDATE, the way the re-invite cap does: two peers
-    answering at once, a screen left open on a full event or a direct call would
-    each read the same free seat and take it, and the extra member would then be
+    The caller holds the event (``hold_event``): two peers answering at once would
+    each count the same free seat and take it, and the extra member would then be
     counted in "X / Y" yet refused at the room door. ``max_participants`` of 0
     means no cap, exactly as the listing's ``is_full`` reads it.
     """
@@ -211,9 +211,8 @@ async def respond(
     if decision not in ("accept", "decline"):
         return {"error": "invalid_decision"}
 
-    event = (await db.execute(
-        select(MKEvent).where(MKEvent.id == event_id)
-    )).scalar_one_or_none()
+    # Before the invitation is created: an answer goes through one at a time.
+    event = await (hold_event(db, event_id) if decision == "accept" else db.get(MKEvent, event_id))
     if not event:
         return {"error": "not_found"}
 
@@ -222,6 +221,7 @@ async def respond(
     # decline path stays open so a viewer can still tidy up a stale
     # notification.
     if decision == "accept" and is_event_terminated(event):
+        await db.rollback()
         return {"error": "event_ended"}
 
     inv = await _load_invitation(db, event_id, user_id)
@@ -232,6 +232,7 @@ async def respond(
     # wins the race on ``uq_mk_event_invitation``.
     if inv is None:
         if not await is_for_everybody(db, event_id):
+            await db.rollback()
             return {"error": "not_invited"}
         try:
             async with db.begin_nested():
@@ -257,6 +258,7 @@ async def respond(
             # decision on top of it (typically pending → accepted).
 
     if inv.status == InvitationStatus.REMOVED.value:
+        await db.rollback()
         return {"error": "removed_user"}
 
     if decision == "accept":
