@@ -209,6 +209,20 @@ describe('NewsAudience.vue — the names', () => {
     expect(button('Charger plus')).toBeUndefined()
   })
 
+  it('offers nothing more of the list it just left', async () => {
+    apiGet.mockResolvedValueOnce(answer([member('Alice')], { total: 51 }))
+    row()
+    await press('Voir qui')
+    expect(button('Charger plus')).toBeDefined()
+    let read
+    apiGet.mockImplementationOnce(() => new Promise(resolve => (read = resolve)))
+    await press('Ouverte')
+    expect(button('Charger plus')).toBeUndefined()
+    read(answer([member('Bob')], { total: 51 }))
+    await flushPromises()
+    expect(button('Charger plus')).toBeDefined()
+  })
+
   it('shows the list asked last, whichever answers last', async () => {
     let late
     apiGet.mockImplementationOnce(() => new Promise(resolve => (late = resolve)))

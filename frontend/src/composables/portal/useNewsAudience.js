@@ -44,6 +44,7 @@ export function useNewsAudience(newsId) {
   function pick(kind) {
     show.value = kind
     items.value = null
+    total.value = 0
     return read(1)
   }
 

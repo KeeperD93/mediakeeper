@@ -149,5 +149,7 @@ export async function openDigest(page, compact, changes = {}) {
     'aria-checked',
     String(compact),
   )
+  // They move the lines as they come: a place measured before would be wrong.
+  await page.evaluate(() => document.fonts.ready.then(() => null))
   return tracker
 }

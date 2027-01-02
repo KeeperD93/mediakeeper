@@ -145,7 +145,10 @@ test('the keyboard alone goes from the numbers to the last name', async ({ page 
     'aria-pressed',
     'true',
   )
-  await page.getByRole('button', { name: 'Charger plus' }).focus()
+  // That of the list just asked for: pressed before, it would go nowhere.
+  const more = page.getByRole('button', { name: 'Charger plus' })
+  await expect(more).toBeEnabled()
+  await more.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Member 52', { exact: true })).toBeVisible()
   expect(asked).toEqual(['show=seen&page=1', 'show=opened&page=1', 'show=opened&page=2'])
