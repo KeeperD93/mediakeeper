@@ -40,25 +40,26 @@ const poll = (id, changes) => ({
   shows_names: false,
   ...changes,
 })
-const history = [
-  ['news', [news(3, { title: LONG }), news(2, { live: false })]],
-  ['polls', [poll(9, { question: LONG }), poll(8)]],
-].map(([kind, items]) => ({
+const listOf = (kind, items) => ({
   name: `portal-${kind}-history`,
   match: url => url.pathname === `/api/portal/${kind}/history`,
   handler: jsonResponse({ items, next_cursor: null, has_more: false, total: items.length }),
-}))
+})
+const history = [
+  listOf('news', [news(3, { title: LONG }), news(2, { live: false })]),
+  listOf('polls', [poll(9, { question: LONG }), poll(8)]),
+]
 
 const pageTitle = page => page.getByRole('heading', { level: 1, name: 'Actualités et sondages' })
 
 // One load a test: on WebKit, the second goes through the worker of the app, past the mocks.
-async function openPage(page, path = '/portal/news') {
+async function openPage(page, { path = '/portal/news', lists = history } = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => window.localStorage.setItem('mediakeeper_locale', 'fr'))
   const tracker = await mockAuthenticatedPortal(page, {
     profile: { ...DEFAULT_VIEWER_PROFILE, language: 'fr' },
     pageHandlers: portalListsHandlers(),
-    extraOverrides: history,
+    extraOverrides: lists,
   })
   await page.goto(path)
   return tracker
@@ -108,6 +109,29 @@ for (const [width, height] of [
   })
 }
 
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+]) {
+  test(`at the end of the page, the thumb is clear of the owl at ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    const items = Array.from({ length: 15 }, (_, n) => news(15 - n))
+    await openPage(page, { lists: [listOf('news', items)] })
+    await page.getByRole('button', { name: /News 1 / }).click()
+    const thumb = page.getByRole('button', { name: "J'aime" })
+    await expect(thumb).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const owl = await page.locator('.pt-fab-main').boundingBox()
+    const { x, y, width: wide, height: tall } = await thumb.boundingBox()
+    const isApart = x + wide <= owl.x || y + tall <= owl.y
+    expect(isApart, `thumb ${[x, y]}, owl ${[owl.x, owl.y]}`).toBe(true)
+  })
+}
+
 for (const compact of [false, true]) {
   test(`the window of the day leads there, ${compact ? 'compact' : 'full'} view`, async ({
     page,
@@ -127,7 +151,7 @@ for (const compact of [false, true]) {
 }
 
 test('the menu of the avatar leads there too', async ({ page }) => {
-  await openPage(page, '/portal/lists')
+  await openPage(page, { path: '/portal/lists' })
   await page.getByRole('button', { name: 'Menu du compte' }).click()
   await page.getByRole('button', { name: 'Actualités et sondages' }).click()
   await expect(page).toHaveURL(/\/portal\/news$/)

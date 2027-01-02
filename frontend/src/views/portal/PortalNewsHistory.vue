@@ -51,7 +51,8 @@ const shown = ref('news')
   box-sizing: border-box;
   /* One width, whatever it holds. The layout keeps it clear of the bars, above and below. */
   width: min(100%, 880px);
-  margin-inline: auto;
+  /* Scrolled to the end, the last smileys stand above the owl. */
+  margin: 0 auto var(--portal-fab-space);
   padding-inline: var(--portal-space-3-5);
 }
 .pnh-title {
