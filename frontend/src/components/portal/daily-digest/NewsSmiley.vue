@@ -11,7 +11,6 @@
     class="nsm"
     :data-smiley="smiley"
     :aria-pressed="isMine ? 'true' : 'false'"
-    :aria-disabled="reactions.busy ? 'true' : null"
     :aria-label="label"
     :title="name"
   >

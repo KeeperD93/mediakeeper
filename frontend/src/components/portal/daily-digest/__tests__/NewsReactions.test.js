@@ -10,8 +10,8 @@ import NewsReactions from '../NewsReactions.vue'
 let wrapper
 const shown = (reactions, { props, ...options } = {}) =>
   (wrapper = mountInFrench(NewsReactions, { props: { reactions, ...props }, ...options }))
-async function now(counts, mine = null, busy = false) {
-  await wrapper.setProps({ reactions: { counts, mine, busy } })
+async function now(counts, mine = null) {
+  await wrapper.setProps({ reactions: { counts, mine } })
   await flushPromises()
 }
 
@@ -23,6 +23,12 @@ const arrow = () => wrapper.get('[aria-expanded]')
 const isOpen = () => arrow().attributes('aria-expanded') === 'true'
 const heard = () => wrapper.get('[role="status"]').text()
 const focused = () => document.activeElement.getAttribute('aria-label')
+/** A click as a browser sends it: how many at that place (`detail`), none from the keyboard. */
+function click(name, at, detail = 1) {
+  const event = new MouseEvent('click', { bubbles: true, detail })
+  Object.defineProperty(event, 'timeStamp', { value: at })
+  button(name).element.dispatchEvent(event)
+}
 
 describe('NewsReactions.vue', () => {
   afterEach(() => wrapper?.unmount())
@@ -62,6 +68,45 @@ describe('NewsReactions.vue', () => {
     expect(wrapper.emitted('react')).toEqual([['like'], [null]])
   })
 
+  it('takes a double click for one, whatever the server answered meanwhile', async () => {
+    shown({ counts: {}, mine: null })
+    click("J'aime", 1000)
+    await now({ like: 1 }, 'like')
+    click("J'aime", 1200, 2)
+    click("J'aime", 1400, 3)
+    expect(wrapper.emitted('react')).toEqual([['like']])
+    click("J'aime", 2500)
+    expect(wrapper.emitted('react')).toEqual([['like'], [null]])
+  })
+
+  it('takes a double tap for one too: some browsers do not count the taps', async () => {
+    shown({ counts: {}, mine: null })
+    click("J'aime", 1000)
+    await now({ like: 1 }, 'like')
+    click("J'aime", 1300)
+    expect(wrapper.emitted('react')).toEqual([['like']])
+    click("J'aime", 2000)
+    expect(wrapper.emitted('react')).toEqual([['like'], [null]])
+  })
+
+  it('never lets the second half of a double click fall on another smiley', async () => {
+    shown({ counts: { party: 1 }, mine: 'party' })
+    await arrow().trigger('click')
+    click('Bravo', 1000)
+    await now({}, null)
+    click("J'adore", 1200, 2)
+    expect(wrapper.emitted('react')).toEqual([[null]])
+  })
+
+  it('takes two smileys pressed one after the other, and each key pressed', async () => {
+    shown({ counts: {}, mine: null })
+    await arrow().trigger('click')
+    click("J'aime", 1000)
+    click('Triste', 1300)
+    click('Triste', 1350, 0)
+    expect(wrapper.emitted('react')).toEqual([['like'], ['sad'], ['sad']])
+  })
+
   it('always shows the one of the reader, beside the thumb, and only once', async () => {
     shown({ counts: { like: 2, sad: 1 }, mine: 'sad' })
     expect(names()).toEqual(["J'aime : 2 réactions", 'Triste : 1 réaction', 'Plus de réactions'])
@@ -79,10 +124,7 @@ describe('NewsReactions.vue', () => {
     await arrow().trigger('click')
     button('Drôle').element.focus()
     await button('Drôle').trigger('click')
-    await now({}, null, true)
     expect(isOpen()).toBe(true)
-    expect(button('Drôle').attributes('aria-disabled')).toBe('true')
-    expect(button('Drôle').attributes('disabled')).toBeUndefined()
 
     await now({ laugh: 1 }, 'laugh')
     expect(names()).toEqual(["J'aime : aucune réaction", 'Drôle : 1 réaction', 'Plus de réactions'])
@@ -94,7 +136,6 @@ describe('NewsReactions.vue', () => {
     shown({ counts: { love: 1 }, mine: null })
     await arrow().trigger('click')
     button("J'adore").element.focus()
-    await now({ love: 1 }, null, true)
     await now({ love: 1 }, null)
     expect(isOpen()).toBe(true)
     expect(focused()).toBe("J'adore : 1 réaction")

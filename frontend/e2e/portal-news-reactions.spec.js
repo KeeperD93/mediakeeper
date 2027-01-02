@@ -1,6 +1,7 @@
 // The smileys of the news of « What's new today? »: the thumb in the corner of the card, which
 // grows no taller for it, the others behind an arrow; reachable by a thumb and by the keyboard in
-// both views, kept only once the server kept them, and gone when they are cut meanwhile.
+// both views, kept only once the server kept them, and gone when they are cut meanwhile. Two
+// clicks in the same place never leave a smiley nobody chose.
 // Fictional news, every API call mocked.
 
 import { test, expect } from '@playwright/test'
@@ -28,7 +29,6 @@ const aroundArrow = scope =>
     const scale = width / icon.viewBox.baseVal.width
     const drawn = icon.querySelector('path').getBBox()
     const stroke = parseFloat(getComputedStyle(icon).strokeWidth) / 2
-    const from = left + (drawn.x - stroke) * scale
     const to = left + (drawn.x + drawn.width + stroke) * scale
     const foot = button.closest('.nre-foot')
     const smileys = [...foot.querySelectorAll('.nsm-pill')]
@@ -43,7 +43,6 @@ const aroundArrow = scope =>
     const others = [...foot.querySelectorAll('button')].filter(one => one !== button)
     return {
       toTheRight: Math.min(...inLine.map(one => one.left - to).filter(gap => gap > -1)),
-      toTheLeft: Math.min(...inLine.map(one => from - one.right).filter(gap => gap > -1)),
       zone: [Math.round(zone.width), Math.round(zone.height)],
       takesClicksOf: smileys.filter((one, index) => !keepsItsClicks(one, pills[index])).length,
       covers: others
@@ -140,17 +139,44 @@ for (const compact of [false, true]) {
         const open = await aroundArrow(scope)
         expect(open.toTheRight).toBeLessThanOrEqual(between)
         expect(open).toMatchObject({ covers: 0, takesClicksOf: 0 })
-        // Between two bubbles there is no room for more; elsewhere a thumb has all it needs.
-        const isBetween = width >= 768
-        if (isBetween) expect(open.toTheLeft).toBeLessThanOrEqual(between)
-        expect(open.zone[0] >= 44).toBe(!isBetween)
-        expect(open.zone[1]).toBe(44)
+        // Folded or not, the same place: a second click there never falls on a smiley.
+        const zone = [width < 768 ? 44 : 24, 44]
+        expect(open.zone).toEqual(zone)
+        const unfolded = await arrow(scope).boundingBox()
 
         await arrow(scope).click()
         const folded = await aroundArrow(scope)
         expect(folded.toTheRight).toBeLessThanOrEqual(between)
-        expect(folded).toMatchObject({ covers: 0, takesClicksOf: 0, zone: [44, 44] })
+        expect(folded).toMatchObject({ covers: 0, takesClicksOf: 0, zone })
+        expect(await arrow(scope).boundingBox()).toEqual(unfolded)
       }
+    })
+  }
+
+  for (const width of [390, 1366, 2560]) {
+    test(`two clicks in the same place leave no smiley nobody chose at ${width}, ${view} view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 })
+      await openDigest(page, compact, { news: NEWS })
+      await page.locator(row).first().click()
+      const sent = await serve(page, route => {
+        const { reaction } = route.request().postDataJSON()
+        return jsonResponse({ reactions: { counts: {}, mine: reaction } })(route)
+      })
+      const scope = page.locator(body)
+      await scope.evaluate(one => one.scrollIntoView({ block: 'center' }))
+      const { x, y, width: wide, height } = await arrow(scope).boundingBox()
+      for (const across of [1, wide / 2, wide - 1]) {
+        await page.mouse.dblclick(x + across, y + height / 2)
+        await expect(arrow(scope)).toHaveAttribute('aria-expanded', 'false')
+      }
+      expect(sent).toEqual([])
+
+      // On a smiley, the second click takes nothing back.
+      await thumbOf(scope).dblclick({ delay: 120 })
+      await expect(thumbOf(scope)).toHaveAttribute('aria-pressed', 'true')
+      expect(sent.map(([, { reaction }]) => reaction)).toEqual(['like'])
     })
   }
 
@@ -237,7 +263,7 @@ for (const compact of [false, true]) {
     )
 
     await serve(page, jsonResponse({ detail: 'news_reactions_off' }, 409))
-    await bar.getByRole('button', { name: "J'aime" }).click()
+    await bar.getByRole('button', { name: "J'aime" }).press('Enter')
     await expect(
       page.getByText("Les réactions viennent d'être coupées sur cette actualité."),
     ).toBeVisible()
@@ -245,6 +271,28 @@ for (const compact of [false, true]) {
     await expect(page.getByRole('dialog', { name: "Quoi de neuf aujourd'hui ?" })).toBeVisible()
   })
 }
+
+test('a smiley chosen while another one is on its way leaves next', async ({ page }) => {
+  await openDigest(page, false, { news: NEWS })
+  const waiting = []
+  const sent = await serve(page, route => new Promise(done => waiting.push([route, done])))
+  const answer = async mine => {
+    await expect.poll(() => waiting.length).toBe(1)
+    const [route, done] = waiting.pop()
+    await jsonResponse({ reactions: { counts: { [mine]: 1 }, mine } })(route)
+    done()
+  }
+  const scope = page.locator('.dd-news')
+  await thumbOf(scope).click()
+  await arrow(scope).click()
+  await scope.getByRole('button', { name: "J'adore" }).click()
+  await answer('like')
+  await answer('love')
+  await expect(scope.getByRole('button', { pressed: true })).toHaveAccessibleName(
+    "J'adore : 1 réaction",
+  )
+  expect(sent.map(([, { reaction }]) => reaction)).toEqual(['like', 'love'])
+})
 
 test.describe('on a wide touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } })

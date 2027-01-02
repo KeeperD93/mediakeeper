@@ -1,6 +1,6 @@
 /**
  * The smileys a member reacts to a news item with, in the order they show, under the names
- * of the server. The only emoji the application draws.
+ * of the server.
  * `backend/tests/test_news_activity_parity.py` fails if the two sides drift apart.
  */
 export const NEWS_REACTION_SMILEY = Object.freeze({
@@ -13,6 +13,9 @@ export const NEWS_REACTION_SMILEY = Object.freeze({
 } as const)
 
 export type NewsReaction = keyof typeof NEWS_REACTION_SMILEY
+
+/** Two presses of the same smiley closer than this are a double click, or a double tap. */
+export const NEWS_DOUBLE_PRESS_MS = 500
 
 /** Openings closer than this are one for the server: they are not sent. */
 export const NEWS_OPENING_GAP_MS = 10_000

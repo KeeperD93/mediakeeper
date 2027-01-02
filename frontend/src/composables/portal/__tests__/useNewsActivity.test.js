@@ -3,6 +3,7 @@
  * the screen only shows once the server kept it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
 import i18n from '@/i18n'
 import { useNewsActivity } from '@/composables/portal/useNewsActivity'
@@ -18,7 +19,14 @@ vi.mock('@/composables/useApi', async importOriginal => ({
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
 const sent = () => apiPost.mock.calls.map(([url]) => url)
+const reactionsSent = () => apiPut.mock.calls.map(([, { reaction }]) => reaction)
 const item = () => reactive({ id: 7, reactions: { counts: { like: 2 }, mine: null } })
+/** A server that answers when told to, with the smiley it then keeps. */
+function slowly() {
+  let answer
+  apiPut.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+  return mine => answer({ reactions: { counts: {}, mine } })
+}
 
 describe('useNewsActivity', () => {
   beforeEach(() => {
@@ -59,41 +67,77 @@ describe('useNewsActivity', () => {
     expect(showToast).not.toHaveBeenCalled()
   })
 
-  it('shows a smiley once it is kept, and sends one at a time', async () => {
-    let answer
-    apiPut.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
-    const { react } = useNewsActivity()
+  it('shows a smiley once it is kept', async () => {
+    const answer = slowly()
     const news = item()
 
-    const sending = react(news, 'love')
-    await react(news, 'like')
-    expect(news.reactions).toEqual({ counts: { like: 2 }, mine: null, busy: true })
+    const sending = useNewsActivity().react(news, 'love')
+    expect(news.reactions).toEqual({ counts: { like: 2 }, mine: null })
     expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/portal/news/7/reaction', {
       reaction: 'love',
     })
 
-    answer({ reactions: { counts: { like: 2, love: 1 }, mine: 'love' } })
+    answer('love')
     await sending
-    expect(news.reactions).toEqual({ counts: { like: 2, love: 1 }, mine: 'love' })
+    expect(news.reactions).toEqual({ counts: {}, mine: 'love' })
+  })
+
+  // What the member presses while the first one is on its way, as the smileys send it: null for
+  // the one still shown as theirs.
+  it.each([
+    ['another one', null, ['like', 'love'], ['like', 'love']],
+    ['several', null, ['like', 'love', 'sad', 'wow'], ['like', 'wow']],
+    ['the same, out of patience', null, ['like', 'like'], ['like']],
+    ['another one, then the first again', null, ['like', 'love', 'like'], ['like']],
+    ['back to the one they had', 'party', ['like', null], ['like', 'party']],
+    ['take it back, twice', 'party', [null, null], [null]],
+    ['take it back, then another one', 'party', [null, 'love'], [null, 'love']],
+  ])('keeps the last choice, one sent at a time: %s', async (_what, mine, pressed, sentInTurn) => {
+    const answer = slowly()
+    const { react } = useNewsActivity()
+    const news = reactive({ id: 7, reactions: { counts: {}, mine } })
+
+    const [sending] = pressed.map(one => react(news, one))
+    for (const [index, one] of sentInTurn.entries()) {
+      expect(reactionsSent()).toEqual(sentInTurn.slice(0, index + 1))
+      answer(one)
+      await flushPromises()
+    }
+    await sending
+    expect(reactionsSent()).toEqual(sentInTurn)
+    expect(news.reactions.mine).toBe(sentInTurn.at(-1))
+  })
+
+  it('says that the next one did not leave, and shows the one that did', async () => {
+    const answer = slowly()
+    const { react } = useNewsActivity()
+    const news = item()
+    const sending = react(news, 'like')
+    react(news, 'love')
+    apiPut.mockRejectedValue(new Error('http_500'))
+    answer('like')
+    await sending
+    expect(news.reactions.mine).toBe('like')
+    expect(showToast).toHaveBeenCalledOnce()
+
+    // Nothing is left waiting: the next press is a new one.
+    apiPut.mockReset().mockResolvedValue({ reactions: { counts: {}, mine: null } })
+    await react(news, null)
+    expect(reactionsSent()).toEqual([null])
   })
 
   it.each([
     [
       'http_500',
       "Votre réaction n'est pas partie. Réessayez.",
-      { counts: { like: 2 }, mine: null, busy: false },
+      { counts: { like: 2 }, mine: null },
       undefined,
     ],
-    [
-      'not_found',
-      "Cette actualité n'existe plus.",
-      { counts: { like: 2 }, mine: null, busy: false },
-      undefined,
-    ],
+    ['not_found', "Cette actualité n'existe plus.", { counts: { like: 2 }, mine: null }, undefined],
     [
       'news_over',
       'Cette actualité est terminée : elle ne prend plus de réactions.',
-      { counts: { like: 2 }, mine: null, busy: false },
+      { counts: { like: 2 }, mine: null },
       false,
     ],
     [

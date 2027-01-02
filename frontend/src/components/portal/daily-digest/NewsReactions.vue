@@ -16,7 +16,7 @@
           :key="one"
           :smiley="one"
           :reactions="reactions"
-          @click="press(one)"
+          @click="press(one, $event)"
         />
         <button
           ref="arrowRef"
@@ -56,7 +56,7 @@
           :key="one"
           :smiley="one"
           :reactions="reactions"
-          @click="press(one)"
+          @click="press(one, $event)"
         />
       </div>
     </template>
@@ -66,15 +66,15 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { ChevronLeft } from 'lucide-vue-next'
-import { NEWS_REACTION_SMILEY } from '@/constants/newsActivity'
+import { NEWS_DOUBLE_PRESS_MS, NEWS_REACTION_SMILEY } from '@/constants/newsActivity'
 import NewsSmiley from './NewsSmiley.vue'
 
 const [THUMB, ...OTHERS] = Object.keys(NEWS_REACTION_SMILEY)
 
 const props = defineProps({
   /**
-   * How many of each (`counts`), the one of the reader (`mine`), and whether theirs is on its
-   * way (`busy`). None where an administrator cut them.
+   * How many of each (`counts`), and the one of the reader (`mine`). None where an administrator
+   * cut them.
    */
   reactions: { type: Object, default: null },
   over: { type: Boolean, default: false },
@@ -106,7 +106,18 @@ async function toggle() {
   moreRef.value?.scrollIntoView?.({ block: 'nearest' })
 }
 
-const press = one => emit('react', one === mine.value ? null : one)
+let last = { one: null, at: 0 }
+
+/**
+ * The second half of a double click would take back what the first one left. A mouse counts its
+ * clicks in `detail`; a finger may not; the keyboard sends 0, each key pressed on purpose.
+ */
+function press(one, { detail, timeStamp: at }) {
+  const isSecond =
+    detail > 1 || (detail === 1 && one === last.one && at - last.at < NEWS_DOUBLE_PRESS_MS)
+  last = { one, at }
+  if (!isSecond) emit('react', one === mine.value ? null : one)
+}
 
 watch(mine, async chosen => {
   hasChanged.value = true
@@ -202,7 +213,8 @@ watch(mine, async chosen => {
   margin-left: var(--portal-space-3);
 }
 /* On the line of the thumb where it is long enough, the arrow between two bubbles: a finger would
- * miss it there, so a touch screen keeps the two lines. */
+ * miss it there, so a touch screen keeps the two lines. As wide folded as open: a second click in
+ * the same place folds them, and never falls on a smiley. */
 @media not (pointer: coarse) {
   @container nre (min-width: 480px) {
     .nre-lead {
@@ -219,8 +231,8 @@ watch(mine, async chosen => {
       flex: 1 1 0;
       min-width: 0;
     }
-    .nre-arrow--open {
-      min-width: 0;
+    .nre-arrow {
+      min-width: var(--portal-space-6);
     }
   }
 }

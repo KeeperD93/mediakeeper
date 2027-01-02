@@ -12,6 +12,8 @@ export function useNewsActivity() {
 
   const shown = new Set()
   const openedAt = new Map()
+  /** The reaction each news item should end with, while one of them is on its way. */
+  const wanted = new Map()
 
   // Best effort: a lost count is no reason to bother whoever reads.
   const note = (id, what) => apiPost(`${NEWS_URL}/${id}/${what}`).catch(() => {})
@@ -31,18 +33,25 @@ export function useNewsActivity() {
   }
 
   /**
-   * Leave this smiley on a news item, or none. The screen follows the answer, never the click:
-   * what it shows is what is kept. `busy` holds the others back meanwhile.
+   * Leave this smiley on a news item, or take back the one on show (null). The screen follows
+   * the answer, never the click: what it shows is what is kept. Pressed meanwhile, the last
+   * choice leaves next.
    */
   async function react(item, reaction) {
-    if (!item.reactions || item.reactions.busy) return
-    item.reactions.busy = true
+    if (!item.reactions) return
+    const isSending = wanted.has(item)
+    // Behind another smiley, pressing the one still on show is going back to it.
+    wanted.set(item, reaction ?? (wanted.get(item) ? item.reactions.mine : null))
+    if (isSending) return
     try {
-      const answer = await apiPut(`${NEWS_URL}/${item.id}/reaction`, { reaction })
-      item.reactions = answer.reactions
+      let sent
+      do {
+        sent = wanted.get(item)
+        const answer = await apiPut(`${NEWS_URL}/${item.id}/reaction`, { reaction: sent })
+        item.reactions = answer.reactions
+      } while (wanted.get(item) !== sent)
     } catch (err) {
       console.error('[useNewsActivity.react]', err)
-      item.reactions.busy = false
       // The page was open before: it now shows what the next one would.
       if (err.message === NEWS_REFUSAL.REACTIONS_OFF) item.reactions = null
       if (err.message === NEWS_REFUSAL.OVER) item.live = false
@@ -54,6 +63,8 @@ export function useNewsActivity() {
         ),
         TOAST_TYPE.ERR,
       )
+    } finally {
+      wanted.delete(item)
     }
   }
 
