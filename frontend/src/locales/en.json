@@ -839,7 +839,7 @@
     },
     "recreated": {
       "title": "Titles the media server recreated",
-      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh. If a relinked series changed its name on that occasion, its history takes the new one; if enough of its episodes were watched, it also follows later changes. Episodes left aside because they were deleted since can take that name too. Here, Check shows what would move, without changing anything.",
+      "desc": "When a folder is renamed, the media server recreates the title under a new id: its history is no longer recognised and the title shows up twice in the charts. The relink runs on its own with the refresh. If a relinked series changed its name on that occasion, its history takes the new one; if the episodes watched are enough to recognise it, it also follows later changes. Episodes left aside because they were deleted since can take that name too. A copy of the same files, under another name, can receive the history of a title that is gone: right away when it is in the same library, much later otherwise. Here, Check shows what would move, without changing anything.",
       "look": "Check",
       "relink": "Relink the history",
       "found": "{n} episode or film to relink | {n} episodes and films to relink",
@@ -863,7 +863,7 @@
         "movie_not_found": "no film of that name on the media server",
         "several_movies": "several films carry that name, nothing tells which one it was",
         "title_uncertain": "a title matches, but nothing proves it is the same one",
-        "only_a_copy": "the same files are in another library, but it may be another copy: the history waits for the original to come back",
+        "only_a_copy": "the same files are elsewhere in your libraries, but it may be another copy: the history does not go there right away, in case the original comes back",
         "nothing_to_match_on": "neither a series name nor a title on record",
         "lookup_failed": "the media server did not answer for this title"
       }

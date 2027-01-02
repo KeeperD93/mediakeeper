@@ -65,9 +65,12 @@ describe('left aside', () => {
   it.each([
     [
       'fr',
-      "les mêmes fichiers sont dans une autre bibliothèque, mais c'est peut-être une autre copie",
+      "les mêmes fichiers sont ailleurs dans vos bibliothèques, mais c'est peut-être une autre copie : l'historique n'y va pas tout de suite, au cas où l'original reviendrait",
     ],
-    ['en', 'the same files are in another library, but it may be another copy'],
+    [
+      'en',
+      'the same files are elsewhere in your libraries, but it may be another copy: the history does not go there right away, in case the original comes back',
+    ],
   ])('does not say how long the original is waited for, in %s', async (locale, said) => {
     i18n.global.locale.value = locale
     const wrapper = await look({
@@ -81,9 +84,23 @@ describe('left aside', () => {
 })
 
 it.each([
-  ['fr', "si assez d'épisodes en ont été vus, il suit aussi les changements suivants"],
-  ['en', 'if enough of its episodes were watched, it also follows later changes'],
+  ['fr', 'si les épisodes vus suffisent à la reconnaître, il suit aussi les changements suivants'],
+  ['en', 'if the episodes watched are enough to recognise it, it also follows later changes'],
 ])('says what it takes for the history to follow the next names, in %s', async (locale, said) => {
+  i18n.global.locale.value = locale
+  expect(text((await look({})).get('.tool-desc'))).toContain(said)
+})
+
+it.each([
+  [
+    'fr',
+    "Une copie des mêmes fichiers, sous un autre nom, peut recevoir l'historique d'un titre absent : tout de suite si elle est dans la même bibliothèque, bien plus tard sinon.",
+  ],
+  [
+    'en',
+    'A copy of the same files, under another name, can receive the history of a title that is gone: right away when it is in the same library, much later otherwise.',
+  ],
+])('says what a copy can receive, in %s', async (locale, said) => {
   i18n.global.locale.value = locale
   expect(text((await look({})).get('.tool-desc'))).toContain(said)
 })
