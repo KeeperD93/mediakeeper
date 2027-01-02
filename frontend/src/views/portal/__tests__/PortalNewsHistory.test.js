@@ -33,13 +33,15 @@ const news = (id, changes = {}) => ({
 const past = changes =>
   aPoll({ open: false, shows_names: false, ends_at: '2026-11-20T18:30:00Z', ...changes })
 
+/** Who is signed in on this browser, as each page is told. */
+let member
 /** What each address answers, one page after the other. */
 const answers = pages =>
   apiGet.mockImplementation(async url => {
     const [path] = url.split('?')
     const next = pages[path].shift()
     if (next instanceof Error) throw next
-    return { items: next, next_cursor: pages[path].length ? 'next page' : null }
+    return { items: next, next_cursor: pages[path].length ? 'next page' : null, member }
   })
 
 let page
@@ -56,6 +58,7 @@ const titles = () => page.findAll('.dd-more-title').map(one => one.text())
 
 beforeEach(() => {
   vi.clearAllMocks()
+  member = 42
   apiPost.mockResolvedValue({})
 })
 afterEach(() => page?.unmount())
@@ -71,7 +74,7 @@ describe('the news', () => {
     await press('Test news 2')
     expect(button('Test news 2').attributes('aria-expanded')).toBe('true')
     expect(page.get('.dd-more-body .news-text').element.innerHTML).toBe(news(2).content)
-    expect(apiPost.mock.calls.map(([url]) => url)).toEqual(['/api/portal/news/2/opened'])
+    expect(apiPost.mock.calls).toEqual([['/api/portal/news/2/opened', { member }]])
   })
 
   it('says which titles it shows, a page at a time, and nothing of the polls', async () => {
@@ -81,8 +84,8 @@ describe('the news', () => {
     await press('Sondages terminés')
     await press('Actualités')
     expect(apiPost.mock.calls).toEqual([
-      ['/api/portal/news/seen', { news: [3, 2] }],
-      ['/api/portal/news/seen', { news: [1] }],
+      ['/api/portal/news/seen', { member, news: [3, 2] }],
+      ['/api/portal/news/seen', { member, news: [1] }],
     ])
   })
 
@@ -93,7 +96,7 @@ describe('the news', () => {
     apiPut.mockResolvedValueOnce({ reactions: { counts: { like: 3 }, mine: 'like' } })
     await page.get('.nre button').trigger('click')
     await flushPromises()
-    expect(apiPut).toHaveBeenCalledWith('/api/portal/news/3/reaction', { reaction: 'like' })
+    expect(apiPut).toHaveBeenCalledWith('/api/portal/news/3/reaction', { member, reaction: 'like' })
     expect(page.get('.nre button').attributes('aria-label')).toBe("J'aime : 3 réactions")
 
     await press('Test news 3')
@@ -104,6 +107,20 @@ describe('the news', () => {
 
     await press('Test news 1')
     expect(page.findAll('.nre-foot')).toHaveLength(1)
+  })
+
+  it('sends each item for whom it was read, whoever signed in meanwhile', async () => {
+    answers({ [NEWS]: [[news(3)], [news(2)]] })
+    await open()
+    const [alice, bob] = [member, ++member]
+    await press('Charger plus')
+    apiPost.mockClear()
+    await press('Test news 3')
+    await press('Test news 2')
+    expect(apiPost.mock.calls).toEqual([
+      ['/api/portal/news/3/opened', { member: alice }],
+      ['/api/portal/news/2/opened', { member: bob }],
+    ])
   })
 
   it('reads on a page at a time, and again the one that failed', async () => {

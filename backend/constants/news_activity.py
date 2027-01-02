@@ -15,3 +15,4 @@ AUDIENCE_PER_PAGE: Final[int] = 50
 NEWS_NOT_FOUND: Final[str] = "not_found"
 NEWS_OVER: Final[str] = "news_over"
 NEWS_REACTIONS_OFF: Final[str] = "news_reactions_off"
+NEWS_ANOTHER_ACCOUNT: Final[str] = "news_another_account"

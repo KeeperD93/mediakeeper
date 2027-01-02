@@ -8,7 +8,7 @@ from constants.news_activity import AUDIENCE_PER_PAGE
 from models.portal.news import NewsActivity
 from models.portal.profile import UserProfile
 from services.portal import news_activity, news_audience
-from tests._news_helpers import NEWS, add_news, reacted, signed_in
+from tests._news_helpers import NEWS, add_news, member_of, reacted, signed_in
 from tests._portal_profile_helpers import make_portal_user
 
 AT = datetime(2026, 12, 1, 12, tzinfo=UTC)
@@ -161,7 +161,10 @@ async def test_no_member_ever_reads_a_name(client, db_session, members):
         for path in (f"{NEWS}/{news}/audience", f"{NEWS}/admin"):
             assert (await reader.get(path)).status_code == 403
         told = [await reader.get(path) for path in (NEWS, f"{NEWS}/unread", f"{NEWS}/history", "/api/portal/daily-digest")]
-        told += [await reader.post(f"{NEWS}/{news}/opened"), await reader.put(f"{NEWS}/{news}/reaction", json={"reaction": "like"})]
+        mine = {"member": await member_of(client, name)}
+        told.append(await reader.post(f"{NEWS}/seen", json=mine | {"news": [news]}))
+        told.append(await reader.post(f"{NEWS}/{news}/opened", json=mine))
+        told.append(await reader.put(f"{NEWS}/{news}/reaction", json=mine | {"reaction": "like"}))
         for answer in told:
             assert answer.status_code == 200
             assert "Alice" not in answer.text and '"alice"' not in answer.text and '"stats"' not in answer.text

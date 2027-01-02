@@ -4587,7 +4587,8 @@
         "refused": {
           "not_found": "This news item no longer exists.",
           "news_over": "This news item is over: it takes no more reactions.",
-          "news_reactions_off": "Reactions have just been turned off for this news item."
+          "news_reactions_off": "Reactions have just been turned off for this news item.",
+          "news_another_account": "Another account signed in on this browser: nothing was sent."
         }
       }
     },

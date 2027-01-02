@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.portal.deps import get_current_profile, get_request_lang, require_admin
 from constants.db_limits import MAX_DB_INT
-from constants.news_activity import NEWS_NOT_FOUND, NewsAudience, NewsReaction
+from constants.news_activity import (
+    NEWS_ANOTHER_ACCOUNT,
+    NEWS_NOT_FOUND,
+    NewsAudience,
+    NewsReaction,
+)
 from core.database import get_db
 from core.rate_limit import limiter, portal_user_or_ip_key
 from models.portal.profile import UserProfile
@@ -27,16 +32,23 @@ Db = Annotated[AsyncSession, Depends(get_db)]
 NewsId = Annotated[int, Path(ge=1, le=MAX_DB_INT)]
 
 
-class SeenBody(BaseModel):
+class PageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # Whose page it is: left open, it does not know that somebody else signed in from another tab.
+    member: int
+
+    def must_be_of(self, user: User) -> None:
+        if self.member != user.id:
+            raise news_activity.NewsRefused(NEWS_ANOTHER_ACCOUNT)
+
+
+class SeenBody(PageBody):
     # Those of one window, or of one page of the history.
     news: list[Annotated[int, Field(ge=1, le=MAX_DB_INT)]] = Field(min_length=1, max_length=50)
 
 
-class ReactionBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class ReactionBody(PageBody):
     # Where to end, ``null`` for none: not a switch, which the same click sent twice would turn back.
     reaction: NewsReaction | None
 
@@ -56,21 +68,25 @@ async def _told_to_the_client(db: AsyncSession) -> AsyncIterator[None]:
 async def list_history(
     request: Request, up: Member, db: Db, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ):
-    return await news_activity.list_history(db, up[0].id, cursor, limit)
+    user_id = up[0].id
+    return {**await news_activity.list_history(db, user_id, cursor, limit), "member": user_id}
 
 
 # Room for who catches up on the history, one news after the other.
 @router.post("/seen")
 @limiter.shared_limit("60/minute", scope="news-read", key_func=portal_user_or_ip_key)
 async def note_seen(request: Request, body: SeenBody, up: Member, db: Db):
-    await news_activity.note_seen(db, body.news, up[0].id)
+    async with _told_to_the_client(db):
+        body.must_be_of(up[0])
+        await news_activity.note_seen(db, body.news, up[0].id)
     return {"success": True}
 
 
 @router.post("/{news_id}/opened")
 @limiter.shared_limit("60/minute", scope="news-read", key_func=portal_user_or_ip_key)
-async def note_opened(news_id: NewsId, request: Request, up: Member, db: Db):
+async def note_opened(news_id: NewsId, request: Request, body: PageBody, up: Member, db: Db):
     async with _told_to_the_client(db):
+        body.must_be_of(up[0])
         await news_activity.note_opened(db, news_id, up[0].id)
     return {"success": True}
 
@@ -79,6 +95,7 @@ async def note_opened(news_id: NewsId, request: Request, up: Member, db: Db):
 @limiter.shared_limit("30/minute", scope="news-react", key_func=portal_user_or_ip_key)
 async def react(news_id: NewsId, request: Request, body: ReactionBody, up: Member, db: Db):
     async with _told_to_the_client(db):
+        body.must_be_of(up[0])
         return {"reactions": await news_activity.react(db, news_id, up[0].id, body.reaction)}
 
 

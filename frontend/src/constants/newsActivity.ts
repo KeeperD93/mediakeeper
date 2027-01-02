@@ -43,4 +43,5 @@ export const NEWS_REFUSAL = Object.freeze({
   NOT_FOUND: 'not_found',
   OVER: 'news_over',
   REACTIONS_OFF: 'news_reactions_off',
+  ANOTHER_ACCOUNT: 'news_another_account',
 } as const)

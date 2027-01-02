@@ -3,7 +3,10 @@ import { useApi } from '@/composables/useApi'
 
 const PAGE_SIZE = 20
 
-/** The news or the polls a member may read again, the latest first and a page at a time. */
+/**
+ * The news or the polls a member may read again, the latest first and a page at a time. Each says
+ * whom it was read for (`member`), when the server does.
+ */
 export function usePastItems(path) {
   const { apiGet } = useApi()
   const items = ref(null)
@@ -18,7 +21,8 @@ export function usePastItems(path) {
     try {
       const after = nextCursor.value ? `&cursor=${encodeURIComponent(nextCursor.value)}` : ''
       const page = await apiGet(`${path}?limit=${PAGE_SIZE}${after}`)
-      items.value = [...(items.value ?? []), ...page.items]
+      const read = page.items.map(item => ({ ...item, member: page.member }))
+      items.value = [...(items.value ?? []), ...read]
       nextCursor.value = page.next_cursor
     } catch (err) {
       console.error('[usePastItems.loadMore]', err)

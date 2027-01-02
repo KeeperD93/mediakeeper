@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { jsonResponse } from './_fixtures/api-mocks.js'
+import { DEFAULT_VIEWER_PROFILE } from './_fixtures/portal-auth-mocks.js'
 import { DIGEST, openDigest } from './_fixtures/portal-daily-digest.js'
 
 const NEWS = [
@@ -242,9 +243,10 @@ for (const compact of [false, true]) {
     await expect(arrow(scope)).toBeFocused()
     await expect(scope.getByRole('status')).toHaveText('Votre réaction est retirée.')
     await page.keyboard.press('Enter')
+    const member = DEFAULT_VIEWER_PROFILE.user_id
     expect(sent).toEqual([
-      ['/api/portal/news/1/reaction', { reaction: 'love' }],
-      ['/api/portal/news/1/reaction', { reaction: null }],
+      ['/api/portal/news/1/reaction', { member, reaction: 'love' }],
+      ['/api/portal/news/1/reaction', { member, reaction: null }],
     ])
     const results = await new AxeBuilder({ page }).include('.dd-panel').analyze()
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([])

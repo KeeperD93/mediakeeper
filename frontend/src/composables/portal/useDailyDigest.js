@@ -30,6 +30,8 @@ export function useDailyDigest() {
   const error = ref(false)
   // News whose whole text the window showed without « Read more »: read on close.
   const seenNews = new Set()
+  // Whose digest it is.
+  let member = null
   let viewRequest = 0
   let latestLoad = 0
 
@@ -46,8 +48,9 @@ export function useDailyDigest() {
       // A switch made while loading wins over the view the answer remembers.
       if (viewRequest === viewRequestAtStart) compact.value = !!data?.compact
       digest.value = data?.digest || null
+      member = data?.member
       // They live on their own from here: read again while the window is open, and after an answer.
-      adoptPolls(digest.value?.polls ?? [], data?.member)
+      adoptPolls(digest.value?.polls ?? [], member)
       seenNews.clear()
       return true
     } catch {
@@ -95,7 +98,7 @@ export function useDailyDigest() {
 
   /** The viewer opened the whole text, again or not: the « New » mark goes at once. */
   function readNews(id) {
-    noteOpened(id)
+    noteOpened(member, id)
     const item = findNews(id)
     seenNews.delete(id)
     if (item?.is_new) sendRead(item)
@@ -107,7 +110,7 @@ export function useDailyDigest() {
 
   function reactToNews(id, reaction) {
     const item = findNews(id)
-    if (item) react(item, reaction)
+    if (item) react(member, item, reaction)
   }
 
   function readSeenNews() {
@@ -136,7 +139,7 @@ export function useDailyDigest() {
     load,
     dismiss,
     setCompact,
-    noteNewsShown: noteShown,
+    noteNewsShown: ids => noteShown(member, ids),
     readNews,
     noteNewsSeen,
     reactToNews,

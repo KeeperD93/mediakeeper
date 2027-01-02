@@ -8,7 +8,8 @@ from sqlalchemy import select
 from models.portal.news import NewsActivity
 from models.portal.profile import UserProfile
 from services.portal.gdpr import build_export_zip
-from tests._news_helpers import NEWS, add_news, reacted, signed_in
+from tests._news_helpers import add_news, reacted
+from tests._news_helpers import opened as open_news
 from tests._news_helpers import seen as see
 from tests._portal_profile_helpers import make_portal_user
 
@@ -17,7 +18,7 @@ async def test_a_member_takes_away_what_they_did_with_the_news(client, db_sessio
     alice, _ = await make_portal_user(db_session, username="alice")
     await make_portal_user(db_session, username="bob")
     opened, seen = await add_news(db_session, "Opened"), await add_news(db_session, "Seen")
-    await signed_in(client, "alice").post(f"{NEWS}/{opened}/opened")
+    await open_news(client, "alice", opened)
     await reacted(client, "alice", opened, "wow")
     assert await see(client, "alice", seen) == 200
     await reacted(client, "bob", seen, "sad")

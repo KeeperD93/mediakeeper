@@ -43,7 +43,13 @@ const poll = (id, changes) => ({
 const listOf = (kind, items) => ({
   name: `portal-${kind}-history`,
   match: url => url.pathname === `/api/portal/${kind}/history`,
-  handler: jsonResponse({ items, next_cursor: null, has_more: false, total: items.length }),
+  handler: jsonResponse({
+    items,
+    next_cursor: null,
+    has_more: false,
+    total: items.length,
+    member: DEFAULT_VIEWER_PROFILE.user_id,
+  }),
 })
 const history = [
   listOf('news', [news(3, { title: LONG }), news(2, { live: false })]),

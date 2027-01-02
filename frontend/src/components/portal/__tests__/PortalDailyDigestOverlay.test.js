@@ -23,6 +23,7 @@ vi.mock('vue-i18n', async importOriginal => ({
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({ apiGet, apiPost, apiPut }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
+const ALICE = 42
 const SEEN = '/api/portal/news/seen'
 const DISMISS = '/api/portal/daily-digest/dismiss'
 
@@ -284,7 +285,7 @@ describe('PortalDailyDigestOverlay.vue', () => {
   it('leaves a smiley on the item pressed, kept from one view to the other', async () => {
     const none = () => ({ reactions: { counts: {}, mine: null } })
     const items = [news(7, none()), news(8, { ...none(), is_new: true }), news(9)]
-    await open({ digest: digest({ news: items }) })
+    await open({ digest: digest({ news: items }), member: ALICE })
     expect(wrapper.findAll('.nre')).toHaveLength(1)
     await wrapper.find('.dd-more-row').trigger('click')
     apiPut.mockResolvedValueOnce({ reactions: { counts: { love: 1 }, mine: 'love' } })
@@ -293,7 +294,10 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await wrapper.get('.dd-more-body [data-smiley="love"]').trigger('click')
     await flushPromises()
 
-    expect(apiPut).toHaveBeenLastCalledWith('/api/portal/news/8/reaction', { reaction: 'love' })
+    expect(apiPut).toHaveBeenLastCalledWith('/api/portal/news/8/reaction', {
+      member: ALICE,
+      reaction: 'love',
+    })
     const pressed = scope => scope.findAll('[aria-pressed="true"]')
     expect(pressed(wrapper.get('.dd-more-body'))).toHaveLength(1)
     expect(pressed(wrapper.get('.dd-news'))).toHaveLength(0)
@@ -304,8 +308,8 @@ describe('PortalDailyDigestOverlay.vue', () => {
     await wrapper.find('.ddc-row-item').trigger('click')
     expect(pressed(wrapper)).toHaveLength(1)
     // Each title is said once, whatever the view: the last one waited behind « +N ».
-    const said = apiPost.mock.calls.filter(([url]) => url === SEEN).map(([, { news: ids }]) => ids)
-    expect(said).toEqual([[7, 8, 9]])
+    const said = apiPost.mock.calls.filter(([url]) => url === SEEN)
+    expect(said).toEqual([[SEEN, { member: ALICE, news: [7, 8, 9] }]])
   })
 
   it('opens at once, even with nothing new, and only the window rises in', async () => {

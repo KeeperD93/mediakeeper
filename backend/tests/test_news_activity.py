@@ -11,7 +11,15 @@ from constants.news_activity import NEWS_OPENING_GAP_SECONDS, NEWS_REACTIONS
 from models.portal.news import News, NewsActivity, NewsRead
 from models.user import User
 from services.portal import daily_digest_sources, news_activity
-from tests._news_helpers import NEWS, activity, add_news, reacted, seen, signed_in
+from tests._news_helpers import (
+    NEWS,
+    activity,
+    add_news,
+    opened,
+    reacted,
+    seen,
+    signed_in,
+)
 from tests._portal_profile_helpers import make_portal_user
 from tests._postgres_database import needs_postgres, somebody_waits
 
@@ -50,8 +58,23 @@ async def test_a_member_has_one_smiley_that_they_change_and_take_back(client, db
 @pytest.mark.parametrize("body", [{}, {"reaction": "angry"}, {"reaction": "like", "user_id": 1}, {"reaction": ""}])
 async def test_only_one_of_the_six_smileys_is_taken(client, db_session, members, body):
     news = await add_news(db_session)
-    answer = await signed_in(client, "alice").put(f"{NEWS}/{news}/reaction", json=body)
+    answer = await signed_in(client, "alice").put(f"{NEWS}/{news}/reaction", json={"member": members["alice"]} | body)
     assert answer.status_code == 422
+    assert await activity(db_session, news) == []
+
+
+@pytest.mark.parametrize(("method", "path", "body"), [
+    ("post", "seen", {"news": [1]}), ("post", "1/opened", {}), ("put", "1/reaction", {"reaction": "like"}),
+])
+async def test_a_page_left_open_notes_nothing_for_who_signed_in_since(client, db_session, members, method, path, body):
+    """Bob signed in from another tab: a click on the page of Alice is not his."""
+    news = await add_news(db_session)
+    assert news == 1
+    for told in (f"{NEWS}/history", "/api/portal/daily-digest"):
+        assert (await signed_in(client, "bob").get(told)).json()["member"] == members["bob"]
+    answer = await client.request(method, f"{NEWS}/{path}", json={"member": members["alice"]} | body)
+    assert (answer.status_code, answer.json()) == (409, {"detail": "news_another_account"})
+    assert (await client.request(method, f"{NEWS}/{path}", json=body)).status_code == 422
     assert await activity(db_session, news) == []
 
 
@@ -70,11 +93,7 @@ async def test_a_news_that_takes_no_reaction_says_why(client, db_session, member
 
 async def test_what_is_over_can_still_be_read_and_what_did_not_start_cannot(client, db_session, members):
     over, later = await add_news(db_session, ends_in=-HOUR), await add_news(db_session, starts_in=HOUR)
-    alice = signed_in(client, "alice")
-    assert (await alice.post(f"{NEWS}/{over}/opened")).status_code == 200
-    for unknown in (later, 12345):
-        answer = await alice.post(f"{NEWS}/{unknown}/opened")
-        assert (answer.status_code, answer.json()["detail"]) == (404, "not_found")
+    assert await opened(client, "alice", over, later, 12345) == [200, 404, 404]
     assert await db_session.scalar(select(func.count()).select_from(NewsActivity)) == 1
 
 
@@ -90,15 +109,16 @@ async def test_the_titles_of_a_window_are_seen_together_but_for_what_is_not_out(
 
 @pytest.mark.parametrize("news", [[], [0], [2_147_483_648], list(range(1, 52)), None])
 async def test_what_was_seen_is_named_and_counted(client, db_session, members, news):
-    assert (await signed_in(client, "alice").post(f"{NEWS}/seen", json={"news": news})).status_code == 422
+    sent = {"member": members["alice"], "news": news}
+    assert (await signed_in(client, "alice").post(f"{NEWS}/seen", json=sent)).status_code == 422
 
 
 @pytest.mark.parametrize(("method", "path"), [("post", "opened"), ("put", "reaction"), ("get", "audience")])
 @pytest.mark.parametrize("news_id", [0, 2_147_483_648])
 async def test_a_number_no_news_can_have_is_refused(client, db_session, method, path, news_id):
-    await make_portal_user(db_session, username="ada", role="admin")
-    sent = {"json": {"reaction": "like"}} if method == "put" else {}
-    assert (await signed_in(client, "ada").request(method, f"{NEWS}/{news_id}/{path}", **sent)).status_code == 422
+    ada = (await make_portal_user(db_session, username="ada", role="admin"))[0].id
+    sent = {"get": None, "post": {"member": ada}, "put": {"member": ada, "reaction": "like"}}[method]
+    assert (await signed_in(client, "ada").request(method, f"{NEWS}/{news_id}/{path}", json=sent)).status_code == 422
 
 
 async def test_a_news_seen_and_not_opened_stays_new(client, db_session, members):
@@ -125,19 +145,17 @@ async def test_seeing_it_again_keeps_the_first_time(client, db_session, members)
 
 async def test_openings_add_up_but_for_a_loop_of_clicks(client, db_session, members):
     news = await add_news(db_session)
-    alice = signed_in(client, "alice")
 
     async def opened_after(seconds: float) -> tuple[int, datetime, datetime]:
         await db_session.execute(update(NewsActivity).values(
             last_opened_at=datetime.now(UTC) - timedelta(seconds=seconds),
         ))
         await db_session.commit()
-        assert (await alice.post(f"{NEWS}/{news}/opened")).status_code == 200
+        assert await opened(client, "alice", news) == [200]
         [row] = await activity(db_session, news)
         return row.opens, row.first_opened_at, row.last_opened_at
 
-    for _ in range(3):
-        assert (await alice.post(f"{NEWS}/{news}/opened")).status_code == 200
+    assert await opened(client, "alice", news, news, news) == [200, 200, 200]
     [row] = await activity(db_session, news)
     first = row.first_opened_at
     assert (row.opens, row.last_opened_at) == (1, first)
@@ -149,11 +167,10 @@ async def test_openings_add_up_but_for_a_loop_of_clicks(client, db_session, memb
 
 async def test_reading_and_reacting_have_a_limit_each(client, db_session, members):
     news = await add_news(db_session)
-    alice = signed_in(client, "alice")
-    reading = [(await alice.post(f"{NEWS}/{news}/opened")).status_code for _ in range(61)]
+    reading = await opened(client, "alice", *[news] * 61)
     assert (reading.count(200), reading[-1]) == (60, 429)
     assert (await reacted(client, "alice", news, "like"))[0] == 200
-    assert (await signed_in(client, "bob").post(f"{NEWS}/{news}/opened")).status_code == 200
+    assert await opened(client, "bob", news) == [200]
 
 
 async def test_the_digest_counts_the_reactions_of_now_and_names_nobody(client, db_session, members):

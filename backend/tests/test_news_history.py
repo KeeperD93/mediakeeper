@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from tests._news_helpers import NEWS, add_news, reacted, signed_in
+from tests._news_helpers import NEWS, add_news, opened, reacted, signed_in
 from tests._polls_helpers import NAMED, POLLS, add_poll, answered, ended
 from tests._portal_profile_helpers import make_portal_user
 
@@ -102,5 +102,4 @@ async def test_the_results_come_a_page_at_a_time_each_once(client, db_session, p
 
 async def test_catching_up_on_the_history_is_not_refused(client, db_session, people):
     news = [await add_news(db_session, f"News {n}") for n in range(40)]
-    alice = signed_in(client, "alice")
-    assert {(await alice.post(f"{NEWS}/{one}/opened")).status_code for one in news} == {200}
+    assert set(await opened(client, "alice", *news)) == {200}

@@ -29,7 +29,7 @@
         v-if="view.reactions"
         :reactions="view.reactions"
         :over="view.over"
-        @react="react(item, $event)"
+        @react="react(item.member, item, $event)"
       />
     </div>
   </article>
@@ -57,7 +57,7 @@ const date = computed(() => localizedDate(props.item.created_at, { dateStyle: 'm
 
 function toggle() {
   isOpen.value = !isOpen.value
-  if (isOpen.value) noteOpened(props.item.id)
+  if (isOpen.value) noteOpened(props.item.member, props.item.id)
 }
 </script>
 

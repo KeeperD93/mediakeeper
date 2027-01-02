@@ -29,12 +29,17 @@ const props = defineProps({
   /** The component that draws one of them, given as `item`. */
   itemView: { type: Object, required: true },
   empty: { type: String, required: true },
-  /** Called with all those on screen, each time more of them come. */
+  /** Called with all those on screen, each time more of them come, and whom these were read for. */
   noteShown: { type: Function, default: null },
 })
 
 const { items, loading, failed, nextCursor, loadMore } = usePastItems(props.path)
-watch(items, list => props.noteShown?.(list.map(item => item.id)))
+watch(items, list =>
+  props.noteShown?.(
+    list.at(-1)?.member,
+    list.map(item => item.id),
+  ),
+)
 onMounted(loadMore)
 </script>
 

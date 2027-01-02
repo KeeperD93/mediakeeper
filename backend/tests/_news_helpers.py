@@ -28,13 +28,25 @@ def signed_in(client, name: str):
     return client
 
 
+async def member_of(client, name: str) -> int:
+    """Whose page it is, as the page is told with the news it shows."""
+    return (await signed_in(client, name).get(f"{NEWS}/history", params={"limit": 1})).json()["member"]
+
+
 async def reacted(client, name: str, news_id: int, reaction: str | None) -> tuple[int, dict]:
-    answer = await signed_in(client, name).put(f"{NEWS}/{news_id}/reaction", json={"reaction": reaction})
+    sent = {"member": await member_of(client, name), "reaction": reaction}
+    answer = await client.put(f"{NEWS}/{news_id}/reaction", json=sent)
     return answer.status_code, answer.json()
 
 
+async def opened(client, name: str, *news_ids: int) -> list[int]:
+    sent = {"member": await member_of(client, name)}
+    return [(await client.post(f"{NEWS}/{one}/opened", json=sent)).status_code for one in news_ids]
+
+
 async def seen(client, name: str, *news_ids: int) -> int:
-    return (await signed_in(client, name).post(f"{NEWS}/seen", json={"news": news_ids})).status_code
+    sent = {"member": await member_of(client, name), "news": news_ids}
+    return (await client.post(f"{NEWS}/seen", json=sent)).status_code
 
 
 async def activity(db: AsyncSession, news_id: int) -> list[NewsActivity]:

@@ -138,7 +138,12 @@ export async function openDigest(page, compact, changes = {}) {
       {
         name: 'portal-daily-digest-open',
         match: url => url.pathname === '/api/portal/daily-digest',
-        handler: jsonResponse({ dismissed: false, compact, digest: { ...DIGEST, ...changes } }),
+        handler: jsonResponse({
+          dismissed: false,
+          compact,
+          member: DEFAULT_VIEWER_PROFILE.user_id,
+          digest: { ...DIGEST, ...changes },
+        }),
       },
     ],
   })

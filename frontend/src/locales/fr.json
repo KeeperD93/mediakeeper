@@ -4587,7 +4587,8 @@
         "refused": {
           "not_found": "Cette actualité n'existe plus.",
           "news_over": "Cette actualité est terminée : elle ne prend plus de réactions.",
-          "news_reactions_off": "Les réactions viennent d'être coupées sur cette actualité."
+          "news_reactions_off": "Les réactions viennent d'être coupées sur cette actualité.",
+          "news_another_account": "Un autre compte s'est connecté dans ce navigateur : rien n'a été envoyé."
         }
       }
     },

@@ -18,6 +18,7 @@ vi.mock('@/composables/useApi', async importOriginal => ({
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ showToast }) }))
 
+const ALICE = 42
 const sent = () => apiPost.mock.calls.map(([url]) => url)
 const reactionsSent = () => apiPut.mock.calls.map(([, { reaction }]) => reaction)
 const item = () => reactive({ id: 7, reactions: { counts: { like: 2 }, mine: null } })
@@ -44,19 +45,20 @@ describe('useNewsActivity', () => {
 
   it('says together and once which titles were shown, and each real opening', () => {
     const { noteShown, noteOpened } = useNewsActivity()
-    noteShown([1, 2])
-    noteShown([1, 2])
-    noteShown([])
-    noteShown([2, 3])
+    noteShown(ALICE, [1, 2])
+    noteShown(ALICE, [1, 2])
+    noteShown(ALICE, [])
+    noteShown(ALICE, [2, 3])
     expect(apiPost.mock.calls).toEqual([
-      ['/api/portal/news/seen', { news: [1, 2] }],
-      ['/api/portal/news/seen', { news: [3] }],
+      ['/api/portal/news/seen', { member: ALICE, news: [1, 2] }],
+      ['/api/portal/news/seen', { member: ALICE, news: [3] }],
     ])
     apiPost.mockClear()
-    for (let click = 0; click < 5; click++) noteOpened(1)
-    noteOpened(2)
+    for (let click = 0; click < 5; click++) noteOpened(ALICE, 1)
+    noteOpened(ALICE, 2)
     vi.advanceTimersByTime(NEWS_OPENING_GAP_MS)
-    noteOpened(1)
+    noteOpened(ALICE, 1)
+    expect(apiPost.mock.calls[0][1]).toEqual({ member: ALICE })
     expect(sent()).toEqual([
       '/api/portal/news/1/opened',
       '/api/portal/news/2/opened',
@@ -64,11 +66,21 @@ describe('useNewsActivity', () => {
     ])
   })
 
+  it('says them again for another member, on the page that stayed open', () => {
+    const { noteShown } = useNewsActivity()
+    noteShown(ALICE, [1, 2])
+    noteShown(ALICE + 1, [1, 2])
+    expect(apiPost.mock.calls.map(([, body]) => body)).toEqual([
+      { member: ALICE, news: [1, 2] },
+      { member: ALICE + 1, news: [1, 2] },
+    ])
+  })
+
   it('keeps quiet when a count is lost', async () => {
     apiPost.mockRejectedValue(new Error('http_500'))
     const { noteShown, noteOpened } = useNewsActivity()
-    noteShown([1])
-    noteOpened(1)
+    noteShown(ALICE, [1])
+    noteOpened(ALICE, 1)
     await vi.runAllTimersAsync()
     expect(showToast).not.toHaveBeenCalled()
   })
@@ -77,9 +89,10 @@ describe('useNewsActivity', () => {
     const answer = slowly()
     const news = item()
 
-    const sending = useNewsActivity().react(news, 'love')
+    const sending = useNewsActivity().react(ALICE, news, 'love')
     expect(news.reactions).toEqual({ counts: { like: 2 }, mine: null })
     expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/portal/news/7/reaction', {
+      member: ALICE,
       reaction: 'love',
     })
 
@@ -103,7 +116,7 @@ describe('useNewsActivity', () => {
     const { react } = useNewsActivity()
     const news = reactive({ id: 7, reactions: { counts: {}, mine } })
 
-    const [sending] = pressed.map(one => react(news, one))
+    const [sending] = pressed.map(one => react(ALICE, news, one))
     for (const [index, one] of sentInTurn.entries()) {
       expect(reactionsSent()).toEqual(sentInTurn.slice(0, index + 1))
       answer(one)
@@ -118,8 +131,8 @@ describe('useNewsActivity', () => {
     const answer = slowly()
     const { react } = useNewsActivity()
     const news = item()
-    const sending = react(news, 'like')
-    react(news, 'love')
+    const sending = react(ALICE, news, 'like')
+    react(ALICE, news, 'love')
     apiPut.mockRejectedValue(new Error('http_500'))
     answer('like')
     await sending
@@ -128,7 +141,7 @@ describe('useNewsActivity', () => {
 
     // Nothing is left waiting: the next press is a new one.
     apiPut.mockReset().mockResolvedValue({ reactions: { counts: {}, mine: null } })
-    await react(news, null)
+    await react(ALICE, news, null)
     expect(reactionsSent()).toEqual([null])
   })
 
@@ -140,6 +153,12 @@ describe('useNewsActivity', () => {
       undefined,
     ],
     ['not_found', "Cette actualité n'existe plus.", { counts: { like: 2 }, mine: null }, undefined],
+    [
+      'news_another_account',
+      "Un autre compte s'est connecté dans ce navigateur : rien n'a été envoyé.",
+      { counts: { like: 2 }, mine: null },
+      undefined,
+    ],
     [
       'news_over',
       'Cette actualité est terminée : elle ne prend plus de réactions.',
@@ -157,7 +176,7 @@ describe('useNewsActivity', () => {
     async (code, words, reactions, live) => {
       apiPut.mockRejectedValue(new Error(code))
       const news = item()
-      await useNewsActivity().react(news, 'love')
+      await useNewsActivity().react(ALICE, news, 'love')
       expect(showToast).toHaveBeenCalledExactlyOnceWith(words, 'err')
       expect(news.reactions).toEqual(reactions)
       expect(news.live).toBe(live)
@@ -165,7 +184,7 @@ describe('useNewsActivity', () => {
   )
 
   it('asks nothing where the reactions are cut', async () => {
-    await useNewsActivity().react({ id: 7, reactions: null }, 'love')
+    await useNewsActivity().react(ALICE, { id: 7, reactions: null }, 'love')
     expect(apiPut).not.toHaveBeenCalled()
   })
 })
